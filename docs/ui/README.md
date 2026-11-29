@@ -1,0 +1,141 @@
+# User interface
+
+This text is the UI specification. The mockups in [mockups/](mockups/) are a discussion draft
+with fake data for the team; when they and this text disagree, this text wins. Changes after team
+feedback go through a decision record.
+
+Layout and builder decisions: [0010](../decisions/0010-docking-layout-shelves-builder.md).
+
+## Look
+
+- Dark theme in the operator UI's colours: accent `#cc6018`, panels `#444444`, darker background,
+  light text. System font; monospace for field names and values.
+- Categorical colours that stay readable on dark backgrounds and for colour blind users; sequential
+  scales perceptually uniform (viridis like) with a colour bar. Errors red, warnings amber.
+- Plain words, no jargon in labels; units always shown next to values.
+
+## Screens
+
+### Session picker
+
+- Data folder path (from the server configuration) and a search box.
+- One row per session: name, start time, duration, size, format badges (`folder`, `.tar.xz`,
+  `contains .zst`, recorder format version), topic count, voxel data yes or no, cache status (not
+  ingested, ingesting with progress, ingested), actions (Open, Ingest, Remove from cache).
+- Warnings per session, expandable: old format without type names, cut last records, unreadable
+  files, voxel history gaps.
+- "Open sample session" for the tutorial. (Upload of sessions arrives with the shared server.)
+
+### Workspace (docking layout)
+
+```
++ header: app name | session chip | Sessions | Templates | Export | Help | [New view | v] +
++ condition bar: chips with mode (Highlight / Only these times / Exclude) | + Condition   +
+| data tree      | docking area: split panes, tab groups of views     | inspector         |
+| (search,       |                                                    | (selected view:   |
+|  Built-in Time,|                                                    |  mark, shelves,   |
+|  topics,       |                                                    |  align on, style, |
+|  fields)       |                                                    |  export)          |
++ timeline: play | speed | playhead | window | lanes, events, conditions, voxel validity    +
+```
+
+- Panes are resizable; views can be tabbed, split, moved, duplicated, closed. The arrangement is
+  part of the workspace and is saved with it.
+- Clicking a view selects it; the inspector follows the selection.
+- Every view header has a title, a "?" popover explaining the view, and a menu (duplicate, export,
+  close, reset).
+
+### Data tree
+
+- **Built-in** group at the top with the **Time** field (always present, see [Time](#time)).
+- One node per topic (the recorder's entry name), showing message type, message count and rate, and
+  a notes icon when the data has caveats (receive time resolution, cut records, missing type).
+- Fields as children with a unit badge or enum badge; nested fields as sub nodes; arrays of
+  messages as a child node (`data[]`) whose fields can split series (for example by `device_name`).
+- Search filters topics and fields as you type (Ctrl+K focuses it).
+- Fields are dragged onto shelves; double click adds the field to the selected view.
+
+### Inspector and shelves
+
+- **Mark**: Line, Scatter, Heatmap, Path, Bar, Histogram, Table, Events, Summary, 3D.
+- **Shelves**: X, Y (several), Color (with aggregation for binned marks), Size, Split by, Filter (view
+  level conditions), Tooltip. A chip has an x to remove it and a small menu (aggregation, show as,
+  bin).
+- **Show me**: a row of marks, each enabled when the fields on the shelves fit it (for example
+  Heatmap when X and Y are positions or Time and Color is numeric).
+- **Align on**: base topic, method (previous, nearest, linear), tolerance in seconds, and a short
+  explanation of the effect. Shown whenever fields come from more than one topic.
+- **Style**: title, axis labels, colour scale, bin size, ranges.
+- **Export**: PNG, SVG, CSV, JSON of this view.
+
+### New view
+
+- "New view" is a split button. The main part creates an empty view with empty shelves and the hint
+  "Drag fields from the data tree onto X, Y, Color".
+- The expand button next to it opens: Empty view, Guided setup (wizard), From template.
+- Guided setup asks what you want to see (value over time, value over position, compare two values,
+  distribution, 3D map, table, events and states), then the fields and summary, shows a preview,
+  and creates the view; the user continues in the shelves inspector.
+
+### Time
+
+- The Time field can go on any shelf (X, Y, Color, Size, Split by, Filter).
+- Its chip menu: show as clock (13:21:42), since start (T+00:23:41) or seconds since start; bin none,
+  10 s, 1 min, 5 min.
+- With fields from one topic it uses that topic's timestamps; with several, the base topic's. A view
+  can switch a topic to its header stamp; the chip then says so.
+- Its "?" text explains the receive time resolution (about 100 ms).
+
+### Condition bar
+
+- Chips `field op value [for at least N s]` with a mode: Highlight, Only these times, Exclude these
+  times; the chip shows the number of intervals and their total length.
+- "+ Condition" form: field (searchable), operator, value (enum fields offer their names), minimum
+  duration.
+- Brushing an area on a map offers "Add as condition" (rover inside the area).
+- Conditions apply to every view; a view can opt out in its Filter shelf.
+
+### Timeline
+
+- Axis over the whole session, clock or relative.
+- Lanes: data availability of the topics used by open views (gaps visible), autonomy state band,
+  error and warning markers, condition intervals, voxel history validity.
+- Time window: a brush that can be moved, resized or drawn anew; every view follows it. Dragging
+  inside a time series zooms the window; double click resets.
+- Playhead: draggable; play and pause with speed (1x to 60x); moves the robot on maps and in 3D and
+  the crosshair in time series.
+
+### Views
+
+| View | Behaviour |
+|---|---|
+| Time series | several fields, second Y axis, legend toggles, crosshair tooltip with all values at that time, condition bands, drag to zoom |
+| Table | one topic, virtual scrolling, sort, per column filters (`<-80`, text), click a row for the raw record drawer (indented tree as recorded) |
+| Events and states | state fields as coloured bands with names, counters and errors as markers, click to move the playhead |
+| Summary | tiles with min, max, mean, count, time in state, for chosen fields, over the window |
+| Map 2D | ground plane x and y of `map` (metres, equal scale): path coloured by any field, heatmap bins with aggregation and cell size, goals, planned paths, base, robot at playhead, colour bar, scale bar, area brush |
+| Scatter, bar, histogram | any fields including Time; binning and aggregation; split by field |
+| 3D scene | voxel map at playhead or final, coarse level for the whole area and full detail in a crop box, colour by height or time first seen, robot, path, markers, click a voxel for details, play along the timeline. Needs WebGPU; otherwise explains why and offers Map 2D |
+
+Linked behaviour: hover in one time view shows the crosshair in all; the playhead is shared; the
+window is shared unless a view pins its own.
+
+Empty and error states: every view says why it is empty (no data in window, topic missing, all data
+excluded by conditions, alignment tolerance too small) and offers the fix.
+
+### Help
+
+- Tour of seven steps (open a session, data tree and search, new view, time window and playhead,
+  conditions, export, templates), started on first use and from the Help menu.
+- Help side sheet: getting started, building a view, time and alignment, conditions, exporting,
+  keyboard shortcuts, about the data (receive time, precision, old formats).
+- "?" popovers on every panel, inspector section and shelf.
+- Keyboard: Space play and pause, Left and Right step, Ctrl+K search, N new view, ? help, Esc close.
+
+## Mockups
+
+| Version | Content | Status |
+|---|---|---|
+| [mockups/v2](mockups/v2/index.html) | docking layout, shelves builder with wizard behind "New view", built-in Time field, open questions for the team; dashboard and notebook as later ideas | discussion draft |
+
+Open `index.html` directly from disk (no server needed). All data is fake.

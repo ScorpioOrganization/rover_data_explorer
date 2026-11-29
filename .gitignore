@@ -1,0 +1,11 @@
+# Local cache and data
+.rde_cache/
+/data/
+# Build output
+target/
+node_modules/
+dist/
+# Editors
+.vscode/
+.idea/
+*.swp
