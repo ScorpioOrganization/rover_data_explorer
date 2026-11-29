@@ -218,7 +218,9 @@ development and tests; `rde export` for scripts and notebooks later.
 
 ## Frontend
 
-React, TypeScript (strict), Vite, built in Docker. Libraries: TanStack Query (server state),
+React, TypeScript (strict), Vite, built in Docker. Every UI string goes through `t()` with an
+English catalog (`react-i18next`), so other languages can be added later. Libraries: TanStack Query
+(server state),
 Zustand (UI state), `apache-arrow` (query results), Apache ECharts (2D charts, SVG renderer for
 export), TanStack Table + Virtual (tables), dockview (docking layout, decision
 [0010](decisions/0010-docking-layout-shelves-builder.md)). Tests: Vitest + Testing Library, Playwright end to end in Docker.
@@ -279,6 +281,9 @@ Adding a view type is one folder plus one line in the registry, with no change e
   starts `docker compose`, prints and opens `http://localhost:8080`.
 - Data dir: `RDE_DATA_DIR` (default `~/rover_data`), mounted read only. Cache: `RDE_CACHE_DIR`
   (default `./.rde_cache`), bind mounted.
+- Images for `linux/amd64` and `linux/arm64`. `RDE_PROFILE=small` selects lower memory defaults
+  (ingest spills sorted runs to disk, fewer parallel entries, smaller query result limits) for 8 GB
+  machines such as a Raspberry Pi 5 acting as a server.
 - `./run.sh dev`: backend with `cargo watch` and Vite dev server with hot reload, both in containers.
 
 ## Seams for later
