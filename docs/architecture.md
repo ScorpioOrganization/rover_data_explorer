@@ -73,7 +73,8 @@ rover_data_explorer/
 
 Rust stable, edition 2024. Main crates: `axum`, `tokio`, `duckdb` (bundled), `arrow` and
 `parquet`, `zstd`, `xz2`/`liblzma`, `tar`, `rayon`, `serde`, `ts-rs` (TypeScript types from Rust),
-r3v-voxelizer (git dependency) for voxel geometry and downsampling.
+r3v-voxelizer (git dependency) for voxel geometry and downsampling. The image links the official
+prebuilt `libduckdb` of a pinned version (no DuckDB compile in `./run.sh`).
 
 ### rde-formats: three layers
 
@@ -147,6 +148,8 @@ Source -> StreamDecoder -> RecordFormat -> flatten (rde-model + rde-schema) -> A
 
 - Entries are ingested in parallel (rayon) under a memory budget; a `.tar.xz` is read once in
   archive order.
+- Every topic gets a timing class (periodic with its median interval, or on change) and a hold,
+  stored in the schema; they drive alignment tolerance defaults, conditions and gap lanes.
 - Progress and warnings stream to the UI over WebSocket.
 - The cache key is the session name plus a fingerprint (entry paths, sizes, mtimes) plus the
   ingest version; any change triggers a new ingest.
@@ -176,7 +179,8 @@ Source -> StreamDecoder -> RecordFormat -> flatten (rde-model + rde-schema) -> A
   first and last per bucket (spikes stay visible); raw rows when the window holds few enough.
 - Binning for heatmaps and histograms, aggregation (mean, min, max, count, median).
 - Conditions: `field op value` with "holds for at least N s", evaluated with sample and hold
-  semantics (a value holds until the next sample, at most `max_hold_s`), result as time intervals.
+  semantics using each topic's timing class and hold (see "Topic timing" in the spec), result as
+  time intervals.
   Views use intervals to highlight, keep only, or exclude data.
 - Results go out as Arrow IPC.
 
@@ -204,7 +208,8 @@ All under `/api/v1`, JSON unless noted. Single user in v1, but every handler rec
 Configuration (file `rde.toml` plus environment variables, every key commented):
 `data_dir`, `cache_dir`, `bind` (default `127.0.0.1:8080`), `max_parallel_ingests`,
 `ingest_memory_budget_mib`, `voxels.keyframe_period_s`, `voxels.keyframe_changed_blocks`,
-`voxels.lod_levels`, `query.max_points_per_series`, `conditions.max_hold_s`.
+`voxels.lod_levels`, `query.max_points_per_series`, `timing.periodic_hold_factor` (2.5),
+`timing.on_change_cv` (1.0).
 
 ### rde-cli
 
@@ -251,6 +256,9 @@ Adding a view type is one folder plus one line in the registry, with no change e
 
 ### 3D scene
 
+- The r3v-renderer wasm build is committed under `frontend/public/r3v/` with a `VERSION` file
+  (commit, toolchain, sha256), produced by a Docker build script like web_app's
+  `tools/build_r3v_renderer.sh`; `./run.sh` never compiles it.
 - A Web Worker owns r3v-renderer (wasm) on an `OffscreenCanvas`, like web_app's Rover
   Visualization Lite (`web_app/widgets/roverVisualizationLite/roverVisualizationLiteWorker.js`).
 - Voxels: a coarse LOD for the whole area plus full 0.02 m inside a crop box, both fetched as FULL

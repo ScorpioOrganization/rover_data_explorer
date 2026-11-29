@@ -48,8 +48,9 @@ Layout and builder decisions: [0010](../decisions/0010-docking-layout-shelves-bu
 ### Data tree
 
 - **Built-in** group at the top with the **Time** field (always present, see [Time](#time)).
-- One node per topic (the recorder's entry name), showing message type, message count and rate, and
-  a notes icon when the data has caveats (receive time resolution, cut records, missing type).
+- One node per topic (the recorder's entry name), showing message type, message count and rate (or
+  "on change"), and a notes icon when the data has caveats (receive time resolution, cut records,
+  missing type, timing class and hold).
 - Fields as children with a unit badge or enum badge; nested fields as sub nodes; arrays of
   messages as a child node (`data[]`) whose fields can split series (for example by `device_name`).
 - Search filters topics and fields as you type (Ctrl+K focuses it).
@@ -63,8 +64,8 @@ Layout and builder decisions: [0010](../decisions/0010-docking-layout-shelves-bu
   bin).
 - **Show me**: a row of marks, each enabled when the fields on the shelves fit it (for example
   Heatmap when X and Y are positions or Time and Color is numeric).
-- **Align on**: base topic, method (previous, nearest, linear), tolerance in seconds, and a short
-  explanation of the effect. Shown whenever fields come from more than one topic.
+- **Align on**: base topic, method (previous, nearest, linear), tolerance in seconds (default:
+  each matched topic's hold, shown), and a short explanation of the effect. Shown whenever fields come from more than one topic.
 - **Style**: title, axis labels, colour scale, bin size, ranges.
 - **Export**: PNG, SVG, CSV, JSON of this view.
 
