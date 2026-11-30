@@ -54,7 +54,7 @@ configure.
 | `HOME=/tmp/home` | `docker/compose.dev.yml`, both services | Writable home directory for any uid. | `/tmp/home` |
 | `CARGO_TERM_COLOR=auto` | `docker/compose.dev.yml`, service `rust` | Cargo colours output only on a terminal. | `auto` |
 | `DUCKDB_LIB_DIR`, `DUCKDB_INCLUDE_DIR`, `LD_LIBRARY_PATH` | `docker/dev/rust.Dockerfile` | Where the prebuilt `libduckdb` lives (`/opt/duckdb/lib`, `/opt/duckdb/include`); the `duckdb` crate links against it instead of compiling DuckDB. | `/opt/duckdb/...` |
-| Version args (`CARGO_WATCH_VERSION`, `DUCKDB_VERSION`, `DUCKDB_SHA256_AMD64`, `DUCKDB_SHA256_ARM64`, `PNPM_VERSION`) | `docker/dev/*.Dockerfile` | Pinned tool versions; see "Pinned versions" below. | see `docker/VERSIONS.md` |
+| Version args (`CARGO_WATCH_VERSION`, `DUCKDB_VERSION`, `DUCKDB_SHA256_AMD64`, `DUCKDB_SHA256_ARM64`, `ACTIONLINT_VERSION`, `ACTIONLINT_SHA256_AMD64`, `ACTIONLINT_SHA256_ARM64`, `PNPM_VERSION`) | `docker/dev/*.Dockerfile` | Pinned tool versions; see "Pinned versions" below. | see `docker/VERSIONS.md` |
 
 ### Named volumes
 
@@ -80,6 +80,8 @@ Runs in this order and stops at the first failing step. It ends with `check: OK`
 3. `scripts/check_prose.sh` (prose rule)
 5. `shellcheck` over `dev`, `run.sh`, `scripts/*.sh`, `tests/**/*.sh`, `fixtures/golden/tools/*.sh`
    (those that exist)
+   `actionlint` over `.github/workflows` (skipped with `skip: .github/workflows missing` when it
+   does not exist), see "CI"
 6. If `backend/Cargo.toml` exists: `cargo fmt --all --check`,
    `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`; otherwise it
    prints `skip: backend/Cargo.toml missing`
@@ -87,6 +89,8 @@ Runs in this order and stops at the first failing step. It ends with `check: OK`
    `pnpm typecheck`, `pnpm format:check`, `pnpm test`; otherwise it prints
    `skip: frontend/package.json missing`
 8. Every `tests/scripts/*_test.sh` (tests of the scripts above, of `.gitattributes` and of `./dev`)
+9. `tests/run/run_sh_test.sh` (tests of `run.sh` with a stub `docker`; the `run.ps1` test needs
+   PowerShell and runs in CI, see "CI")
 
 All steps run in the dev containers. To run only the script tests:
 `./dev bash -c 'for t in tests/scripts/*_test.sh; do bash "$t" || exit 1; done'`.
@@ -246,4 +250,35 @@ commands, not for dev mode.
 
 ## CI
 
-Filled in by the CI task (M0.5): which workflow runs `./dev check`, how images are built.
+`.github/workflows/ci.yml` runs on every push to `main` and every pull request that targets `main`
+(a newer push to the same branch cancels the older run). The repository has no GitHub remote yet,
+so the workflow has only been linted locally (`./dev check` runs actionlint); it starts running
+once the repository is pushed to GitHub. Every action is pinned by commit SHA, the pins are in
+`docker/VERSIONS.md` (table "CI"). Jobs only read the repository (`permissions: contents: read`).
+
+| Job | What it proves | Run the same locally |
+|---|---|---|
+| `check` | `./dev check` passes (all rules, lints, type checks and tests of the section above, including `tests/run/run_sh_test.sh`), and `tests/run/run_ps1_test.ps1` passes in the pinned PowerShell container. | `./dev check`; the PowerShell test with the command in the header of `tests/run/run_ps1_test.ps1` (it needs `docker`, so it cannot be a `./dev check` step) |
+| `image` | `docker/Dockerfile` builds for `linux/amd64` and `linux/arm64`; the amd64 image started with `--network none` answers `/api/v1/health` and serves the UI; `rde-server --version` runs in the arm64 image and the arm64 image answers `/api/v1/health` under QEMU (this is where the arm64 `libduckdb` is proven, no arm64 machine or binfmt is needed locally). | `docker build -f docker/Dockerfile -t rde:local .` and `./run.sh`; the arm64 run needs QEMU binfmt on the host |
+| `bindings` | The TypeScript types in `frontend/src/model/generated` are what `./dev cargo test -p rde-model export_bindings` generates: no changed file (`git diff --exit-code`) and no new untracked file (`git status --porcelain` is empty). It turns on by itself when `backend/crates/rde-model/src/api.rs` exists (task M1.8); before that its steps are skipped and the job is green. | `./dev cargo test -p rde-model export_bindings`, then `git status --short frontend/src/model/generated` shows nothing |
+
+The `image` job builds with `docker/build-push-action` (the `docker buildx build` command with the
+GitHub Actions cache token handed to buildx, which a plain `run:` step cannot do): once for both
+platforms (fills the cache, nothing is pushed), then once per platform with `load: true` from the
+cache, for the smoke test. The Rust stage cross compiles, so only running the arm64 image needs QEMU.
+
+### Workflow linting
+
+`./dev check` runs `actionlint` (step "actionlint") when `.github/workflows` exists; actionlint
+runs `shellcheck` on every `run:` block. The binary is installed in the rust dev image
+(`docker/dev/rust.Dockerfile`, version and sha256 pinned there and in `docker/VERSIONS.md`), because
+the dev container has no Docker socket and so cannot start the `rhysd/actionlint` image. To lint
+only the workflows: `./dev bash -c actionlint`. After a version bump rebuild the image:
+`docker compose -f docker/compose.dev.yml build rust`.
+
+| Setting | Where | Meaning | Default |
+|---|---|---|---|
+| `ACTIONLINT_VERSION`, `ACTIONLINT_SHA256_AMD64`, `ACTIONLINT_SHA256_ARM64` | `docker/dev/rust.Dockerfile` (build args) | Version of the actionlint release and the sha256 of its linux archive per CPU, checked at image build. | see `docker/VERSIONS.md` |
+| `HEALTH_TIMEOUT=180` | step "Smoke test ..." of job `image` in `ci.yml` (`env`) | Seconds to wait until a container reports healthy; generous because the arm64 image runs under QEMU. | `180` |
+| `timeout-minutes` (60, 90, 45) | jobs `check`, `image`, `bindings` | Hard stop of a stuck job; sized for a cold cache. | as shown |
+| `cache-from` / `cache-to: type=gha,scope=rde-image` | job `image` | Docker layer cache in the GitHub Actions cache, one scope for both platforms; `mode=max` also keeps the intermediate build stages. | as shown |
