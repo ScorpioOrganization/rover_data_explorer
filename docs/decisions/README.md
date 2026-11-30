@@ -17,3 +17,7 @@ record that supersedes the old one (the old one stays, marked "Superseded by NNN
 | [0010](0010-docking-layout-shelves-builder.md) | Docking workspace; shelves builder with the wizard behind "New view" | Accepted 2026-11-29 |
 | [0011](0011-machines-and-architectures.md) | 4 cores and 16 GB, amd64 and arm64; Raspberry Pi 5 best effort as server | Accepted 2026-11-29 |
 | [0012](0012-english-ui-i18n-ready.md) | English UI, every string through a translation catalog | Accepted 2026-11-29 |
+| [0013](0013-time-series-own-times.md) | Time series draw each series at its own topic's times; alignment only where values must pair | Accepted 2026-11-30 |
+| [0014](0014-robust-topic-timing.md) | Topic timing: CV after dropping outlier intervals, plus per entry rules | Accepted 2026-11-30 |
+| [0015](0015-cut-tail-all-leaf-paths.md) | Cut tail check compares all leaf paths with the previous record | Accepted 2026-11-30 |
+| [0016](0016-synthetic-sample-session.md) | Sample session is synthetic, labelled so in the UI | Accepted 2026-11-30 |

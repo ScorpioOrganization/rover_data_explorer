@@ -23,8 +23,11 @@ Layout and builder decisions: [0010](../decisions/0010-docking-layout-shelves-bu
   `contains .zst`, recorder format version), topic count, voxel data yes or no, cache status (not
   ingested, ingesting with progress, ingested), actions (Open, Ingest, Remove from cache).
 - Warnings per session, expandable: old format without type names, cut last records, unreadable
-  files, voxel history gaps.
-- "Open sample session" for the tutorial. (Upload of sessions arrives with the shared server.)
+  files, voxel history gaps. The text of backend warnings and of topic notes comes from the
+  translation catalogs by code (`sessions.warning.<code>`, `topics.note.<code>`), not from the
+  backend.
+- "Open sample session" for the tutorial; the sample row carries a "synthetic sample" badge
+  ([0016](../decisions/0016-synthetic-sample-session.md)). (Upload of sessions arrives with the shared server.)
 
 ### Workspace (docking layout)
 
@@ -58,14 +61,18 @@ Layout and builder decisions: [0010](../decisions/0010-docking-layout-shelves-bu
 
 ### Inspector and shelves
 
-- **Mark**: Line, Scatter, Heatmap, Path, Bar, Histogram, Table, Events, Summary, 3D.
+- **Mark**: Line, Scatter, Heatmap, Path, Bar, Histogram, Table, Events, Summary, 3D. Heatmap is
+  the Map 2D view with bins and Path is Map 2D with points (there are no separate view kinds).
 - **Shelves**: X, Y (several), Color (with aggregation for binned marks), Size, Split by, Filter (view
   level conditions), Tooltip. A chip has an x to remove it and a small menu (aggregation, show as,
   bin).
 - **Show me**: a row of marks, each enabled when the fields on the shelves fit it (for example
   Heatmap when X and Y are positions or Time and Color is numeric).
 - **Align on**: base topic, method (previous, nearest, linear), tolerance in seconds (default:
-  each matched topic's hold, shown), and a short explanation of the effect. Shown whenever fields come from more than one topic.
+  each matched topic's hold, shown), and a short explanation of the effect. Shown whenever values
+  of several topics must pair (scatter, map, table, color, split). A time series with fields from
+  several topics shows "each series on its own times" instead and the align settings only for a
+  split by a field of another topic ([0013](../decisions/0013-time-series-own-times.md)).
 - **Style**: title, axis labels, colour scale, bin size, ranges.
 - **Export**: PNG, SVG, CSV, JSON of this view.
 
@@ -83,7 +90,8 @@ Layout and builder decisions: [0010](../decisions/0010-docking-layout-shelves-bu
 - The Time field can go on any shelf (X, Y, Color, Size, Split by, Filter).
 - Its chip menu: show as clock (13:21:42), since start (T+00:23:41) or seconds since start; bin none,
   10 s, 1 min, 5 min.
-- With fields from one topic it uses that topic's timestamps; with several, the base topic's. A view
+- With fields from one topic it uses that topic's timestamps; in a time series each series uses its
+  own topic's timestamps; in other views with several topics, the base topic's. A view
   can switch a topic to its header stamp; the chip then says so.
 - Its "?" text explains the receive time resolution (about 100 ms).
 
@@ -110,7 +118,7 @@ Layout and builder decisions: [0010](../decisions/0010-docking-layout-shelves-bu
 
 | View | Behaviour |
 |---|---|
-| Time series | several fields, second Y axis, legend toggles, crosshair tooltip with all values at that time, condition bands, drag to zoom |
+| Time series | several fields, each drawn at its own topic's times, second Y axis, legend toggles, crosshair tooltip with the previous sample of every topic within its hold, condition bands, drag to zoom |
 | Table | one topic, virtual scrolling, sort, per column filters (`<-80`, text), click a row for the raw record drawer (indented tree as recorded) |
 | Events and states | state fields as coloured bands with names, counters and errors as markers, click to move the playhead |
 | Summary | tiles with min, max, mean, count, time in state, for chosen fields, over the window |

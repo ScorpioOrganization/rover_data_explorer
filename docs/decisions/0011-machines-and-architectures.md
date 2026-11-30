@@ -20,4 +20,4 @@ Raspberry Pi 5 with 8 GB, but the Pi may be deferred or dropped if it costs too 
 
 - CI builds both architectures (cross build with buildx).
 - Defaults (ingest memory budget, parallel entries, query limits) come from the profile.
-- Ingest must be able to spill to disk instead of holding a whole topic in RAM.
+- Ingest streams Parquet row groups to disk instead of holding a whole topic in RAM.

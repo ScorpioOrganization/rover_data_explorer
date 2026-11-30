@@ -71,22 +71,26 @@ rover_data_explorer/
 
 ## Backend
 
-Rust stable, edition 2024. Main crates: `axum`, `tokio`, `duckdb` (bundled), `arrow` and
-`parquet`, `zstd`, `xz2`/`liblzma`, `tar`, `rayon`, `serde`, `ts-rs` (TypeScript types from Rust),
+Rust stable, edition 2024. Main crates: `axum`, `tokio`, `duckdb` (linked to the prebuilt
+`libduckdb`, not the bundled build), `arrow` and `parquet`, `zstd`, `xz2`/`liblzma`, `tar`, `rayon`, `serde`, `ts-rs` (TypeScript types from Rust),
 r3v-voxelizer (git dependency) for voxel geometry and downsampling. The image links the official
 prebuilt `libduckdb` of a pinned version (no DuckDB compile in `./run.sh`).
+Exact signatures of every crate are in [interfaces.md](interfaces.md).
 
 ### rde-formats: three layers
 
 ```rust
 /// A recorded session as named entries, whatever it is stored in.
 pub trait Source: Send + Sync {
-    fn describe(&self) -> SourceInfo;                       // name, kind, size, start time from the name
+    fn info(&self) -> &SourceInfo;                          // name, kind, size, start time from the name
     fn entries(&self) -> Result<Vec<EntryInfo>>;            // one per file, with path, size, mtime
     fn open(&self, entry: &EntryInfo) -> Result<Box<dyn Read + Send>>;
+    fn for_each_entry(&self, visit: &mut dyn FnMut(&EntryInfo, &mut dyn Read) -> Result<()>)
+        -> Result<()>;                                      // one streaming pass over all entries
 }
-// Implementations: DirSource, TarXzSource (streams the archive once and hands entries out in
-// archive order; random access goes through a temporary unpack in the cache dir).
+// Implementations: DirSource, TarXzSource. An archive is read in one streaming pass in archive
+// order (for_each_entry); a second pass is made only for entries that need their backup twin.
+// There is no temporary unpack of the whole archive.
 
 /// Bytes of one entry, decoded.
 pub trait StreamDecoder: Send + Sync {
@@ -105,8 +109,9 @@ pub trait RecordFormat: Send + Sync {
 pub struct RawRecord { pub recv_ns: i64, pub value: Value }
 pub enum Value {
     Null, Bool(bool), Int(i64), UInt(u64), Float(f64), Text(String), Char(u32),
-    NumList(Vec<f64>), IntList(Vec<i64>), Bytes(Vec<u8>),   // flow and block lists of primitives
-    List(Vec<Value>), Map(Vec<(String, Value)>),
+    NumList(Vec<f64>), BoolList(Vec<bool>),                 // lists of numbers or booleans
+    Bytes(Vec<u8>),                                         // numeric list, all elements 0..=255
+    List(Vec<Value>), Map(Vec<(String, Value)>),            // strings or messages; fields
 }
 ```
 
@@ -147,7 +152,8 @@ Source -> StreamDecoder -> RecordFormat -> flatten (rde-model + rde-schema) -> A
 ```
 
 - Entries are ingested in parallel (rayon) under a memory budget; a `.tar.xz` is read once in
-  archive order.
+  archive order. Parquet is written as a stream of row groups, so a topic is never held in memory
+  whole; rows keep the file order (there is no sorted runs spill).
 - Every topic gets a timing class (periodic with its median interval, or on change) and a hold,
   stored in the schema; they drive alignment tolerance defaults, conditions and gap lanes.
 - Progress and warnings stream to the UI over WebSocket.
@@ -158,10 +164,11 @@ Source -> StreamDecoder -> RecordFormat -> flatten (rde-model + rde-schema) -> A
 
 - Decodes `VoxelMapUpdate` records (zstd per message) and replays them into an occupancy store keyed
   by 4x4x2 blocks.
-- Writes a keyframe (FULL group format, zstd) every `keyframe_period_s` or every
-  `keyframe_changed_blocks` changes, plus the deltas in between with a time index.
+- Writes a keyframe (FULL group format, zstd) every `keyframe_period_s` (start value 120 s) or
+  every `keyframe_changed_blocks` (300000) changes, plus the deltas in between with a time index.
 - Builds LOD levels by downsampling (r3v-voxelizer's downsampling, threshold configurable):
-  0.02 m (full), 0.08 m, 0.32 m.
+  0.02 m (full), 0.08 m, 0.32 m. Coverage for blind spots uses cells of `coverage_cell_m` (0.5 m).
+  The start values are `VoxelConfig` in interfaces.md (rde-voxels) and are tuned by M6.3.
 - Tracks validity: history is valid from a FULL on; a sequence gap or new voxelizer session marks
   an invalid interval until the next FULL. The UI shows invalid intervals on the timeline and does
   not draw a map there.
@@ -174,8 +181,10 @@ Source -> StreamDecoder -> RecordFormat -> flatten (rde-model + rde-schema) -> A
 - `ViewSpec` compiles to SQL; nothing in the UI writes SQL directly in v1.
 - Alignment across topics: the view's base topic gives the timestamps; other fields are joined with
   `ASOF JOIN` (previous or nearest) or linear interpolation, with a tolerance; values outside the
-  tolerance are null.
-- Time series downsampling: for a request of N pixels, buckets of the time window return min, max,
+  tolerance are null. Time series are the exception: each Y series is read at its own topic's
+  times and downsampled per series; alignment is used only for split from another topic, color,
+  scatter, map, table columns and export ([0013](decisions/0013-time-series-own-times.md)).
+- Time series downsampling (per series): for a request of N pixels, buckets of the time window return min, max,
   first and last per bucket (spikes stay visible); raw rows when the window holds few enough.
 - Binning for heatmaps and histograms, aggregation (mean, min, max, count, median).
 - Conditions: `field op value` with "holds for at least N s", evaluated with sample and hold
@@ -189,27 +198,23 @@ Source -> StreamDecoder -> RecordFormat -> flatten (rde-model + rde-schema) -> A
 All under `/api/v1`, JSON unless noted. Single user in v1, but every handler receives a `Principal`
 (always the local user for now) so auth can be added without changing handlers.
 
-| Method and path | Purpose |
-|---|---|
-| `GET /sessions` | sessions in the data dir with cache status |
-| `POST /sessions/{key}/ingest` | start (or restart) ingest |
-| `GET /events` (WebSocket) | ingest progress, warnings, cache changes |
-| `GET /sessions/{key}/schema` | entries, fields, types, units, enums, roles, stats |
-| `POST /sessions/{key}/query` | `ViewSpec` + time window + pixel width, returns Arrow IPC |
-| `POST /sessions/{key}/conditions` | evaluate conditions, returns intervals |
-| `GET /sessions/{key}/records` | raw records of an entry in a time range (table, raw inspector) |
-| `GET /sessions/{key}/events` | events for the timeline |
-| `GET /sessions/{key}/voxels/{entry}/state` | `t`, `lod`, `crop`: FULL bytes (zstd) |
-| `GET /sessions/{key}/voxels/{entry}/deltas` | `t0`, `t1`, `lod`: DELTA bytes (zstd) |
-| `POST /sessions/{key}/export` | CSV, JSON or Parquet of tables or of a view's data |
-| `GET/PUT /sessions/{key}/workspaces/{name}` | saved workspaces |
-| `GET /templates` | workspace templates |
+The endpoint list, with request and response types and the task that adds each, is in
+[interfaces.md](interfaces.md) (section rde-server); it is the single source. In
+short:
 
-Configuration (file `rde.toml` plus environment variables, every key commented):
-`data_dir`, `cache_dir`, `bind` (default `127.0.0.1:8080`), `max_parallel_ingests`,
-`ingest_memory_budget_mib`, `voxels.keyframe_period_s`, `voxels.keyframe_changed_blocks`,
-`voxels.lod_levels`, `query.max_points_per_series`, `timing.periodic_hold_factor` (2.5),
-`timing.on_change_cv` (1.0).
+- Sessions: list, ingest, ingest progress over a WebSocket (`/events`), schema, report, remove from
+  cache.
+- Data: `query` (a `ViewSpec`, returns Arrow IPC), `conditions`, `records` and `record` (table and
+  raw inspector), `availability` and `timeline-events` (timeline lanes), `export`.
+- Voxels: `info`, `state` (FULL bytes), `deltas`, `probe`; scene pose, joints and overlays.
+- Workspaces and templates: get and put per session, list and bind templates.
+
+Configuration (file `rde.toml` plus environment variables, every key commented; the full list is in
+`docs/configuration.md` and the Config table of interfaces.md): `data_dir`, `cache_dir`, `bind`
+(default `127.0.0.1:8080`), `max_parallel_ingests`, `ingest_memory_budget_mib`,
+`voxels.keyframe_period_s`, `voxels.keyframe_changed_blocks`, `voxels.lod_levels`,
+`voxels.coverage_cell_m`, `query.max_points_per_series`, `timing.periodic_hold_factor` (2.5),
+`timing.on_change_cv` (1.0), `timing.outlier_factor` (10.0).
 
 ### rde-cli
 
@@ -230,7 +235,7 @@ frontend/src/
   app/          shell, routing, header, session picker, layout host
   data/         API client, Arrow decoding, caching, WebSocket events
   model/        generated types (ts-rs), FieldRef helpers
-  views/<kind>/ one folder per view type: defaults, inspector sections, renderer, exporters, help
+  views/<kind>/ one folder per view type: `register.ts`, defaults, inspector sections, renderer, exporters, help
   builder/      wizard and shelves
   timeline/     window brush, playhead, lanes, events
   conditions/   condition bar and editor
@@ -254,7 +259,8 @@ interface ViewType<S extends ViewSpec> {
 }
 ```
 
-Adding a view type is one folder plus one line in the registry, with no change elsewhere.
+Adding a view type is one folder: its `register.ts` is imported automatically (a glob), so there is
+no registry line and no change elsewhere.
 
 ### 3D scene
 
@@ -264,8 +270,10 @@ Adding a view type is one folder plus one line in the registry, with no change e
 - A Web Worker owns r3v-renderer (wasm) on an `OffscreenCanvas`, like web_app's Rover
   Visualization Lite (`web_app/widgets/roverVisualizationLite/roverVisualizationLiteWorker.js`).
 - Voxels: a coarse LOD for the whole area plus full 0.02 m inside a crop box, both fetched as FULL
-  bytes for the playhead time and passed to `replace_input_bytes` (only changed chunks are rebuilt);
-  playback applies deltas.
+  bytes for the playhead time. They are drawn as two geometry layers (each with its own tint and
+  visibility), a r3v-renderer feature planned in M5.3. Two `replace_input_bytes` calls on one
+  tesselator would overwrite each other, because the renderer keys chunks by index only. Playback
+  applies deltas.
 - Robot: URDF and meshes of the `description` package (synced into the image by a script), joints
   from `joint_states`, pose from `robot_pose`.
 - Path and markers: until the r3v-renderer additions of M5 land, drawn as instanced cylinder and
@@ -282,7 +290,7 @@ Adding a view type is one folder plus one line in the registry, with no change e
 - Data dir: `RDE_DATA_DIR` (default `~/rover_data`), mounted read only. Cache: `RDE_CACHE_DIR`
   (default `./.rde_cache`), bind mounted.
 - Images for `linux/amd64` and `linux/arm64`. `RDE_PROFILE=small` selects lower memory defaults
-  (ingest spills sorted runs to disk, fewer parallel entries, smaller query result limits) for 8 GB
+  (fewer parallel entries, a smaller ingest memory budget, smaller query result limits) for 8 GB
   machines such as a Raspberry Pi 5 acting as a server.
 - `./run.sh dev`: backend with `cargo watch` and Vite dev server with hot reload, both in containers.
 
@@ -295,7 +303,7 @@ Adding a view type is one folder plus one line in the registry, with no change e
 | Run comparison | session catalog with per session KPIs computed at ingest (`stats`), queries across cached sessions |
 | MCAP | one `Source` plus `RecordFormat` decoding CDR with the embedded schema; MCAP export |
 | Live streaming | a `LiveSource` feeding the same flatten step into append only in memory tables, flushed to Parquet; views subscribe to incremental results over WebSocket |
-| Derived fields, SQL console, Python | derived fields as `rde-schema` expressions compiled into SQL; SQL console over the same DuckDB views; Parquet cache layout documented for notebooks |
+| User defined derived fields, SQL console, Python | derived fields as `rde-schema` expressions compiled into SQL; SQL console over the same DuckDB views; Parquet cache layout documented for notebooks |
 
 ## Cache layout
 
