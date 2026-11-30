@@ -52,7 +52,7 @@ fn unit_enums_snake_case() {
     assert_eq!(js(&SourceKind::TarXz), json!("tar_xz"));
     assert_eq!(js(&Role::PositionX), json!("position_x"));
     assert_eq!(js(&ColumnType::FloatList), json!("float_list"));
-    assert_eq!(js(&ColumnType::UInt), json!("u_int"));
+    assert_eq!(js(&ColumnType::UInt), json!("uint"));
     assert_eq!(js(&ResolvedBy::HeaderName), json!("header_name"));
 }
 

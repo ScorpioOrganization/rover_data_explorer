@@ -9,8 +9,8 @@ response bodies, status codes, the events WebSocket) are added to this page by t
 
 - Unit enums serialize as a snake_case string: `SourceKind::TarXz` is `"tar_xz"`,
   `Role::PositionX` is `"position_x"`, `ColumnType::FloatList` is `"float_list"`,
-  `ResolvedBy::HeaderName` is `"header_name"`. The snake_case rule is applied to the Rust name as
-  it is, so `ColumnType::UInt` is `"u_int"`.
+  `ResolvedBy::HeaderName` is `"header_name"`. The one exception is `ColumnType::UInt`, which is
+  `"uint"` (explicit rename; plain snake_case would give `"u_int"`).
 - Enums with data are internally tagged: `#[serde(tag = "type", rename_all = "snake_case")]`, the
   variant name goes to `type` and the fields sit next to it:
   `{"type":"ingesting","progress":0.5}`, `{"type":"not_ingested"}`,

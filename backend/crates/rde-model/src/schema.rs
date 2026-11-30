@@ -11,6 +11,7 @@ use ts_rs::TS;
 pub enum ColumnType {
     Bool,
     Int,
+    #[serde(rename = "uint")]
     UInt,
     Float,
     Text,

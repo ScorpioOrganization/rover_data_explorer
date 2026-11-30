@@ -3,4 +3,4 @@
 /**
  * Type of a column of a session table.
  */
-export type ColumnType = "bool" | "int" | "u_int" | "float" | "text" | "enum" | "float_list" | "int_list" | "text_list";
+export type ColumnType = "bool" | "int" | "uint" | "float" | "text" | "enum" | "float_list" | "int_list" | "text_list";
