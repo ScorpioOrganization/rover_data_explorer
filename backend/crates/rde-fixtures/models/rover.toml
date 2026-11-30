@@ -2,6 +2,13 @@
 # (the recorder config, revision 0000000, 59 entries). `rde-fixtures
 # long-session` writes a session from it (src/long.rs); M0.10 calibrates the numbers.
 #
+# Calibration (M0.10, docs/measurements.md): periods of the entries that have records in local
+# session 0 (2026-03-21, 632 s) are taken from that session and carry a "# measured" line; every
+# entry with no record in any local session carries "# not measured" and keeps the config values.
+# The calibration is provisional until the simulation session of M0.9 exists. The local sessions are
+# format v1 and this model writes v3, so entries with primitive arrays (joint_states, vescs_enabled)
+# come out about 25 percent smaller than in session 0; that is the format, not the period.
+#
 # Keys of every [[entry]]:
 #   name             entry name, also the file name: <name>.yaml
 #   type             full ROS type; the header of the file carries its short name
@@ -22,15 +29,17 @@
 #                    measured on a generated session; `predicted_bytes` uses it
 
 [[entry]]
+# measured, local session 0: 9.25 Hz, 5850 records in 632 s
 name = "obrotowa_enabled"
 type = "std_msgs/Bool"
 template = "bool_const"
-period_s = 0.111
+period_s = 0.108
 changes_per_hour = 0
 compress = 3
 record_bytes = 66.0
 
 [[entry]]
+# not measured (no record in any local session); config values
 name = "birds_eye_enabled"
 type = "std_msgs/Bool"
 template = "bool"
@@ -40,15 +49,17 @@ compress = 0
 record_bytes = 0.0
 
 [[entry]]
+# measured, local session 0: 9.25 Hz, 5851 records in 632 s
 name = "manicam_enabled"
 type = "std_msgs/Bool"
 template = "bool_const"
-period_s = 0.111
+period_s = 0.108
 changes_per_hour = 0
 compress = 3
 record_bytes = 66.0
 
 [[entry]]
+# not measured (no record in any local session); config values
 name = "drillcam_enabled"
 type = "std_msgs/Bool"
 template = "bool"
@@ -58,6 +69,7 @@ compress = 0
 record_bytes = 0.0
 
 [[entry]]
+# not measured (no record in any local session); config values
 name = "samplecam_enabled"
 type = "std_msgs/Bool"
 template = "bool"
@@ -67,6 +79,7 @@ compress = 0
 record_bytes = 0.0
 
 [[entry]]
+# not measured (no record in any local session); config values
 name = "dualaxiscam_enabled"
 type = "std_msgs/Bool"
 template = "bool"
@@ -76,6 +89,7 @@ compress = 0
 record_bytes = 0.0
 
 [[entry]]
+# not measured (no record in any local session); config values
 name = "mast_rear_enabled"
 type = "std_msgs/Bool"
 template = "bool"
@@ -85,6 +99,7 @@ compress = 0
 record_bytes = 0.0
 
 [[entry]]
+# not measured (no record in any local session); config values
 name = "oak_enabled"
 type = "std_msgs/Bool"
 template = "bool"
@@ -94,24 +109,27 @@ compress = 0
 record_bytes = 0.0
 
 [[entry]]
+# measured, local session 0: 9.25 Hz, 5850 records in 632 s
 name = "realsense_enabled"
 type = "std_msgs/Bool"
 template = "bool_const"
-period_s = 0.111
+period_s = 0.108
 changes_per_hour = 0
 compress = 3
 record_bytes = 66.0
 
 [[entry]]
+# measured, local session 0: 5 Hz (0.2 s), 3164 records in 632 s; it is not an on change entry
 name = "vescs_enabled"
 type = "std_msgs/UInt16MultiArray"
 template = "uint16_multi_array"
-period_s = 0.0
-changes_per_hour = 2
+period_s = 0.2
+changes_per_hour = 0
 compress = 0
 record_bytes = 123.0
 
 [[entry]]
+# not measured (no record in any local session); config values
 name = "vesc1_velocity"
 type = "std_msgs/Int32"
 template = "int32"
@@ -121,6 +139,7 @@ compress = 0
 record_bytes = 64.1
 
 [[entry]]
+# not measured (no record in any local session); config values
 name = "vesc2_velocity"
 type = "std_msgs/Int32"
 template = "int32"
@@ -130,6 +149,7 @@ compress = 0
 record_bytes = 64.1
 
 [[entry]]
+# not measured (no record in any local session); config values
 name = "vesc3_velocity"
 type = "std_msgs/Int32"
 template = "int32"
@@ -139,6 +159,7 @@ compress = 0
 record_bytes = 64.1
 
 [[entry]]
+# not measured (no record in any local session); config values
 name = "vesc4_velocity"
 type = "std_msgs/Int32"
 template = "int32"
@@ -148,87 +169,97 @@ compress = 0
 record_bytes = 64.1
 
 [[entry]]
+# measured, local session 0: 1223 records in 632 s
 name = "vesc1_current"
 type = "std_msgs/Float32"
 template = "float32"
-period_s = 0.5
+period_s = 0.518
 changes_per_hour = 0
 compress = 3
 record_bytes = 70.0
 
 [[entry]]
+# measured, local session 0: 1223 records in 632 s
 name = "vesc2_current"
 type = "std_msgs/Float32"
 template = "float32"
-period_s = 0.5
+period_s = 0.518
 changes_per_hour = 0
 compress = 3
 record_bytes = 70.0
 
 [[entry]]
+# measured, local session 0: 1221 records in 632 s
 name = "vesc3_current"
 type = "std_msgs/Float32"
 template = "float32"
-period_s = 0.5
+period_s = 0.518
 changes_per_hour = 0
 compress = 3
 record_bytes = 70.0
 
 [[entry]]
+# measured, local session 0: 1220 records in 632 s
 name = "vesc4_current"
 type = "std_msgs/Float32"
 template = "float32"
-period_s = 0.5
+period_s = 0.518
 changes_per_hour = 0
 compress = 3
 record_bytes = 70.0
 
 [[entry]]
+# measured, local session 0: 64 records in 632 s
 name = "vesc1_temperature"
 type = "std_msgs/Float32"
 template = "float32"
-period_s = 10.0
+period_s = 10.028
 changes_per_hour = 0
 compress = 0
-record_bytes = 69.8
+record_bytes = 70.0
 
 [[entry]]
+# measured, local session 0: 64 records in 632 s
 name = "vesc2_temperature"
 type = "std_msgs/Float32"
 template = "float32"
-period_s = 10.0
+period_s = 10.028
 changes_per_hour = 0
 compress = 0
-record_bytes = 69.8
+record_bytes = 70.0
 
 [[entry]]
+# measured, local session 0: 64 records in 632 s
 name = "vesc3_temperature"
 type = "std_msgs/Float32"
 template = "float32"
-period_s = 10.0
+period_s = 10.028
 changes_per_hour = 0
 compress = 0
-record_bytes = 69.8
+record_bytes = 70.0
 
 [[entry]]
+# measured, local session 0: 64 records in 632 s
 name = "vesc4_temperature"
 type = "std_msgs/Float32"
 template = "float32"
-period_s = 10.0
+period_s = 10.028
 changes_per_hour = 0
 compress = 0
-record_bytes = 69.8
+record_bytes = 70.0
 
 [[entry]]
+# measured, local session 0: 126 records in 632 s
 name = "vesc1_input_voltage"
 type = "std_msgs/Float64"
 template = "float64"
-period_s = 5.0
+period_s = 5.025
 changes_per_hour = 0
 compress = 0
 record_bytes = 69.9
 
 [[entry]]
+# not measured (no record in any local session); config values
 name = "autonomy_manager_state"
 type = "scorpio_interfaces/AutonomyManagerState"
 template = "state"
@@ -238,6 +269,7 @@ compress = 0
 record_bytes = 63.0
 
 [[entry]]
+# not measured (no record in any local session); config values
 name = "current_instruction_list"
 type = "scorpio_interfaces/AutonomyManagerInstructionList"
 template = "instruction_list"
@@ -247,6 +279,7 @@ compress = 0
 record_bytes = 260.0
 
 [[entry]]
+# not measured (no record in any local session); config values
 name = "set_instruction_list"
 type = "scorpio_interfaces/AutonomyManagerInstructionList"
 template = "instruction_list"
@@ -256,6 +289,7 @@ compress = 0
 record_bytes = 259.0
 
 [[entry]]
+# not measured (no record in any local session); config values
 name = "autonomy_manager_instruction_pointer"
 type = "std_msgs/UInt64"
 template = "uint64"
@@ -265,6 +299,7 @@ compress = 0
 record_bytes = 62.0
 
 [[entry]]
+# not measured (no record in any local session); config values
 name = "mapper_state"
 type = "scorpio_interfaces/MapperState"
 template = "stamped_state"
@@ -274,6 +309,7 @@ compress = 0
 record_bytes = 127.0
 
 [[entry]]
+# not measured (no record in any local session); config values
 name = "is_path_follower_enabled"
 type = "std_msgs/Bool"
 template = "bool"
@@ -283,6 +319,7 @@ compress = 0
 record_bytes = 65.5
 
 [[entry]]
+# not measured (no record in any local session); config values
 name = "path_planner_state"
 type = "scorpio_interfaces/AutonomyPathPlannerState"
 template = "stamped_state"
@@ -292,6 +329,7 @@ compress = 0
 record_bytes = 126.8
 
 [[entry]]
+# not measured (no record in any local session); config values
 name = "path_planner_set_goal"
 type = "geometry_msgs/Pose"
 template = "pose"
@@ -301,6 +339,7 @@ compress = 0
 record_bytes = 224.3
 
 [[entry]]
+# not measured (no record in any local session); config values
 name = "path_planner_set_goal_and_look"
 type = "scorpio_interfaces/AutonomyManagerGoalAndLook"
 template = "goal_and_look"
@@ -310,6 +349,7 @@ compress = 0
 record_bytes = 199.7
 
 [[entry]]
+# not measured (no record in any local session); config values
 name = "path_planner_spin"
 type = "std_msgs/Bool"
 template = "bool"
@@ -319,6 +359,7 @@ compress = 0
 record_bytes = 65.0
 
 [[entry]]
+# not measured (no record in any local session); config values
 name = "path_planner_goal_reached"
 type = "std_msgs/Bool"
 template = "bool"
@@ -328,6 +369,7 @@ compress = 0
 record_bytes = 65.3
 
 [[entry]]
+# not measured (no record in any local session); config values
 name = "path_planner_path"
 type = "nav_msgs/Path"
 template = "path"
@@ -337,6 +379,7 @@ compress = 0
 record_bytes = 4792.6
 
 [[entry]]
+# not measured (no record in any local session); config values
 name = "path_planner_known_path"
 type = "nav_msgs/Path"
 template = "path"
@@ -346,6 +389,7 @@ compress = 0
 record_bytes = 4777.8
 
 [[entry]]
+# not measured (no record in any local session); config values
 name = "path_planner_closest_reachable_goal"
 type = "geometry_msgs/Pose"
 template = "pose"
@@ -355,6 +399,7 @@ compress = 0
 record_bytes = 224.0
 
 [[entry]]
+# not measured (no record in any local session); config values
 name = "path_planner_invalidation_of_path"
 type = "builtin_interfaces/Time"
 template = "time"
@@ -364,6 +409,7 @@ compress = 0
 record_bytes = 94.8
 
 [[entry]]
+# not measured (no record in any local session); config values
 name = "path_planner_cancel_path"
 type = "std_msgs/Empty"
 template = "empty"
@@ -373,6 +419,7 @@ compress = 0
 record_bytes = 93.0
 
 [[entry]]
+# not measured (no record in any local session); config values
 name = "path_follower_state"
 type = "scorpio_interfaces/FollowerState"
 template = "stamped_state"
@@ -382,6 +429,7 @@ compress = 0
 record_bytes = 127.0
 
 [[entry]]
+# not measured (no record in any local session); config values
 name = "path_follower_set_enabled"
 type = "std_msgs/Bool"
 template = "bool"
@@ -391,6 +439,7 @@ compress = 0
 record_bytes = 65.5
 
 [[entry]]
+# not measured (no record in any local session); config values
 name = "path_follower_get_enabled"
 type = "std_msgs/Bool"
 template = "bool"
@@ -400,6 +449,7 @@ compress = 0
 record_bytes = 65.5
 
 [[entry]]
+# not measured (no record in any local session); config values
 name = "turkish_manager_get_arm_disarm"
 type = "std_msgs/Bool"
 template = "bool"
@@ -409,6 +459,7 @@ compress = 0
 record_bytes = 65.0
 
 [[entry]]
+# not measured (no record in any local session); config values
 name = "turkish_manager_get_gps"
 type = "std_msgs/Bool"
 template = "bool"
@@ -418,6 +469,7 @@ compress = 0
 record_bytes = 65.0
 
 [[entry]]
+# not measured (no record in any local session); config values
 name = "turkish_manager_get_search_area"
 type = "std_msgs/Bool"
 template = "bool"
@@ -427,6 +479,7 @@ compress = 0
 record_bytes = 65.0
 
 [[entry]]
+# not measured (no record in any local session); config values
 name = "turkish_manager_get_set_stage"
 type = "std_msgs/Bool"
 template = "bool"
@@ -436,6 +489,7 @@ compress = 0
 record_bytes = 65.0
 
 [[entry]]
+# not measured (no record in any local session); config values
 name = "turkish_manager_get_start_exploration"
 type = "std_msgs/Bool"
 template = "bool"
@@ -445,6 +499,7 @@ compress = 0
 record_bytes = 65.0
 
 [[entry]]
+# measured, local session 0: one record in 632 s, rate not estimable; value of the config kept
 name = "warnings_counter"
 type = "std_msgs/UInt16"
 template = "uint16"
@@ -454,15 +509,17 @@ compress = 0
 record_bytes = 62.0
 
 [[entry]]
+# measured, local session 0: 71 records in 626 s, about every 9 s (published periodically, not on change)
 name = "errors_counter"
 type = "std_msgs/UInt16"
 template = "uint16"
-period_s = 0.0
-changes_per_hour = 6
+period_s = 8.95
+changes_per_hour = 0
 compress = 0
-record_bytes = 62.0
+record_bytes = 63.7
 
 [[entry]]
+# not measured (no record in any local session); config values
 name = "ping_2_4_ghz"
 type = "std_msgs/Float32"
 template = "float32"
@@ -472,6 +529,7 @@ compress = 0
 record_bytes = 70.0
 
 [[entry]]
+# not measured (no record in any local session); config values
 name = "ping_5_ghz"
 type = "std_msgs/Float32"
 template = "float32"
@@ -481,6 +539,7 @@ compress = 0
 record_bytes = 70.0
 
 [[entry]]
+# not measured (no record in any local session); config values
 name = "machine_resources"
 type = "scorpio_interfaces/MachineResources"
 template = "machine_resources"
@@ -490,6 +549,7 @@ compress = 3
 record_bytes = 458.5
 
 [[entry]]
+# not measured (no record in any local session); config values
 name = "routerboard_base_link_2_4ghz"
 type = "scorpio_interfaces/RouterboardLink"
 template = "routerboard_link"
@@ -499,6 +559,7 @@ compress = 3
 record_bytes = 465.2
 
 [[entry]]
+# not measured (no record in any local session); config values
 name = "routerboard_base_link_5ghz"
 type = "scorpio_interfaces/RouterboardLink"
 template = "routerboard_link"
@@ -508,42 +569,47 @@ compress = 3
 record_bytes = 465.2
 
 [[entry]]
+# measured, local session 0: 1264 records in 632 s
 name = "joint_states"
 type = "sensor_msgs/JointState"
 template = "joint_states"
-period_s = 0.5
+period_s = 0.501
 changes_per_hour = 0
 compress = 3
-record_bytes = 1361.7
+record_bytes = 1362.2
 
 [[entry]]
+# measured, local session 0: 161 records in 632 s (3 s publish rate, some skipped)
 name = "rover_can_driver_devices_status"
 type = "scorpio_interfaces/CbHeartbeatStatusArray"
 template = "can_status"
-period_s = 3.0
+period_s = 3.944
 changes_per_hour = 0
 compress = 3
-record_bytes = 1870.4
+record_bytes = 1872.0
 
 [[entry]]
+# measured, local session 0: 161 records in 632 s (3 s publish rate, some skipped)
 name = "manipulator_can_driver_devices_status"
 type = "scorpio_interfaces/CbHeartbeatStatusArray"
 template = "can_status"
-period_s = 3.0
+period_s = 3.944
 changes_per_hour = 0
 compress = 3
-record_bytes = 1870.4
+record_bytes = 1872.0
 
 [[entry]]
+# measured, local session 0: 623 records in 632 s
 name = "robot_pose"
 type = "geometry_msgs/PoseStamped"
 template = "pose_stamped"
-period_s = 1.0
+period_s = 1.017
 changes_per_hour = 0
 compress = 3
 record_bytes = 363.4
 
 [[entry]]
+# not measured (never published); config values
 name = "fused_pointcloud"
 type = "sensor_msgs/msg/PointCloud2"
 template = "none"
