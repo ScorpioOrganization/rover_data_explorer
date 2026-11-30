@@ -199,9 +199,23 @@ fn status_source_changed_is_stale() {
     assert_eq!(cache.status(&changed, "name"), CacheStatus::Stale);
     assert_eq!(cache.status(&ingested, "name"), CacheStatus::Ingested);
 
-    // Another session whose name only starts the same is not a sibling.
+    // A session whose name only starts the same is not a sibling: `name-more-cccccccccccc` has
+    // 17 characters after `name-`, not 12 hex digits.
     let longer = SessionKey("name-more-cccccccccccc".to_string());
-    assert_eq!(cache.status(&longer, "name-more"), CacheStatus::NotIngested);
+    commit_meta(&cache, &longer, &meta("name-more", INGEST_VERSION));
+    let other = SessionKey("name-dddddddddddd".to_string());
+    assert_eq!(
+        cache.status(&other, "name"),
+        CacheStatus::Stale,
+        "sibling aaaa"
+    );
+    let lonely = SessionKey("lonely-eeeeeeeeeeee".to_string());
+    commit_meta(
+        &cache,
+        &SessionKey("lonely-more-ffffffffffff".to_string()),
+        &meta("lonely-more", INGEST_VERSION),
+    );
+    assert_eq!(cache.status(&lonely, "lonely"), CacheStatus::NotIngested);
 }
 
 fn tmp_dirs(cache: &CacheDir) -> Vec<String> {
@@ -270,21 +284,48 @@ fn staging_commit_is_atomic_and_cleanup_removes_leftovers() {
     assert_eq!(cache.status(&key, "name"), CacheStatus::Ingested);
 
     // A leftover with this process id that no `Staging` owns (a previous run in the same
-    // container) is removed too; a dir of a live other process (pid 1) is kept.
+    // container) is removed too.
     let mine =
         cache
             .root
             .join("sessions")
             .join(format!("{}.tmp-{}-99999", key.0, std::process::id()));
     fs::create_dir_all(&mine).unwrap();
-    let other = cache
-        .root
-        .join("sessions")
-        .join(format!("{}.tmp-1-0", key.0));
-    fs::create_dir_all(&other).unwrap();
     assert_eq!(cache.cleanup_staging().unwrap(), 1);
     assert!(!mine.exists());
-    assert!(other.exists());
+}
+
+/// A staging dir of another process (here: a lock held by an open handle) is never removed,
+/// whatever pid its name has: processes of other pid namespaces share the cache.
+#[test]
+fn cleanup_keeps_a_staging_dir_whose_lock_is_held() {
+    let tmp = tempfile::tempdir().unwrap();
+    let cache = CacheDir::new(tmp.path().to_path_buf());
+    let sessions = cache.root.join("sessions");
+    let held = |pid: u32| {
+        let dir = sessions.join(format!("name-0123456789ab.tmp-{pid}-0"));
+        fs::create_dir_all(&dir).unwrap();
+        let lock = fs::OpenOptions::new()
+            .create(true)
+            .write(true)
+            .truncate(false)
+            .open(dir.join(".lock"))
+            .unwrap();
+        lock.try_lock().unwrap();
+        (dir, lock)
+    };
+    let (dead, dead_lock) = held(u32::MAX - 1);
+    let (own, own_lock) = held(std::process::id());
+    let (foreign, foreign_lock) = held(1);
+    assert_eq!(cache.cleanup_staging().unwrap(), 0);
+    assert!(dead.exists() && own.exists() && foreign.exists());
+    drop((dead_lock, own_lock));
+    assert_eq!(cache.cleanup_staging().unwrap(), 2);
+    assert!(!dead.exists() && !own.exists());
+    assert!(foreign.exists());
+    drop(foreign_lock);
+    assert_eq!(cache.cleanup_staging().unwrap(), 1);
+    assert!(!foreign.exists());
 }
 
 #[test]

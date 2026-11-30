@@ -7,12 +7,16 @@
 //! sessions/<key>.tmp-<pid>-<n>/    an ingest in progress (staging), or a dir being removed
 //! sessions/<key>.failed.json       {"reason": "..."} of an ingest that failed
 //! ```
+//!
+//! A staging dir holds a file `.lock` with an exclusive advisory lock (`flock`, taken with the
+//! std `File::try_lock`) for as long as its `Staging` lives. The lock, not the process id in the
+//! dir name, tells `cleanup_staging` that the dir is in use: it also works between processes of
+//! different pid namespaces (the server and a CLI container on one cache mount). `commit`
+//! removes the lock file from the finished cache.
 
-use std::collections::HashSet;
-use std::fs;
+use std::fs::{self, File, OpenOptions, TryLockError};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Mutex, MutexGuard};
 
 use crate::error::IngestError;
 use crate::key::SessionKey;
@@ -28,33 +32,10 @@ pub const INGEST_VERSION: u32 = 1;
 const SESSIONS: &str = "sessions";
 const TMP_MARK: &str = ".tmp-";
 const FAILED_SUFFIX: &str = ".failed.json";
+const LOCK_FILE: &str = ".lock";
 
 /// Counter that makes the names of staging dirs of this process unique.
 static NEXT: AtomicU64 = AtomicU64::new(0);
-
-/// Staging dirs this process owns, so `cleanup_staging` never removes one that is in use
-/// (a restarted container often gets the same process id again).
-static LIVE: Mutex<Option<HashSet<PathBuf>>> = Mutex::new(None);
-
-fn live() -> MutexGuard<'static, Option<HashSet<PathBuf>>> {
-    LIVE.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
-}
-
-fn register(dir: &Path) {
-    live()
-        .get_or_insert_with(HashSet::new)
-        .insert(dir.to_path_buf());
-}
-
-fn unregister(dir: &Path) {
-    if let Some(set) = live().as_mut() {
-        set.remove(dir);
-    }
-}
-
-fn is_registered(dir: &Path) -> bool {
-    live().as_ref().is_some_and(|set| set.contains(dir))
-}
 
 /// The cache directory of the application.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -107,19 +88,24 @@ impl SessionCache {
 
 /// A session cache being written. It becomes `<root>/sessions/<key>/` with `commit`; dropped
 /// without a commit it is removed.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug)]
 pub struct Staging {
     /// The staging dir, `<root>/sessions/<key>.tmp-<pid>-<n>/`.
     pub cache: SessionCache,
     /// `<root>/sessions/<key>/`, where `commit` moves the staging dir.
     target: PathBuf,
+    /// Open handle of `<staging>/.lock`; holds the exclusive lock until the `Staging` is gone.
+    _lock: File,
     done: bool,
 }
 
 impl Staging {
     /// Moves the staging dir to its place. An older cache of the same key is renamed away first
-    /// and removed afterwards, so a reader never sees a half written dir. A `<key>.failed.json`
-    /// of an earlier run is removed.
+    /// and removed afterwards, so a reader never sees a half written dir. This is not one atomic
+    /// step: between the two renames, a moment long, there is no `<key>` dir, and `status` then
+    /// answers `NotIngested` (or `Stale`) for a key that is being ingested again. A
+    /// `<key>.failed.json` of an earlier run is removed. A failure to remove it is only logged,
+    /// the commit has taken effect by then.
     pub fn commit(mut self) -> Result<SessionCache, IngestError> {
         let staging = self.cache.dir.clone();
         let target = self.target.clone();
@@ -140,17 +126,22 @@ impl Staging {
             return Err(e.into());
         }
         self.done = true;
-        unregister(&staging);
         if let Some(trash) = old
             && let Err(e) = fs::remove_dir_all(&trash)
         {
             // The new cache is in place; `cleanup_staging` removes the leftover at startup.
             tracing::warn!("cannot remove replaced cache {}: {e}", trash.display());
         }
+        // The dir is no `.tmp-` dir any more, so `cleanup_staging` ignores it; the lock goes
+        // away with the handle when `self` is dropped below.
+        let lock_file = target.join(LOCK_FILE);
+        if let Err(e) = fs::remove_file(&lock_file) {
+            tracing::warn!("cannot remove {}: {e}", lock_file.display());
+        }
         match fs::remove_file(failed_path(&sessions, &key)) {
             Ok(()) => {}
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
-            Err(e) => return Err(e.into()),
+            Err(e) => tracing::warn!("cannot remove the failure record of {key}: {e}"),
         }
         Ok(SessionCache { dir: target })
     }
@@ -158,16 +149,14 @@ impl Staging {
 
 impl Drop for Staging {
     fn drop(&mut self) {
-        if !self.done {
-            unregister(&self.cache.dir);
-            if let Err(e) = fs::remove_dir_all(&self.cache.dir)
-                && e.kind() != std::io::ErrorKind::NotFound
-            {
-                tracing::warn!(
-                    "cannot remove staging dir {}: {e}",
-                    self.cache.dir.display()
-                );
-            }
+        if !self.done
+            && let Err(e) = fs::remove_dir_all(&self.cache.dir)
+            && e.kind() != std::io::ErrorKind::NotFound
+        {
+            tracing::warn!(
+                "cannot remove staging dir {}: {e}",
+                self.cache.dir.display()
+            );
         }
     }
 }
@@ -193,18 +182,35 @@ fn unique_tmp(sessions: &Path, key: &str) -> PathBuf {
     }
 }
 
-/// The process id in the name of a staging dir (`<key>.tmp-<pid>-<n>`), if it has one.
-fn staging_pid(name: &str) -> Option<u32> {
-    let (_, rest) = name.split_once(TMP_MARK)?;
-    let (pid, n) = rest.split_once('-')?;
-    n.parse::<u64>().ok()?;
-    pid.parse().ok()
+/// Whether `name` is `<key>.tmp-<pid>-<n>`.
+fn is_staging_name(name: &str) -> bool {
+    let Some((_, rest)) = name.split_once(TMP_MARK) else {
+        return false;
+    };
+    let Some((pid, n)) = rest.split_once('-') else {
+        return false;
+    };
+    pid.parse::<u32>().is_ok() && n.parse::<u64>().is_ok()
 }
 
-/// Whether a process with this id runs (Linux `/proc`; other systems have no such dir, so the
-/// leftovers of every other pid count as dead there).
-fn process_alive(pid: u32) -> bool {
-    Path::new("/proc").join(pid.to_string()).exists()
+/// Opens (creating it) `<dir>/.lock` and takes the exclusive lock without waiting. `None` when
+/// another handle holds it.
+fn lock_dir(dir: &Path) -> std::io::Result<Option<File>> {
+    let file = OpenOptions::new()
+        .create(true)
+        .write(true)
+        .truncate(false)
+        .open(dir.join(LOCK_FILE))?;
+    // `File::try_lock` is stable since Rust 1.89; the workspace declares rust-version 1.88 but
+    // builds with the pinned toolchain 1.100 (rust-toolchain.toml). Raising the declared version
+    // is a change of the workspace manifest, left to the coordinator.
+    #[allow(clippy::incompatible_msrv)]
+    let locked = file.try_lock();
+    match locked {
+        Ok(()) => Ok(Some(file)),
+        Err(TryLockError::WouldBlock) => Ok(None),
+        Err(TryLockError::Error(e)) => Err(e),
+    }
 }
 
 impl CacheDir {
@@ -234,55 +240,66 @@ impl CacheDir {
         loop {
             let dir = unique_tmp(&sessions, &key.0);
             match fs::create_dir(&dir) {
-                Ok(()) => {
-                    register(&dir);
+                Ok(()) => {}
+                // Created by another process between the check and here: take the next name.
+                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+                Err(e) => return Err(e.into()),
+            }
+            match lock_dir(&dir) {
+                Ok(Some(lock)) => {
                     return Ok(Staging {
                         cache: SessionCache { dir },
                         target: sessions.join(&key.0),
+                        _lock: lock,
                         done: false,
                     });
                 }
-                // Created by another process between the check and here: take the next name.
-                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
-                Err(e) => return Err(e.into()),
+                // A cleanup of another process took the lock first and removes the dir: take
+                // the next name.
+                Ok(None) => {}
+                Err(e) => {
+                    let _ = fs::remove_dir_all(&dir);
+                    return Err(e.into());
+                }
             }
         }
     }
 
-    /// Removes the `.tmp-` dirs of runs that are gone: every staging dir of another process id
-    /// that no longer runs, and every one of this process that no `Staging` owns (a previous run
-    /// with the same pid). Call it at startup. Returns how many dirs were removed.
+    /// Removes the `.tmp-` dirs that no ingest uses any more: leftovers of runs that were killed,
+    /// and old caches that a `commit` or `remove` could not delete. A dir is in use while its
+    /// `.lock` is locked, by any process; the pid in the name is not looked at, so a cache dir
+    /// shared by processes of different pid namespaces is safe. Call it at startup. Returns how
+    /// many dirs were removed.
     pub fn cleanup_staging(&self) -> Result<u32, IngestError> {
         let entries = match fs::read_dir(self.sessions_dir()) {
             Ok(entries) => entries,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(0),
             Err(e) => return Err(e.into()),
         };
-        let own = std::process::id();
         let mut removed = 0;
         for entry in entries {
             let entry = entry?;
             let Some(name) = entry.file_name().to_str().map(str::to_owned) else {
                 continue;
             };
-            let Some(pid) = staging_pid(&name) else {
-                continue;
-            };
-            if !entry.file_type()?.is_dir() {
+            if !is_staging_name(&name) || !entry.file_type()?.is_dir() {
                 continue;
             }
             let path = entry.path();
-            let leftover = if pid == own {
-                !is_registered(&path)
-            } else {
-                !process_alive(pid)
+            // The lock file is created when it is missing (an old cache has none): a `begin`
+            // that has made its dir but not its lock yet then loses the race and takes the
+            // next name.
+            let lock = match lock_dir(&path) {
+                Ok(Some(lock)) => lock,
+                Ok(None) => continue,
+                // Removed by another process meanwhile.
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
+                Err(e) => return Err(e.into()),
             };
-            if !leftover {
-                continue;
-            }
-            match fs::remove_dir_all(&path) {
+            let result = fs::remove_dir_all(&path);
+            drop(lock);
+            match result {
                 Ok(()) => removed += 1,
-                // Another process removed it first.
                 Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
                 Err(e) => return Err(e.into()),
             }
