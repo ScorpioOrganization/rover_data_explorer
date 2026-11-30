@@ -26,6 +26,9 @@ are the day the pin was chosen (newest stable release at that time).
 | `axum` | 0.8.9 (feature `ws`) | `backend/Cargo.toml`, `backend/Cargo.lock` | crates.io sha256 `31b698c5f9a010f6573133b09e0de5408834d0c82f8d7475a89fc1867a71cd90` | 2026-11-30 |
 | `xz2` (liblzma for the `.tar.xz` fixtures) | 0.1.7, feature `static` (`lzma-sys` 0.1.20 compiles its vendored liblzma; the system `liblzma-dev` of the base image is not used, so the committed `.tar.xz` bytes do not depend on it) | `backend/Cargo.toml`, `backend/Cargo.lock` | tests `committed_fixtures_are_current`, `sample_is_current` | 2026-11-30 |
 | `ts-rs` | 12.0.1 (features `chrono-impl`, `serde-compat`, `serde-json-impl`) | `backend/Cargo.toml` (not in `Cargo.lock` until a crate uses it) | added to `Cargo.lock` with first use | 2026-11-30 |
+| ROS image for vendored messages and type checks | `ros:humble-ros-core` (ROS Humble, std_msgs 4.9.2) | `tools/sync_schemas.sh` (`ROS_IMAGE`), recorded in `schemas/msgs/SOURCES.md` | `sha256:1f9ff77348bbd0a2c06c1ee222b71e2e6dbf54b73cff63387a7bd4467a23a354` (multi arch index) | 2026-11-30 |
+| `yq` image (reads the rover software's recorder config) | `mikefarah/yq:4`, yq v4.54.3 | `tools/sync_schemas.sh` (`YQ_IMAGE`) | `sha256:7834187596ad56fd5a81436114e0b0b9dd54c91bb43946d1f7145b2be5f9c3d2` (multi arch index) | 2026-11-30 |
+| `serde_yaml_ng`, `thiserror`, `tempfile` (first use in rde-schema) | versions of `backend/Cargo.toml` | `backend/Cargo.toml`, `backend/Cargo.lock` | in `Cargo.lock` | 2026-11-30 |
 
 ## Frontend (Node packages)
 
