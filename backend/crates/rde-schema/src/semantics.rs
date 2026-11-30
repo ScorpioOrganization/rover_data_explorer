@@ -4,6 +4,7 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
+use globset::{Glob, GlobMatcher};
 use serde::{Deserialize, Serialize};
 
 use crate::error::SchemaError;
@@ -77,7 +78,7 @@ struct EntryRule {
 pub struct Semantics {
     types: BTreeMap<String, TypeRule>,
     exact: BTreeMap<String, EntryRule>,
-    globs: Vec<(String, EntryRule)>,
+    globs: Vec<GlobRule>,
     generated: BTreeMap<String, EntryRule>,
 }
 
@@ -104,33 +105,26 @@ fn entry_rule(raw: RawEntry) -> EntryRule {
     }
 }
 
-/// `*` matches any run of characters (also none), `?` exactly one; everything else literally.
-fn glob_match(pattern: &str, text: &str) -> bool {
-    let p: Vec<char> = pattern.chars().collect();
-    let t: Vec<char> = text.chars().collect();
-    let (mut pi, mut ti) = (0, 0);
-    let mut star: Option<(usize, usize)> = None;
-    while ti < t.len() {
-        if pi < p.len() && p[pi] == '*' {
-            star = Some((pi, ti));
-            pi += 1;
-        } else if pi < p.len() && (p[pi] == '?' || p[pi] == t[ti]) {
-            pi += 1;
-            ti += 1;
-        } else if let Some((sp, st)) = star {
-            pi = sp + 1;
-            ti = st + 1;
-            star = Some((sp, st + 1));
-        } else {
-            return false;
-        }
-    }
-    p[pi..].iter().all(|&c| c == '*')
+/// A key is a glob when it holds glob syntax; a literal `*` or `?` is written `[*]` or `[?]`.
+fn is_glob(name: &str) -> bool {
+    name.contains(['*', '?', '[', '{', '\\'])
 }
 
-fn is_glob(name: &str) -> bool {
-    name.contains(['*', '?'])
+/// A compiled glob entry key with its rule. Equality compares the pattern text and the rule.
+#[derive(Debug, Clone)]
+struct GlobRule {
+    pattern: String,
+    matcher: GlobMatcher,
+    rule: EntryRule,
 }
+
+impl PartialEq for GlobRule {
+    fn eq(&self, other: &Self) -> bool {
+        self.pattern == other.pattern && self.rule == other.rule
+    }
+}
+
+impl Eq for GlobRule {}
 
 /// Unit from the spelling of a name (last path segment or entry name).
 fn heuristic_unit(name: &str) -> Option<&'static str> {
@@ -179,7 +173,7 @@ impl Semantics {
         let mut exact_files: BTreeMap<String, String> = BTreeMap::new();
         let mut generated_files: BTreeMap<String, String> = BTreeMap::new();
         let mut type_files: BTreeMap<String, String> = BTreeMap::new();
-        let mut globs: BTreeMap<String, EntryRule> = BTreeMap::new();
+        let mut globs: BTreeMap<String, GlobRule> = BTreeMap::new();
         for path in &files {
             let text = std::fs::read_to_string(path)?;
             let raw: RawFile =
@@ -221,7 +215,18 @@ impl Semantics {
                             format!("entry {key} is also defined in {first}"),
                         ));
                     }
-                    globs.insert(key, rule);
+                    // Default options: `*` also crosses `/`, which is fine, entry names have none.
+                    let matcher = Glob::new(&key)
+                        .map_err(|e| sem_err(path, format!("entry {key}: {e}")))?
+                        .compile_matcher();
+                    globs.insert(
+                        key.clone(),
+                        GlobRule {
+                            pattern: key,
+                            matcher,
+                            rule,
+                        },
+                    );
                 } else {
                     if let Some(first) = exact_files.insert(key.clone(), name.clone()) {
                         return Err(sem_err(
@@ -233,15 +238,15 @@ impl Semantics {
                 }
             }
         }
-        sem.globs = globs.into_iter().collect();
+        sem.globs = globs.into_values().collect();
 
         // Two hand written globs must not claim the same entry (checked on every known name).
         for name in sem.exact.keys().chain(sem.generated.keys()) {
             let hits: Vec<&str> = sem
                 .globs
                 .iter()
-                .filter(|(g, _)| glob_match(g, name))
-                .map(|(g, _)| g.as_str())
+                .filter(|g| g.matcher.is_match(name))
+                .map(|g| g.pattern.as_str())
                 .collect();
             if hits.len() > 1 {
                 let file = glob_files
@@ -264,8 +269,8 @@ impl Semantics {
         rules.extend(
             self.globs
                 .iter()
-                .find(|(g, _)| glob_match(g, entry))
-                .map(|(_, r)| r),
+                .find(|g| g.matcher.is_match(entry))
+                .map(|g| &g.rule),
         );
         rules.extend(self.generated.get(entry));
         rules

@@ -1,5 +1,5 @@
 # Semantics per recorder entry name: units, labels, roles and timing rules.
-# An entry key is an exact name or a glob (* any run of characters, ? one character); an exact name
+# An entry key is an exact name or a glob (globset syntax: * any run of characters, ? one character); an exact name
 # beats a glob, and an entry rule beats the type rule of the entry's message type.
 # core_entries.generated.yaml supplies the message type and the latched (on_change) timing.
 # Unit spellings: temperature U+00B0 followed by C, angles in degrees U+00B0 alone, radians rad.

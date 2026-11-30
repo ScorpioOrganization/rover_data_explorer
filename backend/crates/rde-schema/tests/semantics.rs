@@ -311,6 +311,33 @@ fn exact_beats_glob_and_hand_written_beats_generated() {
 }
 
 #[test]
+fn glob_classes_and_escaped_star_follow_globset() {
+    let text = "# t\nentries:\n  \"ping_[0-9]_x\": { fields: { data: { unit: ms } } }\n  \"a[*]b\": { fields: { data: { unit: V } } }\n";
+    let dir = write_dir(&[("a.yaml", text)]);
+    let s = Semantics::load(dir.path()).unwrap();
+    let u = |e: &str| s.entry_field(e, None, "data").unit;
+    assert_eq!(u("ping_3_x").as_deref(), Some("ms"));
+    assert_eq!(u("ping_33_x"), None);
+    assert_eq!(u("a*b").as_deref(), Some("V"));
+    assert_eq!(u("aXb"), None);
+}
+
+#[test]
+fn bad_glob_is_error_naming_file_and_key() {
+    let dir = write_dir(&[(
+        "a.yaml",
+        "# t\nentries:\n  \"vesc[\": { timing: periodic }\n",
+    )]);
+    match Semantics::load(dir.path()) {
+        Err(SchemaError::Semantics { file, reason }) => {
+            assert!(file.contains("a.yaml"), "{file}");
+            assert!(reason.contains("vesc["), "{reason}");
+        }
+        other => panic!("expected Semantics error, got {other:?}"),
+    }
+}
+
+#[test]
 fn every_semantics_file_starts_with_a_comment() {
     let mut n = 0;
     for e in std::fs::read_dir(semantics_dir()).unwrap() {

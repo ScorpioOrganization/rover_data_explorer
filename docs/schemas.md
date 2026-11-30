@@ -116,7 +116,7 @@ types:
     derived:
       - { name: yaw, from: [pose.orientation], kind: yaw_from_quaternion, unit: rad }
 entries:
-  "vesc*_temperature":                # exact entry name, or a glob (* any run, ? one character)
+  "vesc*_temperature":                # exact entry name, or a glob (globset syntax: * any run, ? one character, [0-9] a class, [*] a literal star)
     fields:
       data: { unit: "\u00b0C" }
   errors_counter:
