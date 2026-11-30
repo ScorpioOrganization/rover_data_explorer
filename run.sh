@@ -114,6 +114,10 @@ RDE_PROFILE="${RDE_PROFILE:-default}"
 RDE_UID="$(id -u)"
 RDE_GID="$(id -g)"
 HEALTH_TIMEOUT="${RDE_HEALTH_TIMEOUT:-60}"
+# Digits only: bash arithmetic would take any other text as a variable name or evaluate it.
+case "$HEALTH_TIMEOUT" in
+  '' | *[!0-9]* | 0 | 0[0-9]*) die 1 "RDE_HEALTH_TIMEOUT must be a number of seconds, 1 or more (got '$HEALTH_TIMEOUT')." ;;
+esac
 GIT_REV=""
 if [ -e "$ROOT/.git" ]; then GIT_REV="$(git -C "$ROOT" rev-parse HEAD 2>/dev/null || true)"; fi
 export RDE_DATA_DIR RDE_CACHE_DIR RDE_PORT RDE_PROFILE RDE_UID RDE_GID GIT_REV
