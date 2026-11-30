@@ -160,21 +160,15 @@ Commands:
 ts-rs writes generated TypeScript types to `frontend/src/model/generated`; the path is set by
 `TS_RS_EXPORT_DIR` in `backend/.cargo/config.toml`.
 
-### Server settings (until the config file arrives)
-
-`rde-server` reads these environment variables until `Config` (M1.14) replaces them; the runtime
-settings are then documented in `docs/configuration.md`. The run script (M0.4) starts it in the
-dev container; the table is what the binary understands.
-
-| Setting | Meaning | Default |
-|---|---|---|
-| `RDE_BIND` | Address and port to listen on. | `127.0.0.1:8080` |
-| `RDE_STATIC_DIR` | Directory of the built web UI (`index.html` and `assets/`). A path that is not a file there gets `index.html`, so client side routes work. A missing directory means API only (the root path then answers a JSON 404). | `/usr/share/rde/web` |
-| `RUST_LOG` | Log filter of `tracing-subscriber` (for example `debug` or `rde_server=debug`). | `info` |
-
 `GET /api/v1/health` answers `{"status":"ok","version":"<crate version>"}`. Every other `/api/...`
 path answers 404 with `{"error":{"code":"not_found","message":"..."}}`. The server stops on SIGINT
 and SIGTERM.
+
+### Server settings
+
+The server reads its settings (`RDE_BIND`, `RDE_STATIC_DIR` and the others) from the profile
+defaults, the file `rde.toml` and environment variables; every key is documented in
+[configuration.md](configuration.md). `RUST_LOG` sets the log filter of `tracing-subscriber`.
 
 ## Frontend
 
@@ -251,7 +245,7 @@ commands, not for dev mode.
 | `RDE_DATA_DIR`, `RDE_CACHE_DIR`, `RDE_PORT`, `RDE_UID`, `RDE_GID` | environment of `./run.sh dev` | Host folders, the host port of the API (`127.0.0.1:RDE_PORT` to `backend-dev`) and your user and group id; set by the script (see [configuration.md](configuration.md)). `docker/compose.dev.yml` defaults (`/nonexistent` folders, ids 1000) only keep `./dev` working, since compose reads every service. | set by the script |
 | `RDE_BIND=0.0.0.0:8080` | `backend-dev` environment | The server listens on all interfaces of its container so Vite can reach it. | `0.0.0.0:8080` |
 | `RDE_DATA_DIR=/data`, `RDE_CACHE_DIR=/cache` | `backend-dev` environment | Where the two mounts are inside the container. | `/data`, `/cache` |
-| `RDE_SCHEMAS_DIR=/work/schemas`, `RDE_TEMPLATES_DIR=/work/templates`, `RDE_SAMPLE_DIR=/work/fixtures/sample` | `backend-dev` environment | Message definitions, view templates and the sample session of the working tree. The server ignores the variables it does not read yet; M1.14 and M2.7 turn them into config keys. | as shown |
+| `RDE_SCHEMAS_DIR=/work/schemas`, `RDE_TEMPLATES_DIR=/work/templates`, `RDE_SAMPLE_DIR=/work/fixtures/sample` | `backend-dev` environment | Message definitions, view templates and the sample session of the working tree. `RDE_SCHEMAS_DIR` and `RDE_SAMPLE_DIR` are config keys; the server ignores `RDE_TEMPLATES_DIR` until M2.7 turns it into one. | as shown |
 | `RDE_DEV_BACKEND=http://backend-dev:8080` | `web-dev` environment | Where Vite proxies `/api` to (see "Setting" under Frontend). | as shown |
 | ports `127.0.0.1:5173` and `127.0.0.1:RDE_PORT` | `docker/compose.dev.yml` | Published on this machine only. | 5173, 8080 |
 

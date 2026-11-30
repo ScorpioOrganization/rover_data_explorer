@@ -1,12 +1,13 @@
 # RDE server configuration, installed as /etc/rde/rde.toml in the release image and read through
 # RDE_CONFIG. Precedence: profile defaults < this file < environment variables (docs/configuration.md).
-# Milestone M1 adds the remaining keys (ingest and query limits per profile); today the server
-# still reads only the environment variables, so the lines below document the intended keys and
-# are commented out. The values are those of the release image.
+# Every line below is a comment that shows the default of the `default` profile; remove the `#` of
+# a line to change it (for a key in a section, the line with the section name too). Each key has the
+# environment variable RDE_<KEY> (a `.` becomes `__`), for example RDE_DATA_DIR or
+# RDE_TIMING__PERIODIC_HOLD_FACTOR. The server reads this file at start; an unknown key is an error.
 
-# Address and port the server listens on inside the container. The compose file publishes it on
-# 127.0.0.1 of the host only.
-# bind = "0.0.0.0:8080"
+# Resource profile: "default" (4 cores, 16 GB RAM or more) or "small" (Raspberry Pi 5 with 8 GB).
+# It sets the default of the four limits below that differ per profile. RDE_PROFILE overrides it.
+# profile = "default"
 
 # Folder with the recorder sessions (mounted read only; RDE never writes there).
 # data_dir = "/data"
@@ -14,5 +15,47 @@
 # Folder for RDE's own cache (Parquet files, indexes); the only place RDE writes.
 # cache_dir = "/cache"
 
-# Folder with the built web UI served at /.
+# Address and port the server listens on. Outside Docker it listens on this machine only; the
+# release image sets RDE_BIND=0.0.0.0:8080 so the published port reaches it, and the compose file
+# publishes it on 127.0.0.1 of the host only.
+# bind = "127.0.0.1:8080"
+
+# Folder with the built web UI served at /. A missing folder means the server answers the API only.
 # static_dir = "/usr/share/rde/web"
+
+# Folder with the message definitions (.msg files and semantics).
+# schemas_dir = "/usr/share/rde/schemas"
+
+# Folder with the sample session of the tutorial (one .tar.xz archive).
+# sample_dir = "/usr/share/rde/sample"
+
+# How many sessions are converted (ingested) at the same time. At least 1. Profile small: 1.
+# max_parallel_ingests = 2
+
+# Memory budget of the conversion of one session, in MiB. At least 64. Profile small: 1024.
+# ingest_memory_budget_mib = 4096
+
+# Threads used by one conversion; 0 means all cores. Profile small: 2.
+# ingest_threads = 0
+
+# Extra host names the server accepts in the Host header, besides localhost, 127.0.0.1 and [::1],
+# which are always accepted. Guards against DNS rebinding. Names only: no port, scheme or slash.
+# In the environment: RDE_ALLOWED_HOSTS=app,rde.lan (comma separated, an empty value is none).
+# allowed_hosts = []
+
+# [query]
+# Most points one series returns for a plot; more are downsampled. Profile small: 2000.
+# max_points_per_series = 5000
+
+# [timing]
+# A topic recorded at a steady rate is "periodic"; its last value holds for this many times the
+# median interval. Above 1.
+# periodic_hold_factor = 2.5
+
+# A topic whose intervals vary more than this coefficient of variation (stddev / mean) is "on
+# change". Above 0.
+# on_change_cv = 1.0
+
+# Intervals longer than this many times the median are left out when the coefficient of variation
+# is computed (pauses and gaps do not make a steady topic irregular). Above 1.
+# outlier_factor = 10.0
