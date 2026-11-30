@@ -9,7 +9,7 @@ rover_data_manager output ([data-formats.md](data-formats.md)). There are four f
 | generated | `fixtures/generated/<case>/` and `<case>.expected.json` | `rde-fixtures generate` (M0.7) | 6 MB | [fixtures/generated/README.md](../fixtures/generated/README.md) |
 | real | `fixtures/real/` | trimmed excerpts of real sessions, `rde-fixtures trim` (M0.8) | 4 MB | [fixtures/real/README.md](../fixtures/real/README.md) |
 | golden | `fixtures/golden/<core-rev>/` | sessions recorded by the real recorder in simulation (M0.9) | 6 MB | `fixtures/golden/README.md` (added by M0.9, deferred: needs the simulation images) |
-| sample | `fixtures/sample/` | the synthetic sample session of the app (M0.11) | 3 MB | `fixtures/sample/README.md` (added by M0.11) |
+| sample | `fixtures/sample/` and `fixtures/sample.expected.json` | the synthetic sample session of the app, `rde-fixtures generate --case sample` (M0.11) | 3 MB | [fixtures/sample/README.md](../fixtures/sample/README.md) |
 
 ## Size rules
 
@@ -32,7 +32,7 @@ let data_dir = rde_fixtures::write_case("v3_basic", tmp.path(), NameStyle::Colon
 ## The generator (`rde-fixtures`)
 
 ```rust
-pub fn case_names() -> &'static [&'static str];     // alphabetical
+pub fn case_names() -> &'static [&'static str];     // alphabetical, the cases of fixtures/generated
 pub fn write_case(name: &str, root: &Path, style: NameStyle) -> io::Result<PathBuf>;
 pub fn write_long_session(root: &Path, hours: f64, seed: u64, style: NameStyle, compress: bool)
     -> io::Result<PathBuf>;
@@ -40,7 +40,7 @@ pub fn write_long_session(root: &Path, hours: f64, seed: u64, style: NameStyle, 
 
 - `write_case` writes `<root>/<name>/` (the data dir of the case: sessions, archives and the
   other names a data dir can hold) and `<root>/<name>.expected.json`, replaces an existing
-  `<root>/<name>/`, and returns `<root>/<name>`. So `root` is the directory that holds case
+  `<root>/<name>/` (a hand written `README.md` in it is kept), and returns `<root>/<name>`. So `root` is the directory that holds case
   directories, like `fixtures/generated`; the returned path is the data dir to point a source at.
 - Everything is deterministic. Random choices come from `case_rng(case)`, timestamps are fixed
   integers, so two runs write the same bytes (test `generation_is_deterministic`) and the
@@ -96,3 +96,32 @@ changes, refresh `record_bytes` with
 `./dev cargo test -p rde-fixtures --release --test cases measure -- --ignored --nocapture`.
 The test `long_session_size_in_range` checks that a 0.1 hour session is within 10 percent of
 `predicted_bytes(0.1)`.
+
+## The sample session
+
+`fixtures/sample/` holds the sample of the tutorial: one archive,
+`00000000000000000000_2026-11-29_10_00_00.tar.xz`, of 20 minutes. It is **synthetic**: generated
+by `rde-fixtures`, not recorded (decision [0016](decisions/0016-synthetic-sample-session.md)), and
+the UI labels it "synthetic sample" (the badge `sessions.badge.synthetic`, set through
+`SessionSummary.is_sample`, M3.8) so nobody takes it for rover data. No real session holds radio
+links, autonomy states, temperatures and a long drive together: the local ones are v1 with empty
+radio and autonomy files, and the simulation records no radio. A trimmed real session replaces it
+when a good one exists; that is a data change plus new expectations.
+
+What it holds: a loop of about 60 m by 40 m around the base at (0, 0) (`robot_pose`), one dead zone
+on it where the 5 GHz link is down for about a minute (the 2.4 GHz link only gets weak, pings
+follow), warnings before and an error burst after the link dies, one restart of a CAN board, one
+autonomy run (IDLE, EXECUTE, FINISH, two planned paths), drive currents, temperatures, speeds and
+voltage, machine resources, joint states and the camera and drive flags. Every entry the first
+template set uses has records; some entries are `.yaml.zst`. The timeline and the models are in
+[`cases/sample.rs`](../backend/crates/rde-fixtures/src/cases/sample.rs).
+
+It is a registered case outside `case_names()` (`extra_case_names()`), so `generate` without
+`--case`, `committed_fixtures_are_current` and `fixture_budget` only see `fixtures/generated/`. Its
+own tests are `backend/crates/rde-fixtures/tests/sample.rs` (one archive below 2 MB, equal to a
+fresh run, every template topic has records, a dead zone of at least 30 s). The release image
+copies the archive to `/usr/share/rde/sample` (`docker/Dockerfile`).
+
+```bash
+./dev rde-fixtures generate --case sample --out ../fixtures   # fixtures/sample/ and fixtures/sample.expected.json
+```

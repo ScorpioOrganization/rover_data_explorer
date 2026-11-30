@@ -110,6 +110,8 @@ RUN ldconfig
 COPY --from=web /src/frontend/dist /usr/share/rde/web
 COPY schemas/ /usr/share/rde/schemas/
 COPY templates/ /usr/share/rde/templates/
+# The synthetic sample session of the tutorial (fixtures/sample/README.md is not copied).
+COPY fixtures/sample/*.tar.xz /usr/share/rde/sample/
 COPY docker/rde.toml /etc/rde/rde.toml
 
 # The commit the image was built from; ./run.sh compares it with HEAD to decide on a rebuild.

@@ -65,8 +65,11 @@ Set by `docker/compose.yml` (and as defaults in the image); you normally do not 
 | `RUST_LOG` | Log filter, for example `debug` or `rde_server=debug`. | `info` |
 
 The image also contains `/usr/share/rde/schemas` (message definitions), `/usr/share/rde/templates`
-(view templates), `/usr/local/bin/rde-server`, `/usr/local/bin/rde` (command line) and
-`/usr/local/lib/libduckdb.so`. It needs no network at runtime.
+(view templates), `/usr/share/rde/sample` (the synthetic sample session of the tutorial, one
+`.tar.xz` archive, see [fixtures](fixtures.md#the-sample-session)), `/usr/local/bin/rde-server`,
+`/usr/local/bin/rde` (command line) and `/usr/local/lib/libduckdb.so`. It needs no network at
+runtime. Milestone M1.14 adds the config key `sample_dir` (default `/usr/share/rde/sample`), which
+tells the server where the sample is; it is not read yet.
 
 ## `rde.toml`
 

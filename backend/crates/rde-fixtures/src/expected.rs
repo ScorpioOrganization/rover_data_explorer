@@ -248,14 +248,19 @@ impl Case {
         text
     }
 
-    /// Writes `<root>/<case>/` (the data dir, replaced when it exists) and
-    /// `<root>/<case>.expected.json`; returns the data dir.
+    /// Writes `<root>/<case>/` (the data dir, replaced when it exists, except for a `README.md`
+    /// in it, which is hand written and kept) and `<root>/<case>.expected.json`; returns the
+    /// data dir.
     pub fn write(&self, root: &Path) -> io::Result<PathBuf> {
         let dir = root.join(&self.name);
+        let readme = std::fs::read(dir.join("README.md")).ok();
         if dir.exists() {
             std::fs::remove_dir_all(&dir)?;
         }
         std::fs::create_dir_all(&dir)?;
+        if let Some(bytes) = readme {
+            std::fs::write(dir.join("README.md"), bytes)?;
+        }
         for session in &self.sessions {
             write_session(&dir, session)?;
         }
