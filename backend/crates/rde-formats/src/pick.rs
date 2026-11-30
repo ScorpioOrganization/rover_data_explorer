@@ -6,6 +6,7 @@ use crate::names::classify_file;
 use crate::types::{EntryInfo, EntryRole};
 
 /// The files of one entry name, one per role at most.
+#[derive(Default)]
 struct Group<'a> {
     main: Option<&'a EntryInfo>,
     backup: Option<&'a EntryInfo>,
@@ -36,25 +37,14 @@ fn prefer_zst<'a>(slot: &mut Option<&'a EntryInfo>, entry: &'a EntryInfo, both: 
 fn groups(all: &[EntryInfo]) -> BTreeMap<&str, Group<'_>> {
     let mut groups: BTreeMap<&str, Group<'_>> = BTreeMap::new();
     for entry in all {
-        let group = groups.entry(entry.entry_name.as_str());
         match entry.role {
             EntryRole::Other => {}
             EntryRole::Main => {
-                let g = group.or_insert(Group {
-                    main: None,
-                    backup: None,
-                    main_plain_and_zst: false,
-                    backup_plain_and_zst: false,
-                });
+                let g = groups.entry(entry.entry_name.as_str()).or_default();
                 prefer_zst(&mut g.main, entry, &mut g.main_plain_and_zst);
             }
             EntryRole::Backup => {
-                let g = group.or_insert(Group {
-                    main: None,
-                    backup: None,
-                    main_plain_and_zst: false,
-                    backup_plain_and_zst: false,
-                });
+                let g = groups.entry(entry.entry_name.as_str()).or_default();
                 prefer_zst(&mut g.backup, entry, &mut g.backup_plain_and_zst);
             }
         }

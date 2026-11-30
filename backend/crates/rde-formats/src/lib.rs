@@ -13,15 +13,18 @@ pub mod tarxz;
 pub mod types;
 mod yaml;
 
-#[allow(unused_imports)] // empty until M1.3 / M1.5, then the glob is used
+#[allow(unused_imports)]
+// empty until M1.3 / M1.5; the allow stays so those tasks never edit lib.rs
 pub use decode::*;
 pub use dir::*;
 pub use error::*;
-#[allow(unused_imports)] // empty until M1.3 / M1.5, then the glob is used
+#[allow(unused_imports)]
+// empty until M1.3 / M1.5; the allow stays so those tasks never edit lib.rs
 pub use formats::*;
 pub use names::*;
 pub use pick::*;
-#[allow(unused_imports)] // empty until M1.3 / M1.5, then the glob is used
+#[allow(unused_imports)]
+// empty until M1.3 / M1.5; the allow stays so those tasks never edit lib.rs
 pub use read::*;
 pub use root::*;
 pub use source::*;
