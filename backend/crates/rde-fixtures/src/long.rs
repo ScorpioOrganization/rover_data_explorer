@@ -5,6 +5,7 @@
 //! The entries, their periods and their sizes come from `models/rover.toml` (documented there).
 //! Values are plausible, not real: M0.10 calibrates the numbers against the real recordings.
 
+use std::collections::BTreeMap;
 use std::io::{self, BufWriter, Write};
 use std::path::{Path, PathBuf};
 
@@ -87,6 +88,28 @@ pub fn predicted_bytes(hours: f64) -> u64 {
             (2.0 * one).round() as u64
         })
         .sum()
+}
+
+/// The random source of an entry (one per entry, so the values of an entry do not depend on the
+/// others) and the receive ticks drawn from it. `write_long_session` and
+/// `long_session_written_counts` both use this, so the counts are the written records.
+fn entry_ticks(entry: &ModelEntry, hours: f64, seed: u64) -> (Rnd, Vec<i64>) {
+    let mut rnd = Rnd::seeded(seed ^ fnv(&entry.name));
+    let ticks = tick_times(entry, hours, &mut rnd);
+    (rnd, ticks)
+}
+
+/// Records `write_long_session(_, hours, seed, ..)` writes per entry, by entry name. Unlike
+/// `ModelEntry::record_count` (a prediction from the rates) this is exact: periodic entries lose
+/// the records that fall after the end, on change entries lose duplicate ticks.
+pub fn long_session_written_counts(hours: f64, seed: u64) -> BTreeMap<String, u64> {
+    model()
+        .into_iter()
+        .map(|entry| {
+            let (_, ticks) = entry_ticks(&entry, hours, seed);
+            (entry.name, ticks.len() as u64)
+        })
+        .collect()
 }
 
 /// Receive times (ticks after the start) of an entry in a session of `hours`.
@@ -199,7 +222,8 @@ fn make_value(template: &str, rnd: &mut Rnd, recv_ns: i64, k: u64) -> Val {
 }
 
 /// Writes one session of `hours` of recording into the data dir `root` and returns the session
-/// directory. The result depends only on the arguments. With `compress` the entries with a
+/// directory. The result depends only on the arguments; a session of the same name that already
+/// exists in `root` is removed first. With `compress` the entries with a
 /// `compress` level in the model become `.yaml.zst` files.
 pub fn write_long_session(
     root: &Path,
@@ -209,12 +233,15 @@ pub fn write_long_session(
     compress: bool,
 ) -> io::Result<PathBuf> {
     let session = root.join(session_name(0, local_start(), style));
+    // The session name is fixed: a rerun replaces the previous session, so no file of an earlier
+    // run (other hours, seed or compression) stays behind.
+    if session.exists() {
+        std::fs::remove_dir_all(&session)?;
+    }
     std::fs::create_dir_all(&session)?;
     let clock = Clock::random(&mut Rnd::seeded(seed));
     for entry in model() {
-        // one source per entry, so the values of an entry do not depend on the others
-        let mut rnd = Rnd::seeded(seed ^ fnv(&entry.name));
-        let ticks = tick_times(&entry, hours, &mut rnd);
+        let (mut rnd, ticks) = entry_ticks(&entry, hours, seed);
         let head = header(VERSION, clock.start_ns, Some(&short_type(&entry.full_type)));
         let seed_order = rnd.u64();
         let texts = ticks.iter().enumerate().map(|(k, &tick)| {
@@ -276,9 +303,10 @@ pub fn run_long_session(
 /// `record_bytes` in `models/rover.toml`): `(name, bytes per record)` of entries with records.
 pub fn measure_record_bytes(root: &Path, hours: f64, seed: u64) -> io::Result<Vec<(String, f64)>> {
     let session = write_long_session(root, hours, seed, NameStyle::Underscore, false)?;
+    let counts = long_session_written_counts(hours, seed);
     let mut out = Vec::new();
     for entry in model() {
-        let count = entry.record_count(hours);
+        let count = counts[&entry.name];
         if count == 0 {
             continue;
         }

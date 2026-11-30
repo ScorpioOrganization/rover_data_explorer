@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 
-use rde_fixtures::long::{predicted_bytes, write_long_session};
+use rde_fixtures::long::{long_session_written_counts, model, predicted_bytes, write_long_session};
 use rde_fixtures::{NameStyle, case_names, write_case};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
@@ -329,6 +329,47 @@ fn long_session_size_in_range() {
         (lo..=hi).contains(&(total as f64)),
         "total {total} predicted {predicted}"
     );
+}
+
+#[test]
+fn long_session_written_counts_match_the_files() {
+    let tmp = tempfile::tempdir().unwrap();
+    let (hours, seed) = (0.1, 3);
+    let session =
+        write_long_session(tmp.path(), hours, seed, NameStyle::Underscore, false).unwrap();
+    let counts = long_session_written_counts(hours, seed);
+    assert_eq!(counts.len(), model().len(), "one count per entry");
+    let mut total = 0;
+    for entry in model() {
+        for file in [
+            format!("{}.yaml", entry.name),
+            format!("{}.backup.yaml", entry.name),
+        ] {
+            let text = std::fs::read_to_string(session.join(&file)).unwrap();
+            let found = text
+                .lines()
+                .filter(|l| l.starts_with("  - timestamp: "))
+                .count();
+            assert_eq!(found as u64, counts[&entry.name], "{file}");
+        }
+        total += counts[&entry.name];
+    }
+    assert!(total > 100, "the test must cover real records: {total}");
+}
+
+#[test]
+fn long_session_replaces_a_previous_session_in_the_same_root() {
+    let reused = tempfile::tempdir().unwrap();
+    write_long_session(reused.path(), 0.02, 1, NameStyle::Underscore, false).unwrap();
+    write_long_session(reused.path(), 0.02, 2, NameStyle::Underscore, true).unwrap();
+    let fresh = tempfile::tempdir().unwrap();
+    write_long_session(fresh.path(), 0.02, 2, NameStyle::Underscore, true).unwrap();
+    let (a, b) = (tree(reused.path()), tree(fresh.path()));
+    assert!(
+        a.keys().eq(b.keys()),
+        "a rerun must not leave files of the first run"
+    );
+    assert!(a == b);
 }
 
 #[test]

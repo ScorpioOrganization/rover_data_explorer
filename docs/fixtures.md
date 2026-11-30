@@ -73,7 +73,10 @@ CLI (through `./dev`, working directory `backend/`):
 session directory. It is the performance fixture (M2.8 uses 5 hours) and is written outside the
 repository, for example to `$CARGO_TARGET_TMPDIR` in a test or to `.rde_cache/bench-data/`
 (gitignored). With `compress` the entries that have a `compress` level in the model become
-`.yaml.zst`.
+`.yaml.zst`. A session of the same name already in `root` is deleted first, so a rerun never mixes
+the files of two runs. `long_session_written_counts(hours, seed)` returns the exact number of
+records written per entry (the `ModelEntry::record_count` rate is only a prediction, used by
+`predicted_bytes`); tests that compare row counts use the written counts.
 
 The session follows `backend/crates/rde-fixtures/models/rover.toml`, one `[[entry]]` per entry of
 the rover software's recorder config (59 entries, revision `0000000`). Its keys:
