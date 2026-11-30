@@ -195,9 +195,12 @@ pub fn real_expected(root: &Path, case: &str) -> anyhow::Result<Value> {
                     "records_kept": file.records_in,
                     "cut_tail": false,
                     "truncated_stream": false,
+                    "unreadable": null,
                     "decoded_bytes": null,
                     "first_recv_ns": file.first_recv_ns,
                     "last_recv_ns": file.last_recv_ns,
+                    "payload_sha256": null,
+                    "expected_timing": null,
                 }),
             );
             if entry == "robot_pose" && file.records_in > 0 && !first_values.contains_key(entry) {
