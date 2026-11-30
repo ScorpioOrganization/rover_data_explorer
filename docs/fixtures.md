@@ -7,8 +7,8 @@ rover_data_manager output ([data-formats.md](data-formats.md)). There are four f
 | Family | Where | Made by | Budget | README |
 |---|---|---|---|---|
 | generated | `fixtures/generated/<case>/` and `<case>.expected.json` | `rde-fixtures generate` (M0.7) | 6 MB | [fixtures/generated/README.md](../fixtures/generated/README.md) |
-| real | `fixtures/real/` | trimmed excerpts of real sessions, `rde-fixtures trim` (M0.8) | 4 MB | `fixtures/real/README.md` (added by M0.8) |
-| golden | `fixtures/golden/<core-rev>/` | sessions recorded by the real recorder in simulation (M0.9) | 6 MB | `fixtures/golden/README.md` (added by M0.9) |
+| real | `fixtures/real/` | trimmed excerpts of real sessions, `rde-fixtures trim` (M0.8) | 4 MB | [fixtures/real/README.md](../fixtures/real/README.md) |
+| golden | `fixtures/golden/<core-rev>/` | sessions recorded by the real recorder in simulation (M0.9) | 6 MB | `fixtures/golden/README.md` (added by M0.9, deferred: needs the simulation images) |
 | sample | `fixtures/sample/` | the synthetic sample session of the app (M0.11) | 3 MB | `fixtures/sample/README.md` (added by M0.11) |
 
 ## Size rules
