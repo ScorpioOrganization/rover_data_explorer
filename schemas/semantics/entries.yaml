@@ -1,0 +1,37 @@
+# Semantics per recorder entry name: units, labels, roles and timing rules.
+# An entry key is an exact name or a glob (globset syntax: * any run of characters, ? one character); an exact name
+# beats a glob, and an entry rule beats the type rule of the entry's message type.
+# core_entries.generated.yaml supplies the message type and the latched (on_change) timing.
+# Unit spellings: temperature U+00B0 followed by C, angles in degrees U+00B0 alone, radians rad.
+# Role names are the serde names of rde_schema::Role. See docs/schemas.md "Semantics".
+entries:
+  "vesc*_temperature":              # glob on the entry name
+    fields:
+      data: { unit: "\u00b0C" }     # YAML escape for U+00B0 then C, the one temperature spelling
+  "vesc*_current":
+    fields:
+      data: { unit: A }
+  "vesc*_input_voltage":
+    fields:
+      data: { unit: V }
+  ping_2_4_ghz:
+    fields:
+      data: { unit: ms }
+  ping_5_ghz:
+    fields:
+      data: { unit: ms }
+  warnings_counter:
+    fields:
+      data: { role: counter, label: Warnings }
+  errors_counter:
+    timing: on_change
+    type: std_msgs/UInt16
+    fields:
+      data: { role: counter, label: Errors }
+  "*_enabled":
+    fields:
+      data: { role: state }          # an on or off switch is shown as a state
+  robot_pose:
+    # Decision 0014: the pose stream is periodic even when its intervals look irregular, so the
+    # data rules must not turn it into an on change topic.
+    timing: periodic
