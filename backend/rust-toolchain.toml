@@ -1,0 +1,4 @@
+# Same release as the dev image (docker/dev/rust.Dockerfile); keep both in step.
+[toolchain]
+channel = "1.100.0"
+components = ["rustfmt", "clippy"]
