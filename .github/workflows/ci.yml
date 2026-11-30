@@ -1,0 +1,169 @@
+# CI of Rover Data Explorer. Three independent jobs: check (every lint, type and test check plus
+# the run script tests), image (the release image for amd64 and arm64, smoke tested) and bindings
+# (generated TypeScript types are committed and up to date). What each job proves and how to run
+# the same steps locally: docs/development.md, section "CI". Every action is pinned by commit SHA;
+# the pins are recorded in docker/VERSIONS.md (table "CI"), change both together.
+name: CI
+
+on:
+  push:
+    branches: [main]            # every commit that lands on main
+  pull_request:
+    branches: [main]            # every pull request that targets main
+
+# Jobs only read the repository; nothing here pushes, comments or publishes.
+permissions:
+  contents: read
+
+# A newer push to the same branch or pull request makes the older run pointless.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # ./dev check: path, fixture size and prose rules, plan check, shellcheck, actionlint, cargo fmt,
+  # clippy and test, pnpm lint, typecheck, format and test, script tests, run.sh tests. Then the
+  # run.ps1 tests in the pinned PowerShell container (./dev has no Docker socket, so that one
+  # cannot be a ./dev check step).
+  check:
+    name: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 60         # a cold run builds both dev images and compiles the workspace
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Run ./dev check
+        run: ./dev check
+
+      - name: Run the run.ps1 tests in PowerShell
+        # Same pinned image and command as the header of tests/run/run_ps1_test.ps1.
+        run: |
+          docker run --rm -v "$PWD:/w:ro" -w /w \
+            mcr.microsoft.com/powershell:ubuntu-24.04@sha256:042240d57ec9e47e511033b92625a8d95875ee5860af3015992c248b58a8be81 \
+            pwsh -NoProfile -File tests/run/run_ps1_test.ps1
+
+  # The release image: built for amd64 and arm64 from docker/Dockerfile, then started and asked
+  # for /api/v1/health. The arm64 image runs under QEMU; this job is where arm64 is proven (a
+  # wrong libduckdb for arm64 would make it fail here). The Rust stage cross compiles, so only
+  # running the arm64 image needs QEMU.
+  image:
+    name: image
+    runs-on: ubuntu-latest
+    timeout-minutes: 90         # the arm64 server starts slowly under QEMU
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up QEMU (runs the arm64 image)
+        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+        with:
+          platforms: arm64      # only the CPU the smoke test needs
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      # This is `docker buildx build --platform linux/amd64,linux/arm64 -f docker/Dockerfile .`;
+      # the action is used because it also hands the GitHub Actions cache token to buildx, which a
+      # plain run step cannot do. It builds both platforms and fills the cache (mode=max keeps
+      # the intermediate stages) so the two single platform builds below are cache hits.
+      - name: Build the image for linux/amd64 and linux/arm64
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: docker/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: false           # nothing is published
+          build-args: GIT_REV=${{ github.sha }}
+          cache-from: type=gha,scope=rde-image
+          cache-to: type=gha,scope=rde-image,mode=max
+
+      # A multi platform build cannot be loaded into the local Docker, so each CPU is built
+      # again (all layers come from the cache) and loaded for the smoke test.
+      - name: Build and load the linux/amd64 image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: docker/Dockerfile
+          platforms: linux/amd64
+          load: true            # into the local Docker as rde:ci-amd64
+          tags: rde:ci-amd64
+          build-args: GIT_REV=${{ github.sha }}
+          cache-from: type=gha,scope=rde-image
+
+      - name: Build and load the linux/arm64 image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: docker/Dockerfile
+          platforms: linux/arm64
+          load: true            # into the local Docker as rde:ci-arm64
+          tags: rde:ci-arm64
+          build-args: GIT_REV=${{ github.sha }}
+          cache-from: type=gha,scope=rde-image
+
+      - name: Smoke test the amd64 image (offline) and the arm64 image
+        env:
+          HEALTH_TIMEOUT: "180" # seconds to wait for the image's health check; QEMU is slow
+        run: |
+          # health <container>: wait until Docker reports the container healthy (the image's own
+          # HEALTHCHECK asks /api/v1/health). Fails on timeout and prints the container log.
+          health() {
+            local c="$1" i status=unknown
+            for ((i = 0; i < HEALTH_TIMEOUT; i++)); do
+              status="$(docker inspect -f '{{.State.Health.Status}}' "$c")"
+              if [ "$status" = healthy ]; then return 0; fi
+              sleep 1
+            done
+            echo "$c did not become healthy in ${HEALTH_TIMEOUT}s, last status: $status" >&2
+            docker logs "$c" >&2 || true
+            return 1
+          }
+          # get <container> <path>: HTTP GET from inside the container (needs no network, curl is
+          # not in the image, so bash and /dev/tcp do it).
+          get() {
+            docker exec "$1" bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080 && printf "GET %s HTTP/1.0\r\n\r\n" "$1" >&3 && cat <&3' bash "$2"
+          }
+
+          # amd64 without a network, as in the field: health answers and the UI is served.
+          docker run -d --name rde-amd64 --network none rde:ci-amd64
+          health rde-amd64
+          get rde-amd64 /api/v1/health | tee /dev/stderr | grep -q '"status":"ok"'
+          get rde-amd64 / | grep -q 'id="root"'
+          docker rm -f rde-amd64
+
+          # arm64 under QEMU: the binaries and the arm64 libduckdb start and answer health.
+          docker run --rm --platform linux/arm64 rde:ci-arm64 rde-server --version
+          docker run -d --name rde-arm64 --platform linux/arm64 --network none rde:ci-arm64
+          health rde-arm64
+          get rde-arm64 /api/v1/health | tee /dev/stderr | grep -q '"status":"ok"'
+          docker rm -f rde-arm64
+
+  # The generated TypeScript types in frontend/src/model/generated are committed. Regenerating
+  # them must change nothing. The job turns on by itself once rde-model has its API types
+  # (backend/crates/rde-model/src/api.rs, task M1.8); until then its steps are skipped and the
+  # job is green.
+  bindings:
+    name: bindings
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # hashFiles is not available in a job level `if`, so each step has its own condition.
+      - name: Regenerate the TypeScript types
+        if: hashFiles('backend/crates/rde-model/src/api.rs') != ''
+        run: ./dev cargo test -p rde-model export_bindings
+
+      - name: Fail when the generated types are not the committed ones
+        if: hashFiles('backend/crates/rde-model/src/api.rs') != ''
+        run: |
+          # Changed tracked files.
+          git diff --exit-code -- frontend/src/model/generated
+          # New (untracked) files too: a type that was added but never committed.
+          if [ -n "$(git status --porcelain -- frontend/src/model/generated)" ]; then
+            echo "frontend/src/model/generated is not up to date, regenerate and commit it:" >&2
+            git status --porcelain -- frontend/src/model/generated >&2
+            exit 1
+          fi

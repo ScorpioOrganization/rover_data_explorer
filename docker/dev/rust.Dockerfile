@@ -44,6 +44,27 @@ RUN set -eu; \
     mv /tmp/duckdb/*.h /opt/duckdb/include/; \
     rm -rf /tmp/duckdb "/tmp/${asset}"
 
+# actionlint, the linter of GitHub Actions workflows, run by ./dev check when .github/workflows
+# exists. It is a static Go binary from the official release (actionlint_<version>_linux_<arch>.tar.gz);
+# the sha256 of the archive is checked. It finds shellcheck (installed above) on PATH and so also
+# lints every `run:` block of a workflow.
+ARG ACTIONLINT_VERSION=1.7.12
+ARG ACTIONLINT_SHA256_AMD64=8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+ARG ACTIONLINT_SHA256_ARM64=325e971b6ba9bfa504672e29be93c24981eeb1c07576d730e9f7c8805afff0c6
+RUN set -eu; \
+    case "${TARGETARCH}" in \
+      amd64) sha="${ACTIONLINT_SHA256_AMD64}" ;; \
+      arm64) sha="${ACTIONLINT_SHA256_ARM64}" ;; \
+      *) echo "unsupported TARGETARCH: ${TARGETARCH}" >&2; exit 1 ;; \
+    esac; \
+    asset="actionlint_${ACTIONLINT_VERSION}_linux_${TARGETARCH}.tar.gz"; \
+    curl -fsSL -o "/tmp/${asset}" \
+      "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/${asset}"; \
+    echo "${sha}  /tmp/${asset}" | sha256sum -c -; \
+    tar -xzf "/tmp/${asset}" -C /usr/local/bin actionlint; \
+    rm -f "/tmp/${asset}"; \
+    actionlint -version
+
 # libduckdb-sys links against these (dynamic linking, no compilation of DuckDB).
 ENV DUCKDB_LIB_DIR=/opt/duckdb/lib \
     DUCKDB_INCLUDE_DIR=/opt/duckdb/include \
