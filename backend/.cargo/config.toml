@@ -1,0 +1,4 @@
+# ts-rs writes the generated TypeScript types here (path relative to this file's directory, so it
+# resolves to frontend/src/model/generated for every cargo invocation).
+[env]
+TS_RS_EXPORT_DIR = { value = "../frontend/src/model/generated", relative = true }

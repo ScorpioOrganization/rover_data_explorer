@@ -118,8 +118,52 @@ task that pins a version adds its rows to the table of its area.
 
 ## Backend
 
-Filled in by the backend skeleton task (M0.2): commands for building, testing and running the
-backend with `./dev cargo` and `./dev rde`.
+The backend is one Cargo workspace in `backend/` (edition 2024, resolver 3, toolchain pinned in
+`backend/rust-toolchain.toml`). External crates are pinned once in `[workspace.dependencies]` of
+`backend/Cargo.toml`; crates write `foo.workspace = true`. DuckDB is linked from the prebuilt
+`libduckdb` of the image (no `bundled` feature), `arrow` and `parquet` follow the major version of
+the `duckdb` crate (one `arrow` in the tree: `./dev cargo tree -d -e normal --workspace`).
+
+| Crate | Role |
+|---|---|
+| `rde-formats` | sources, stream decoders and record formats: the adapters for the recorder's file layout |
+| `rde-schema` | the `.msg` parser, type registry and semantics (units, enums, roles) |
+| `rde-model` | the normalized session model, flattening of value trees to tables, the `ViewSpec` types |
+| `rde-ingest` | the ingest pipeline from a session source to the Parquet cache |
+| `rde-voxels` | voxel replay, keyframes, level of detail and crop |
+| `rde-query` | DuckDB queries: `ViewSpec` to SQL, downsampling, alignment, conditions |
+| `rde-server` | the axum server: API and static files (binary `rde-server`) |
+| `rde-cli` | the command line (binary `rde`): ingest, inspect, export |
+| `rde-fixtures` | generator of synthetic recorder sessions (binary `rde-fixtures`) |
+
+Commands:
+
+```bash
+./dev cargo build --workspace
+./dev cargo test -p rde-server                 # tests of one crate: ./dev cargo test -p <crate>
+./dev cargo test --workspace
+./dev cargo run -q -p rde-server -- --version  # prints "rde-server <version>"
+./dev rde --version                            # release build of rde, prints "rde <version>"
+```
+
+ts-rs writes generated TypeScript types to `frontend/src/model/generated`; the path is set by
+`TS_RS_EXPORT_DIR` in `backend/.cargo/config.toml`.
+
+### Server settings (until the config file arrives)
+
+`rde-server` reads these environment variables until `Config` (M1.14) replaces them; the runtime
+settings are then documented in `docs/configuration.md`. The run script (M0.4) starts it in the
+dev container; the table is what the binary understands.
+
+| Setting | Meaning | Default |
+|---|---|---|
+| `RDE_BIND` | Address and port to listen on. | `127.0.0.1:8080` |
+| `RDE_STATIC_DIR` | Directory of the built web UI (`index.html` and `assets/`). A path that is not a file there gets `index.html`, so client side routes work. A missing directory means API only (the root path then answers a JSON 404). | `/usr/share/rde/web` |
+| `RUST_LOG` | Log filter of `tracing-subscriber` (for example `debug` or `rde_server=debug`). | `info` |
+
+`GET /api/v1/health` answers `{"status":"ok","version":"<crate version>"}`. Every other `/api/...`
+path answers 404 with `{"error":{"code":"not_found","message":"..."}}`. The server stops on SIGINT
+and SIGTERM.
 
 ## Frontend
 

@@ -20,6 +20,11 @@ are the day the pin was chosen (newest stable release at that time).
 
 | Component | Version | Where pinned | Checksum or digest | Date |
 |---|---|---|---|---|
+| `duckdb` crate (links the prebuilt libduckdb v2.0.1) | 1.20001.0, no `bundled` feature | `backend/Cargo.toml` `[workspace.dependencies]`, `backend/Cargo.lock` | crates.io sha256 `eb19e64a2117302336d7e1cc85156b04e7cc2e6fbd974df918cf3b90d35e9f05` | 2026-11-30 |
+| `arrow` | 60.2.0 (major of the `duckdb` crate's `arrow ^60`; one `arrow` in the tree) | `backend/Cargo.toml`, `backend/Cargo.lock` | crates.io sha256 `c5ae4998cf4c111d52898382fbe81f37213b1a420677f480c55925eddfd46217` | 2026-11-30 |
+| `parquet` | 60.2.0 (same major as `arrow`) | `backend/Cargo.toml` (not in `Cargo.lock` until a crate uses it) | added to `Cargo.lock` with first use | 2026-11-30 |
+| `axum` | 0.8.9 (feature `ws`) | `backend/Cargo.toml`, `backend/Cargo.lock` | crates.io sha256 `31b698c5f9a010f6573133b09e0de5408834d0c82f8d7475a89fc1867a71cd90` | 2026-11-30 |
+| `ts-rs` | 12.0.1 (features `chrono-impl`, `serde-compat`, `serde-json-impl`) | `backend/Cargo.toml` (not in `Cargo.lock` until a crate uses it) | added to `Cargo.lock` with first use | 2026-11-30 |
 
 ## Frontend (Node packages)
 
