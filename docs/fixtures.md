@@ -90,7 +90,8 @@ the rover software's recorder config (59 entries, revision `0000000`). Its keys:
 | `record_bytes` | bytes of one record in the plain file, measured on a generated session; `predicted_bytes(hours)` multiplies it with the record count |
 
 Initial values come from the reference recorder (the recorder config) and the record
-shapes of the first local session; M0.10 calibrates them against real recordings. After a template
+shapes of the first local session; M0.10 calibrated the periods against local session 0
+(provisional until the simulation session of M0.9, see [measurements.md](measurements.md)). After a template
 changes, refresh `record_bytes` with
 `./dev cargo test -p rde-fixtures --release --test cases measure -- --ignored --nocapture`.
 The test `long_session_size_in_range` checks that a 0.1 hour session is within 10 percent of
