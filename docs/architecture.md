@@ -157,8 +157,9 @@ Source -> StreamDecoder -> RecordFormat -> flatten (rde-model + rde-schema) -> A
 - Every topic gets a timing class (periodic with its median interval, or on change) and a hold,
   stored in the schema; they drive alignment tolerance defaults, conditions and gap lanes.
 - Progress and warnings stream to the UI over WebSocket.
-- The cache key is the session name plus a fingerprint (entry paths, sizes, mtimes) plus the
-  ingest version; any change triggers a new ingest.
+- The cache key is the session name plus a fingerprint (entry paths, sizes, mtimes); any change
+  triggers a new ingest. The cache and ingest versions are not part of the key: they are stored in
+  `meta.json`, and a session ingested with other versions has the status `Stale`.
 
 ### rde-voxels
 
