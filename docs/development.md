@@ -41,6 +41,12 @@ worktree (`git rev-parse --git-common-dir` differs from `<root>/.git`) and addit
 git common dir of the main repository at the same absolute path inside the container. Nothing to
 configure.
 
+In a worktree `./dev` also sets `CARGO_TARGET_DIR=/cargo-target/worktrees/<worktree dir name>`, so
+parallel worktrees never share build output (they all mount their sources at `/work`, and one
+worktree's build would otherwise replace the test binaries another one is running). Each such
+directory holds a full debug build (several GB); after removing a worktree, delete its directory:
+`docker run --rm -v rde-cargo-target:/t rde-dev-rust:latest rm -rf /t/worktrees/<name>`.
+
 ### Settings
 
 | Setting | Where | Meaning | Default |

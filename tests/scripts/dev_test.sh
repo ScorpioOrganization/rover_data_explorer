@@ -95,4 +95,23 @@ test_worktree_mounts_git_common_dir() {
   assert_contains "$(cd "$main" && pwd -P)/.git:$(cd "$main" && pwd -P)/.git" -
 }
 
+test_worktree_uses_own_cargo_target_dir() {
+  local main wt
+  main="$(make_repo)"
+  wt="$(mktemp -d -p "$TEST_TMP")/wt-a"
+  cp "$DEV" "$main/dev"
+  git -C "$main" add dev
+  git -C "$main" -c user.name=t -c user.email=t@t commit -q -m init
+  git -C "$main" worktree add -q --detach "$wt"
+  # A plain checkout keeps the compose default target dir.
+  assert_exit 0 "$main/dev" cargo build
+  if grep -qF "CARGO_TARGET_DIR=" <<<"$LAST_OUTPUT"; then
+    echo "plain checkout must not override CARGO_TARGET_DIR" >&2
+    return 1
+  fi
+  # Each worktree builds into its own directory of the shared volume.
+  assert_exit 0 "$wt/dev" cargo build
+  assert_contains "CARGO_TARGET_DIR=/cargo-target/worktrees/wt-a" -
+}
+
 run_tests
