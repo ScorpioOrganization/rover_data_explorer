@@ -1,0 +1,319 @@
+#!/usr/bin/env bash
+# Tests for run.sh. A stub `docker` first on PATH logs every call to $STUB_LOG and answers
+# according to STUB_* variables, so nothing is started. Run: ./dev bash tests/run/run_sh_test.sh
+#
+# Stub variables: STUB_INFO_RC (exit code of `docker info`), STUB_IMAGE=missing (no image),
+# STUB_REV (value of the image label rde.git_rev; default: HEAD of the test project),
+# STUB_HEALTH (health status of the container, default healthy), STUB_RUNNING (true: container up).
+set -u
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+# shellcheck source=../scripts/lib.sh
+. "$here/../scripts/lib.sh"
+
+# Stub docker: logs "CMD <args>", one "ARG <arg>" per argument and the RDE_* and GIT_REV environment.
+write_stub_docker() {
+  cat >"$1" <<'STUB'
+#!/usr/bin/env bash
+{
+  echo "CMD $*"
+  for a in "$@"; do echo "ARG $a"; done
+  env | grep -E '^(RDE_|GIT_REV)' | sed 's/^/ENV /' || true
+} >>"$STUB_LOG"
+case "$1" in
+  info) exit "${STUB_INFO_RC:-0}" ;;
+  image)
+    if [ "${STUB_IMAGE:-present}" = missing ]; then exit 1; fi
+    if [ "$2" = inspect ] && [ "$3" = -f ]; then
+      echo "${STUB_REV:-$(git -C "$STUB_PROJECT" rev-parse HEAD 2>/dev/null)}"
+    fi
+    exit 0 ;;
+  inspect)
+    case "$*" in
+      *Health*) echo "${STUB_HEALTH:-healthy}" ;;
+      *Running*) echo "${STUB_RUNNING:-false}" ;;
+    esac
+    exit 0 ;;
+  *) exit 0 ;;
+esac
+STUB
+  chmod +x "$1"
+}
+
+# Prints a TCP port nothing listens on.
+free_port() {
+  python3 -I -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])'
+}
+
+# new_case: a fresh project (git repository with run.sh and one commit), a stub docker on PATH
+# and the environment of a normal start. Sets T (case dir) and P (project dir).
+new_case() {
+  T="$(mktemp -d -p "$TEST_TMP")"
+  P="$T/project"
+  mkdir -p "$P" "$T/bin"
+  git -C "$P" init -q
+  cp "$REPO_ROOT/run.sh" "$P/run.sh"
+  git -C "$P" add run.sh
+  git -C "$P" -c user.name=t -c user.email=t@t commit -q -m init
+  write_stub_docker "$T/bin/docker"
+  export STUB_LOG="$T/docker.log" STUB_PROJECT="$P"
+  : >"$STUB_LOG"
+  export PATH="$T/bin:$PATH"
+  export RDE_NO_BROWSER=1
+  export RDE_DATA_DIR="$T/data" RDE_CACHE_DIR="$T/cache"
+  mkdir -p "$RDE_DATA_DIR"
+  RDE_PORT="$(free_port)"
+  export RDE_PORT
+  unset RDE_DRY_RUN RDE_PROFILE RDE_HEALTH_TIMEOUT
+}
+
+# assert_not_contains <text> <file>: the file does not contain the text (fixed string).
+assert_not_contains() {
+  if grep -qF -- "$1" "$2"; then
+    echo "$2 contains, but must not: $1" >&2
+    cat "$2" >&2
+    exit 1
+  fi
+}
+
+test_docker_missing_exit_2() {
+  new_case
+  # A PATH with the tools run.sh needs but no docker.
+  mkdir "$T/nodocker"
+  for tool in id git mkdir dirname date sleep uname cat stat; do ln -s "$(command -v "$tool")" "$T/nodocker/$tool"; done
+  assert_exit 2 env PATH="$T/nodocker" "$BASH" "$P/run.sh"
+  assert_contains "Docker is not installed" -
+}
+
+test_daemon_down_exit_3() {
+  new_case
+  export STUB_INFO_RC=1
+  assert_exit 3 "$P/run.sh"
+  assert_contains "Docker is installed but not running" -
+  assert_not_contains " up " "$STUB_LOG"
+}
+
+test_port_busy_exit_4() {
+  new_case
+  local ready="$T/port" pid
+  # A listener on the chosen port, as another program would hold it.
+  python3 -I -c '
+import socket, sys, time
+s = socket.socket()
+s.bind(("127.0.0.1", 0))
+s.listen(1)
+open(sys.argv[1], "w").write(str(s.getsockname()[1]))
+time.sleep(60)
+' "$ready" &
+  pid=$!
+  for _ in $(seq 50); do [ -s "$ready" ] && break; sleep 0.1; done
+  RDE_PORT="$(cat "$ready")"
+  export RDE_PORT
+  local rc=0
+  assert_exit 4 "$P/run.sh" || rc=$?
+  kill "$pid" 2>/dev/null || true
+  [ "$rc" -eq 0 ] || exit "$rc"
+  assert_contains "Port $RDE_PORT is already in use; set RDE_PORT" -
+  assert_not_contains " up " "$STUB_LOG"
+}
+
+test_running_container_skips_port_check() {
+  # Starting again while RDE already runs must not report its own port as busy.
+  new_case
+  export STUB_RUNNING=true
+  assert_exit 0 "$P/run.sh"
+}
+
+test_invalid_port_exit_1() {
+  new_case
+  RDE_PORT=http
+  export RDE_PORT
+  assert_exit 1 "$P/run.sh"
+  assert_contains "RDE_PORT must be a number" -
+}
+
+test_builds_when_image_missing() {
+  new_case
+  export STUB_IMAGE=missing
+  assert_exit 0 "$P/run.sh"
+  assert_contains "compose -p rde -f docker/compose.yml build" "$STUB_LOG"
+}
+
+test_rebuilds_when_git_rev_differs() {
+  new_case
+  export STUB_REV=old
+  assert_exit 0 "$P/run.sh"
+  assert_contains "compose -p rde -f docker/compose.yml build" "$STUB_LOG"
+  assert_contains "ENV GIT_REV=$(git -C "$P" rev-parse HEAD)" "$STUB_LOG"
+}
+
+test_no_build_when_rev_matches() {
+  new_case
+  assert_exit 0 "$P/run.sh"
+  assert_not_contains "compose -p rde -f docker/compose.yml build" "$STUB_LOG"
+  assert_contains "compose -p rde -f docker/compose.yml up -d" "$STUB_LOG"
+}
+
+test_rev_check_skipped_outside_git() {
+  new_case
+  rm -rf "$P/.git"
+  export STUB_REV=old
+  assert_exit 0 "$P/run.sh"
+  assert_not_contains "compose -p rde -f docker/compose.yml build" "$STUB_LOG"
+}
+
+test_data_dir_with_spaces() {
+  new_case
+  export RDE_DATA_DIR="$T/My Data"
+  mkdir -p "$RDE_DATA_DIR"
+  assert_exit 0 "$P/run.sh"
+  assert_contains "ENV RDE_DATA_DIR=$T/My Data" "$STUB_LOG"
+}
+
+test_missing_data_dir_created_with_notice() {
+  new_case
+  rmdir "$RDE_DATA_DIR"
+  assert_exit 0 "$P/run.sh"
+  [ -d "$RDE_DATA_DIR" ] || { echo "data dir was not created" >&2; exit 1; }
+  assert_contains "Created empty data folder $RDE_DATA_DIR" -
+}
+
+test_default_data_dir_is_rover_data_in_home() {
+  new_case
+  unset RDE_DATA_DIR
+  export HOME="$T/home"
+  mkdir -p "$HOME"
+  assert_exit 0 "$P/run.sh"
+  [ -d "$HOME/rover_data" ] || { echo "~/rover_data was not created" >&2; exit 1; }
+  assert_contains "ENV RDE_DATA_DIR=$HOME/rover_data" "$STUB_LOG"
+}
+
+test_default_cache_dir_is_in_project() {
+  new_case
+  unset RDE_CACHE_DIR
+  assert_exit 0 "$P/run.sh"
+  [ -d "$P/.rde_cache" ] || { echo "./.rde_cache was not created" >&2; exit 1; }
+  assert_contains "ENV RDE_CACHE_DIR=$P/.rde_cache" "$STUB_LOG"
+}
+
+test_relative_dirs_resolved_against_caller() {
+  new_case
+  mkdir -p "$T/elsewhere"
+  cd "$T/elsewhere"
+  export RDE_DATA_DIR=rel_data RDE_CACHE_DIR=rel_cache
+  assert_exit 0 "$P/run.sh"
+  assert_contains "ENV RDE_DATA_DIR=$T/elsewhere/rel_data" "$STUB_LOG"
+  assert_contains "ENV RDE_CACHE_DIR=$T/elsewhere/rel_cache" "$STUB_LOG"
+}
+
+test_cache_dir_owned_by_user() {
+  new_case
+  assert_exit 0 "$P/run.sh"
+  [ "$(stat -c %u "$RDE_CACHE_DIR")" = "$(id -u)" ] || { echo "cache dir not owned by caller" >&2; exit 1; }
+  assert_contains "ENV RDE_UID=$(id -u)" "$STUB_LOG"
+  assert_contains "ENV RDE_GID=$(id -g)" "$STUB_LOG"
+}
+
+test_profile_and_port_passed() {
+  new_case
+  export RDE_PROFILE=small
+  assert_exit 0 "$P/run.sh"
+  assert_contains "ENV RDE_PROFILE=small" "$STUB_LOG"
+  assert_contains "ENV RDE_PORT=$RDE_PORT" "$STUB_LOG"
+}
+
+test_prints_url() {
+  new_case
+  RDE_PORT=8080
+  export RDE_PORT
+  assert_exit 0 "$P/run.sh"
+  assert_contains "Rover Data Explorer is running at http://localhost:8080" -
+}
+
+test_unhealthy_exit_5() {
+  new_case
+  export STUB_HEALTH=starting RDE_HEALTH_TIMEOUT=2
+  assert_exit 5 "$P/run.sh"
+  assert_contains "did not become healthy within 2 s" -
+  assert_contains "compose -p rde -f docker/compose.yml down" "$STUB_LOG"
+}
+
+test_opens_browser_unless_disabled() {
+  new_case
+  printf '#!/bin/sh\necho "$@" >>"%s/opened"\n' "$T" >"$T/bin/xdg-open"
+  chmod +x "$T/bin/xdg-open"
+  unset RDE_NO_BROWSER
+  assert_exit 0 "$P/run.sh"
+  assert_contains "http://localhost:$RDE_PORT" "$T/opened"
+  rm "$T/opened"
+  RDE_NO_BROWSER=1 assert_exit 0 "$P/run.sh"
+  [ ! -e "$T/opened" ] || { echo "browser opened with RDE_NO_BROWSER=1" >&2; exit 1; }
+}
+
+test_stop_runs_compose_down() {
+  new_case
+  assert_exit 0 "$P/run.sh" stop
+  assert_contains "compose -p rde -f docker/compose.yml down" "$STUB_LOG"
+  assert_contains "compose -f docker/compose.dev.yml rm -sf backend-dev web-dev" "$STUB_LOG"
+}
+
+test_logs_follows_compose_logs() {
+  new_case
+  assert_exit 0 "$P/run.sh" logs
+  assert_contains "compose -p rde -f docker/compose.yml logs -f" "$STUB_LOG"
+}
+
+test_unknown_verb_exit_1() {
+  new_case
+  assert_exit 1 "$P/run.sh" frobnicate
+  assert_contains "usage:" -
+}
+
+test_dry_run_prints_commands_only() {
+  new_case
+  rmdir "$RDE_DATA_DIR"
+  assert_exit 0 env RDE_DRY_RUN=1 "$P/run.sh"
+  assert_contains "docker compose -p rde -f docker/compose.yml up -d" -
+  [ ! -s "$STUB_LOG" ] || { echo "docker was called in a dry run" >&2; exit 1; }
+  [ ! -e "$RDE_DATA_DIR" ] || { echo "dry run created the data dir" >&2; exit 1; }
+}
+
+test_dev_prints_vite_url() {
+  new_case
+  assert_exit 0 env RDE_DRY_RUN=1 "$P/run.sh" dev
+  assert_contains "http://localhost:5173" -
+  assert_contains "docker/compose.dev.yml" -
+  assert_contains "backend-dev web-dev" -
+}
+
+test_dev_starts_both_services_with_same_dirs() {
+  new_case
+  assert_exit 0 "$P/run.sh" dev
+  assert_contains "compose -f docker/compose.dev.yml up -d backend-dev web-dev" "$STUB_LOG"
+  assert_contains "ENV RDE_DATA_DIR=$RDE_DATA_DIR" "$STUB_LOG"
+  assert_contains "ENV RDE_CACHE_DIR=$RDE_CACHE_DIR" "$STUB_LOG"
+  [ "$(stat -c %u "$RDE_CACHE_DIR")" = "$(id -u)" ] || { echo "cache dir not owned by caller" >&2; exit 1; }
+  assert_contains "http://localhost:5173" -
+}
+
+test_dev_port_busy_exit_4() {
+  new_case
+  local ready="$T/port" pid
+  python3 -I -c '
+import socket, sys, time
+s = socket.socket()
+s.bind(("127.0.0.1", 5173))
+s.listen(1)
+open(sys.argv[1], "w").write("ok")
+time.sleep(60)
+' "$ready" 2>/dev/null &
+  pid=$!
+  for _ in $(seq 50); do [ -s "$ready" ] && break; sleep 0.1; done
+  if [ ! -s "$ready" ]; then kill "$pid" 2>/dev/null || true; echo "port 5173 is taken here, cannot test" >&2; exit 1; fi
+  local rc=0
+  assert_exit 4 "$P/run.sh" dev || rc=$?
+  kill "$pid" 2>/dev/null || true
+  [ "$rc" -eq 0 ] || exit "$rc"
+  assert_contains "Port 5173 is already in use" -
+}
+
+run_tests

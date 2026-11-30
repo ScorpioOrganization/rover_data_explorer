@@ -1,0 +1,18 @@
+# RDE server configuration, installed as /etc/rde/rde.toml in the release image and read through
+# RDE_CONFIG. Precedence: profile defaults < this file < environment variables (docs/configuration.md).
+# Milestone M1 adds the remaining keys (ingest and query limits per profile); today the server
+# still reads only the environment variables, so the lines below document the intended keys and
+# are commented out. The values are those of the release image.
+
+# Address and port the server listens on inside the container. The compose file publishes it on
+# 127.0.0.1 of the host only.
+# bind = "0.0.0.0:8080"
+
+# Folder with the recorder sessions (mounted read only; RDE never writes there).
+# data_dir = "/data"
+
+# Folder for RDE's own cache (Parquet files, indexes); the only place RDE writes.
+# cache_dir = "/cache"
+
+# Folder with the built web UI served at /.
+# static_dir = "/usr/share/rde/web"
