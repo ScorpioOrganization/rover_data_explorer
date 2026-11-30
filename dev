@@ -104,6 +104,12 @@ check() {
   step "fixture sizes" run_in rust /work scripts/check_fixture_sizes.sh
   step "prose" run_in rust /work scripts/check_prose.sh
   step "shellcheck" run_in rust /work bash -c "$SHELLCHECK_SNIPPET"
+  if [ -d "$ROOT/.github/workflows" ]; then
+    # actionlint also runs shellcheck on every run: block of the workflows.
+    step "actionlint" run_in rust /work actionlint
+  else
+    echo "skip: .github/workflows missing"
+  fi
   if [ -f "$ROOT/backend/Cargo.toml" ]; then
     step "cargo fmt" run_in rust /work/backend cargo fmt --all --check
     step "cargo clippy" run_in rust /work/backend cargo clippy --workspace --all-targets -- -D warnings
@@ -121,6 +127,8 @@ check() {
     echo "skip: frontend/package.json missing"
   fi
   step "script tests" run_in rust /work bash -c "$run_tests_snippet"
+  # run.sh with a stub docker on PATH. The run.ps1 tests need PowerShell and run in CI (ci.yml).
+  step "run.sh tests" run_in rust /work bash tests/run/run_sh_test.sh
   echo "check: OK"
 }
 
