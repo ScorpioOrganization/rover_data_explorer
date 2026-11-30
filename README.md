@@ -4,8 +4,8 @@ An app for exploring what the Scorpio rover records with rover_data_manager: tim
 with the rover's path and heatmaps, a 3D voxel map with a timeline, tables, condition filters and
 exports, for novices and experts.
 
-**Status: design phase.** There is no code yet. This repository holds the design and the
-development plan; implementation follows the milestones in
+**Status: planned, ready for implementation.** There is no code yet. This repository holds the
+design and the development plan (milestones M0 to M7, 116 tasks); implementation follows
 
 ## Planned quick start
 
