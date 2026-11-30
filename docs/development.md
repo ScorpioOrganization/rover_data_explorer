@@ -111,6 +111,8 @@ All steps run in the dev containers. To run only the script tests:
   (U+2013, U+2014, U+2018, U+2019, U+201C, U+201D) in `*.md`, `frontend/src/i18n/*.json`,
   `schemas/**/*.yaml` and `templates/*.json`. The check reports `<file>:<line>: <char name>`.
   Other characters such as the degree sign are fine.
+- All three rule scripts exit 2 (and print `git ls-files failed`) when git cannot list the files,
+  so a broken git never passes as a clean check.
 - **Line endings** (`.gitattributes`): LF everywhere, `fixtures/**` is binary (byte exact, never
   converted), `*.ps1` keeps CRLF.
 

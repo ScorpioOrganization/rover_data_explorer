@@ -4,7 +4,7 @@
 #   - tracked files under fixtures/ together at most 20,000,000 bytes
 # "Tracked" means in the git index (committed or staged), so the check also guards `git add`.
 # Usage: scripts/check_fixture_sizes.sh [--root DIR]   (default: the repository of this script)
-# Exit 1 with "FILE TOO BIG: <path> (<bytes> > 2000000)" or "FIXTURES TOO BIG: <bytes> > 20000000".
+# Exit 2 when git fails. Exit 1 with "FILE TOO BIG: <path> (<bytes> > 2000000)" or "FIXTURES TOO BIG: <bytes> > 20000000".
 set -euo pipefail
 
 # Per file limit in bytes.
@@ -42,6 +42,12 @@ is_allowed() {
   return 1
 }
 
+# The file list is read into a temp file first: the exit status of a process substitution is
+# ignored by set -e, so a failing git (not a repository, unsafe directory) would pass silently.
+list="$(mktemp)"
+trap 'rm -f "$list"' EXIT
+git -C "$root" ls-files --cached -z >"$list" || { echo "git ls-files failed in $root" >&2; exit 2; }
+
 status=0
 fixtures_total=0
 while IFS= read -r -d '' f; do
@@ -55,7 +61,7 @@ while IFS= read -r -d '' f; do
   case "$f" in
     fixtures/*) fixtures_total=$((fixtures_total + size)) ;;
   esac
-done < <(git -C "$root" ls-files --cached -z)
+done <"$list"
 
 if [ "$fixtures_total" -gt "$MAX_FIXTURES" ]; then
   echo "FIXTURES TOO BIG: $fixtures_total > $MAX_FIXTURES"

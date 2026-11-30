@@ -56,4 +56,9 @@ test_untracked_file_ignored() {
   assert_exit 0 "$CHECK" --root "$r"
 }
 
+test_non_git_root_fails() {
+  local d; d="$(mktemp -d -p "$TEST_TMP")"
+  assert_exit 2 "$CHECK" --root "$d"
+}
+
 run_tests

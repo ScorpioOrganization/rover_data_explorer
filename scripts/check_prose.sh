@@ -3,7 +3,7 @@
 # U+2019, U+201C, U+201D) in tracked *.md, frontend/src/i18n/*.json, schemas/**/*.yaml and
 # templates/*.json. Other characters (for example the degree sign) are allowed.
 # Usage: scripts/check_prose.sh [--root DIR]   (default: the repository of this script)
-# Exit 1 with "<file>:<line>: <char name>" for each occurrence.
+# Exit 2 when git fails. Exit 1 with "<file>:<line>: <char name>" for each occurrence.
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
@@ -20,6 +20,12 @@ chars=($'\xe2\x80\x93' $'\xe2\x80\x94' $'\xe2\x80\x98' $'\xe2\x80\x99' $'\xe2\x8
 names=("EN DASH" "EM DASH" "LEFT SINGLE QUOTATION MARK" "RIGHT SINGLE QUOTATION MARK"
   "LEFT DOUBLE QUOTATION MARK" "RIGHT DOUBLE QUOTATION MARK")
 
+# The file list is read into a temp file first: the exit status of a process substitution is
+# ignored by set -e, so a failing git (not a repository, unsafe directory) would pass silently.
+list="$(mktemp)"
+trap 'rm -f "$list"' EXIT
+git -C "$root" ls-files --cached -z >"$list" || { echo "git ls-files failed in $root" >&2; exit 2; }
+
 status=0
 while IFS= read -r -d '' f; do
   if [ ! -f "$root/$f" ]; then continue; fi
@@ -29,6 +35,5 @@ while IFS= read -r -d '' f; do
       status=1
     done < <(grep -nF -e "${chars[$i]}" -- "$root/$f" | cut -d: -f1 || true)
   done
-done < <(git -C "$root" ls-files --cached -z |
-  grep -zE '(\.md|^frontend/src/i18n/[^/]*\.json|^schemas/(.*/)?[^/]*\.yaml|^templates/[^/]*\.json)$' || true)
+done < <(grep -zE '(\.md|^frontend/src/i18n/[^/]*\.json|^schemas/(.*/)?[^/]*\.yaml|^templates/[^/]*\.json)$' "$list" || true)
 exit "$status"
