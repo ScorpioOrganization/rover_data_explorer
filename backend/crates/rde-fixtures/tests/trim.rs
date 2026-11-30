@@ -168,3 +168,63 @@ fn trim_refuses_zst() {
         "{error:#}"
     );
 }
+
+// The committed real excerpts (task M0.8): fixtures/real/local-v1 and its expected.json.
+
+fn real_dir() -> std::path::PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../fixtures/real")
+}
+
+fn real_expected_file() -> serde_json::Value {
+    let text = fs::read_to_string(real_dir().join("local-v1.expected.json")).unwrap();
+    serde_json::from_str(&text).unwrap()
+}
+
+#[test]
+fn real_excerpts_match_expected_json() {
+    let computed = rde_fixtures::trim::real_expected(&real_dir().join("local-v1"), "local-v1");
+    assert_eq!(computed.unwrap(), real_expected_file());
+}
+
+#[test]
+fn real_excerpts_known_values() {
+    let expected = real_expected_file();
+    assert_eq!(
+        expected["first_values"]["robot_pose"],
+        serde_json::json!({
+            "recv_ns": 1774131639924356571_i64,
+            "pose.position.x": -0.006288,
+            "header.frame_id": "map",
+            "header.stamp.sec": 1774131639,
+            "header.stamp.nanosec": 801467370,
+            "start_ns": 1774131639824250210_i64,
+        })
+    );
+    let sessions = expected["sessions"].as_object().unwrap();
+    let names: Vec<&String> = sessions.keys().collect();
+    assert_eq!(
+        names,
+        [
+            "00000000000000000000_2026-03-21_23_20_39",
+            "00000000000000000002_2026-03-31_20_58_00",
+            "00000000000000000003_2026-08-08_12_58_01",
+        ]
+    );
+    // Session 0 is cut at 90 s, so no receive time is later than that after the file start.
+    for (_, entry) in sessions[names[0].as_str()]["entries"].as_object().unwrap() {
+        if let (Some(start), Some(last)) =
+            (entry["start_ns"].as_i64(), entry["last_recv_ns"].as_i64())
+        {
+            assert!(last - start <= 90 * SECOND, "{entry}");
+        }
+    }
+    // Session 3 has `type:` lines and no records: v2 or v3 header only files, not v1.
+    for (_, entry) in sessions[names[2].as_str()]["entries"].as_object().unwrap() {
+        assert_eq!(entry["format"], "rdm-yaml-v3");
+        assert_eq!(entry["records_read"], 0);
+        assert!(entry["type_name"].is_string());
+    }
+    for name in &names {
+        assert!(!name.contains(':'));
+    }
+}

@@ -1246,6 +1246,7 @@ dependencies = [
  "chrono",
  "clap",
  "rand_chacha 0.10.0",
+ "serde_json",
  "tar",
  "tempfile",
  "xz2",
