@@ -33,6 +33,49 @@ services:
       pnpm_config_store_dir: /pnpm-store   # pnpm store location (the env name pnpm 12 reads; PNPM_STORE_DIR is ignored)
       HOME: /tmp/home                      # writable home for any uid
 
+  # Dev mode, started by `./run.sh dev` (docs/development.md, "Run in dev mode"). The variables
+  # come from ./run.sh; the defaults only keep `./dev` working, which interpolates every service.
+  backend-dev:
+    extends:
+      service: rust                        # same image, mounts and environment as the rust service
+    container_name: rde-backend-dev        # fixed name for logs and cleanup
+    user: "${RDE_UID:-1000}:${RDE_GID:-1000}"   # files created in the repository belong to the caller
+    command: cargo watch -x 'run -p rde-server'   # rebuild and restart on every source change
+    volumes:
+      - type: bind
+        source: ${RDE_DATA_DIR:-/nonexistent}   # host folder with the recorder sessions
+        target: /data
+        read_only: true                    # RDE never writes to the data folder
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${RDE_CACHE_DIR:-/nonexistent}  # host folder for the cache, writable
+        target: /cache
+        bind:
+          create_host_path: false
+    environment:
+      RDE_BIND: 0.0.0.0:8080               # listen on all interfaces of the container
+      RDE_DATA_DIR: /data                  # sessions (read only mount above)
+      RDE_CACHE_DIR: /cache                # cache (writable mount above)
+      RDE_SCHEMAS_DIR: /work/schemas       # message definitions from the working tree
+      RDE_TEMPLATES_DIR: /work/templates   # view templates from the working tree
+      RDE_SAMPLE_DIR: /work/fixtures/sample   # the sample session (M2.7)
+    ports:
+      - "127.0.0.1:${RDE_PORT:-8080}:8080"   # the API, published on this machine only
+
+  web-dev:
+    extends:
+      service: node                        # same image, mounts and environment as the node service
+    container_name: rde-web-dev            # fixed name for logs and cleanup
+    user: "${RDE_UID:-1000}:${RDE_GID:-1000}"   # node_modules belongs to the caller
+    command: sh -c "pnpm install --frozen-lockfile && exec pnpm dev"   # Vite with hot reload
+    environment:
+      RDE_DEV_BACKEND: http://backend-dev:8080   # where Vite proxies /api to
+    ports:
+      - "127.0.0.1:5173:5173"              # the UI with hot reload, published on this machine only
+    depends_on:
+      - backend-dev                        # start the backend first
+
 # Named volumes keep caches across runs. Names are fixed so docs can say how to reset them.
 volumes:
   rde-cargo-target:

@@ -1,0 +1,37 @@
+# Release stack: one container with the server and the built web UI. Started by ./run.sh (or
+# ./run.ps1), which sets the variables below; run it directly only with all of them set. Every
+# setting is documented in docs/configuration.md.
+name: rde
+
+services:
+  rde:
+    image: rde:local                         # built from docker/Dockerfile by ./run.sh
+    container_name: rde                      # fixed name so the run scripts can inspect its health
+    build:
+      context: ..                            # repository root
+      dockerfile: docker/Dockerfile
+      args:
+        GIT_REV: ${GIT_REV:-unknown}         # commit the image is built from (label rde.git_rev)
+    user: "${RDE_UID:?set by ./run.sh}:${RDE_GID:?set by ./run.sh}"   # files in the cache belong to the caller
+    environment:
+      RDE_DATA_DIR: /data                    # where the sessions are mounted
+      RDE_CACHE_DIR: /cache                  # where the cache is mounted
+      RDE_BIND: 0.0.0.0:8080                 # listen address inside the container
+      RDE_CONFIG: /etc/rde/rde.toml          # config file in the image
+      RDE_PROFILE: ${RDE_PROFILE:-default}   # resource profile: default or small
+      RDE_STATIC_DIR: /usr/share/rde/web     # built web UI in the image
+    ports:
+      - "127.0.0.1:${RDE_PORT:-8080}:8080"   # published on this machine only, never on the network
+    volumes:
+      - type: bind                           # long syntax: paths with spaces or colons are fine
+        source: ${RDE_DATA_DIR:?set by ./run.sh}   # host folder with the recorder sessions
+        target: /data
+        read_only: true                      # RDE never writes to the data folder
+        bind:
+          create_host_path: false            # a wrong path is an error, not an empty folder
+      - type: bind
+        source: ${RDE_CACHE_DIR:?set by ./run.sh}  # host folder for the cache
+        target: /cache
+    restart: "no"                            # a crash is visible; ./run.sh starts it again
+    healthcheck:
+      interval: 2s                           # check often so ./run.sh sees "healthy" quickly

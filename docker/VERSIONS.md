@@ -53,6 +53,11 @@ are the day the pin was chosen (newest stable release at that time).
 
 | Component | Version | Where pinned | Checksum or digest | Date |
 |---|---|---|---|---|
+| Web build stage (Node, pnpm) | `node:26.13.1-bookworm-slim`, pnpm 12.23.0 | `docker/Dockerfile` (`FROM`, `PNPM_VERSION`); same pins as the dev image | see Dev images | 2026-11-30 |
+| Rust build stage | `rust:1.100.0-bookworm` | `docker/Dockerfile` (`FROM`); same pin as the dev image | see Dev images | 2026-11-30 |
+| DuckDB (`libduckdb`, amd64 and arm64) | v2.0.1, asset `duckdb-shared-libs-linux-<arch>.tar.gz` | `docker/Dockerfile` (`DUCKDB_VERSION`, `DUCKDB_SHA256_AMD64`, `DUCKDB_SHA256_ARM64`); same assets as the dev image | see Dev images | 2026-11-30 |
+| Runtime base image | `debian:12.15-slim` (Debian 12 "bookworm", same glibc as the Rust image) | `docker/Dockerfile` (`FROM` of stage `runtime`) | `sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e` (multi arch index) | 2026-11-30 |
+| PowerShell (runs `tests/run/run_ps1_test.ps1`) | 7.5.0 on Ubuntu 24.04, linux/amd64 only | `tests/run/run_ps1_test.ps1` (header comment, the `docker run` command): `mcr.microsoft.com/powershell:ubuntu-24.04@sha256:042240d57ec9e47e511033b92625a8d95875ee5860af3015992c248b58a8be81` | `sha256:042240d57ec9e47e511033b92625a8d95875ee5860af3015992c248b58a8be81` | 2026-11-30 |
 
 ## CI
 

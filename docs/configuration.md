@@ -1,0 +1,111 @@
+# Configuration
+
+Settings of Rover Data Explorer (RDE) when it runs from the release image (`./run.sh` or
+`./run.ps1`). Settings of the development environment (`./dev`, dev mode) are in
+[development.md](development.md).
+
+Precedence, lowest to highest: **profile defaults < `rde.toml` < environment variables**. The
+server today reads only the environment variables listed under "Server variables"; milestone M1
+(task M1.14) adds the config file and the profile defaults, and this page already documents the
+values they start with.
+
+## Run script variables (on your machine)
+
+Set them in the shell that starts the script, for example `RDE_PORT=9000 ./run.sh` (Windows:
+`$env:RDE_PORT = 9000; ./run.ps1`).
+
+| Variable | Meaning | Default |
+|---|---|---|
+| `RDE_DATA_DIR` | Folder with the recorder sessions (rover_data_manager output). Mounted read only at `/data`; RDE never writes there. A relative path is relative to where you start the script. The script creates the folder when it is missing and says so. | `~/rover_data` |
+| `RDE_CACHE_DIR` | Folder for RDE's own cache (converted data, indexes); the only place RDE writes. Created by the script as you, so the files belong to you. A relative path is relative to where you start the script. Safe to delete; it is rebuilt from the sessions. | `./.rde_cache` (in the repository) |
+| `RDE_PORT` | Port on your machine. It is published on `127.0.0.1` only, so other machines cannot reach RDE. | `8080` |
+| `RDE_PROFILE` | Resource profile, `default` or `small` (see "Profiles"). Use `small` on a Raspberry Pi. | `default` |
+| `RDE_NO_BROWSER` | `1`: do not open a browser after the start. | unset (open it) |
+| `RDE_DRY_RUN` | `1`: print the docker commands the script would run and run nothing (no folders are created either). | unset (run) |
+| `RDE_HEALTH_TIMEOUT` | Seconds to wait for the server to answer its health check before the script gives up (exit code 5). Raise it on a slow machine. | `60` |
+
+The script passes `RDE_UID` and `RDE_GID` (your user and group id, from `id`; on Windows `1000`,
+Docker Desktop handles ownership there) and `GIT_REV` (the commit of the checkout, stored as the
+image label `rde.git_rev`) to Docker Compose. You do not set them.
+
+### Commands and exit codes
+
+`./run.sh [start|dev|stop|logs]` and `./run.ps1 [start|dev|stop|logs]`, default `start`:
+
+| Command | What it does |
+|---|---|
+| `start` | Builds the image `rde:local` when it is missing or was built from another commit than the checkout's `HEAD` (uncommitted edits are not detected: rebuild with `docker compose -p rde -f docker/compose.yml build`), starts it, waits until it is healthy, prints `Rover Data Explorer is running at http://localhost:<port>` and opens it. Running it again while RDE runs just reprints the address. |
+| `dev` | Dev mode: Vite with live reload on `http://localhost:5173` plus the server restarted by `cargo watch` (see [development.md](development.md)). |
+| `stop` | Stops and removes the RDE container and the dev services. The cache and data folders are left alone. |
+| `logs` | Follows the server log; `logs dev` follows the dev services. |
+
+| Exit code | Meaning |
+|---|---|
+| 0 | Done |
+| 1 | Unknown command or an invalid setting (for example `RDE_PORT` is not a number) |
+| 2 | Docker (or Docker Compose v2) is not installed |
+| 3 | Docker is installed but its daemon is not running |
+| 4 | The port is already in use; set `RDE_PORT` to another one |
+| 5 | The server did not become healthy within `RDE_HEALTH_TIMEOUT` seconds (the script prints the last log lines and stops it) |
+
+A script that exits with 1 to 4 has started nothing.
+
+## Server variables (inside the container)
+
+Set by `docker/compose.yml` (and as defaults in the image); you normally do not change them.
+
+| Variable | Meaning | Value in the image |
+|---|---|---|
+| `RDE_DATA_DIR` | Where the sessions are mounted. | `/data` |
+| `RDE_CACHE_DIR` | Where the cache is mounted. | `/cache` |
+| `RDE_BIND` | Address and port the server listens on. Outside Docker the default is `127.0.0.1:8080`. | `0.0.0.0:8080` |
+| `RDE_CONFIG` | Path of the config file. | `/etc/rde/rde.toml` |
+| `RDE_PROFILE` | Resource profile, from the run script variable of the same name. | `default` |
+| `RDE_STATIC_DIR` | Folder with the built web UI. | `/usr/share/rde/web` |
+| `RUST_LOG` | Log filter, for example `debug` or `rde_server=debug`. | `info` |
+
+The image also contains `/usr/share/rde/schemas` (message definitions), `/usr/share/rde/templates`
+(view templates), `/usr/local/bin/rde-server`, `/usr/local/bin/rde` (command line) and
+`/usr/local/lib/libduckdb.so`. It needs no network at runtime.
+
+## `rde.toml`
+
+`docker/rde.toml` is installed as `/etc/rde/rde.toml`. Milestone M1 adds the keys of the
+profile table below; the keys that exist now are:
+
+| Key | Meaning | Default |
+|---|---|---|
+| `bind` | Same as `RDE_BIND`. | `"0.0.0.0:8080"` |
+| `data_dir` | Same as `RDE_DATA_DIR`. | `"/data"` |
+| `cache_dir` | Same as `RDE_CACHE_DIR`. | `"/cache"` |
+| `static_dir` | Same as `RDE_STATIC_DIR`. | `"/usr/share/rde/web"` |
+
+They are commented out in the file because the server does not read the file yet; the file
+documents the intended keys.
+
+## Profiles
+
+A profile bundles resource limits. `default` suits 4 cores and 16 GB RAM or more; `small` is for a
+Raspberry Pi 5 with 8 GB (server only). These are the start values; M1.14 implements them in the
+server's `Config`.
+
+| Key | `default` | `small` | Meaning |
+|---|---|---|---|
+| `ingest_memory_budget_mib` | 4096 | 1024 | Memory budget of conversion (ingest) of a session, in MiB. |
+| `max_parallel_ingests` | 2 | 1 | How many sessions are converted at the same time. |
+| `ingest_threads` | 0 | 2 | Threads used by one conversion; 0 means all cores. |
+| `query.max_points_per_series` | 5000 | 2000 | Most points one series returns for a plot; more are downsampled. |
+
+## Compose settings (`docker/compose.yml`)
+
+Every line has a comment in the file; this is the summary.
+
+| Setting | Meaning |
+|---|---|
+| `image: rde:local`, `container_name: rde` | The built image and a fixed container name (the scripts inspect its health). |
+| `build.args.GIT_REV` | The commit the image is built from; becomes the label `rde.git_rev`. |
+| `user: RDE_UID:RDE_GID` | The container runs as you, so cache files belong to you. |
+| `ports: 127.0.0.1:RDE_PORT:8080` | Published on this machine only. |
+| `volumes` | `RDE_DATA_DIR` read only at `/data` (a missing folder is an error, not created by Docker); `RDE_CACHE_DIR` writable at `/cache`. |
+| `restart: "no"` | A crash stays visible; start again with the script. |
+| `healthcheck.interval: 2s` | How often the health check runs (`GET /api/v1/health`); the image defines the check itself, and the script waits for `healthy`. |
