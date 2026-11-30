@@ -1,0 +1,8 @@
+# Semantics of r3v_interfaces types: units, roles and derived fields.
+# Unit spellings: temperature U+00B0 followed by C, angles in degrees U+00B0 alone, radians rad.
+# Role names are the serde names of rde_schema::Role. See docs/schemas.md "Semantics".
+types:
+  r3v_interfaces/VoxelMapUpdate:
+    fields:
+      data: { role: voxel_stream }   # opaque update bytes, stored as recorded, never a table column
+      resolution: { unit: m }        # voxel edge length
