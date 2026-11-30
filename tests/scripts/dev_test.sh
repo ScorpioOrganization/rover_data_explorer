@@ -49,6 +49,18 @@ test_data_dir_mounted_read_only() {
   assert_contains "/tmp/x:/data:ro" -
 }
 
+test_missing_workdir_created_by_caller() {
+  # Fake docker on PATH: "image inspect" succeeds, anything else only records the call.
+  local r bin; r="$(make_repo)"; bin="$(mktemp -d -p "$TEST_TMP")"
+  printf '#!/bin/sh\nexit 0\n' >"$bin/docker"; chmod +x "$bin/docker"
+  cp "$DEV" "$r/dev"
+  assert_exit 0 env -u RDE_DRY_RUN PATH="$bin:$PATH" "$r/dev" cargo build
+  [ -d "$r/backend" ] || { echo "backend/ was not created" >&2; exit 1; }
+  [ -O "$r/backend" ] || { echo "backend/ is not owned by the caller" >&2; exit 1; }
+  assert_exit 0 env -u RDE_DRY_RUN PATH="$bin:$PATH" "$r/dev" pnpm install
+  [ -O "$r/frontend" ] || { echo "frontend/ is not owned by the caller" >&2; exit 1; }
+}
+
 test_relative_data_dir_rejected() {
   assert_exit 2 env RDE_DEV_DATA=relative/dir "$DEV" bash -c true
   assert_contains "RDE_DEV_DATA must be an absolute path" -

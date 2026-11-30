@@ -11,15 +11,17 @@ LAST_OUTPUT=""   # combined stdout and stderr of the last assert_exit command
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)"
 
 # assert_exit <code> <cmd...>: run the command, expect the exit code, keep its output.
+# Failing asserts call "exit", not "return": they end the running test (a subshell) wherever they
+# are called from, even in contexts where set -e is ignored.
 assert_exit() {
   local want="$1" got
   shift
-  LAST_OUTPUT="$("$@" 2>&1)"
-  got=$?
+  # "&& ... ||" keeps a non zero exit of the command from tripping set -e before it is compared.
+  LAST_OUTPUT="$("$@" 2>&1)" && got=0 || got=$?
   if [ "$got" -ne "$want" ]; then
     echo "expected exit $want, got $got from: $*" >&2
     echo "$LAST_OUTPUT" >&2
-    return 1
+    exit 1
   fi
 }
 
@@ -31,11 +33,11 @@ assert_contains() {
     if ! grep -qF -- "$text" <<<"$LAST_OUTPUT"; then
       echo "output does not contain: $text" >&2
       echo "$LAST_OUTPUT" >&2
-      return 1
+      exit 1
     fi
   elif ! grep -qF -- "$text" "$file"; then
     echo "$file does not contain: $text" >&2
-    return 1
+    exit 1
   fi
 }
 
@@ -53,9 +55,13 @@ make_repo() {
 
 # run_tests: run every function whose name starts with test_, each in a subshell.
 run_tests() {
-  local name
+  local name rc
   for name in $(declare -F | awk '{print $3}' | grep '^test_'); do
-    if ( set -e; "$name" ); then
+    # Plain statement, no "if" or "||" around the subshell: bash ignores set -e inside such a
+    # context, and then only the last statement of a test would decide PASS or FAIL.
+    ( set -e; "$name" )
+    rc=$?
+    if [ "$rc" -eq 0 ]; then
       echo "PASS $name"
     else
       echo "FAIL $name"

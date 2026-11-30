@@ -51,6 +51,8 @@ run_in() {
   local service="$1" workdir="$2" common
   shift 2
   ensure_image "$service"
+  # Docker creates a missing working dir inside the bind mount as root; create it as the caller.
+  if [ -z "${RDE_DRY_RUN:-}" ]; then mkdir -p "$ROOT${workdir#/work}"; fi
   local args=(docker compose -f "$COMPOSE_FILE" run --rm)
   if [ ! -t 0 ]; then args+=(-T); fi
   args+=(-w "$workdir" --user "$(id -u):$(id -g)")
