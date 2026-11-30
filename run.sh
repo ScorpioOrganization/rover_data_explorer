@@ -141,15 +141,14 @@ container_running() {
   [ "$(docker inspect -f '{{.State.Running}}' "$CONTAINER" 2>/dev/null || true)" = true ]
 }
 
-# wait_healthy: poll once a second until the container is healthy; false on timeout or unhealthy.
+# wait_healthy: poll once a second until the container is healthy; false on timeout. "unhealthy"
+# does not end the wait: the image's health check reports it after a few failed tries while the
+# server may still be starting (slow machine), so RDE_HEALTH_TIMEOUT alone decides.
 wait_healthy() {
   local i status
   for ((i = 0; i < HEALTH_TIMEOUT; i++)); do
     status="$(docker inspect -f '{{.State.Health.Status}}' "$CONTAINER" 2>/dev/null || true)"
-    case "$status" in
-      healthy) return 0 ;;
-      unhealthy) HEALTH_FAILURE="The server reported itself unhealthy."; return 1 ;;
-    esac
+    if [ "$status" = healthy ]; then return 0; fi
     sleep 1
   done
   HEALTH_FAILURE="The server did not become healthy within $HEALTH_TIMEOUT s."

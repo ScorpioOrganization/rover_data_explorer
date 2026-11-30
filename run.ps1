@@ -67,16 +67,32 @@ function Invoke-Docker([string[]]$DockerArgs) {
     }
 }
 
-# Same as Invoke-Docker but returns the exit code (a failing docker is not an error here).
+# Runs docker quietly and returns whether it succeeded (a failing docker is not an error here).
+# Windows PowerShell 5.1 turns native stderr output into a terminating error under
+# $ErrorActionPreference = 'Stop', so the preference is 'Continue' while docker runs and only
+# $LASTEXITCODE decides.
 function Test-Docker([string[]]$DockerArgs) {
-    & docker @DockerArgs *> $null
-    return ($LASTEXITCODE -eq 0)
+    $saved = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        & docker @DockerArgs 2>&1 | Out-Null
+        return ($LASTEXITCODE -eq 0)
+    } finally {
+        $ErrorActionPreference = $saved
+    }
 }
 
+# Output of docker (trimmed), or an empty string when it fails; same error handling as Test-Docker.
 function Get-DockerText([string[]]$DockerArgs) {
-    $out = & docker @DockerArgs 2>$null
-    if ($LASTEXITCODE -ne 0) { return '' }
-    return ("$out").Trim()
+    $saved = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        $out = & docker @DockerArgs 2>$null
+        if ($LASTEXITCODE -ne 0) { return '' }
+        return ("$out").Trim()
+    } finally {
+        $ErrorActionPreference = $saved
+    }
 }
 
 $Compose = @('compose', '-p', 'rde', '-f', 'docker/compose.yml')
@@ -128,8 +144,10 @@ $env:RDE_GID = '1000'
 $HealthTimeout = if ($env:RDE_HEALTH_TIMEOUT) { [int]$env:RDE_HEALTH_TIMEOUT } else { 60 }
 $GitRev = ''
 if ((Test-Path (Join-Path $Root '.git')) -and (Get-Command git -ErrorAction SilentlyContinue)) {
+    $ErrorActionPreference = 'Continue'   # native stderr must not raise in Windows PowerShell 5.1
     $GitRev = ("$(& git -C $Root rev-parse HEAD 2>$null)").Trim()
     if ($LASTEXITCODE -ne 0) { $GitRev = '' }
+    $ErrorActionPreference = 'Stop'
 }
 if ($GitRev) { $env:GIT_REV = $GitRev } else { Remove-Item Env:GIT_REV -ErrorAction SilentlyContinue }
 
@@ -154,12 +172,13 @@ function Test-ContainerRunning {
     return ((Get-DockerText @('inspect', '-f', '{{.State.Running}}', $Container)) -eq 'true')
 }
 
-# Polls once a second; returns an empty string when healthy, else the reason.
+# Polls once a second; returns an empty string when healthy, else the reason. 'unhealthy' does not
+# end the wait (the health check reports it after a few failed tries while the server may still be
+# starting), so RDE_HEALTH_TIMEOUT alone decides.
 function Wait-Healthy {
     for ($i = 0; $i -lt $HealthTimeout; $i++) {
         $status = Get-DockerText @('inspect', '-f', '{{.State.Health.Status}}', $Container)
         if ($status -eq 'healthy') { return '' }
-        if ($status -eq 'unhealthy') { return 'The server reported itself unhealthy.' }
         Start-Sleep -Seconds 1
     }
     return "The server did not become healthy within $HealthTimeout s."
@@ -194,8 +213,10 @@ function Invoke-Start {
     $failure = Wait-Healthy
     if ($failure) {
         [Console]::Error.WriteLine("$failure Last log lines:")
+        # Native stderr redirection raises under 'Stop' in Windows PowerShell 5.1: use 'Continue' here.
+        $ErrorActionPreference = 'Continue'
         & docker @($Compose + @('logs', '--tail', '20')) 2>&1 | ForEach-Object { [Console]::Error.WriteLine("$_") }
-        & docker @($Compose + @('down')) *> $null
+        & docker @($Compose + @('down')) 2>&1 | Out-Null
         exit 5
     }
     Write-Output "Rover Data Explorer is running at $url"

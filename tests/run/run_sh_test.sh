@@ -4,7 +4,8 @@
 #
 # Stub variables: STUB_INFO_RC (exit code of `docker info`), STUB_IMAGE=missing (no image),
 # STUB_REV (value of the image label rde.git_rev; default: HEAD of the test project),
-# STUB_HEALTH (health status of the container, default healthy), STUB_RUNNING (true: container up).
+# STUB_HEALTH (health status of the container, default healthy), STUB_HEALTH_SEQ (comma separated
+# statuses, one per poll, the last repeats), STUB_RUNNING (true: container up).
 set -u
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 # shellcheck source=../scripts/lib.sh
@@ -29,7 +30,17 @@ case "$1" in
     exit 0 ;;
   inspect)
     case "$*" in
-      *Health*) echo "${STUB_HEALTH:-healthy}" ;;
+      *Health*)
+        if [ -n "${STUB_HEALTH_SEQ:-}" ]; then
+          # Comma separated statuses, one per call; the last one repeats.
+          n="$(cat "$STUB_LOG.health" 2>/dev/null || echo 0)"
+          IFS=, read -ra seq <<<"$STUB_HEALTH_SEQ"
+          i=$((n < ${#seq[@]} ? n : ${#seq[@]} - 1))
+          echo "${seq[$i]}"
+          echo $((n + 1)) >"$STUB_LOG.health"
+        else
+          echo "${STUB_HEALTH:-healthy}"
+        fi ;;
       *Running*) echo "${STUB_RUNNING:-false}" ;;
     esac
     exit 0 ;;
@@ -211,6 +222,9 @@ test_cache_dir_owned_by_user() {
   [ "$(stat -c %u "$RDE_CACHE_DIR")" = "$(id -u)" ] || { echo "cache dir not owned by caller" >&2; exit 1; }
   assert_contains "ENV RDE_UID=$(id -u)" "$STUB_LOG"
   assert_contains "ENV RDE_GID=$(id -g)" "$STUB_LOG"
+  # The container must run as that user; compose.yml is where it is applied (the text is literal).
+  # shellcheck disable=SC2016
+  assert_contains 'user: "${RDE_UID:?set by ./run.sh}:${RDE_GID:?set by ./run.sh}"' "$REPO_ROOT/docker/compose.yml"
 }
 
 test_profile_and_port_passed() {
@@ -232,6 +246,24 @@ test_prints_url() {
 test_unhealthy_exit_5() {
   new_case
   export STUB_HEALTH=starting RDE_HEALTH_TIMEOUT=2
+  assert_exit 5 "$P/run.sh"
+  assert_contains "did not become healthy within 2 s" -
+  assert_contains "compose -p rde -f docker/compose.yml down" "$STUB_LOG"
+}
+
+test_unhealthy_then_healthy_succeeds() {
+  # The image's health check may report unhealthy while a slow machine still starts the server;
+  # only RDE_HEALTH_TIMEOUT ends the wait.
+  new_case
+  export STUB_HEALTH_SEQ=starting,unhealthy,unhealthy,healthy RDE_HEALTH_TIMEOUT=10
+  assert_exit 0 "$P/run.sh"
+  assert_contains "Rover Data Explorer is running at" -
+  assert_not_contains "compose -p rde -f docker/compose.yml down" "$STUB_LOG"
+}
+
+test_stays_unhealthy_exit_5() {
+  new_case
+  export STUB_HEALTH=unhealthy RDE_HEALTH_TIMEOUT=2
   assert_exit 5 "$P/run.sh"
   assert_contains "did not become healthy within 2 s" -
   assert_contains "compose -p rde -f docker/compose.yml down" "$STUB_LOG"
