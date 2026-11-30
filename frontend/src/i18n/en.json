@@ -1,0 +1,7 @@
+{
+  "app": {
+    "title": "Rover Data Explorer",
+    "serverVersion": "Server {{version}}",
+    "serverUnreachable": "The server does not answer. Is it running?"
+  }
+}

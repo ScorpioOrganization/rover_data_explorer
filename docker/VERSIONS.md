@@ -25,6 +25,24 @@ are the day the pin was chosen (newest stable release at that time).
 
 | Component | Version | Where pinned | Checksum or digest | Date |
 |---|---|---|---|---|
+| Node (frontend runtime) | 26.13.1 (LTS) | `docker/dev/node.Dockerfile` (`FROM`), see Dev images | see Dev images | 2026-11-30 |
+| pnpm (frontend package manager) | 12.23.0 | `frontend/package.json` (`packageManager`), same as `docker/dev/node.Dockerfile` | see Dev images | 2026-11-30 |
+| react, react-dom | 19.3.1 | `frontend/package.json`, `frontend/pnpm-lock.yaml` | npm integrity `sha512-QNhWdt7nrgVWWQG58QuGsAR3jv3Hbe4mb4vz7w2csnHavciZJgda1CPNaldF6eVxv90ud3jUXpKlHL69gO38yw==` | 2026-11-30 |
+| vite | 8.4.0 | `frontend/package.json`, `frontend/pnpm-lock.yaml` | npm integrity `sha512-X2nUJg+9cutlz3hzqyO6p+WTwk9H257DjwAEf9EQYUFrQbDItmetadi9gYmb+l7VDy4r3VXLUnmLTwuPmzejDw==` | 2026-11-30 |
+| @vitejs/plugin-react | 6.3.0 | `frontend/package.json`, `frontend/pnpm-lock.yaml` | npm integrity `sha512-H9E955aVvD2F4zNHCw4eIZbIfF6xKldlh7MNu+hSU7xwQzh65lI/N+CJWqmfhi0PEjDXIt/H7T7J/4wU63KJiw==` | 2026-11-30 |
+| typescript | 6.0.3 (not 7.0.2, which `typescript-eslint` 8.74.0 does not accept: peer range `<6.1.0`) | `frontend/package.json`, `frontend/pnpm-lock.yaml` | npm integrity `sha512-y2TvuxSZPDyQakkFRPZHKFm+KKVqIisdg9/CZwm9ftvKXLP8NRWj38/ODjNbr43SsoXqNuAisEf1GdCxqWcdBw==` | 2026-11-30 |
+| i18next | 27.2.10 | `frontend/package.json`, `frontend/pnpm-lock.yaml` | npm integrity `sha512-v2hQPOZ4yvfhK5CNyXevVjneTX85rDxgTKSV96tftmp89yrF1MEFIDV0i6jYKEnzR3lnWDe62HktDFy6624/UQ==` | 2026-11-30 |
+| react-i18next | 18.0.3 | `frontend/package.json`, `frontend/pnpm-lock.yaml` | npm integrity `sha512-S84rtVuaKuiRtoCOspbGEaDlFjka+KvK/A5YCOr4LQ41XF3iJOrJ5rqQTD/jJHFVUf6X1i4ZMN5PGGgpz8NN6g==` | 2026-11-30 |
+| eslint | 10.16.0 | `frontend/package.json`, `frontend/pnpm-lock.yaml` | npm integrity `sha512-Xu3PRLG/wCaZWZ20gkExUcNqL2mWWsXTR+Lln3Sof4Y9WuA678fH9hrlQ8B6UNwbTnsKdDdBYOd2jxtycXVTGQ==` | 2026-11-30 |
+| typescript-eslint | 8.74.0 | `frontend/package.json`, `frontend/pnpm-lock.yaml` | npm integrity `sha512-OsWQlsedt1ZpZXfZZMNK3m4SoQONFFcy4h/uRznsCeRfVuEic3gh4KGUs2pJJ5o0Jj0Jr7keUHQGN1Ns9aDw7Q==` | 2026-11-30 |
+| eslint-plugin-i18next | 6.1.5 | `frontend/package.json`, `frontend/pnpm-lock.yaml` | npm integrity `sha512-xCTfstbK9ZpQ6UFT5S1s6zbZMhKn2o2jRSQYiU2UkV7wt8y1m3WjkUYGkGlipgRdFInYI9+LAqE+JQU/L73HmA==` | 2026-11-30 |
+| eslint-plugin-react-hooks | 7.1.1 | `frontend/package.json`, `frontend/pnpm-lock.yaml` | npm integrity `sha512-f2I7Gw6JbvCexzIInuSbZpfdQ44D7iqdWX01FKLvrPgqxoE7oMj8clOfto8U6vYiz4yd5oKu39rRSVOe1zRu0g==` | 2026-11-30 |
+| vitest | 5.1.2 | `frontend/package.json`, `frontend/pnpm-lock.yaml` | npm integrity `sha512-VIa2wXV208WraXUbzH+dQUrGcFpPuaiRA8HlhXS8R6/sy9cynw6OMqGj8fmAlH1hot7huTCtWUE14+FdXU3eLw==` | 2026-11-30 |
+| jsdom | 31.0.1 | `frontend/package.json`, `frontend/pnpm-lock.yaml` | npm integrity `sha512-CbhJL8ZQg3eKswxSZth4QO9tW0jPIhmR0vtSXQSbKSfWbwIT6hoRc17wdHIVTQ43KI0mdV5iTJr3281IDgVZ5g==` | 2026-11-30 |
+| @testing-library/react | 16.3.3 | `frontend/package.json`, `frontend/pnpm-lock.yaml` | npm integrity `sha512-Uo193NgQbPMz6lrrhtRQQFcMC6Re/ELLFbbuVL30WDlZxlpZf9/lMHTAVxPRLw1q1iu9OJmR1c2BLiENRstdBg==` | 2026-11-30 |
+| @testing-library/jest-dom | 8.0.0 | `frontend/package.json`, `frontend/pnpm-lock.yaml` | npm integrity `sha512-Nu45KEeFgP/ydCMipnisMblq6YHViqEFi3fKN0a40s+zdKDDD7vEPCEavS0i7i4RxmclcEIL8q2o42pu+WgNgg==` | 2026-11-30 |
+| @testing-library/dom | 10.4.2 | `frontend/package.json`, `frontend/pnpm-lock.yaml` | npm integrity `sha512-yzr2S9HyAIdhz2/6qHgbs665Q7PKVcDF05vsOlHPxG1mo36gKVesdYVeDLnXgfjJ03CrKRk08knc6+E/9m8v2Q==` | 2026-11-30 |
+| prettier | 3.10.1 | `frontend/package.json`, `frontend/pnpm-lock.yaml` | npm integrity `sha512-70vp3ZUYoPlFbF9uiTdXHUUCGEIp7d4+6p+8DYbkm2jP7x/3i/paXVF6dopSI3zd/CEitrZN1rc4i85xWmmXlg==` | 2026-11-30 |
 
 ## Release image
 

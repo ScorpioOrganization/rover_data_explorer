@@ -123,7 +123,51 @@ backend with `./dev cargo` and `./dev rde`.
 
 ## Frontend
 
-Filled in by the frontend skeleton task (M0.3): commands with `./dev pnpm`.
+React, TypeScript and Vite in `frontend/`, managed with pnpm (pinned in `frontend/package.json`
+`packageManager`). Never run pnpm or node on the host; use `./dev pnpm ...`. Versions are listed in
+`docker/VERSIONS.md` ("Frontend (Node packages)"). `node_modules` stays in `frontend/` of your
+checkout (gitignored); the pnpm store is a named volume.
+
+| Command | What it does |
+|---|---|
+| `./dev pnpm install` | installs the dependencies (`--frozen-lockfile` in `./dev check`) |
+| `./dev pnpm dev` | Vite dev server on `0.0.0.0:5173` with live reload; proxies `/api` (REST and WebSocket) to the backend |
+| `./dev pnpm build` | type checks, then builds to `frontend/dist` |
+| `./dev pnpm lint` | ESLint (flat config `frontend/eslint.config.js`) |
+| `./dev pnpm typecheck` | `tsc --noEmit` |
+| `./dev pnpm format:check` | Prettier check (`frontend/.prettierrc.json`); `./dev pnpm prettier --write .` fixes |
+| `./dev pnpm test` | Vitest (`vitest run`, jsdom, setup in `frontend/src/test/setup.ts`); one file: `./dev pnpm vitest run src/app/AppShell.test.tsx` |
+
+### Setting
+
+| Setting | Where | Meaning | Default |
+|---|---|---|---|
+| `RDE_DEV_BACKEND=<url>` | environment of the Vite dev server (`frontend/vite.config.ts`) | Base URL of the RDE server that `/api` is proxied to, WebSocket included. | `http://localhost:8080` |
+
+### Translations and the literal string rule
+
+Every UI string comes from the English catalog `frontend/src/i18n/en.json` through `react-i18next`
+(`const { t } = useTranslation()`, then `t("area.key")`). Keys are `<area>.<key>`, nested in the
+JSON by their dots. To add a string:
+
+1. Add the key under its area in `en.json` (plain characters only; `./dev check` rejects en dash,
+   em dash and curly quotes). Variables use `{{name}}` and are passed as `t("app.serverVersion", { version })`.
+2. Use it with a string literal key: `t("area.key")`. The catalog test finds keys by this pattern,
+   fails for a key missing from `en.json` and for a key in `en.json` that no source file uses.
+
+The ESLint rule `i18next/no-literal-string` (mode `jsx-only`: text and attributes in JSX) is an
+error in `src/**/*.tsx`, so a literal string in a component fails `./dev pnpm lint` and
+`./dev check`. The reason is that every string must be translatable and reviewable in one place.
+Test files (`*.test.tsx`) and `src/model/generated/**` are exempt. The rule has its own test,
+`frontend/tests/lint/literal-string.test.ts`, with fixtures in `frontend/tests/lint/fixtures`
+(ignored by the normal lint).
+
+### Theme
+
+Colours are CSS variables on `:root` in `frontend/src/app/theme.css` (`--rde-accent`, `--rde-panel`,
+`--rde-bg`, `--rde-text`, `--rde-border`, `--rde-error`, `--rde-warn`, categorical `--rde-c1` to
+`--rde-c8`, `--rde-font-mono`). Components use the variables, not raw colours. A test keeps each
+categorical colour at 3:1 contrast or better on `--rde-bg`.
 
 ## Run in dev mode
 
