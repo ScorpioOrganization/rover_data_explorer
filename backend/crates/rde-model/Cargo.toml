@@ -5,5 +5,21 @@ edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 
+# Declares every dependency of the M1 tasks of this crate (crate layout rule): arrow, rde-formats
+# and rde-schema are first used by the Flattener (M1.9).
+[dependencies]
+arrow.workspace = true
+chrono.workspace = true
+rde-formats = { path = "../rde-formats" }
+rde-schema = { path = "../rde-schema" }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+ts-rs.workspace = true
+
+[dev-dependencies]
+rde-fixtures = { path = "../rde-fixtures" }
+tempfile.workspace = true
+
 [lints]
 workspace = true
