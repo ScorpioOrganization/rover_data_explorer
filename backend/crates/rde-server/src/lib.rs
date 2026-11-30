@@ -1,5 +1,6 @@
 //! The axum server: API and static files.
 
+pub mod config;
 mod error;
 mod static_files;
 

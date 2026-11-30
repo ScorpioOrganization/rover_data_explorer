@@ -5,9 +5,11 @@ Settings of Rover Data Explorer (RDE) when it runs from the release image (`./ru
 [development.md](development.md).
 
 Precedence, lowest to highest: **profile defaults < `rde.toml` < environment variables**. The
-server today reads only the environment variables listed under "Server variables"; milestone M1
-(task M1.14) adds the config file and the profile defaults, and this page already documents the
-values they start with.
+server reads the profile (`RDE_PROFILE`, else the file, else `default`), applies the defaults of
+that profile, then the file, then the environment. An invalid value (or an unknown key in the file)
+stops the server at start with a message that names the key. Every key of "`rde.toml`" below has
+the environment variable `RDE_<KEY>`; a `.` in the key becomes `__`, for example
+`RDE_TIMING__PERIODIC_HOLD_FACTOR`. Other `RDE_*` variables are ignored by the server.
 
 ## Run script variables (on your machine)
 
@@ -78,7 +80,9 @@ as it needs to write its cache (from milestone M1 on).
 
 ## Server variables (inside the container)
 
-Set by `docker/compose.yml` (and as defaults in the image); you normally do not change them.
+Set by `docker/compose.yml` (and as defaults in the image); you normally do not change them. Each
+is the environment variable of a key in "`rde.toml`" (the table there lists all of them), except
+`RDE_CONFIG` and `RUST_LOG`.
 
 | Variable | Meaning | Value in the image |
 |---|---|---|
@@ -88,14 +92,16 @@ Set by `docker/compose.yml` (and as defaults in the image); you normally do not 
 | `RDE_CONFIG` | Path of the config file. | `/etc/rde/rde.toml` |
 | `RDE_PROFILE` | Resource profile, from the run script variable of the same name. The image does not set it; the compose file does, and the server default is `default`. | not set in the image |
 | `RDE_STATIC_DIR` | Folder with the built web UI. | `/usr/share/rde/web` |
+| `RDE_SCHEMAS_DIR` | Folder with the message definitions. | not set in the image; the server default is `/usr/share/rde/schemas` |
+| `RDE_SAMPLE_DIR` | Folder with the sample session. | not set in the image; the server default is `/usr/share/rde/sample` |
 | `RUST_LOG` | Log filter, for example `debug` or `rde_server=debug`. | `info` |
 
 The image also contains `/usr/share/rde/schemas` (message definitions), `/usr/share/rde/templates`
 (view templates), `/usr/share/rde/sample` (the synthetic sample session of the tutorial, one
 `.tar.xz` archive, see [fixtures](fixtures.md#the-sample-session)), `/usr/local/bin/rde-server`,
 `/usr/local/bin/rde` (command line) and `/usr/local/lib/libduckdb.so`. It needs no network at
-runtime. Milestone M1.14 adds the config key `sample_dir` (default `/usr/share/rde/sample`), which
-tells the server where the sample is; it is not read yet.
+runtime. The config key `sample_dir` (default `/usr/share/rde/sample`) tells the server where the
+sample is.
 
 The image sets `HOME=/tmp` and the working directory `/tmp`, and creates `/data` and a world
 writable `/cache` (mode 1777), so the server also works for any user id (`docker run --user ...`)
@@ -104,24 +110,39 @@ add `-v <folder>:/cache` to keep it, or `--tmpfs /cache` for a throwaway one.
 
 ## `rde.toml`
 
-`docker/rde.toml` is installed as `/etc/rde/rde.toml`. Milestone M1 adds the keys of the
-profile table below; the keys that exist now are:
+`docker/rde.toml` is installed as `/etc/rde/rde.toml` and read by the server at start. Every line
+of it is a comment with the default and a description; remove the `#` to change a value. The path
+comes from `RDE_CONFIG` (default `/etc/rde/rde.toml`): a missing default file is fine (the defaults
+apply), a missing file named by `RDE_CONFIG` is an error. Keys in a section are written in the file
+under `[query]` or `[timing]` (the section line is commented out too).
 
-| Key | Meaning | Default |
-|---|---|---|
-| `bind` | Same as `RDE_BIND`. | `"0.0.0.0:8080"` |
-| `data_dir` | Same as `RDE_DATA_DIR`. | `"/data"` |
-| `cache_dir` | Same as `RDE_CACHE_DIR`. | `"/cache"` |
-| `static_dir` | Same as `RDE_STATIC_DIR`. | `"/usr/share/rde/web"` |
+| Key | Environment variable | Default | `small` profile | Meaning |
+|---|---|---|---|---|
+| `profile` | `RDE_PROFILE` | `"default"` | `"small"` | Resource profile, `default` or `small` (see "Profiles"). |
+| `data_dir` | `RDE_DATA_DIR` | `"/data"` | same | Folder with the recorder sessions, read only. |
+| `cache_dir` | `RDE_CACHE_DIR` | `"/cache"` | same | Folder for RDE's own cache; the only place RDE writes. |
+| `bind` | `RDE_BIND` | `"127.0.0.1:8080"` | same | Address and port to listen on. The image sets `0.0.0.0:8080`. |
+| `static_dir` | `RDE_STATIC_DIR` | `"/usr/share/rde/web"` | same | Folder with the built web UI (`index.html` and `assets/`). A path that is not a file there gets `index.html`, so client side routes work. A missing folder means API only (the server logs a warning and the root path answers a JSON 404). |
+| `schemas_dir` | `RDE_SCHEMAS_DIR` | `"/usr/share/rde/schemas"` | same | Folder with the message definitions. |
+| `sample_dir` | `RDE_SAMPLE_DIR` | `"/usr/share/rde/sample"` | same | Folder with the sample session. |
+| `max_parallel_ingests` | `RDE_MAX_PARALLEL_INGESTS` | `2` | `1` | How many sessions are converted at the same time. At least 1. |
+| `ingest_memory_budget_mib` | `RDE_INGEST_MEMORY_BUDGET_MIB` | `4096` | `1024` | Memory budget of the conversion of a session, in MiB. At least 64. |
+| `ingest_threads` | `RDE_INGEST_THREADS` | `0` | `2` | Threads used by one conversion; 0 means all cores. |
+| `query.max_points_per_series` | `RDE_QUERY__MAX_POINTS_PER_SERIES` | `5000` | `2000` | Most points one series returns for a plot; more are downsampled. |
+| `timing.periodic_hold_factor` | `RDE_TIMING__PERIODIC_HOLD_FACTOR` | `2.5` | same | A periodic topic holds its last value for this many times its median interval. Above 1. |
+| `timing.on_change_cv` | `RDE_TIMING__ON_CHANGE_CV` | `1.0` | same | A topic whose coefficient of variation of the intervals is above this is "on change". Above 0. |
+| `timing.outlier_factor` | `RDE_TIMING__OUTLIER_FACTOR` | `10.0` | same | Intervals longer than this many times the median are left out of that coefficient of variation. Above 1. |
+| `allowed_hosts` | `RDE_ALLOWED_HOSTS` | `[]` | same | Extra host names the Host header check accepts, besides `localhost`, `127.0.0.1` and `[::1]`, which are always accepted (protection against DNS rebinding). Host names only: no port, scheme, `/` or whitespace. |
 
-They are commented out in the file because the server does not read the file yet; the file
-documents the intended keys.
+`allowed_hosts` is a list in the file (`allowed_hosts = ["app", "rde.lan"]`); in the environment it
+is comma separated (`RDE_ALLOWED_HOSTS=app,rde.lan`), an empty value is the empty list and an item
+with whitespace is invalid. An invalid value stops the server at start.
 
 ## Profiles
 
 A profile bundles resource limits. `default` suits 4 cores and 16 GB RAM or more; `small` is for a
-Raspberry Pi 5 with 8 GB (server only). These are the start values; M1.14 implements them in the
-server's `Config`.
+Raspberry Pi 5 with 8 GB (server only). The profile is chosen by `RDE_PROFILE` or `profile` in the
+file; keys set in the file or the environment override the profile's values.
 
 | Key | `default` | `small` | Meaning |
 |---|---|---|---|
