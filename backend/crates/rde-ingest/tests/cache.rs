@@ -1,0 +1,327 @@
+use std::fs;
+use std::io::Read;
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+use rde_formats::{DirSource, EntryInfo, FormatError, Source, SourceInfo, SourceKind, open_source};
+use rde_ingest::{
+    CACHE_VERSION, CacheDir, CacheStatus, INGEST_VERSION, Meta, SessionKey, fingerprint,
+};
+
+const SESSION: &str = "00000000000000000000_2026-11-29_10_00_00";
+
+fn v1_session() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../../fixtures/generated/v1_basic")
+        .join(SESSION)
+}
+
+fn copy_dir(from: &Path, to: &Path) {
+    fs::create_dir_all(to).unwrap();
+    for item in fs::read_dir(from).unwrap() {
+        let item = item.unwrap();
+        fs::copy(item.path(), to.join(item.file_name())).unwrap();
+    }
+}
+
+fn fingerprint_of(dir: &Path) -> String {
+    fingerprint(&DirSource::open(dir).unwrap()).unwrap()
+}
+
+fn meta(session_name: &str, ingest_version: u32) -> Meta {
+    Meta {
+        cache_version: CACHE_VERSION,
+        ingest_version,
+        session_name: session_name.to_string(),
+        source_path: format!("/data/{session_name}"),
+        source_kind: SourceKind::Dir,
+        fingerprint: "ab".repeat(32),
+        ingested_at: "2026-11-30T12:00:00Z".to_string(),
+        start_ns: 1,
+        end_ns: 2,
+    }
+}
+
+/// Ingests nothing but writes `meta` through a staging dir, like the pipeline does.
+fn commit_meta(cache: &CacheDir, key: &SessionKey, meta: &Meta) {
+    let staging = cache.begin(key).unwrap();
+    fs::write(staging.cache.meta_path(), serde_json::to_vec(meta).unwrap()).unwrap();
+    staging.commit().unwrap();
+}
+
+#[test]
+fn fingerprint_dir_changes_with_size_or_mtime() {
+    let tmp = tempfile::tempdir().unwrap();
+    let session = tmp.path().join(SESSION);
+    copy_dir(&v1_session(), &session);
+
+    let before = fingerprint_of(&session);
+    assert_eq!(before.len(), 64);
+    assert!(before.chars().all(|c| c.is_ascii_hexdigit()));
+    assert_eq!(fingerprint_of(&session), before);
+
+    let file = session.join("robot_pose.yaml");
+    let mtime = fs::metadata(&file).unwrap().modified().unwrap();
+    {
+        use std::io::Write;
+        let mut f = fs::OpenOptions::new().append(true).open(&file).unwrap();
+        f.write_all(b"\n").unwrap();
+        f.set_modified(mtime).unwrap();
+    }
+    let grown = fingerprint_of(&session);
+    assert_ne!(grown, before, "size change");
+
+    let f = fs::OpenOptions::new().write(true).open(&file).unwrap();
+    f.set_modified(mtime + Duration::from_secs(5)).unwrap();
+    drop(f);
+    assert_ne!(fingerprint_of(&session), grown, "mtime change");
+}
+
+/// A `.tar.xz` source that must not be listed or read.
+struct TarXzStub {
+    info: SourceInfo,
+}
+
+impl Source for TarXzStub {
+    fn info(&self) -> &SourceInfo {
+        &self.info
+    }
+    fn entries(&self) -> Result<Vec<EntryInfo>, FormatError> {
+        panic!("the fingerprint of an archive must not list it");
+    }
+    fn open(&self, _entry: &EntryInfo) -> Result<Box<dyn Read + Send>, FormatError> {
+        panic!("the fingerprint of an archive must not read it");
+    }
+}
+
+#[test]
+fn fingerprint_tarxz_uses_info_only() {
+    let info = |size_bytes, mtime_ns| SourceInfo {
+        name: "00000000000000000001_2026-11-29_10_00_00".to_string(),
+        kind: SourceKind::TarXz,
+        size_bytes,
+        index: Some(1),
+        start_local: None,
+        path: PathBuf::from("/data/x.tar.xz"),
+        mtime_ns,
+    };
+    let a = fingerprint(&TarXzStub { info: info(100, 5) }).unwrap();
+    assert_eq!(a.len(), 64);
+    assert!(a.chars().all(|c| c.is_ascii_hexdigit()));
+    assert_eq!(fingerprint(&TarXzStub { info: info(100, 5) }).unwrap(), a);
+    assert_ne!(fingerprint(&TarXzStub { info: info(101, 5) }).unwrap(), a);
+    assert_ne!(fingerprint(&TarXzStub { info: info(100, 6) }).unwrap(), a);
+}
+
+#[test]
+fn fingerprint_of_open_source_matches_dir_source() {
+    let tmp = tempfile::tempdir().unwrap();
+    let one = tmp.path().join("one").join(SESSION);
+    copy_dir(&v1_session(), &one);
+    let source = open_source(&one).unwrap();
+    assert_eq!(source.info().kind, SourceKind::Dir);
+    assert_eq!(fingerprint(source.as_ref()).unwrap(), fingerprint_of(&one));
+}
+
+#[test]
+fn cache_paths() {
+    let tmp = tempfile::tempdir().unwrap();
+    let cache = CacheDir::new(tmp.path().to_path_buf());
+    let key = SessionKey("name-0123456789ab".to_string());
+    let session = cache.session(&key);
+    let base = tmp.path().join("sessions").join("name-0123456789ab");
+    assert_eq!(session.dir, base);
+    assert_eq!(session.meta_path(), base.join("meta.json"));
+    assert_eq!(session.report_path(), base.join("report.json"));
+    assert_eq!(session.schema_path(), base.join("schema.json"));
+    assert_eq!(
+        session.table_path("robot_pose"),
+        base.join("tables/robot_pose.parquet")
+    );
+    assert_eq!(
+        session.table_path("rover_can_driver_devices_status__data"),
+        base.join("tables/rover_can_driver_devices_status__data.parquet")
+    );
+    assert_eq!(session.events_path(), base.join("events.parquet"));
+    assert_eq!(session.workspaces_dir(), base.join("workspaces"));
+    assert_eq!(
+        session.voxel_updates_path("voxels_recording"),
+        base.join("voxels/voxels_recording/updates.bin")
+    );
+}
+
+#[test]
+fn status_transitions() {
+    let tmp = tempfile::tempdir().unwrap();
+    let cache = CacheDir::new(tmp.path().to_path_buf());
+    let key = SessionKey::new("name", &"c".repeat(64));
+    assert_eq!(cache.status(&key, "name"), CacheStatus::NotIngested);
+
+    commit_meta(&cache, &key, &meta("name", INGEST_VERSION));
+    assert_eq!(cache.status(&key, "name"), CacheStatus::Ingested);
+
+    // A cache of an older ingest is stale, whatever else is in it.
+    let old = SessionKey::new("old", &"d".repeat(64));
+    commit_meta(&cache, &old, &meta("old", 0));
+    assert_eq!(cache.status(&old, "old"), CacheStatus::Stale);
+
+    let mut other_layout = meta("layout", INGEST_VERSION);
+    other_layout.cache_version = CACHE_VERSION + 1;
+    let layout = SessionKey::new("layout", &"e".repeat(64));
+    commit_meta(&cache, &layout, &other_layout);
+    assert_eq!(cache.status(&layout, "layout"), CacheStatus::Stale);
+
+    let failed = SessionKey::new("bad", &"f".repeat(64));
+    cache.write_failed(&failed, "boom").unwrap();
+    assert_eq!(
+        cache.status(&failed, "bad"),
+        CacheStatus::Failed {
+            reason: "boom".to_string()
+        }
+    );
+
+    // A committed ingest replaces the failure of an earlier run.
+    commit_meta(&cache, &failed, &meta("bad", INGEST_VERSION));
+    assert_eq!(cache.status(&failed, "bad"), CacheStatus::Ingested);
+
+    cache.remove(&key).unwrap();
+    assert_eq!(cache.status(&key, "name"), CacheStatus::NotIngested);
+    cache.remove(&key).unwrap();
+}
+
+#[test]
+fn status_source_changed_is_stale() {
+    let tmp = tempfile::tempdir().unwrap();
+    let cache = CacheDir::new(tmp.path().to_path_buf());
+    let ingested = SessionKey("name-aaaaaaaaaaaa".to_string());
+    commit_meta(&cache, &ingested, &meta("name", INGEST_VERSION));
+    let changed = SessionKey("name-bbbbbbbbbbbb".to_string());
+    assert_eq!(cache.status(&changed, "name"), CacheStatus::Stale);
+    assert_eq!(cache.status(&ingested, "name"), CacheStatus::Ingested);
+
+    // Another session whose name only starts the same is not a sibling.
+    let longer = SessionKey("name-more-cccccccccccc".to_string());
+    assert_eq!(cache.status(&longer, "name-more"), CacheStatus::NotIngested);
+}
+
+fn tmp_dirs(cache: &CacheDir) -> Vec<String> {
+    let mut names: Vec<String> = fs::read_dir(cache.root.join("sessions"))
+        .unwrap()
+        .map(|e| e.unwrap().file_name().into_string().unwrap())
+        .filter(|n| n.contains(".tmp-"))
+        .collect();
+    names.sort();
+    names
+}
+
+#[test]
+fn staging_commit_is_atomic_and_cleanup_removes_leftovers() {
+    let tmp = tempfile::tempdir().unwrap();
+    let cache = CacheDir::new(tmp.path().to_path_buf());
+    let key = SessionKey::new("name", &"1".repeat(64));
+
+    // A leftover of a run that died: a pid no process can have.
+    let dead = cache
+        .root
+        .join("sessions")
+        .join(format!("{}.tmp-{}-0", key.0, u32::MAX - 1));
+    fs::create_dir_all(dead.join("tables")).unwrap();
+    fs::write(dead.join("tables/x.parquet"), b"x").unwrap();
+    assert_eq!(cache.cleanup_staging().unwrap(), 1);
+    assert!(!dead.exists());
+
+    // The old cache of the key stays complete until the new one is renamed over it.
+    commit_meta(&cache, &key, &meta("name", 0));
+    fs::write(cache.session(&key).dir.join("old_only.txt"), b"old").unwrap();
+    let staging = cache.begin(&key).unwrap();
+    assert!(staging.cache.dir.starts_with(cache.root.join("sessions")));
+    assert!(
+        staging
+            .cache
+            .dir
+            .file_name()
+            .unwrap()
+            .to_str()
+            .unwrap()
+            .starts_with(&format!("{}.tmp-{}-", key.0, std::process::id()))
+    );
+    assert!(staging.cache.dir.is_dir());
+    assert!(cache.session(&key).dir.join("old_only.txt").exists());
+    // A live staging dir of this process is not a leftover.
+    assert_eq!(cache.cleanup_staging().unwrap(), 0);
+    assert!(staging.cache.dir.is_dir());
+    fs::write(
+        staging.cache.meta_path(),
+        serde_json::to_vec(&meta("name", INGEST_VERSION)).unwrap(),
+    )
+    .unwrap();
+    let committed = staging.commit().unwrap();
+    assert_eq!(committed.dir, cache.session(&key).dir);
+    assert!(committed.meta_path().is_file());
+    assert!(!committed.dir.join("old_only.txt").exists());
+    assert!(tmp_dirs(&cache).is_empty(), "{:?}", tmp_dirs(&cache));
+    assert_eq!(cache.status(&key, "name"), CacheStatus::Ingested);
+
+    // A staging dir that is dropped without a commit is removed.
+    let staging = cache.begin(&key).unwrap();
+    let dir = staging.cache.dir.clone();
+    drop(staging);
+    assert!(!dir.exists());
+    assert_eq!(cache.status(&key, "name"), CacheStatus::Ingested);
+
+    // A leftover with this process id that no `Staging` owns (a previous run in the same
+    // container) is removed too; a dir of a live other process (pid 1) is kept.
+    let mine =
+        cache
+            .root
+            .join("sessions")
+            .join(format!("{}.tmp-{}-99999", key.0, std::process::id()));
+    fs::create_dir_all(&mine).unwrap();
+    let other = cache
+        .root
+        .join("sessions")
+        .join(format!("{}.tmp-1-0", key.0));
+    fs::create_dir_all(&other).unwrap();
+    assert_eq!(cache.cleanup_staging().unwrap(), 1);
+    assert!(!mine.exists());
+    assert!(other.exists());
+}
+
+#[test]
+fn cleanup_without_a_cache_dir_is_zero() {
+    let tmp = tempfile::tempdir().unwrap();
+    let cache = CacheDir::new(tmp.path().join("missing"));
+    assert_eq!(cache.cleanup_staging().unwrap(), 0);
+    assert_eq!(
+        cache.status(&SessionKey("a-000000000000".to_string()), "a"),
+        CacheStatus::NotIngested
+    );
+}
+
+#[test]
+fn meta_json_fields() {
+    let json = serde_json::to_value(meta("name", INGEST_VERSION)).unwrap();
+    let mut keys: Vec<&str> = json
+        .as_object()
+        .unwrap()
+        .keys()
+        .map(String::as_str)
+        .collect();
+    keys.sort_unstable();
+    let mut expected = [
+        "cache_version",
+        "ingest_version",
+        "session_name",
+        "source_path",
+        "source_kind",
+        "fingerprint",
+        "ingested_at",
+        "start_ns",
+        "end_ns",
+    ];
+    expected.sort_unstable();
+    assert_eq!(keys, expected);
+    assert_eq!(json["source_kind"], "dir");
+    let back: Meta = serde_json::from_value(json).unwrap();
+    assert_eq!(back, meta("name", INGEST_VERSION));
+}

@@ -5,5 +5,29 @@ edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 
+# Declares every dependency of the M1 tasks of this crate (crate layout rule): arrow, parquet,
+# rayon, crossbeam-channel, zstd, chrono, tracing and rde-schema are first used by the timing,
+# events and pipeline tasks (M1.11, M1.12).
+[dependencies]
+arrow.workspace = true
+chrono.workspace = true
+crossbeam-channel.workspace = true
+hex.workspace = true
+parquet.workspace = true
+rayon.workspace = true
+rde-formats = { path = "../rde-formats" }
+rde-model = { path = "../rde-model" }
+rde-schema = { path = "../rde-schema" }
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+zstd.workspace = true
+
+[dev-dependencies]
+rde-fixtures = { path = "../rde-fixtures" }
+tempfile.workspace = true
+
 [lints]
 workspace = true
