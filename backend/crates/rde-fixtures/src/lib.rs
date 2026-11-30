@@ -7,6 +7,8 @@
 
 pub mod cases;
 pub mod emit;
+pub mod entries;
+pub mod expected;
 pub mod long;
 pub mod names;
 pub mod session;
@@ -15,7 +17,9 @@ pub mod trim;
 pub mod val;
 pub mod zst;
 
+pub use cases::{case_names, write_case};
 pub use emit::{header, record};
+pub use long::write_long_session;
 pub use names::{NameStyle, case_rng, session_name};
 pub use session::{Compression, EntrySpec, entry_bytes, write_entry};
 pub use tarxz::write_tar_xz;

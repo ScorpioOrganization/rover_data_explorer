@@ -1,0 +1,554 @@
+# Model of a rover recording, one table per entry of the recorder config of the rover software
+# (the recorder config, revision 0000000, 59 entries). `rde-fixtures
+# long-session` writes a session from it (src/long.rs); M0.10 calibrates the numbers.
+#
+# Keys of every [[entry]]:
+#   name             entry name, also the file name: <name>.yaml
+#   type             full ROS type; the header of the file carries its short name
+#   template         value generator in src/long.rs: bool, bool_const (a latched flag that is
+#                    published again and again), uint16, uint64, int32, float32, float64, state,
+#                    stamped_state, instruction_list, uint16_multi_array, pose, pose_stamped,
+#                    goal_and_look, empty, path, time, joint_states, can_status,
+#                    machine_resources, routerboard_link, none (never published: header only)
+#   period_s         seconds between records: `filter_period` of the config, or the publish rate
+#                    of an unfiltered topic; 0 for entries that record on change or never
+#   changes_per_hour records per hour of an entry that is recorded on change; 0 for periodic
+#                    entries and for entries nothing publishes in a normal run (header only)
+#   compress         zstd level used when `long-session --compress` is given, 0 keeps the file
+#                    plain; the config of the rover software only compresses `fused_pointcloud`, the
+#                    other levels are a choice of this model (the rover config can set them)
+#   last_only        `last_message_only` of the config: the file holds the latest record only
+#   record_bytes     bytes of one record of this entry in the file (text, before compression),
+#                    measured on a generated session; `predicted_bytes` uses it
+
+[[entry]]
+name = "obrotowa_enabled"
+type = "std_msgs/Bool"
+template = "bool_const"
+period_s = 0.111
+changes_per_hour = 0
+compress = 3
+record_bytes = 66.0
+
+[[entry]]
+name = "birds_eye_enabled"
+type = "std_msgs/Bool"
+template = "bool"
+period_s = 0.0
+changes_per_hour = 0
+compress = 0
+record_bytes = 0.0
+
+[[entry]]
+name = "manicam_enabled"
+type = "std_msgs/Bool"
+template = "bool_const"
+period_s = 0.111
+changes_per_hour = 0
+compress = 3
+record_bytes = 66.0
+
+[[entry]]
+name = "drillcam_enabled"
+type = "std_msgs/Bool"
+template = "bool"
+period_s = 0.0
+changes_per_hour = 0
+compress = 0
+record_bytes = 0.0
+
+[[entry]]
+name = "samplecam_enabled"
+type = "std_msgs/Bool"
+template = "bool"
+period_s = 0.0
+changes_per_hour = 0
+compress = 0
+record_bytes = 0.0
+
+[[entry]]
+name = "dualaxiscam_enabled"
+type = "std_msgs/Bool"
+template = "bool"
+period_s = 0.0
+changes_per_hour = 0
+compress = 0
+record_bytes = 0.0
+
+[[entry]]
+name = "mast_rear_enabled"
+type = "std_msgs/Bool"
+template = "bool"
+period_s = 0.0
+changes_per_hour = 0
+compress = 0
+record_bytes = 0.0
+
+[[entry]]
+name = "oak_enabled"
+type = "std_msgs/Bool"
+template = "bool"
+period_s = 0.0
+changes_per_hour = 0
+compress = 0
+record_bytes = 0.0
+
+[[entry]]
+name = "realsense_enabled"
+type = "std_msgs/Bool"
+template = "bool_const"
+period_s = 0.111
+changes_per_hour = 0
+compress = 3
+record_bytes = 66.0
+
+[[entry]]
+name = "vescs_enabled"
+type = "std_msgs/UInt16MultiArray"
+template = "uint16_multi_array"
+period_s = 0.0
+changes_per_hour = 2
+compress = 0
+record_bytes = 123.0
+
+[[entry]]
+name = "vesc1_velocity"
+type = "std_msgs/Int32"
+template = "int32"
+period_s = 1.0
+changes_per_hour = 0
+compress = 0
+record_bytes = 64.1
+
+[[entry]]
+name = "vesc2_velocity"
+type = "std_msgs/Int32"
+template = "int32"
+period_s = 1.0
+changes_per_hour = 0
+compress = 0
+record_bytes = 64.1
+
+[[entry]]
+name = "vesc3_velocity"
+type = "std_msgs/Int32"
+template = "int32"
+period_s = 1.0
+changes_per_hour = 0
+compress = 0
+record_bytes = 64.1
+
+[[entry]]
+name = "vesc4_velocity"
+type = "std_msgs/Int32"
+template = "int32"
+period_s = 1.0
+changes_per_hour = 0
+compress = 0
+record_bytes = 64.1
+
+[[entry]]
+name = "vesc1_current"
+type = "std_msgs/Float32"
+template = "float32"
+period_s = 0.5
+changes_per_hour = 0
+compress = 3
+record_bytes = 70.0
+
+[[entry]]
+name = "vesc2_current"
+type = "std_msgs/Float32"
+template = "float32"
+period_s = 0.5
+changes_per_hour = 0
+compress = 3
+record_bytes = 70.0
+
+[[entry]]
+name = "vesc3_current"
+type = "std_msgs/Float32"
+template = "float32"
+period_s = 0.5
+changes_per_hour = 0
+compress = 3
+record_bytes = 70.0
+
+[[entry]]
+name = "vesc4_current"
+type = "std_msgs/Float32"
+template = "float32"
+period_s = 0.5
+changes_per_hour = 0
+compress = 3
+record_bytes = 70.0
+
+[[entry]]
+name = "vesc1_temperature"
+type = "std_msgs/Float32"
+template = "float32"
+period_s = 10.0
+changes_per_hour = 0
+compress = 0
+record_bytes = 69.8
+
+[[entry]]
+name = "vesc2_temperature"
+type = "std_msgs/Float32"
+template = "float32"
+period_s = 10.0
+changes_per_hour = 0
+compress = 0
+record_bytes = 69.8
+
+[[entry]]
+name = "vesc3_temperature"
+type = "std_msgs/Float32"
+template = "float32"
+period_s = 10.0
+changes_per_hour = 0
+compress = 0
+record_bytes = 69.8
+
+[[entry]]
+name = "vesc4_temperature"
+type = "std_msgs/Float32"
+template = "float32"
+period_s = 10.0
+changes_per_hour = 0
+compress = 0
+record_bytes = 69.8
+
+[[entry]]
+name = "vesc1_input_voltage"
+type = "std_msgs/Float64"
+template = "float64"
+period_s = 5.0
+changes_per_hour = 0
+compress = 0
+record_bytes = 69.9
+
+[[entry]]
+name = "autonomy_manager_state"
+type = "scorpio_interfaces/AutonomyManagerState"
+template = "state"
+period_s = 0.0
+changes_per_hour = 6
+compress = 0
+record_bytes = 63.0
+
+[[entry]]
+name = "current_instruction_list"
+type = "scorpio_interfaces/AutonomyManagerInstructionList"
+template = "instruction_list"
+period_s = 0.0
+changes_per_hour = 2
+compress = 0
+record_bytes = 260.0
+
+[[entry]]
+name = "set_instruction_list"
+type = "scorpio_interfaces/AutonomyManagerInstructionList"
+template = "instruction_list"
+period_s = 0.0
+changes_per_hour = 1
+compress = 0
+record_bytes = 259.0
+
+[[entry]]
+name = "autonomy_manager_instruction_pointer"
+type = "std_msgs/UInt64"
+template = "uint64"
+period_s = 0.0
+changes_per_hour = 6
+compress = 0
+record_bytes = 62.0
+
+[[entry]]
+name = "mapper_state"
+type = "scorpio_interfaces/MapperState"
+template = "stamped_state"
+period_s = 0.0
+changes_per_hour = 4
+compress = 0
+record_bytes = 127.0
+
+[[entry]]
+name = "is_path_follower_enabled"
+type = "std_msgs/Bool"
+template = "bool"
+period_s = 0.0
+changes_per_hour = 2
+compress = 0
+record_bytes = 65.5
+
+[[entry]]
+name = "path_planner_state"
+type = "scorpio_interfaces/AutonomyPathPlannerState"
+template = "stamped_state"
+period_s = 0.0
+changes_per_hour = 20
+compress = 0
+record_bytes = 126.8
+
+[[entry]]
+name = "path_planner_set_goal"
+type = "geometry_msgs/Pose"
+template = "pose"
+period_s = 0.0
+changes_per_hour = 3
+compress = 0
+record_bytes = 224.3
+
+[[entry]]
+name = "path_planner_set_goal_and_look"
+type = "scorpio_interfaces/AutonomyManagerGoalAndLook"
+template = "goal_and_look"
+period_s = 0.0
+changes_per_hour = 3
+compress = 0
+record_bytes = 199.7
+
+[[entry]]
+name = "path_planner_spin"
+type = "std_msgs/Bool"
+template = "bool"
+period_s = 0.0
+changes_per_hour = 1
+compress = 0
+record_bytes = 65.0
+
+[[entry]]
+name = "path_planner_goal_reached"
+type = "std_msgs/Bool"
+template = "bool"
+period_s = 0.0
+changes_per_hour = 3
+compress = 0
+record_bytes = 65.3
+
+[[entry]]
+name = "path_planner_path"
+type = "nav_msgs/Path"
+template = "path"
+period_s = 0.0
+changes_per_hour = 12
+compress = 0
+record_bytes = 4792.6
+
+[[entry]]
+name = "path_planner_known_path"
+type = "nav_msgs/Path"
+template = "path"
+period_s = 0.0
+changes_per_hour = 4
+compress = 0
+record_bytes = 4777.8
+
+[[entry]]
+name = "path_planner_closest_reachable_goal"
+type = "geometry_msgs/Pose"
+template = "pose"
+period_s = 0.0
+changes_per_hour = 6
+compress = 0
+record_bytes = 224.0
+
+[[entry]]
+name = "path_planner_invalidation_of_path"
+type = "builtin_interfaces/Time"
+template = "time"
+period_s = 0.0
+changes_per_hour = 6
+compress = 0
+record_bytes = 94.8
+
+[[entry]]
+name = "path_planner_cancel_path"
+type = "std_msgs/Empty"
+template = "empty"
+period_s = 0.0
+changes_per_hour = 2
+compress = 0
+record_bytes = 93.0
+
+[[entry]]
+name = "path_follower_state"
+type = "scorpio_interfaces/FollowerState"
+template = "stamped_state"
+period_s = 0.0
+changes_per_hour = 20
+compress = 0
+record_bytes = 127.0
+
+[[entry]]
+name = "path_follower_set_enabled"
+type = "std_msgs/Bool"
+template = "bool"
+period_s = 0.0
+changes_per_hour = 2
+compress = 0
+record_bytes = 65.5
+
+[[entry]]
+name = "path_follower_get_enabled"
+type = "std_msgs/Bool"
+template = "bool"
+period_s = 0.0
+changes_per_hour = 2
+compress = 0
+record_bytes = 65.5
+
+[[entry]]
+name = "turkish_manager_get_arm_disarm"
+type = "std_msgs/Bool"
+template = "bool"
+period_s = 0.0
+changes_per_hour = 1
+compress = 0
+record_bytes = 65.0
+
+[[entry]]
+name = "turkish_manager_get_gps"
+type = "std_msgs/Bool"
+template = "bool"
+period_s = 0.0
+changes_per_hour = 1
+compress = 0
+record_bytes = 65.0
+
+[[entry]]
+name = "turkish_manager_get_search_area"
+type = "std_msgs/Bool"
+template = "bool"
+period_s = 0.0
+changes_per_hour = 1
+compress = 0
+record_bytes = 65.0
+
+[[entry]]
+name = "turkish_manager_get_set_stage"
+type = "std_msgs/Bool"
+template = "bool"
+period_s = 0.0
+changes_per_hour = 1
+compress = 0
+record_bytes = 65.0
+
+[[entry]]
+name = "turkish_manager_get_start_exploration"
+type = "std_msgs/Bool"
+template = "bool"
+period_s = 0.0
+changes_per_hour = 1
+compress = 0
+record_bytes = 65.0
+
+[[entry]]
+name = "warnings_counter"
+type = "std_msgs/UInt16"
+template = "uint16"
+period_s = 0.0
+changes_per_hour = 4
+compress = 0
+record_bytes = 62.0
+
+[[entry]]
+name = "errors_counter"
+type = "std_msgs/UInt16"
+template = "uint16"
+period_s = 0.0
+changes_per_hour = 6
+compress = 0
+record_bytes = 62.0
+
+[[entry]]
+name = "ping_2_4_ghz"
+type = "std_msgs/Float32"
+template = "float32"
+period_s = 1.0
+changes_per_hour = 0
+compress = 0
+record_bytes = 70.0
+
+[[entry]]
+name = "ping_5_ghz"
+type = "std_msgs/Float32"
+template = "float32"
+period_s = 1.0
+changes_per_hour = 0
+compress = 0
+record_bytes = 70.0
+
+[[entry]]
+name = "machine_resources"
+type = "scorpio_interfaces/MachineResources"
+template = "machine_resources"
+period_s = 3.0
+changes_per_hour = 0
+compress = 3
+record_bytes = 458.5
+
+[[entry]]
+name = "routerboard_base_link_2_4ghz"
+type = "scorpio_interfaces/RouterboardLink"
+template = "routerboard_link"
+period_s = 3.0
+changes_per_hour = 0
+compress = 3
+record_bytes = 465.2
+
+[[entry]]
+name = "routerboard_base_link_5ghz"
+type = "scorpio_interfaces/RouterboardLink"
+template = "routerboard_link"
+period_s = 3.0
+changes_per_hour = 0
+compress = 3
+record_bytes = 465.2
+
+[[entry]]
+name = "joint_states"
+type = "sensor_msgs/JointState"
+template = "joint_states"
+period_s = 0.5
+changes_per_hour = 0
+compress = 3
+record_bytes = 1361.7
+
+[[entry]]
+name = "rover_can_driver_devices_status"
+type = "scorpio_interfaces/CbHeartbeatStatusArray"
+template = "can_status"
+period_s = 3.0
+changes_per_hour = 0
+compress = 3
+record_bytes = 1870.4
+
+[[entry]]
+name = "manipulator_can_driver_devices_status"
+type = "scorpio_interfaces/CbHeartbeatStatusArray"
+template = "can_status"
+period_s = 3.0
+changes_per_hour = 0
+compress = 3
+record_bytes = 1870.4
+
+[[entry]]
+name = "robot_pose"
+type = "geometry_msgs/PoseStamped"
+template = "pose_stamped"
+period_s = 1.0
+changes_per_hour = 0
+compress = 3
+record_bytes = 363.4
+
+[[entry]]
+name = "fused_pointcloud"
+type = "sensor_msgs/msg/PointCloud2"
+template = "none"
+period_s = 0.0
+changes_per_hour = 0
+compress = 3
+last_only = true
+record_bytes = 0.0
