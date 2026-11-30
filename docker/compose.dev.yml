@@ -1,0 +1,43 @@
+# Dev containers, driven by ./dev (see docs/development.md). Not for production: the release
+# image is built from its own Dockerfile. Run as the calling user with HOME=/tmp/home (./dev adds
+# --user and, for git worktrees, one extra mount).
+name: rde-dev
+
+services:
+  rust:
+    image: rde-dev-rust:latest             # explicit name so ./dev can test whether it is built
+    build:
+      context: dev                         # docker/dev
+      dockerfile: rust.Dockerfile
+    working_dir: /work/backend
+    volumes:
+      - ..:/work                           # the repository
+      - rde-cargo-target:/cargo-target     # build output, kept out of the repository
+      - rde-cargo-registry:/cargo-home/registry   # downloaded crates
+    environment:
+      CARGO_TARGET_DIR: /cargo-target      # where cargo writes build output
+      CARGO_HOME: /cargo-home              # cargo configuration and registry cache
+      HOME: /tmp/home                      # writable home for any uid
+      CARGO_TERM_COLOR: auto               # colour only on a terminal
+
+  node:
+    image: rde-dev-node:latest             # explicit name so ./dev can test whether it is built
+    build:
+      context: dev                         # docker/dev
+      dockerfile: node.Dockerfile
+    working_dir: /work/frontend
+    volumes:
+      - ..:/work                           # the repository
+      - rde-pnpm-store:/pnpm-store         # pnpm content addressable store
+    environment:
+      pnpm_config_store_dir: /pnpm-store   # pnpm store location (the env name pnpm 12 reads; PNPM_STORE_DIR is ignored)
+      HOME: /tmp/home                      # writable home for any uid
+
+# Named volumes keep caches across runs. Names are fixed so docs can say how to reset them.
+volumes:
+  rde-cargo-target:
+    name: rde-cargo-target
+  rde-cargo-registry:
+    name: rde-cargo-registry
+  rde-pnpm-store:
+    name: rde-pnpm-store

@@ -1,0 +1,137 @@
+#!/usr/bin/env bash
+# Developer entry point: runs every build, test and lint command in the dev containers, never on
+# the host. Usage: ./dev <command> [args]; see docs/development.md for the command table.
+#
+# Settings (environment variables):
+#   RDE_DEV_DATA   absolute host directory, mounted read only at /data in the container (real
+#                  recorder sessions outside the repository). Default: not mounted.
+#   RDE_DRY_RUN    1: print the docker command instead of running it. Default: unset.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+COMPOSE_FILE="$ROOT/docker/compose.dev.yml"
+
+usage() {
+  cat >&2 <<'USAGE'
+usage: ./dev <command> [args]
+  cargo <args>         cargo in the rust service, in /work/backend
+  pnpm <args>          pnpm in the node service, in /work/frontend
+  node <args>          node in the node service, in /work/frontend
+  rde <args>           cargo run -q --release -p rde-cli --bin rde -- <args>, in /work/backend
+  rde-fixtures <args>  cargo run -q --release -p rde-fixtures -- <args>, in /work/backend
+  bash <args>          bash in the rust service, in /work
+  check                run every check, stop at the first failure, end with "check: OK"
+USAGE
+  exit 2
+}
+
+# Image name of a compose service (the same names are set in docker/compose.dev.yml).
+image_of() { echo "rde-dev-$1:latest"; }
+
+# Build the dev image of a service when it does not exist yet.
+ensure_image() {
+  if [ -n "${RDE_DRY_RUN:-}" ]; then return 0; fi
+  if ! docker image inspect "$(image_of "$1")" >/dev/null 2>&1; then
+    docker compose -f "$COMPOSE_FILE" build "$1" >&2
+  fi
+}
+
+# Absolute path of the git common dir when the repository is a linked worktree, else nothing.
+# In a worktree .git is a file that points at <main repo>/.git/worktrees/<name> by absolute host
+# path, so git inside the container only works when that directory is mounted at the same path.
+worktree_common_dir() {
+  local common
+  common="$(git -C "$ROOT" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" || return 0
+  common="$(cd "$common" && pwd -P)"
+  if [ "$common" != "$ROOT/.git" ]; then echo "$common"; fi
+}
+
+# run_in <service> <workdir> <command...>: one throwaway container as the calling user.
+run_in() {
+  local service="$1" workdir="$2" common
+  shift 2
+  ensure_image "$service"
+  local args=(docker compose -f "$COMPOSE_FILE" run --rm)
+  if [ ! -t 0 ]; then args+=(-T); fi
+  args+=(-w "$workdir" --user "$(id -u):$(id -g)")
+  if [ -n "${RDE_DEV_DATA:-}" ]; then
+    case "$RDE_DEV_DATA" in
+      /*) args+=(-v "$RDE_DEV_DATA:/data:ro") ;;
+      *) echo "RDE_DEV_DATA must be an absolute path: $RDE_DEV_DATA" >&2; exit 2 ;;
+    esac
+  fi
+  common="$(worktree_common_dir)"
+  if [ -n "$common" ]; then args+=(-v "$common:$common"); fi
+  args+=("$service" "$@")
+  if [ -n "${RDE_DRY_RUN:-}" ]; then
+    printf '%q ' "${args[@]}"
+    echo
+  else
+    "${args[@]}"
+  fi
+}
+
+# step <label> <command...>: run one check step, stop the whole check at the first failure.
+step() {
+  local label="$1"
+  shift
+  echo "==> $label"
+  if ! "$@"; then
+    echo "check: FAILED at: $label" >&2
+    exit 1
+  fi
+}
+
+# Shell script files for shellcheck: those of this list that exist. The snippets below are
+# passed to bash inside the container, so they stay unexpanded here.
+# shellcheck disable=SC2016
+SHELLCHECK_SNIPPET='
+shopt -s nullglob globstar
+files=()
+for f in dev run.sh scripts/*.sh tests/**/*.sh fixtures/golden/tools/*.sh; do
+  if [ -f "$f" ]; then files+=("$f"); fi
+done
+shellcheck -x -P SCRIPTDIR "${files[@]}"
+'
+
+# shellcheck disable=SC2016
+run_tests_snippet='for t in tests/scripts/*_test.sh; do bash "$t" || exit 1; done'
+
+check() {
+  step "paths" run_in rust /work scripts/check_paths.sh
+  step "fixture sizes" run_in rust /work scripts/check_fixture_sizes.sh
+  step "prose" run_in rust /work scripts/check_prose.sh
+  step "shellcheck" run_in rust /work bash -c "$SHELLCHECK_SNIPPET"
+  if [ -f "$ROOT/backend/Cargo.toml" ]; then
+    step "cargo fmt" run_in rust /work/backend cargo fmt --all --check
+    step "cargo clippy" run_in rust /work/backend cargo clippy --workspace --all-targets -- -D warnings
+    step "cargo test" run_in rust /work/backend cargo test --workspace
+  else
+    echo "skip: backend/Cargo.toml missing"
+  fi
+  if [ -f "$ROOT/frontend/package.json" ]; then
+    step "pnpm install" run_in node /work/frontend pnpm install --frozen-lockfile
+    step "pnpm lint" run_in node /work/frontend pnpm lint
+    step "pnpm typecheck" run_in node /work/frontend pnpm typecheck
+    step "pnpm format:check" run_in node /work/frontend pnpm format:check
+    step "pnpm test" run_in node /work/frontend pnpm test
+  else
+    echo "skip: frontend/package.json missing"
+  fi
+  step "script tests" run_in rust /work bash -c "$run_tests_snippet"
+  echo "check: OK"
+}
+
+if [ $# -lt 1 ]; then usage; fi
+cmd="$1"
+shift
+case "$cmd" in
+  cargo) run_in rust /work/backend cargo "$@" ;;
+  pnpm) run_in node /work/frontend pnpm "$@" ;;
+  node) run_in node /work/frontend node "$@" ;;
+  rde) run_in rust /work/backend cargo run -q --release -p rde-cli --bin rde -- "$@" ;;
+  rde-fixtures) run_in rust /work/backend cargo run -q --release -p rde-fixtures -- "$@" ;;
+  bash) run_in rust /work bash "$@" ;;
+  check) check ;;
+  *) usage ;;
+esac

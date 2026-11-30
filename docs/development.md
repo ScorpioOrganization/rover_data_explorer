@@ -1,0 +1,135 @@
+# Development
+
+How to build, test and run Rover Data Explorer (RDE) while developing it. Runtime settings of the
+server are documented in `docs/configuration.md` (added with the server task); this page documents
+the dev settings.
+
+## Requirements
+
+- Docker with Compose v2 (`docker compose`), and `git` and `bash` on the host. Nothing else is
+  installed on the host: no Rust, Node, pnpm or Python. Every build, test and lint command runs in
+  the dev containers through `./dev`.
+- 4 cores and 16 GB RAM (Docker Desktop: 8 GB); x86_64 or arm64.
+- Windows: developers use WSL 2 and run `./dev` inside it (the Docker engine of Docker Desktop with
+  WSL integration works). Users of the finished product use `run.ps1`, not `./dev`.
+
+## `./dev` commands
+
+`./dev` builds the two dev images on first use (a few minutes; `rde-dev-rust:latest` and
+`rde-dev-node:latest`). To rebuild after a Dockerfile or version change run
+`docker compose -f docker/compose.dev.yml build`.
+
+| Command | What it runs |
+|---|---|
+| `./dev cargo <args>` | `cargo <args>` in service `rust`, working dir `/work/backend` |
+| `./dev pnpm <args>` | `pnpm <args>` in service `node`, working dir `/work/frontend` |
+| `./dev node <args>` | `node <args>` in service `node`, working dir `/work/frontend` |
+| `./dev rde <args>` | `cargo run -q --release -p rde-cli --bin rde -- <args>` in `/work/backend` |
+| `./dev rde-fixtures <args>` | `cargo run -q --release -p rde-fixtures -- <args>` in `/work/backend` |
+| `./dev bash <args>` | `bash <args>` in service `rust`, working dir `/work` |
+| `./dev check` | every check below; stops at the first failure and ends with `check: OK` |
+
+The repository is mounted at `/work`. Containers run as the calling user
+(`--user $(id -u):$(id -g)`, `HOME=/tmp/home`), so files they create in the repository belong to
+you. `./dev` passes `-T` (no pseudo terminal) when its stdin is not a terminal, so it works in
+pipes and CI.
+
+### Git worktrees
+
+In a linked git worktree the file `.git` points at `<main repo>/.git/worktrees/<name>` by absolute
+host path, which does not exist inside the container, so git would fail there. `./dev` detects a
+worktree (`git rev-parse --git-common-dir` differs from `<root>/.git`) and additionally mounts the
+git common dir of the main repository at the same absolute path inside the container. Nothing to
+configure.
+
+### Settings
+
+| Setting | Where | Meaning | Default |
+|---|---|---|---|
+| `RDE_DEV_DATA=<absolute host dir>` | environment of `./dev` | Mounts that directory read only at `/data` in the container, for real recorder sessions outside the repository. RDE never writes to a data directory. | not mounted |
+| `RDE_DRY_RUN=1` | environment of `./dev` | Prints the `docker compose run ...` command instead of running it (used by `tests/scripts/dev_test.sh`). | unset (run) |
+| `CARGO_TARGET_DIR=/cargo-target` | `docker/compose.dev.yml`, service `rust` | Cargo build output lives in a named volume, not in the repository. | `/cargo-target` |
+| `CARGO_HOME=/cargo-home` | `docker/compose.dev.yml`, service `rust` | Cargo home; its `registry` directory is a named volume. | `/cargo-home` |
+| `pnpm_config_store_dir=/pnpm-store` | `docker/compose.dev.yml`, service `node` | pnpm store, a named volume. This is the environment name pnpm 12 reads for its `store-dir` setting (`PNPM_STORE_DIR` is not read). | `/pnpm-store` |
+| `HOME=/tmp/home` | `docker/compose.dev.yml`, both services | Writable home directory for any uid. | `/tmp/home` |
+| `CARGO_TERM_COLOR=auto` | `docker/compose.dev.yml`, service `rust` | Cargo colours output only on a terminal. | `auto` |
+| `DUCKDB_LIB_DIR`, `DUCKDB_INCLUDE_DIR`, `LD_LIBRARY_PATH` | `docker/dev/rust.Dockerfile` | Where the prebuilt `libduckdb` lives (`/opt/duckdb/lib`, `/opt/duckdb/include`); the `duckdb` crate links against it instead of compiling DuckDB. | `/opt/duckdb/...` |
+| Version args (`CARGO_WATCH_VERSION`, `DUCKDB_VERSION`, `DUCKDB_SHA256_AMD64`, `DUCKDB_SHA256_ARM64`, `PNPM_VERSION`) | `docker/dev/*.Dockerfile` | Pinned tool versions; see "Pinned versions" below. | see `docker/VERSIONS.md` |
+
+### Named volumes
+
+| Volume | Mounted at | Holds |
+|---|---|---|
+| `rde-cargo-target` | `/cargo-target` | cargo build output |
+| `rde-cargo-registry` | `/cargo-home/registry` | downloaded crates |
+| `rde-pnpm-store` | `/pnpm-store` | pnpm store |
+
+The images create the mount points with mode 0777, so a new volume is writable by any uid. To start
+from scratch (for example after a toolchain bump or a disk full) remove them:
+
+```bash
+docker volume rm rde-cargo-target rde-cargo-registry rde-pnpm-store
+```
+
+## `./dev check`
+
+Runs in this order and stops at the first failing step. It ends with `check: OK`.
+
+1. `scripts/check_paths.sh` (path rule)
+2. `scripts/check_fixture_sizes.sh` (fixture size rule)
+3. `scripts/check_prose.sh` (prose rule)
+5. `shellcheck` over `dev`, `run.sh`, `scripts/*.sh`, `tests/**/*.sh`, `fixtures/golden/tools/*.sh`
+   (those that exist)
+6. If `backend/Cargo.toml` exists: `cargo fmt --all --check`,
+   `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`; otherwise it
+   prints `skip: backend/Cargo.toml missing`
+7. If `frontend/package.json` exists: `pnpm install --frozen-lockfile`, `pnpm lint`,
+   `pnpm typecheck`, `pnpm format:check`, `pnpm test`; otherwise it prints
+   `skip: frontend/package.json missing`
+8. Every `tests/scripts/*_test.sh` (tests of the scripts above, of `.gitattributes` and of `./dev`)
+
+All steps run in the dev containers. To run only the script tests:
+`./dev bash -c 'for t in tests/scripts/*_test.sh; do bash "$t" || exit 1; done'`.
+
+## Repository rules checked by scripts
+
+- **Fixture size rule** (`scripts/check_fixture_sizes.sh [--root DIR]`): no tracked file above
+  2,000,000 bytes (MB means 1,000,000 bytes here) and tracked files under `fixtures/` together at
+  most 20,000,000 bytes. "Tracked" means in the git index, so staged files count. Exceptions go
+  into `scripts/size_allowlist.txt`: one repository relative path per line, `#` starts a comment,
+  a line ending in `/` allows every file below that directory. Each line needs a comment saying
+  why. The check reports `FILE TOO BIG: <path> (<bytes> > 2000000)` or
+  `FIXTURES TOO BIG: <bytes> > 20000000`.
+- **Path rule** (`scripts/check_paths.sh [--root DIR]`): no tracked path contains `:` `\` `*` `?`
+  `"` `<` `>` `|`, and no path component ends in a dot or a space, so every checkout works on
+  Windows. Committed session names replace `:` with `_`. The check reports `BAD PATH: <path>`.
+- **Prose rule** (`scripts/check_prose.sh [--root DIR]`): no en dash, em dash or curly quotes
+  (U+2013, U+2014, U+2018, U+2019, U+201C, U+201D) in `*.md`, `frontend/src/i18n/*.json`,
+  `schemas/**/*.yaml` and `templates/*.json`. The check reports `<file>:<line>: <char name>`.
+  Other characters such as the degree sign are fine.
+- **Line endings** (`.gitattributes`): LF everywhere, `fixtures/**` is binary (byte exact, never
+  converted), `*.ps1` keeps CRLF.
+
+## Pinned versions
+
+`docker/VERSIONS.md` lists every pinned version (both base images with digests, Rust toolchain,
+DuckDB with the sha256 of both release assets, cargo-watch, pnpm) with the place it is pinned. A
+task that pins a version adds its rows to the table of its area.
+
+## Backend
+
+Filled in by the backend skeleton task (M0.2): commands for building, testing and running the
+backend with `./dev cargo` and `./dev rde`.
+
+## Frontend
+
+Filled in by the frontend skeleton task (M0.3): commands with `./dev pnpm`.
+
+## Run in dev mode
+
+Filled in by the run script task (M0.4): how to run the server and the Vite dev server with live
+reload against a data directory (`RDE_DEV_DATA`).
+
+## CI
+
+Filled in by the CI task (M0.5): which workflow runs `./dev check`, how images are built.

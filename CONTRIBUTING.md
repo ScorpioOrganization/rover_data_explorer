@@ -3,8 +3,8 @@
 ## Ground rules
 
 - **Docker only.** Never install toolchains or packages on the host (no `cargo`, `npm`, `pip` on the
-  host). Every build, test and lint command runs in the dev containers (`./run.sh dev`,
-  `docker compose -f docker/compose.dev.yml run ...`, defined in milestone M0).
+  host). Every build, test and lint command runs in the dev containers through `./dev` (for example
+  `./dev cargo test`, `./dev check`); see [docs/development.md](docs/development.md).
 - **The spec decides.** Behaviour is described in the
   [design](design.md) and the documents it
   links. A change of behaviour needs a new decision record in `docs/decisions/`.

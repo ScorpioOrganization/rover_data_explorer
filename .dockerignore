@@ -1,0 +1,10 @@
+# Keeps the build context of the release image small and free of local state.
+.git
+.rde_cache/
+/data/
+target/
+node_modules/
+dist/
+.vscode/
+.idea/
+*.swp

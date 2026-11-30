@@ -1,6 +1,8 @@
 # Local cache and data
 .rde_cache/
 /data/
+# Temporary files of fixture tools
+/fixtures/**/*.tmp
 # Build output
 target/
 node_modules/
