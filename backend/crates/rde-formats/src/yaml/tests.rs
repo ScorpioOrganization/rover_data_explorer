@@ -614,7 +614,7 @@ fn cut_tail_inside_nested_message_all_top_level_present() {
 }
 
 #[test]
-fn cut_tail_list_contents_not_compared() {
+fn cut_tail_list_values_not_compared() {
     let joints = |n: usize| {
         msg([
             (
@@ -893,7 +893,7 @@ fn cut_between_fields_of_the_last_list_message_dropped() {
 #[test]
 fn single_record_partial_last_list_message_dropped() {
     let full = header_v2("DevicesStatus") + &rec_v2(10, &devices(3, 2));
-    let data = full.find("data:").unwrap();
+    let data = full.find("      data:").unwrap();
     let cut = after_newlines(&full, data, 1 + 2 * (3 + 2) + 2);
     let (records, warnings) = read(&full.as_bytes()[..cut]);
     assert_eq!(records.len(), 0);
@@ -959,6 +959,156 @@ fn cut_tail_at_every_byte_of_a_last_message_list() {
     }
     let (records, warnings) = read(full.as_bytes());
     assert_eq!((records.len(), warnings), (3, vec![]));
+}
+
+/// Every cut inside the last record of `full` (records before it complete) keeps the records
+/// before it and reports `CutTail`; the full text keeps every record without a warning.
+fn assert_every_cut_of_the_last_record_reported(full: &str, records_before: usize) {
+    let last_start = full.rfind("  - timestamp: ").unwrap();
+    for cut in last_start + 1..full.len() {
+        // One or two spaces after the record before could also continue it.
+        let kept = if cut < last_start + 3 {
+            records_before - 1
+        } else {
+            records_before
+        };
+        let (records, warnings) = read(&full.as_bytes()[..cut]);
+        assert_eq!(records.len(), kept, "cut at {cut}");
+        assert_eq!(
+            warnings,
+            vec![FormatWarning::CutTail {
+                records_kept: kept as u64
+            }],
+            "cut at {cut}"
+        );
+    }
+    let (records, warnings) = read(full.as_bytes());
+    assert_eq!((records.len(), warnings), (records_before + 1, vec![]));
+}
+
+#[test]
+fn one_element_list_message_cut_between_fields_dropped() {
+    // Review probe 1: no element before the last one in its list; its reference is an element
+    // of the same list in the previous record (fix round 1).
+    let full =
+        header_v2("DevicesStatus") + &rec_v2(10, &devices(1, 3)) + &rec_v2(20, &devices(1, 3));
+    let last_start = full.rfind("  - timestamp: ").unwrap();
+    let data = last_start + full[last_start..].find("data:").unwrap();
+    for lines in [1 + 1, 1 + 2] {
+        let cut = after_newlines(&full, data, lines);
+        let (records, warnings) = read(&full.as_bytes()[..cut]);
+        assert_eq!(records.len(), 1, "{lines} lines");
+        assert_eq!(
+            warnings,
+            vec![FormatWarning::CutTail { records_kept: 1 }],
+            "{lines} lines"
+        );
+    }
+}
+
+#[test]
+fn single_record_one_element_list_message_known_gap_kept() {
+    // Review probe 4: a single record file has no element to compare the only one with; the
+    // format layer keeps it (known gap, the type is needed: M4.9).
+    let full = header_v2("DevicesStatus") + &rec_v2(10, &devices(1, 3));
+    let data = full.find("      data:").unwrap();
+    let cut = after_newlines(&full, data, 1 + 2);
+    let (records, warnings) = read(&full.as_bytes()[..cut]);
+    assert_eq!((records.len(), warnings), (1, vec![]));
+}
+
+#[test]
+fn grown_list_message_cut_in_trailing_block_list_dropped() {
+    // Review probe 3: `data[2]` is absent in the previous record; its trailing `readings` is
+    // compared with the element before it.
+    let full =
+        header_v2("DevicesStatus") + &rec_v2(10, &devices(2, 3)) + &rec_v2(20, &devices(3, 3));
+    let last_start = full.rfind("  - timestamp: ").unwrap();
+    let data = last_start + full[last_start..].find("data:").unwrap();
+    // 2 complete elements, then `-`, the name, `readings:` and 1 of its 3 numbers.
+    let cut = after_newlines(&full, data, 1 + 2 * (3 + 3) + 3 + 1);
+    let (records, warnings) = read(&full.as_bytes()[..cut]);
+    assert_eq!(records.len(), 1);
+    assert_eq!(warnings, vec![FormatWarning::CutTail { records_kept: 1 }]);
+    // Grown and complete: kept.
+    let (records, warnings) = read(full.as_bytes());
+    assert_eq!((records.len(), warnings), (2, vec![]));
+}
+
+#[test]
+fn single_record_last_list_message_shorter_trailing_list_dropped() {
+    let full = header_v2("DevicesStatus") + &rec_v2(10, &devices(3, 3));
+    let data = full.find("      data:").unwrap();
+    let cut = after_newlines(&full, data, 1 + 2 * (3 + 3) + 3 + 1);
+    let (records, warnings) = read(&full.as_bytes()[..cut]);
+    assert_eq!(records.len(), 0);
+    assert_eq!(warnings, vec![FormatWarning::CutTail { records_kept: 0 }]);
+}
+
+#[test]
+fn cut_tail_at_every_byte_of_a_one_element_message_list() {
+    let full = header_v2("DevicesStatus")
+        + &rec_v2(10, &devices(1, 2))
+        + &rec_v2(20, &devices(1, 2))
+        + &rec_v2(30, &devices(1, 2));
+    assert!(full.ends_with("- 1.250000\n"), "data is the last field");
+    assert_every_cut_of_the_last_record_reported(&full, 2);
+}
+
+#[test]
+fn cut_tail_at_every_byte_of_nested_one_element_message_lists() {
+    // `data` holds one message whose last field `sensors` holds one message.
+    let nested = msg([(
+        "data",
+        Val::Array(vec![msg([
+            ("id", Val::Int(7)),
+            (
+                "sensors",
+                Val::Array(vec![msg([
+                    ("name", text("s0")),
+                    ("level", Val::Int(3)),
+                    ("tags", Val::Array(vec![text("a"), text("b")])),
+                ])]),
+            ),
+        ])]),
+    )]);
+    let full =
+        header_v2("Nested") + &rec_v2(10, &nested) + &rec_v2(20, &nested) + &rec_v2(30, &nested);
+    assert!(full.ends_with("- \"b\"\n"), "tags is the last field");
+    assert_every_cut_of_the_last_record_reported(&full, 2);
+}
+
+#[test]
+fn cut_tail_at_every_byte_of_a_grown_message_list() {
+    let full = header_v2("DevicesStatus")
+        + &rec_v2(10, &devices(2, 3))
+        + &rec_v2(20, &devices(2, 3))
+        + &rec_v2(30, &devices(3, 3));
+    let (complete, _) = read(full.as_bytes());
+    let whole = items(complete[2].value.get("data"));
+    let last_start = full.rfind("  - timestamp: ").unwrap();
+    let mut kept_cuts = Vec::new();
+    for cut in last_start + 3..full.len() {
+        let (records, warnings) = read(&full.as_bytes()[..cut]);
+        if records.len() == 3 {
+            // A cut right after an element the previous record also had looks like a complete
+            // record with the old length (known gap); never a partial element.
+            assert_eq!(warnings, vec![], "cut at {cut}");
+            let data = items(records[2].value.get("data"));
+            assert_eq!(data, &whole[..data.len()], "cut at {cut}");
+            kept_cuts.push(cut);
+        } else {
+            assert_eq!(records.len(), 2, "cut at {cut}");
+            assert_eq!(
+                warnings,
+                vec![FormatWarning::CutTail { records_kept: 2 }],
+                "cut at {cut}"
+            );
+        }
+    }
+    // Only the cut right after the second element.
+    let third = full.rfind("        -\n").unwrap();
+    assert_eq!(kept_cuts, vec![third]);
 }
 
 #[test]

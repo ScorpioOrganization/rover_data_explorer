@@ -57,16 +57,32 @@ Refinement (, same day):
 - On the trailing path of the last record (its last field in file order, down through messages
   and the last element of lists), the last element of every list of messages must have the same
   leaf paths as the element before it, when there is one; otherwise the record is dropped and
-  reported as cut. This closes a cut between the field lines of the last element, where the
-  element count is unchanged. It also applies to a single record file.
+  reported as cut. This catches a cut between the field lines of the last element of a list
+  with at least two elements, where the element count is unchanged, also in a single record
+  file (one element lists: see the fix below).
+
+Fix after review (, same day: a false drop reported as cut is acceptable, a silent
+wrong value is not):
+
+- The last element of a list of messages on the trailing path with no element before it is
+  compared with an element of the same list in the previous message record.
+- When the last element of such a list has an index the previous record lacks, the block lists on
+  its trailing path are compared by length with the element before it in the same record (else
+  with an element of the previous record's list).
+- The comparison uses a skeleton of the previous record (messages and lists without values, a list
+  of primitives only as its length), so no second copy of a record stays in memory.
 
 Consequences:
 
-- A complete last record whose block list is legitimately shorter than in the previous record is
-  reported as cut and dropped, like a changed set of leaf paths. Flow lists, which hold the large
-  variable length payloads of v3, never cause this.
-- Still not caught: a cut right after a newline inside a trailing `|` string (no length to
-  compare), and a cut inside a block list of the last element of a list of messages that has more
-  elements than in the previous record (the path is absent there, so nothing to compare with).
-- The parser computes the list lengths only for the last record and the record it is compared
-  with; no extra record stays in memory.
+- A complete last record whose block list is legitimately shorter than in the previous record, or
+  whose last list element has a shorter trailing block list than its sibling when the list grew,
+  is reported as cut and dropped. Flow lists, which hold the large variable length payloads of
+  v3, never cause this.
+- Still not caught at the format layer:
+  - a cut right after a newline inside a trailing `|` string (no length to compare);
+  - a trailing list of messages with one element and nothing to compare it with: a single record
+    file, or a list that was empty in the previous record (needs the type, M4.9 from v4 on);
+  - a list that grew since the previous record, cut right after one of its elements at or beyond
+    the previous length: the shortened list looks complete.
+- The skeleton is computed for the last record, for the record it is compared with, and each
+  time a root string record follows a message record.
