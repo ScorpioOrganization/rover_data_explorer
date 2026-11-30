@@ -27,8 +27,10 @@ const MESSAGE_LINE: &[u8] = b"    message:";
 /// A record that fails to parse and is followed by another record is skipped with
 /// `BadRecord`. The last record is kept only when the input ends with `\n`, it has a
 /// `    message:` line and parses, and (cut tail rule) its leaf paths equal those of the last
-/// message record emitted before it and none of its lists is shorter than the list at the same
-/// path there (anything when there is none); otherwise `CutTail { records_kept }` is reported.
+/// message record emitted before it and none of its block lists is shorter than the list at the
+/// same path there (anything when there is none), and the last element of every list of messages
+/// on its trailing path has the leaf paths of the element before it; otherwise
+/// `CutTail { records_kept }` is reported.
 /// A root string (`message: "Deserialization failed!"`) has no fields to compare: it takes no
 /// part in the comparison, and as the last record it is kept when its line is complete (closing
 /// quote and `\n`).
@@ -68,7 +70,10 @@ pub(crate) fn read_rdm_yaml(
                 line,
                 reason,
             }),
-            Ok(record) if lines.ended_with_newline() && out.last_is_complete(&record.value) => {
+            Ok(record)
+                if lines.ended_with_newline()
+                    && out.last_is_complete(&record.value, lines.took_flow_list()) =>
+            {
                 out.complete(record);
             }
             _ => {
@@ -118,12 +123,21 @@ impl Emitter<'_> {
         }
     }
 
-    /// The cut tail comparison of a last record with the last message record before it: the
-    /// same leaf paths, and no list shorter than the list at the same path there.
-    fn last_is_complete(&self, last: &Value) -> bool {
+    /// The cut tail check of a last record: the last element of each list of messages on its
+    /// trailing path is whole, and compared with the last message record before it, the same
+    /// leaf paths and no block list shorter than the list at the same path there.
+    ///
+    /// `flow_lists`: the file has flow lists. The recorder writes every list of primitives of a
+    /// file the same way (block lists before v3, flow lists from v3 on), so a list of primitives
+    /// is then a flow list. A cut inside a flow list is caught by its missing `]` and newline,
+    /// so flow lists are not compared.
+    fn last_is_complete(&self, last: &Value, flow_lists: bool) -> bool {
         if matches!(last, Value::Text(_)) {
             // `parse_scalar` only accepts a string with its closing quote.
             return true;
+        }
+        if !trailing_list_messages_whole(last) {
+            return false;
         }
         let previous = match &self.held {
             Some(RawRecord {
@@ -132,11 +146,17 @@ impl Emitter<'_> {
             }) => Some(Shape::of(held)),
             _ => self.earlier_message.clone(),
         };
+        let compared = |primitive: bool| !(flow_lists && primitive);
         previous.is_none_or(|previous| {
             previous.leaves == record_leaf_set(last)
-                && list_lengths(last)
-                    .iter()
-                    .all(|(path, &n)| previous.lists.get(path).is_none_or(|&p| n >= p))
+                && list_lengths(last).iter().all(|(path, &(n, primitive))| {
+                    previous
+                        .lists
+                        .get(path)
+                        .is_none_or(|&(p, previous_primitive)| {
+                            !(compared(primitive) && compared(previous_primitive)) || n >= p
+                        })
+                })
         })
     }
 }
@@ -145,7 +165,7 @@ impl Emitter<'_> {
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Shape {
     leaves: BTreeSet<String>,
-    lists: BTreeMap<String, usize>,
+    lists: BTreeMap<String, (usize, bool)>,
 }
 
 impl Shape {
@@ -157,11 +177,11 @@ impl Shape {
     }
 }
 
-/// Element count of every list in a record (flow and block lists, lists of strings and of
-/// messages, nested ones too) by path: fields joined with `.`, list elements as `[i]`
-/// (`data[2].readings`); a list root is the path `""`.
-fn list_lengths(value: &Value) -> BTreeMap<String, usize> {
-    fn walk(value: &Value, path: &mut String, out: &mut BTreeMap<String, usize>) {
+/// Element count of every list in a record (lists of strings and of messages, lists of
+/// primitives, nested ones too) by path, with `true` for a list of primitives: fields joined
+/// with `.`, list elements as `[i]` (`data[2].readings`); a list root is the path `""`.
+fn list_lengths(value: &Value) -> BTreeMap<String, (usize, bool)> {
+    fn walk(value: &Value, path: &mut String, out: &mut BTreeMap<String, (usize, bool)>) {
         let count = match value {
             Value::Map(fields) => {
                 for (name, field) in fields {
@@ -182,11 +202,11 @@ fn list_lengths(value: &Value) -> BTreeMap<String, usize> {
                     walk(item, path, out);
                     path.truncate(len);
                 }
-                items.len()
+                (items.len(), false)
             }
-            Value::NumList(v) => v.len(),
-            Value::BoolList(v) => v.len(),
-            Value::Bytes(v) => v.len(),
+            Value::NumList(v) => (v.len(), true),
+            Value::BoolList(v) => (v.len(), true),
+            Value::Bytes(v) => (v.len(), true),
             _ => return,
         };
         out.insert(path.clone(), count);
@@ -194,6 +214,34 @@ fn list_lengths(value: &Value) -> BTreeMap<String, usize> {
     let mut out = BTreeMap::new();
     walk(value, &mut String::new(), &mut out);
     out
+}
+
+/// Follows the trailing path of a record (the last field in file order, down through messages
+/// and the last element of lists), where a cut lands: the last element of every list of
+/// messages on it must have the leaf paths of the element before it, when there is one
+///. Elements before the last are followed by more text, so they are whole.
+fn trailing_list_messages_whole(value: &Value) -> bool {
+    let mut current = value;
+    loop {
+        current = match current {
+            Value::Map(fields) => match fields.last() {
+                Some((_, field)) => field,
+                None => return true,
+            },
+            Value::List(items) => {
+                if let [.., before @ Value::Map(_), last @ Value::Map(_)] = items.as_slice()
+                    && record_leaf_set(before) != record_leaf_set(last)
+                {
+                    return false;
+                }
+                match items.last() {
+                    Some(item) => item,
+                    None => return true,
+                }
+            }
+            _ => return true,
+        };
+    }
 }
 
 /// Dotted paths through `Map` values; every non `Map` value, including any list, is one leaf

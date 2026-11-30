@@ -871,24 +871,94 @@ fn last_record_equal_lists_kept() {
 }
 
 #[test]
-fn known_gaps_without_a_length_are_kept() {
-    // A cut between the field lines of the last element of a list of messages: the element
-    // count is unchanged, so the partial element is kept (decision 0015, amendment).
+fn cut_between_fields_of_the_last_list_message_dropped() {
+    // The element count is unchanged, but the last element lacks a field of the element before
+    // it.
     let full =
         header_v2("DevicesStatus") + &rec_v2(10, &devices(7, 3)) + &rec_v2(20, &devices(7, 3));
     let last_start = full.rfind("  - timestamp: ").unwrap();
     let data = last_start + full[last_start..].find("data:").unwrap();
+    // 6 complete elements, then `-` and the name of the 7th.
     let cut = after_newlines(&full, data, 1 + 6 * (3 + 3) + 2);
     let (records, warnings) = read(&full.as_bytes()[..cut]);
-    assert_eq!((records.len(), warnings), (2, vec![]));
-    assert_eq!(items(records[1].value.get("data"))[6].get("readings"), None);
-    // A cut right after a newline inside a trailing `|` string keeps the shortened string.
+    assert_eq!(records.len(), 1);
+    assert_eq!(warnings, vec![FormatWarning::CutTail { records_kept: 1 }]);
+    // Only the `-` of the 7th: an element without fields.
+    let cut = after_newlines(&full, data, 1 + 6 * (3 + 3) + 1);
+    let (records, warnings) = read(&full.as_bytes()[..cut]);
+    assert_eq!(records.len(), 1);
+    assert_eq!(warnings, vec![FormatWarning::CutTail { records_kept: 1 }]);
+}
+
+#[test]
+fn single_record_partial_last_list_message_dropped() {
+    let full = header_v2("DevicesStatus") + &rec_v2(10, &devices(3, 2));
+    let data = full.find("data:").unwrap();
+    let cut = after_newlines(&full, data, 1 + 2 * (3 + 2) + 2);
+    let (records, warnings) = read(&full.as_bytes()[..cut]);
+    assert_eq!(records.len(), 0);
+    assert_eq!(warnings, vec![FormatWarning::CutTail { records_kept: 0 }]);
+    let (records, warnings) = read(full.as_bytes());
+    assert_eq!((records.len(), warnings), (1, vec![]));
+}
+
+#[test]
+fn last_record_shorter_flow_list_kept() {
+    // A flow list ends only with `]` and a newline, so a cut inside it is already caught; a
+    // shorter one is a complete record.
+    let payload = |n: usize| {
+        msg([
+            (
+                "values",
+                Val::PrimArray((0..n).map(|i| float(i as f64)).collect()),
+            ),
+            (
+                "data",
+                Val::PrimArray((0..n).map(|i| Val::UInt(i as u64 % 256)).collect()),
+            ),
+        ])
+    };
+    let text = header_v3("Payload") + &rec(10, &payload(19)) + &rec(20, &payload(10));
+    let (records, warnings) = read(text.as_bytes());
+    assert_eq!(warnings, vec![]);
+    assert_eq!(records.len(), 2);
+    assert!(matches!(records[1].value.get("data"), Some(Value::Bytes(b)) if b.len() == 10));
+}
+
+#[test]
+fn known_gap_block_string_cut_at_newline_kept() {
+    // A cut right after a newline inside a trailing `|` string keeps the shortened string: there
+    // is no length to compare (decision 0015, amendment).
     let note = |s: &str| msg([("n", Val::Int(1)), ("note", text(s))]);
     let full = header_v2("Note") + &rec_v2(10, &note("a\nb\nc")) + &rec_v2(20, &note("a\nb\nc"));
     let cut = full.len() - "          c\n".len();
     let (records, warnings) = read(&full.as_bytes()[..cut]);
     assert_eq!((records.len(), warnings), (2, vec![]));
     assert_eq!(records[1].value.get("note"), Some(&t("a\nb")));
+}
+
+#[test]
+fn cut_tail_at_every_byte_of_a_last_message_list() {
+    let full = header_v2("DevicesStatus")
+        + &rec_v2(10, &devices(4, 2))
+        + &rec_v2(20, &devices(4, 2))
+        + &rec_v2(30, &devices(4, 2));
+    assert!(full.ends_with("- 1.250000\n"), "data is the last field");
+    let last_start = full.rfind("  - timestamp: ").unwrap();
+    for cut in last_start + 1..full.len() {
+        let kept = if cut < last_start + 3 { 1 } else { 2 };
+        let (records, warnings) = read(&full.as_bytes()[..cut]);
+        assert_eq!(records.len(), kept, "cut at {cut}");
+        assert_eq!(
+            warnings,
+            vec![FormatWarning::CutTail {
+                records_kept: kept as u64
+            }],
+            "cut at {cut}"
+        );
+    }
+    let (records, warnings) = read(full.as_bytes());
+    assert_eq!((records.len(), warnings), (3, vec![]));
 }
 
 #[test]
@@ -961,7 +1031,7 @@ fn bad_record_in_middle_is_skipped_and_reported() {
 
 #[test]
 fn bad_flow_list_keeps_sync() {
-    let text = "data:\n  start_timestamp: 1\n  type: \"X\"\n  messages:\n  - timestamp: 1\n    message:\n      data: [1, oops, 3]\n      n: 1\n  - timestamp: 2\n    message:\n      data: [1, 2]\n      n: 2\n  - timestamp: 3\n    message:\n      data: [4, 5]\n      n: 3\n";
+    let text = "data:\n  start_timestamp: 1\n  type: \"X\"\n  messages:\n  - timestamp: 1\n    message:\n      data: [1, oops, 3]\n      n: 1\n  - timestamp: 2\n    message:\n      data: [1, 2]\n      n: 2\n  - timestamp: 3\n    message:\n      data: [4]\n      n: 3\n";
     let (records, warnings) = read(text.as_bytes());
     let times: Vec<i64> = records.iter().map(|r| r.recv_ns).collect();
     assert_eq!(times, vec![2, 3]);

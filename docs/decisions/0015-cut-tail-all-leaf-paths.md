@@ -46,12 +46,27 @@ Reason: a list counts as one leaf, so a cut exactly after a newline inside a tra
 and kept a shortened list without a warning. That is silently wrong data, against the anti goal
 "never drop cut records without saying so".
 
+Refinement (, same day):
+
+- Only block lists (`- ` lines: lists of strings and of messages, and lists of numbers or
+  booleans before v3) are compared. Flow lists (`[...]`, every list of primitives from v3 on, byte
+  payloads included) are not: a cut inside one is already caught by its missing `]` and newline,
+  so comparing them would only report complete records with variable length data as cut. A file
+  with any flow list writes all its lists of primitives as flow lists; the parser uses that to
+  tell them apart.
+- On the trailing path of the last record (its last field in file order, down through messages
+  and the last element of lists), the last element of every list of messages must have the same
+  leaf paths as the element before it, when there is one; otherwise the record is dropped and
+  reported as cut. This closes a cut between the field lines of the last element, where the
+  element count is unchanged. It also applies to a single record file.
+
 Consequences:
 
-- A complete last record whose list is legitimately shorter than in the previous record (variable
-  length data) is reported as cut and dropped, like a changed set of leaf paths.
-- Still not caught, as there is no length to compare: a cut right after a newline inside a trailing
-  `|` string, and a cut between the field lines of the last element of a list of messages (the
-  element count is unchanged).
+- A complete last record whose block list is legitimately shorter than in the previous record is
+  reported as cut and dropped, like a changed set of leaf paths. Flow lists, which hold the large
+  variable length payloads of v3, never cause this.
+- Still not caught: a cut right after a newline inside a trailing `|` string (no length to
+  compare), and a cut inside a block list of the last element of a list of messages that has more
+  elements than in the previous record (the path is absent there, so nothing to compare with).
 - The parser computes the list lengths only for the last record and the record it is compared
   with; no extra record stays in memory.
