@@ -1,7 +1,8 @@
 # Release image of Rover Data Explorer: the server, the CLI and the built web UI. Build from the
 # repository root (./run.sh does it): docker build -f docker/Dockerfile -t rde:local .
 # For another CPU: docker buildx build --platform linux/arm64 -f docker/Dockerfile ... (the Rust
-# stage cross compiles on the build machine, so no emulation is needed to build). Every pinned
+# stage cross compiles on the build machine, but the runtime stage runs apt-get and ldconfig for
+# the target CPU, so building for a foreign CPU needs QEMU/binfmt on the host). Every pinned
 # version is recorded in docker/VERSIONS.md ("Release image" and "Dev images"); change both
 # together. The build needs the network; the image needs none at runtime.
 
@@ -103,6 +104,12 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends ca-certificates libstdc++6 \
  && rm -rf /var/lib/apt/lists/*
 
+# Mount points and a place to write for any uid: /data (read only mount, empty here), /cache
+# (world writable with the sticky bit, so the default user and the compose uid can both write; the
+# compose file mounts the host cache folder over it). The server and DuckDB write temporary files
+# to the working directory and look at HOME, and the root directory is not writable for them.
+RUN mkdir -p /data /cache && chmod 1777 /cache
+
 COPY --from=build /out/rde-server /out/rde /usr/local/bin/
 COPY --from=build /out/libduckdb.so /usr/local/lib/libduckdb.so
 RUN ldconfig
@@ -126,8 +133,13 @@ ENV RDE_DATA_DIR=/data \
     RDE_CONFIG=/etc/rde/rde.toml \
     RDE_STATIC_DIR=/usr/share/rde/web
 
+# HOME and WORKDIR are /tmp (world writable), because an arbitrary uid has no home directory.
+ENV HOME=/tmp
+WORKDIR /tmp
+
 # The compose file runs the container as the calling user (RDE_UID:RDE_GID); this is the default
-# for plain `docker run`.
+# for plain `docker run`. Plain `docker run` without a mount keeps the cache inside the container
+# (lost with it); mount a folder at /cache or use --tmpfs /cache to choose.
 USER 65534:65534
 
 EXPOSE 8080
