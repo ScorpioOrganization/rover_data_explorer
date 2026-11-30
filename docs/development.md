@@ -215,8 +215,34 @@ categorical colour at 3:1 contrast or better on `--rde-bg`.
 
 ## Run in dev mode
 
-Filled in by the run script task (M0.4): how to run the server and the Vite dev server with live
-reload against a data directory (`RDE_DEV_DATA`).
+`./run.sh dev` starts two containers from `docker/compose.dev.yml` and opens
+`http://localhost:5173`:
+
+- `backend-dev` (the rust dev image): `cargo watch -x 'run -p rde-server'` in `/work/backend`.
+  Every change under `backend/` rebuilds and restarts the server (the log shows `Running`).
+- `web-dev` (the node dev image): `pnpm install --frozen-lockfile`, then `pnpm dev`, the Vite dev
+  server with hot reload. It proxies `/api` to `http://backend-dev:8080`, so the UI on port 5173
+  talks to your live server. Editing a file under `frontend/src` updates the page without a reload.
+
+Both containers run as you with the repository mounted at `/work`, so `node_modules` and the cache
+folder belong to you. The first start installs packages and compiles the server (a few minutes);
+follow it with `./run.sh logs dev`. Stop with `./run.sh stop`; run `./dev ...` commands next to it
+as usual (they share the cargo and pnpm volumes). `./run.sh dev` stops with exit code 4 when port
+8080 (or `RDE_PORT`) or 5173 is taken.
+
+The data and cache folders are resolved and created exactly as for `./run.sh` (see
+[configuration.md](configuration.md): `RDE_DATA_DIR` default `~/rover_data`, read only at `/data`;
+`RDE_CACHE_DIR` default `./.rde_cache`, writable at `/cache`). `RDE_DEV_DATA` is only for `./dev`
+commands, not for dev mode.
+
+| Setting | Where | Meaning | Default |
+|---|---|---|---|
+| `RDE_DATA_DIR`, `RDE_CACHE_DIR`, `RDE_PORT`, `RDE_UID`, `RDE_GID` | environment of `./run.sh dev` | Host folders, the host port of the API (`127.0.0.1:RDE_PORT` to `backend-dev`) and your user and group id; set by the script (see [configuration.md](configuration.md)). `docker/compose.dev.yml` defaults (`/nonexistent` folders, ids 1000) only keep `./dev` working, since compose reads every service. | set by the script |
+| `RDE_BIND=0.0.0.0:8080` | `backend-dev` environment | The server listens on all interfaces of its container so Vite can reach it. | `0.0.0.0:8080` |
+| `RDE_DATA_DIR=/data`, `RDE_CACHE_DIR=/cache` | `backend-dev` environment | Where the two mounts are inside the container. | `/data`, `/cache` |
+| `RDE_SCHEMAS_DIR=/work/schemas`, `RDE_TEMPLATES_DIR=/work/templates`, `RDE_SAMPLE_DIR=/work/fixtures/sample` | `backend-dev` environment | Message definitions, view templates and the sample session of the working tree. The server ignores the variables it does not read yet; M1.14 and M2.7 turn them into config keys. | as shown |
+| `RDE_DEV_BACKEND=http://backend-dev:8080` | `web-dev` environment | Where Vite proxies `/api` to (see "Setting" under Frontend). | as shown |
+| ports `127.0.0.1:5173` and `127.0.0.1:RDE_PORT` | `docker/compose.dev.yml` | Published on this machine only. | 5173, 8080 |
 
 ## CI
 

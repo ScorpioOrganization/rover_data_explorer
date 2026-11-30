@@ -1,7 +1,10 @@
 # Tests for run.ps1. Needs only PowerShell (pwsh); nothing is started because RDE_DRY_RUN=1 prints
 # the docker commands, and the other cases use a stub docker. Run it in a container from the
 # repository root:
-#   docker run --rm -v "$PWD:/w:ro" -w /w <pinned powershell image> pwsh -NoProfile -File tests/run/run_ps1_test.ps1
+#   docker run --rm -v "$PWD:/w:ro" -w /w \
+#     mcr.microsoft.com/powershell:ubuntu-24.04@sha256:042240d57ec9e47e511033b92625a8d95875ee5860af3015992c248b58a8be81 \
+#     pwsh -NoProfile -File tests/run/run_ps1_test.ps1
+# (PowerShell 7.5.0, linux/amd64; the pin is recorded in docker/VERSIONS.md.)
 # The stub docker is a /bin/sh script, so the cases that need it are skipped on Windows (the
 # parse and dry run cases run everywhere).
 $ErrorActionPreference = 'Stop'

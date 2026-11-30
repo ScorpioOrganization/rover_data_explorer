@@ -4,17 +4,26 @@ An app for exploring what the Scorpio rover records with rover_data_manager: tim
 with the rover's path and heatmaps, a 3D voxel map with a timeline, tables, condition filters and
 exports, for novices and experts.
 
-**Status: planned, ready for implementation.** There is no code yet. This repository holds the
-design and the development plan (milestones M0 to M7, 116 tasks); implementation follows
+**Status: in implementation, milestone M0 (foundation).** The dev containers, the server and
+frontend skeletons and the release image with its run scripts exist; there is no feature yet
+(the page shows an empty application shell). The design and the development plan (milestones M0
+its "Start here" section.
 
-## Planned quick start
+## Quick start
 
 ```bash
 git clone <this repository>
 cd rover_data_explorer
 ./run.sh            # Linux, macOS (Windows: ./run.ps1); needs only Docker
-# open http://localhost:8080, sessions are read from ~/rover_data (RDE_DATA_DIR)
+# opens http://localhost:8080, sessions are read from ~/rover_data
 ```
+
+The first start builds the image (a few minutes). Settings are environment variables:
+`RDE_DATA_DIR` (folder with the recorder sessions, default `~/rover_data`, mounted read only),
+`RDE_PORT` (default 8080), `RDE_CACHE_DIR`, `RDE_PROFILE` (`small` on a Raspberry Pi) and more,
+all in [docs/configuration.md](docs/configuration.md). `./run.sh stop` stops it, `./run.sh logs`
+shows the log, `./run.sh dev` is the developer mode ([docs/development.md](docs/development.md)).
+Example: `RDE_DATA_DIR=/mnt/rover RDE_PORT=9000 ./run.sh`.
 
 ## Documentation
 

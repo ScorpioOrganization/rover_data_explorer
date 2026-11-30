@@ -183,7 +183,7 @@ test_default_data_dir_is_rover_data_in_home() {
   export HOME="$T/home"
   mkdir -p "$HOME"
   assert_exit 0 "$P/run.sh"
-  [ -d "$HOME/rover_data" ] || { echo "~/rover_data was not created" >&2; exit 1; }
+  [ -d "$HOME/rover_data" ] || { echo "\$HOME/rover_data was not created" >&2; exit 1; }
   assert_contains "ENV RDE_DATA_DIR=$HOME/rover_data" "$STUB_LOG"
 }
 
