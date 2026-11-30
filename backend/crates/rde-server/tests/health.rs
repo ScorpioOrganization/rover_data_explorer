@@ -92,3 +92,21 @@ async fn unknown_api_route_is_json_404() {
 async fn no_static_dir_means_api_only() {
     assert_json_not_found(get(AppState { static_dir: None }, "/").await).await;
 }
+
+#[tokio::test]
+async fn bare_api_slash_is_json_404() {
+    let dir = static_dir();
+    assert_json_not_found(get(with_static(&dir), "/api/").await).await;
+    assert_json_not_found(get(with_static(&dir), "/api").await).await;
+}
+
+#[tokio::test]
+async fn missing_asset_is_404_not_index() {
+    let dir = static_dir();
+    let response = get(with_static(&dir), "/assets/old-hash.js").await;
+    assert_eq!(response.status(), StatusCode::NOT_FOUND);
+    assert!(
+        !String::from_utf8_lossy(&body_bytes(response).await).contains("<html>"),
+        "a stale asset must not get index.html"
+    );
+}
