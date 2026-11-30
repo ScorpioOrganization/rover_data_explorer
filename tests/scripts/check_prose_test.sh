@@ -9,6 +9,7 @@ CHECK="$REPO_ROOT/scripts/check_prose.sh"
 # add_text <repo> <relative path> <printf format>: create the file and git add it.
 add_text() {
   mkdir -p "$(dirname "$1/$2")"
+  # shellcheck disable=SC2059   # the format is a literal with \x escapes on purpose
   printf "$3" >"$1/$2"
   git -C "$1" add -- "$2"
 }

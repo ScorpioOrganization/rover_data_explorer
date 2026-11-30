@@ -1,0 +1,4 @@
+# Files above 2,000,000 bytes that may be committed (checked by scripts/check_fixture_sizes.sh).
+# One repository relative path per line; '#' starts a comment; a line ending in '/' allows every
+# file below that directory. Each entry needs a comment saying why the file is big.
+# Milestone tasks M6.1 and M6.10 add their lines here.

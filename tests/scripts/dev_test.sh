@@ -49,6 +49,11 @@ test_data_dir_mounted_read_only() {
   assert_contains "/tmp/x:/data:ro" -
 }
 
+test_relative_data_dir_rejected() {
+  assert_exit 2 env RDE_DEV_DATA=relative/dir "$DEV" bash -c true
+  assert_contains "RDE_DEV_DATA must be an absolute path" -
+}
+
 test_unknown_command_exits_2() {
   assert_exit 2 "$DEV" unknown
   assert_contains "usage:" -

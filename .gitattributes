@@ -1,0 +1,6 @@
+# Repository files are stored with LF line endings and checked out as LF on every platform.
+* text=auto eol=lf
+# Fixtures are byte exact recorder output: never convert line endings, never diff or merge as text.
+fixtures/** binary
+# PowerShell scripts for Windows users keep CRLF.
+*.ps1 text eol=crlf

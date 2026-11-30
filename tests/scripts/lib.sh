@@ -7,6 +7,7 @@ TESTS_FAILED=0
 LAST_OUTPUT=""   # combined stdout and stderr of the last assert_exit command
 
 # Directory of the repository the tests belong to (tests/scripts/../..).
+# shellcheck disable=SC2034   # used by the scripts that source this file
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)"
 
 # assert_exit <code> <cmd...>: run the command, expect the exit code, keep its output.
