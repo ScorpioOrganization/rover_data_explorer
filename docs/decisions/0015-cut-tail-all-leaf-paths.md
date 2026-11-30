@@ -27,3 +27,31 @@ exact text is "Cut tail rule" in `interfaces.md` and quirk 5 in
 - A rare false "cut" is possible when a message legitimately has a different set of leaf paths
   from one record to the next; the report says "last record cut off" so the user can see it.
 - The check needs the type registry only from v4 on.
+
+## Amendment 2026-11-30
+
+Owner decision (, chosen after the M1.4 review): the cut tail rule also compares list
+lengths with the previous record.
+
+Rule: when the last record of a file would be kept by the rule above (file ends with a newline,
+same leaf paths as the previous message record), every list in it (top level and nested, block and
+flow lists, lists of strings and of messages, elements addressed by index) is compared by element
+count with the list at the same path in the previous message record of that file. When any list is
+shorter, the last record is dropped and reported as cut. Longer or equal keeps it; a path absent in
+the previous record is not compared. Single record files and root string records
+(`"Deserialization failed!"`) are unchanged.
+
+Reason: a list counts as one leaf, so a cut exactly after a newline inside a trailing block list
+(for example `position` of a v1 or v2 JointState) or list of messages left the leaf paths unchanged
+and kept a shortened list without a warning. That is silently wrong data, against the anti goal
+"never drop cut records without saying so".
+
+Consequences:
+
+- A complete last record whose list is legitimately shorter than in the previous record (variable
+  length data) is reported as cut and dropped, like a changed set of leaf paths.
+- Still not caught, as there is no length to compare: a cut right after a newline inside a trailing
+  `|` string, and a cut between the field lines of the last element of a list of messages (the
+  element count is unchanged).
+- The parser computes the list lengths only for the last record and the record it is compared
+  with; no extra record stays in memory.

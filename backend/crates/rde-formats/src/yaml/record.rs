@@ -1,7 +1,8 @@
 //! Header, record splitting, bad records and the cut tail rule (data-formats.md quirk 5,
 //! interfaces.md "Cut tail rule", decision 0015).
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
+use std::fmt::Write as _;
 use std::io::BufRead;
 
 use super::ParseError;
@@ -26,10 +27,11 @@ const MESSAGE_LINE: &[u8] = b"    message:";
 /// A record that fails to parse and is followed by another record is skipped with
 /// `BadRecord`. The last record is kept only when the input ends with `\n`, it has a
 /// `    message:` line and parses, and (cut tail rule) its leaf paths equal those of the last
-/// message record emitted before it (any leaf set when there is none); otherwise
-/// `CutTail { records_kept }` is reported. A root string (`message: "Deserialization failed!"`)
-/// has no fields to compare: it takes no part in the leaf comparison, and as the last record it
-/// is kept when its line is complete (closing quote and `\n`).
+/// message record emitted before it and none of its lists is shorter than the list at the same
+/// path there (anything when there is none); otherwise `CutTail { records_kept }` is reported.
+/// A root string (`message: "Deserialization failed!"`) has no fields to compare: it takes no
+/// part in the comparison, and as the last record it is kept when its line is complete (closing
+/// quote and `\n`).
 pub(crate) fn read_rdm_yaml(
     input: &mut dyn BufRead,
     sink: &mut dyn RecordSink,
@@ -43,7 +45,7 @@ pub(crate) fn read_rdm_yaml(
     let mut out = Emitter {
         sink,
         held: None,
-        earlier_message_leaves: None,
+        earlier_message: None,
         emitted: 0,
     };
     let mut warnings = Vec::new();
@@ -66,7 +68,7 @@ pub(crate) fn read_rdm_yaml(
                 line,
                 reason,
             }),
-            Ok(record) if lines.ended_with_newline() && out.same_leaves(&record.value) => {
+            Ok(record) if lines.ended_with_newline() && out.last_is_complete(&record.value) => {
                 out.complete(record);
             }
             _ => {
@@ -91,9 +93,9 @@ struct Emitter<'s> {
     sink: &'s mut dyn RecordSink,
     /// The latest complete record, not emitted yet.
     held: Option<RawRecord>,
-    /// Leaf set of the last emitted message (`Map`) record, saved when a non `Map` record came
+    /// Shape of the last emitted message (`Map`) record, saved when a non `Map` record came
     /// after it; `held` is newer when it is a `Map`.
-    earlier_message_leaves: Option<BTreeSet<String>>,
+    earlier_message: Option<Shape>,
     emitted: u64,
 }
 
@@ -102,7 +104,7 @@ impl Emitter<'_> {
         let record_is_message = matches!(record.value, Value::Map(_));
         if let Some(previous) = self.held.replace(record) {
             if matches!(previous.value, Value::Map(_)) && !record_is_message {
-                self.earlier_message_leaves = Some(record_leaf_set(&previous.value));
+                self.earlier_message = Some(Shape::of(&previous.value));
             }
             self.sink.record(previous);
             self.emitted += 1;
@@ -116,21 +118,82 @@ impl Emitter<'_> {
         }
     }
 
-    /// The cut tail comparison of a last record with the last message record before it.
-    fn same_leaves(&self, last: &Value) -> bool {
+    /// The cut tail comparison of a last record with the last message record before it: the
+    /// same leaf paths, and no list shorter than the list at the same path there.
+    fn last_is_complete(&self, last: &Value) -> bool {
         if matches!(last, Value::Text(_)) {
             // `parse_scalar` only accepts a string with its closing quote.
             return true;
         }
-        let leaves = match &self.held {
+        let previous = match &self.held {
             Some(RawRecord {
                 value: held @ Value::Map(_),
                 ..
-            }) => Some(record_leaf_set(held)),
-            _ => self.earlier_message_leaves.clone(),
+            }) => Some(Shape::of(held)),
+            _ => self.earlier_message.clone(),
         };
-        leaves.is_none_or(|previous| previous == record_leaf_set(last))
+        previous.is_none_or(|previous| {
+            previous.leaves == record_leaf_set(last)
+                && list_lengths(last)
+                    .iter()
+                    .all(|(path, &n)| previous.lists.get(path).is_none_or(|&p| n >= p))
+        })
     }
+}
+
+/// What the cut tail rule compares of a record: its leaf paths and the length of every list.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Shape {
+    leaves: BTreeSet<String>,
+    lists: BTreeMap<String, usize>,
+}
+
+impl Shape {
+    fn of(value: &Value) -> Self {
+        Shape {
+            leaves: record_leaf_set(value),
+            lists: list_lengths(value),
+        }
+    }
+}
+
+/// Element count of every list in a record (flow and block lists, lists of strings and of
+/// messages, nested ones too) by path: fields joined with `.`, list elements as `[i]`
+/// (`data[2].readings`); a list root is the path `""`.
+fn list_lengths(value: &Value) -> BTreeMap<String, usize> {
+    fn walk(value: &Value, path: &mut String, out: &mut BTreeMap<String, usize>) {
+        let count = match value {
+            Value::Map(fields) => {
+                for (name, field) in fields {
+                    let len = path.len();
+                    if len > 0 {
+                        path.push('.');
+                    }
+                    path.push_str(name);
+                    walk(field, path, out);
+                    path.truncate(len);
+                }
+                return;
+            }
+            Value::List(items) => {
+                for (i, item) in items.iter().enumerate() {
+                    let len = path.len();
+                    let _ = write!(path, "[{i}]");
+                    walk(item, path, out);
+                    path.truncate(len);
+                }
+                items.len()
+            }
+            Value::NumList(v) => v.len(),
+            Value::BoolList(v) => v.len(),
+            Value::Bytes(v) => v.len(),
+            _ => return,
+        };
+        out.insert(path.clone(), count);
+    }
+    let mut out = BTreeMap::new();
+    walk(value, &mut String::new(), &mut out);
+    out
 }
 
 /// Dotted paths through `Map` values; every non `Map` value, including any list, is one leaf
