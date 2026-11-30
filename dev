@@ -63,7 +63,13 @@ run_in() {
     esac
   fi
   common="$(worktree_common_dir)"
-  if [ -n "$common" ]; then args+=(-v "$common:$common"); fi
+  if [ -n "$common" ]; then
+    args+=(-v "$common:$common")
+    # Worktrees share the target volume but not a directory in it: every worktree mounts its
+    # sources at /work, so a shared dir would let one worktree's build overwrite the test binaries
+    # another one is running.
+    args+=(-e "CARGO_TARGET_DIR=/cargo-target/worktrees/$(basename "$ROOT")")
+  fi
   args+=("$service" "$@")
   if [ -n "${RDE_DRY_RUN:-}" ]; then
     printf '%q ' "${args[@]}"
