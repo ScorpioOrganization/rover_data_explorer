@@ -107,6 +107,14 @@ Test-Case 'invalid_port_exit_1' {
     Assert-Run (Invoke-Run $env1) 1 'RDE_PORT must be a number'
 }
 
+Test-Case 'invalid_health_timeout_exit_1' {
+    foreach ($bad in 'abc', '0', '1.5') {
+        $env1 = $dry.Clone()
+        $env1['RDE_HEALTH_TIMEOUT'] = $bad
+        Assert-Run (Invoke-Run $env1) 1 'RDE_HEALTH_TIMEOUT must be a number'
+    }
+}
+
 if (-not $IsWin) {
     Test-Case 'docker_missing_exit_2' {
         $empty = Join-Path $TmpRoot 'empty'

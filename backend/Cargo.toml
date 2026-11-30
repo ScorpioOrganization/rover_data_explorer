@@ -33,7 +33,7 @@ arrow = { version = "60.2.0", default-features = false, features = ["ipc"] }
 parquet = { version = "60.2.0", default-features = false, features = ["arrow", "zstd"] }
 chrono = { version = "0.4.45", default-features = false, features = ["std", "clock", "serde"] }
 zstd = "0.14.5"
-xz2 = "0.1.7"
+xz2 = { version = "0.1.7", features = ["static"] }
 tar = "0.4.46"
 memchr = "2.8.3"
 globset = "0.4.22"

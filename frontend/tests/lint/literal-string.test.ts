@@ -2,6 +2,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ESLint } from "eslint";
+import { getFileInfo } from "prettier";
 import { describe, expect, it } from "vitest";
 
 const root = join(import.meta.dirname, "..", "..");
@@ -23,5 +24,19 @@ describe("lint rules", () => {
 
   it("accepts t() calls in JSX", async () => {
     expect(await lintFixture("Translated.tsx")).toHaveLength(0);
+  });
+
+  // ts-rs output is committed as generated; neither ESLint nor Prettier may rewrite or flag it
+  // (tsc still checks it).
+  it("ignores generated bindings in ESLint", async () => {
+    const eslint = new ESLint({ cwd: root, overrideConfigFile: join(root, "eslint.config.js") });
+    expect(await eslint.isPathIgnored(join(root, "src/model/generated/Health.ts"))).toBe(true);
+  });
+
+  it("ignores generated bindings in Prettier", async () => {
+    const info = await getFileInfo(join(root, "src/model/generated/Health.ts"), {
+      ignorePath: join(root, ".prettierignore"),
+    });
+    expect(info.ignored).toBe(true);
   });
 });

@@ -12,7 +12,26 @@ values they start with.
 ## Run script variables (on your machine)
 
 Set them in the shell that starts the script, for example `RDE_PORT=9000 ./run.sh` (Windows:
-`$env:RDE_PORT = 9000; ./run.ps1`).
+`$env:RDE_PORT = 9000; powershell -ExecutionPolicy Bypass -File .\run.ps1`).
+
+### Windows: execution policy and downloaded ZIP files
+
+The default PowerShell execution policy of Windows 10 and 11 clients (`Restricted`) refuses to run
+any script, so a plain `./run.ps1` fails with "running scripts is disabled on this system". Start the
+script with the policy bypassed for this one call, from the repository folder:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\run.ps1 [start|dev|stop|logs]
+```
+
+Files from a ZIP download carry the "downloaded from the internet" mark (Mark of the Web), which
+even the `RemoteSigned` policy blocks. Remove the mark once after unpacking the ZIP:
+
+```powershell
+Get-ChildItem -Recurse . | Unblock-File
+```
+
+A `git clone` does not set the mark. Everywhere below, `./run.ps1` stands for the call above.
 
 | Variable | Meaning | Default |
 |---|---|---|
@@ -42,13 +61,20 @@ image label `rde.git_rev`) to Docker Compose. You do not set them.
 | Exit code | Meaning |
 |---|---|
 | 0 | Done |
-| 1 | Unknown command or an invalid setting (for example `RDE_PORT` is not a number) |
+| 1 | Unknown command or an invalid setting (for example `RDE_PORT` or `RDE_HEALTH_TIMEOUT` is not a number) |
 | 2 | Docker (or Docker Compose v2) is not installed |
 | 3 | Docker is installed but its daemon is not running |
 | 4 | The port is already in use; set `RDE_PORT` to another one |
 | 5 | The server did not become healthy within `RDE_HEALTH_TIMEOUT` seconds (the script prints the last log lines and stops it) |
 
 A script that exits with 1 to 4 has started nothing.
+
+### Docker engines
+
+Docker Engine on Linux and Docker Desktop (Windows, macOS) are supported. **Rootless Docker and
+Podman are not supported**: with user namespaces the user id the container runs as (`RDE_UID`) maps
+to a sub user id on the host, which cannot write the cache folder of the caller, so RDE fails as soon
+as it needs to write its cache (from milestone M1 on).
 
 ## Server variables (inside the container)
 
@@ -60,7 +86,7 @@ Set by `docker/compose.yml` (and as defaults in the image); you normally do not 
 | `RDE_CACHE_DIR` | Where the cache is mounted. | `/cache` |
 | `RDE_BIND` | Address and port the server listens on. Outside Docker the default is `127.0.0.1:8080`. | `0.0.0.0:8080` |
 | `RDE_CONFIG` | Path of the config file. | `/etc/rde/rde.toml` |
-| `RDE_PROFILE` | Resource profile, from the run script variable of the same name. | `default` |
+| `RDE_PROFILE` | Resource profile, from the run script variable of the same name. The image does not set it; the compose file does, and the server default is `default`. | not set in the image |
 | `RDE_STATIC_DIR` | Folder with the built web UI. | `/usr/share/rde/web` |
 | `RUST_LOG` | Log filter, for example `debug` or `rde_server=debug`. | `info` |
 
@@ -70,6 +96,11 @@ The image also contains `/usr/share/rde/schemas` (message definitions), `/usr/sh
 `/usr/local/bin/rde` (command line) and `/usr/local/lib/libduckdb.so`. It needs no network at
 runtime. Milestone M1.14 adds the config key `sample_dir` (default `/usr/share/rde/sample`), which
 tells the server where the sample is; it is not read yet.
+
+The image sets `HOME=/tmp` and the working directory `/tmp`, and creates `/data` and a world
+writable `/cache` (mode 1777), so the server also works for any user id (`docker run --user ...`)
+and without the compose file. A plain `docker run rde:local` keeps the cache inside the container;
+add `-v <folder>:/cache` to keep it, or `--tmpfs /cache` for a throwaway one.
 
 ## `rde.toml`
 

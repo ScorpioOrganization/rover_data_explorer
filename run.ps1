@@ -141,7 +141,11 @@ if (-not $env:RDE_PROFILE) { $env:RDE_PROFILE = 'default' }
 # Docker Desktop handles file ownership of bind mounts on Windows; the container user is fixed.
 $env:RDE_UID = '1000'
 $env:RDE_GID = '1000'
-$HealthTimeout = if ($env:RDE_HEALTH_TIMEOUT) { [int]$env:RDE_HEALTH_TIMEOUT } else { 60 }
+$healthText = if ($env:RDE_HEALTH_TIMEOUT) { $env:RDE_HEALTH_TIMEOUT } else { '60' }
+if ($healthText -notmatch '^\d{1,6}$' -or [int]$healthText -lt 1) {
+    Stop-Script 1 "RDE_HEALTH_TIMEOUT must be a number of seconds, 1 or more (got '$healthText')."
+}
+$HealthTimeout = [int]$healthText
 $GitRev = ''
 if ((Test-Path (Join-Path $Root '.git')) -and (Get-Command git -ErrorAction SilentlyContinue)) {
     $ErrorActionPreference = 'Continue'   # native stderr must not raise in Windows PowerShell 5.1

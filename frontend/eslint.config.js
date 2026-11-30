@@ -5,7 +5,10 @@ import globals from "globals";
 import tseslint from "typescript-eslint";
 
 export default tseslint.config(
-  { ignores: ["dist", "node_modules", "tests/lint/fixtures"] },
+  {
+    // Generated ts-rs bindings are committed as generated; tsc still checks them.
+    ignores: ["dist", "node_modules", "tests/lint/fixtures", "src/model/generated"],
+  },
   js.configs.recommended,
   tseslint.configs.recommended,
   reactHooks.configs.flat.recommended,

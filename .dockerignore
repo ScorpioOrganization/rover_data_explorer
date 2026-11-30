@@ -2,9 +2,11 @@
 .git
 .rde_cache/
 /data/
-target/
-node_modules/
-dist/
+# Patterns are anchored at the context root, so these use **/ to also match frontend/node_modules,
+# frontend/dist and backend/target (tests/scripts/dockerignore_test.sh keeps the rule).
+**/target
+**/node_modules
+**/dist
 .vscode/
 .idea/
 *.swp

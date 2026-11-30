@@ -1,8 +1,7 @@
 # Development
 
 How to build, test and run Rover Data Explorer (RDE) while developing it. Runtime settings of the
-server are documented in `docs/configuration.md` (added with the server task); this page documents
-the dev settings.
+server are documented in `docs/configuration.md`; this page documents the dev settings.
 
 ## Requirements
 
@@ -78,7 +77,7 @@ Runs in this order and stops at the first failing step. It ends with `check: OK`
 1. `scripts/check_paths.sh` (path rule)
 2. `scripts/check_fixture_sizes.sh` (fixture size rule)
 3. `scripts/check_prose.sh` (prose rule)
-5. `shellcheck` over `dev`, `run.sh`, `scripts/*.sh`, `tests/**/*.sh`, `fixtures/golden/tools/*.sh`
+5. `shellcheck` over `dev`, `run.sh`, `scripts/*.sh`, `tests/**/*.sh`, `fixtures/golden/tools/*.sh`, `tools/*.sh`
    (those that exist)
    `actionlint` over `.github/workflows` (skipped with `skip: .github/workflows missing` when it
    does not exist), see "CI"
@@ -111,6 +110,8 @@ All steps run in the dev containers. To run only the script tests:
   (U+2013, U+2014, U+2018, U+2019, U+201C, U+201D) in `*.md`, `frontend/src/i18n/*.json`,
   `schemas/**/*.yaml` and `templates/*.json`. The check reports `<file>:<line>: <char name>`.
   Other characters such as the degree sign are fine.
+- All three rule scripts exit 2 (and print `git ls-files failed`) when git cannot list the files,
+  so a broken git never passes as a clean check.
 - **Line endings** (`.gitattributes`): LF everywhere, `fixtures/**` is binary (byte exact, never
   converted), `*.ps1` keeps CRLF.
 
@@ -179,7 +180,7 @@ checkout (gitignored); the pnpm store is a named volume.
 | Command | What it does |
 |---|---|
 | `./dev pnpm install` | installs the dependencies (`--frozen-lockfile` in `./dev check`) |
-| `./dev pnpm dev` | Vite dev server on `0.0.0.0:5173` with live reload; proxies `/api` (REST and WebSocket) to the backend |
+| `./dev pnpm dev` | Vite dev server with live reload; proxies `/api` (REST and WebSocket) to the backend. The command publishes no port and its default backend (`RDE_DEV_BACKEND=http://localhost:8080`) is the container itself, so it is not reachable from the browser: use `./run.sh dev`, which starts both services with ports published |
 | `./dev pnpm build` | type checks, then builds to `frontend/dist` |
 | `./dev pnpm lint` | ESLint (flat config `frontend/eslint.config.js`) |
 | `./dev pnpm typecheck` | `tsc --noEmit` |
@@ -259,13 +260,16 @@ once the repository is pushed to GitHub. Every action is pinned by commit SHA, t
 | Job | What it proves | Run the same locally |
 |---|---|---|
 | `check` | `./dev check` passes (all rules, lints, type checks and tests of the section above, including `tests/run/run_sh_test.sh`), and `tests/run/run_ps1_test.ps1` passes in the pinned PowerShell container. | `./dev check`; the PowerShell test with the command in the header of `tests/run/run_ps1_test.ps1` (it needs `docker`, so it cannot be a `./dev check` step) |
-| `image` | `docker/Dockerfile` builds for `linux/amd64` and `linux/arm64`; the amd64 image started with `--network none` answers `/api/v1/health` and serves the UI; `rde-server --version` runs in the arm64 image and the arm64 image answers `/api/v1/health` under QEMU (this is where the arm64 `libduckdb` is proven, no arm64 machine or binfmt is needed locally). | `docker build -f docker/Dockerfile -t rde:local .` and `./run.sh`; the arm64 run needs QEMU binfmt on the host |
+| `image` | `docker/Dockerfile` builds for `linux/amd64` and `linux/arm64`; the amd64 image started with `--network none --tmpfs /cache` answers `/api/v1/health` and serves the UI; `rde-server --version` runs in the arm64 image and the arm64 image answers `/api/v1/health` under QEMU (no binary links `libduckdb` yet, so the arm64 `libduckdb` is proven from task M1.15 on, when `rde-server` first links duckdb; a local arm64 run needs no arm64 machine, only QEMU binfmt). | `docker build -f docker/Dockerfile -t rde:local .` and `./run.sh`; an arm64 build or run needs QEMU binfmt on the host |
 | `bindings` | The TypeScript types in `frontend/src/model/generated` are what `./dev cargo test -p rde-model export_bindings` generates: no changed file (`git diff --exit-code`) and no new untracked file (`git status --porcelain` is empty). It turns on by itself when `backend/crates/rde-model/src/api.rs` exists (task M1.8); before that its steps are skipped and the job is green. | `./dev cargo test -p rde-model export_bindings`, then `git status --short frontend/src/model/generated` shows nothing |
 
 The `image` job builds with `docker/build-push-action` (the `docker buildx build` command with the
 GitHub Actions cache token handed to buildx, which a plain `run:` step cannot do): once for both
 platforms (fills the cache, nothing is pushed), then once per platform with `load: true` from the
-cache, for the smoke test. The Rust stage cross compiles, so only running the arm64 image needs QEMU.
+cache, for the smoke test. The Rust stage cross compiles, but the runtime stage runs `apt-get` and
+`ldconfig` for the target CPU, so building and running the arm64 image both need QEMU. The smoke
+containers get `--tmpfs /cache`, because the server writes its cache there (the compose file mounts
+the host cache folder at that place).
 
 ### Workflow linting
 

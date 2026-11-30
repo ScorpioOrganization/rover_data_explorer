@@ -186,6 +186,34 @@ fn real_excerpts_match_expected_json() {
     assert_eq!(computed.unwrap(), real_expected_file());
 }
 
+/// An entry of the real expected file has every key of a generated entry (null where only a
+/// generator knows the value), so one struct can read both families.
+#[test]
+fn real_expected_entries_have_the_generated_keys() {
+    let generated: serde_json::Value = serde_json::from_str(
+        &fs::read_to_string(real_dir().join("../generated/v3_basic.expected.json")).unwrap(),
+    )
+    .unwrap();
+    let keys = |file: &serde_json::Value| -> Vec<String> {
+        let session = file["sessions"]
+            .as_object()
+            .unwrap()
+            .values()
+            .next()
+            .unwrap();
+        let entry = session["entries"]
+            .as_object()
+            .unwrap()
+            .values()
+            .next()
+            .unwrap();
+        let mut keys: Vec<String> = entry.as_object().unwrap().keys().cloned().collect();
+        keys.sort();
+        keys
+    };
+    assert_eq!(keys(&real_expected_file()), keys(&generated));
+}
+
 #[test]
 fn real_excerpts_known_values() {
     let expected = real_expected_file();

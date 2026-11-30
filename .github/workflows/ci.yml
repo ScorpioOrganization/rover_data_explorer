@@ -44,9 +44,10 @@ jobs:
             pwsh -NoProfile -File tests/run/run_ps1_test.ps1
 
   # The release image: built for amd64 and arm64 from docker/Dockerfile, then started and asked
-  # for /api/v1/health. The arm64 image runs under QEMU; this job is where arm64 is proven (a
-  # wrong libduckdb for arm64 would make it fail here). The Rust stage cross compiles, so only
-  # running the arm64 image needs QEMU.
+  # for /api/v1/health. The arm64 image runs under QEMU. Today this proves that the arm64 binaries
+  # and the runtime stage start; no binary links libduckdb yet, so the arm64 libduckdb is proven
+  # from task M1.15 on, when rde-server first links duckdb. The Rust stage cross compiles, but the
+  # runtime stage runs apt-get and ldconfig for the target CPU, so the arm64 build needs QEMU too.
   image:
     name: image
     runs-on: ubuntu-latest
@@ -125,16 +126,18 @@ jobs:
             docker exec "$1" bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080 && printf "GET %s HTTP/1.0\r\n\r\n" "$1" >&3 && cat <&3' bash "$2"
           }
 
-          # amd64 without a network, as in the field: health answers and the UI is served.
-          docker run -d --name rde-amd64 --network none rde:ci-amd64
+          # amd64 without a network, as in the field: health answers and the UI is served. /cache is
+          # a tmpfs because the compose file mounts the cache there and the server will write to it.
+          docker run -d --name rde-amd64 --network none --tmpfs /cache rde:ci-amd64
           health rde-amd64
           get rde-amd64 /api/v1/health | tee /dev/stderr | grep -q '"status":"ok"'
           get rde-amd64 / | grep -q 'id="root"'
           docker rm -f rde-amd64
 
-          # arm64 under QEMU: the binaries and the arm64 libduckdb start and answer health.
+          # arm64 under QEMU: the arm64 binaries start and answer health. The arm64 libduckdb is
+          # proven from M1.15 on (no binary links it before).
           docker run --rm --platform linux/arm64 rde:ci-arm64 rde-server --version
-          docker run -d --name rde-arm64 --platform linux/arm64 --network none rde:ci-arm64
+          docker run -d --name rde-arm64 --platform linux/arm64 --network none --tmpfs /cache rde:ci-arm64
           health rde-arm64
           get rde-arm64 /api/v1/health | tee /dev/stderr | grep -q '"status":"ok"'
           docker rm -f rde-arm64

@@ -142,6 +142,20 @@ test_invalid_port_exit_1() {
   assert_contains "RDE_PORT must be a number" -
 }
 
+test_invalid_health_timeout_exit_1() {
+  local v
+  for v in abc 0 '1 2' inject; do
+    new_case
+    RDE_HEALTH_TIMEOUT="$v"
+    # Bash arithmetic would run the command substitution inside the subscript.
+    if [ "$v" = inject ]; then RDE_HEALTH_TIMEOUT="x[\$(touch $T/pwned)]"; fi
+    export RDE_HEALTH_TIMEOUT
+    assert_exit 1 "$P/run.sh"
+    assert_contains "RDE_HEALTH_TIMEOUT must be a number" -
+    if [ -e "$T/pwned" ]; then echo "RDE_HEALTH_TIMEOUT was evaluated" >&2; exit 1; fi
+  done
+}
+
 test_builds_when_image_missing() {
   new_case
   export STUB_IMAGE=missing

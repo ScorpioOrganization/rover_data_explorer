@@ -14,8 +14,17 @@ its "Start here" section.
 ```bash
 git clone <this repository>
 cd rover_data_explorer
-./run.sh            # Linux, macOS (Windows: ./run.ps1); needs only Docker
+./run.sh            # Linux, macOS; needs only Docker
 # opens http://localhost:8080, sessions are read from ~/rover_data
+```
+
+On Windows use PowerShell and run the script this way, because the default execution policy of
+Windows clients refuses to run scripts:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\run.ps1
+# a ZIP download of the repository carries the "downloaded from the internet" mark; remove it once:
+# Get-ChildItem -Recurse . | Unblock-File
 ```
 
 The first start builds the image (a few minutes). Settings are environment variables:
