@@ -9,5 +9,24 @@ publish.workspace = true
 name = "rde"
 path = "src/main.rs"
 
+[dependencies]
+anyhow.workspace = true
+chrono.workspace = true
+clap.workspace = true
+rde-formats = { path = "../rde-formats" }
+rde-ingest = { path = "../rde-ingest" }
+rde-model = { path = "../rde-model" }
+rde-schema = { path = "../rde-schema" }
+serde.workspace = true
+serde_json.workspace = true
+tracing-subscriber.workspace = true
+
+# rde-server is a dev dependency only (the profile table test), so `rde` does not link it.
+[dev-dependencies]
+assert_cmd.workspace = true
+predicates.workspace = true
+rde-server = { path = "../rde-server" }
+tempfile.workspace = true
+
 [lints]
 workspace = true

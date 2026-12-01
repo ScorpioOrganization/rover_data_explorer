@@ -170,6 +170,37 @@ The server reads its settings (`RDE_BIND`, `RDE_STATIC_DIR` and the others) from
 defaults, the file `rde.toml` and environment variables; every key is documented in
 [configuration.md](configuration.md). `RUST_LOG` sets the log filter of `tracing-subscriber`.
 
+## rde CLI
+
+`rde` (crate `rde-cli`) reads sessions without the server. In the dev container it has no
+`RDE_CACHE_DIR` and no `/cache`, so pass `--cache-dir` and `--schemas ../schemas` (paths relative
+to `backend/`, where `./dev rde` runs).
+
+```bash
+./dev rde inspect ../fixtures/generated/v3_basic/00000000000000000000_2026-11-29_10_00_00 --schemas ../schemas
+./dev rde ingest <session> --cache-dir /tmp/rde-cache --schemas ../schemas
+```
+
+| Command | What it does |
+|---|---|
+| `rde inspect <session> [--json] [--schemas <dir>]` | Lists every file of a session (directory or `.tar.xz`) in storage order: role, whether the ingest reads it (`picked`), the detected record format, the record count and the warnings the ingest would report. Writes no cache. `--json` prints `{ source, entries, notes }`; `notes` holds warnings of the session as a whole (`old_format`). `--schemas` is accepted for symmetry with `rde ingest` and not used. |
+| `rde ingest <session> [options]` | Reads the session into the cache. When the cache of this session and fingerprint is complete it prints `cache hit <key>` and does nothing else. Otherwise it prints one line per entry (format, records, warnings) and a summary, or with `--json` the `IngestReport`. Exit 0 on success, also with warnings; exit 1 with the error on stderr on failure. |
+
+Options of `rde ingest`:
+
+| Option | Meaning | Default |
+|---|---|---|
+| `--cache-dir <dir>` | Cache directory, created when missing. An unusable directory is an error that names the path and these two settings. | `$RDE_CACHE_DIR`, else `/cache` |
+| `--schemas <dir>` | Schema directory: `msgs/` is read as the message registry, `semantics/` as the semantics. | `$RDE_SCHEMAS_DIR`, else `/usr/share/rde/schemas` |
+| `--profile default\|small` | Resource profile; sets the defaults of the next two options to the values of `docs/configuration.md` ("Profiles"). | `default` |
+| `--threads <n>` | Worker threads, 0 = all cores. | profile: `default` 0, `small` 2 |
+| `--memory-mib <n>` | Memory budget of the ingest in MiB. | profile: `default` 4096, `small` 1024 |
+| `--json` | Print the report as JSON (on a cache hit: the stored report). | off |
+
+The timing thresholds are the defaults of `docs/configuration.md` (`timing.*`); the CLI has no
+option for them. Logging uses `tracing-subscriber` with the filter in `RUST_LOG` (default `warn`,
+to stderr): `RUST_LOG=info` shows, for an archive, the line `archive passes: <n>`.
+
 ## Frontend
 
 React, TypeScript and Vite in `frontend/`, managed with pnpm (pinned in `frontend/package.json`
