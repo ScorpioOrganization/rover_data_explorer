@@ -55,6 +55,10 @@ impl Acc {
         } else if self.bool_seen {
             Some(ColKind::Bool)
         } else if let Some(list) = self.list {
+            // Empty lists next to message arrays are the empty message array, not a column.
+            if list == ListKind::Empty && self.elems.is_some() {
+                return None;
+            }
             Some(match list {
                 ListKind::Int => ColKind::IntList,
                 ListKind::Text => ColKind::TextList,

@@ -1095,3 +1095,24 @@ fn third_level_message_array_is_noted_for_resolved_types() {
         1
     );
 }
+
+#[test]
+fn unresolved_message_array_empty_in_some_records_has_no_list_column() {
+    let item = |n: i64| map(vec![("k", Value::Int(n))]);
+    let records = [
+        rec(1, map(vec![("items", Value::List(vec![]))])),
+        rec(2, map(vec![("items", Value::List(vec![item(1), item(2)]))])),
+        rec(3, map(vec![("items", Value::NumList(vec![]))])),
+    ];
+    let out = flatten("odd", unresolved(), &records);
+    let t = table(&out, "odd");
+    assert_eq!(column_names(&t), ["row", "t_ns", "stamp_ns"]);
+    assert!(out.topic.fields.is_empty());
+    let child = table(&out, "odd__items");
+    assert_eq!(
+        col::<UInt64Array>(&child, "parent_row").values().to_vec(),
+        [1, 1]
+    );
+    assert_eq!(out.topic.children[0].field, "odd.items[]");
+    assert!(note(&out.topic.notes, "value_did_not_fit").is_none());
+}
