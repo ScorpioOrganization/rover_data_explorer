@@ -63,7 +63,7 @@ fn only_session(expected: &Value) -> (&String, &Value) {
 }
 
 #[test]
-fn case_names_are_the_fifteen_of_the_plan() {
+fn case_names_are_the_ones_of_the_plan() {
     let mut names = case_names().to_vec();
     names.sort_unstable();
     assert_eq!(names, case_names(), "the registry is in alphabetical order");
@@ -83,6 +83,10 @@ fn case_names_are_the_fifteen_of_the_plan() {
         "names",
         "timing",
         "voxels",
+        "rdm_v4_complete",
+        "rdm_v4_cut",
+        "rdm_v4_strings",
+        "rdm_v4_values",
     ];
     plan.sort_unstable();
     assert_eq!(names, plan);

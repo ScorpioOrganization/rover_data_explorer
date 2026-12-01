@@ -1,8 +1,10 @@
 //! The text emitter against bytes of real recorder files and the rules of `yaml_saver`.
 
 use rand_chacha::rand_core::Rng;
-use rde_fixtures::FormatVersion::{V1, V2, V3};
-use rde_fixtures::{NameStyle, Val, case_rng, fmt_float, header, record, session_name};
+use rde_fixtures::FormatVersion::{V1, V2, V3, V4};
+use rde_fixtures::{
+    NameStyle, Val, case_rng, fmt_float, fmt_float_v4, fmt_float32_v4, header, record, session_name,
+};
 
 fn msg(fields: Vec<(&str, Val)>) -> Val {
     Val::Msg(
@@ -280,4 +282,102 @@ fn case_rng_is_seeded_from_the_case_name() {
     let zs: Vec<u64> = (0..8).map(|_| z.next_u64()).collect();
     assert_eq!(xs, ys);
     assert_ne!(xs, zs);
+}
+
+#[test]
+fn v4_header_has_the_format_version_line() {
+    assert_eq!(
+        header(V4, 5, Some("PoseStamped")),
+        "data:\n  start_timestamp: 5\n  type: \"PoseStamped\"\n  format_version: 4\n  messages:\n"
+    );
+    assert_eq!(
+        header(V3, 5, Some("PoseStamped")),
+        "data:\n  start_timestamp: 5\n  type: \"PoseStamped\"\n  messages:\n"
+    );
+}
+
+#[test]
+fn v4_float64_is_the_shortest_round_trip_text() {
+    for (value, text) in [
+        (0.1 + 0.2, "0.30000000000000004"),
+        (0.1, "0.1"),
+        (100.0, "100.0"),
+        (3.0, "3.0"),
+        (1.0, "1.0"),
+        (0.0, "0.0"),
+        (-0.0, "-0.0"),
+        (-2.5, "-2.5"),
+        (1e-7, "1e-07"),
+        (1e21, "1e+21"),
+        (1e20, "1e+20"),
+        (1.5e-10, "1.5e-10"),
+        (1e5, "1e+05"),
+        (1e4, "10000.0"),
+        (123_456.789, "123456.789"),
+        (0.000_123, "0.000123"),
+        (0.000_01, "1e-05"),
+        (0.000_001, "1e-06"),
+        (1.0 / 3.0, "0.3333333333333333"),
+        (5e-324, "5e-324"),
+        (f64::MAX, "1.7976931348623157e+308"),
+        (f64::NAN, ".nan"),
+        (-f64::NAN, ".nan"),
+        (f64::INFINITY, ".inf"),
+        (f64::NEG_INFINITY, "-.inf"),
+    ] {
+        assert_eq!(fmt_float_v4(value), text, "{value:?}");
+    }
+}
+
+#[test]
+fn v4_float32_is_the_shortest_round_trip_text_of_the_f32() {
+    for (value, text) in [
+        (0.1f32, "0.1"),
+        (1.0, "1.0"),
+        (16_777_216.0, "16777216.0"),
+        (3.4e38, "3.4e+38"),
+        (1e-7, "1e-07"),
+        (-61.5, "-61.5"),
+        (f32::NAN, ".nan"),
+        (f32::NEG_INFINITY, "-.inf"),
+    ] {
+        assert_eq!(fmt_float32_v4(value), text, "{value:?}");
+    }
+    // the same f32 widened to f64 needs 17 digits, in v1 to v3 and when printed as a float64
+    assert_eq!(fmt_float_v4(f64::from(0.1f32)), "0.10000000149011612");
+    for v in [V1, V2, V3] {
+        let text = record(v, 1, &msg(vec![("a", Val::Float32(0.1))]));
+        assert!(text.ends_with("      a: 0.100000\n"), "{text}");
+    }
+    assert!(record(V4, 1, &msg(vec![("a", Val::Float32(0.1))])).ends_with("      a: 0.1\n"));
+}
+
+#[test]
+fn v4_strings_are_one_escaped_line() {
+    let line = |text: &str| record(V4, 1, &msg(vec![("a", s(text))]));
+    assert!(
+        line("He said \"hi\"\n\tpath\\x\u{e9} \u{1}")
+            .ends_with("      a: \"He said \\\"hi\\\"\\n\\tpath\\\\x\u{e9} \\x01\"\n")
+    );
+    assert!(line("a\r\0b\u{7f}\u{1f}").ends_with("      a: \"a\\r\\0b\\x7F\\x1F\"\n"));
+    assert!(line("\u{85}\u{2028}\u{2029}").ends_with("      a: \"\\N\\L\\P\"\n"));
+    assert!(line("").ends_with("      a: \"\"\n"));
+    assert!(line("a: b # c").ends_with("      a: \"a: b # c\"\n"));
+    // v3 keeps the block form for a newline
+    assert!(
+        record(V3, 1, &msg(vec![("a", s("x\ny"))]))
+            .ends_with("      a: |\n          x\n          y\n")
+    );
+    // an array of strings: block list, items escaped
+    let array = Val::Array(vec![s("a\"b"), s("c\nd")]);
+    assert!(
+        record(V4, 1, &msg(vec![("a", array)]))
+            .ends_with("      a:\n        - \"a\\\"b\"\n        - \"c\\nd\"\n")
+    );
+}
+
+#[test]
+fn v4_primitive_arrays_are_flow_lists() {
+    let list = Val::PrimArray(vec![Val::Float(0.1), Val::Float(3.0), Val::Float(f64::NAN)]);
+    assert!(record(V4, 1, &msg(vec![("a", list)])).ends_with("      a: [0.1, 3.0, .nan]\n"));
 }

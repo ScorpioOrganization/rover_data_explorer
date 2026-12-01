@@ -22,7 +22,7 @@ pub struct EntrySpec {
     /// The config key, which names the files (not the topic or the type).
     pub name: String,
     pub version: FormatVersion,
-    /// Short type name for the `type:` line of v2 and v3, ignored by v1.
+    /// Short type name for the `type:` line of v2 to v4, ignored by v1.
     pub type_name: Option<String>,
     /// `start_timestamp`: the recorder clock when the file was created, ns since the epoch.
     pub start_ns: i64,

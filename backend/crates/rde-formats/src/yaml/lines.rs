@@ -5,8 +5,8 @@
 
 use std::io::{self, BufRead};
 
-use super::ParseError;
 use super::flow::parse_flow;
+use super::{Dialect, ParseError};
 use crate::types::Value;
 
 /// How many bytes of a line are searched for `: [` before the rest is read as plain text.
@@ -34,10 +34,11 @@ pub(crate) struct Lines<'a> {
     ended_with_newline: bool,
     /// A flow list was parsed (`take_flow`) since the start of the input.
     took_flow_list: bool,
+    dialect: Dialect,
 }
 
 impl<'a> Lines<'a> {
-    pub(crate) fn new(input: &'a mut dyn BufRead) -> Self {
+    pub(crate) fn new(input: &'a mut dyn BufRead, dialect: Dialect) -> Self {
         Lines {
             input,
             text: Vec::new(),
@@ -46,7 +47,13 @@ impl<'a> Lines<'a> {
             number: 0,
             ended_with_newline: false,
             took_flow_list: false,
+            dialect,
         }
+    }
+
+    /// How the values of this input are written.
+    pub(crate) fn dialect(&self) -> Dialect {
+        self.dialect
     }
 
     /// Loads the next line unless one is loaded; `false` at the end of the input.
@@ -140,7 +147,7 @@ impl<'a> Lines<'a> {
     pub(crate) fn take_flow(&mut self) -> Result<Value, ParseError> {
         debug_assert!(self.loaded && self.ending == Ending::Flow);
         self.loaded = false;
-        let result = parse_flow(self.input);
+        let result = parse_flow(self.input, self.dialect);
         // On success the list ended with `]\n`; on an error the record is not kept anyway.
         self.ended_with_newline = result.is_ok();
         self.took_flow_list |= result.is_ok();
