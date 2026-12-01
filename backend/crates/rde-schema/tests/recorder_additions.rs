@@ -3,7 +3,9 @@
 
 use std::path::{Path, PathBuf};
 
-use rde_schema::{ArrayKind, DerivedKind, FieldKind, PrimType, Registry, Role, Semantics};
+use rde_schema::{
+    ArrayKind, DerivedKind, FieldKind, FieldSemantics, PrimType, Registry, Role, Semantics,
+};
 
 fn repo() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..")
@@ -193,7 +195,15 @@ fn semantics_of_empty_entries_is_harmless() {
         ("subsystems_status", "scorpio_interfaces/SubsystemsStatus"),
         ("never_recorded", "std_msgs/Float64"),
     ] {
-        let _ = s.entry_field(e, Some(t), "nothing.here");
-        let _ = s.entry_field(e, None, "data");
+        assert_eq!(
+            s.entry_field(e, Some(t), "nothing.here"),
+            FieldSemantics::default(),
+            "{e}"
+        );
+        assert_eq!(
+            s.entry_field(e, None, "data"),
+            FieldSemantics::default(),
+            "{e}"
+        );
     }
 }
