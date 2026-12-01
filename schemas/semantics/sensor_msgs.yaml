@@ -5,3 +5,9 @@ types:
   sensor_msgs/JointState:
     fields:
       name: { role: joint_state }   # joint names, the other arrays are indexed like it
+  sensor_msgs/NavSatFix:   # GNSS fix (entry gnss_fix); the status enum labels come from the .msg constants
+    fields:
+      latitude: { unit: "\u00b0" }        # degrees, YAML escape for U+00B0
+      longitude: { unit: "\u00b0" }
+      altitude: { unit: m }
+      position_covariance: { unit: m^2 }  # ENU 3x3 matrix, row major
