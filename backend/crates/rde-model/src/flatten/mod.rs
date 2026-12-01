@@ -323,6 +323,7 @@ fn resolved_plan(entry: &str, full_type: &str, registry: &Registry, semantics: &
         registry,
         semantics,
         plan: Plan::new(entry, false),
+        table_types: vec![None],
     };
     builder.add_type(0, full_type, "", "", 0);
     let mut plan = builder.plan;
@@ -362,6 +363,8 @@ struct ResolvedPlan<'a> {
     registry: &'a Registry,
     semantics: &'a Semantics,
     plan: Plan,
+    /// The message type of the elements of each child table (`None` for the main table).
+    table_types: Vec<Option<String>>,
 }
 
 impl ResolvedPlan<'_> {
@@ -403,10 +406,51 @@ impl ResolvedPlan<'_> {
                 (FieldKind::Msg(inner), _) => {
                     if let Some(child) = self.plan.add_child(self.entry, table, &full) {
                         self.plan.set_array(table, &rel, child);
+                        self.table_types.push(Some(inner.clone()));
                         self.add_type(child, inner, "", &format!("{full}[]."), depth + 1);
+                    } else {
+                        self.plan.set_unstored(table, &rel);
                     }
                 }
             }
+        }
+    }
+
+    /// Units, labels and roles of a column, per attribute: the entry rule by entry path, then
+    /// the rule of the element's own type by the path in the element (child tables), then the
+    /// rule of the entry's type by full path, then the name heuristics.
+    fn semantics_of(&self, table: usize, name: &str, full_path: &str) -> FieldSemantics {
+        let outer = self
+            .semantics
+            .entry_field(self.entry, Some(self.full_type), full_path);
+        let Some(Some(element_type)) = self.table_types.get(table) else {
+            return outer;
+        };
+        let entry_rule = self.semantics.entry_field(self.entry, None, full_path);
+        let element = self.semantics.field(Some(element_type), name);
+        let outer_type = self.semantics.field(Some(self.full_type), full_path);
+        let heuristic = self.semantics.field(None, full_path);
+        // A layer that differs from the heuristic result holds a rule of its own.
+        fn pick<T: PartialEq + Clone>(layers: [&Option<T>; 3], heuristic: &Option<T>) -> Option<T> {
+            layers
+                .into_iter()
+                .find(|l| *l != heuristic)
+                .unwrap_or(heuristic)
+                .clone()
+        }
+        FieldSemantics {
+            unit: pick(
+                [&entry_rule.unit, &element.unit, &outer_type.unit],
+                &heuristic.unit,
+            ),
+            label: pick(
+                [&entry_rule.label, &element.label, &outer_type.label],
+                &heuristic.label,
+            ),
+            role: pick(
+                [&entry_rule.role, &element.role, &outer_type.role],
+                &heuristic.role,
+            ),
         }
     }
 
@@ -418,9 +462,7 @@ impl ResolvedPlan<'_> {
         kind: ColKind,
         scalar: bool,
     ) {
-        let sem = self
-            .semantics
-            .entry_field(self.entry, Some(self.full_type), &full_path);
+        let sem = self.semantics_of(table, &name, &full_path);
         if table == 0 && sem.role == Some(Role::VoxelStream) {
             self.plan.voxel = true;
             return;

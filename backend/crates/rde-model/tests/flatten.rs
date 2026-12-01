@@ -675,16 +675,34 @@ fn nan_and_inf_stored() {
         rec(1, map(vec![("data", Value::Float(f64::NAN))])),
         rec(2, map(vec![("data", Value::Float(f64::INFINITY))])),
         rec(3, map(vec![("data", Value::Float(-2.0))])),
+        rec(4, map(vec![("data", Value::Float(f64::NEG_INFINITY))])),
+        rec(5, map(vec![("data", Value::Float(5.0))])),
     ];
     let out = flatten("vesc1_current", resolved("std_msgs/Float32"), &records);
     let t = table(&out, "vesc1_current");
     let data = col::<Float64Array>(&t, "data");
     assert!(data.value(0).is_nan());
     assert_eq!(data.value(1), f64::INFINITY);
+    assert_eq!(data.value(3), f64::NEG_INFINITY);
+    // Statistics ignore every non finite value.
     let f = field(&out.topic.fields, "vesc1_current.data");
     assert_eq!(f.min, Some(-2.0));
-    assert_eq!(f.max, Some(f64::INFINITY));
+    assert_eq!(f.max, Some(5.0));
     assert_eq!(f.null_count, 0);
+}
+
+#[test]
+fn only_non_finite_gives_no_min_max() {
+    let out = flatten(
+        "vesc1_current",
+        resolved("std_msgs/Float32"),
+        &[
+            rec(1, map(vec![("data", Value::Float(f64::INFINITY))])),
+            rec(2, map(vec![("data", Value::Float(f64::NEG_INFINITY))])),
+        ],
+    );
+    let f = field(&out.topic.fields, "vesc1_current.data");
+    assert_eq!((f.min, f.max), (None, None));
 }
 
 #[test]
@@ -914,4 +932,166 @@ fn unresolved_drain_waits_for_the_schema() {
     let drained = f.drain();
     assert_eq!(drained.len(), 1);
     assert_eq!(drained[0].1.num_rows(), 300);
+}
+
+#[test]
+fn child_columns_find_the_type_rules_of_their_element() {
+    // CbHeartbeatStatus has `restart_counter` (role counter) and `time_from_last_heartbeat`
+    // (unit s) as rules of its own type, found through the array of another type.
+    let entry = "rover_can_driver_devices_status";
+    let element = map(vec![
+        ("device_name", text("a")),
+        ("restart_counter", Value::Int(1)),
+        ("time_from_last_heartbeat", Value::Float(0.5)),
+    ]);
+    let out = flatten(
+        entry,
+        resolved("scorpio_interfaces/CbHeartbeatStatusArray"),
+        &[rec(1, map(vec![("data", Value::List(vec![element]))]))],
+    );
+    let fields = &out.topic.children[0].fields;
+    let counter = field(fields, &format!("{entry}.data[].restart_counter"));
+    assert_eq!(counter.role, Some(Role::Counter));
+    let time = field(fields, &format!("{entry}.data[].time_from_last_heartbeat"));
+    assert_eq!(time.unit.as_deref(), Some("s"));
+}
+
+fn temp_semantics(yaml: &str) -> (tempfile::TempDir, Semantics) {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join("rules.yaml"), yaml).unwrap();
+    let semantics = Semantics::load(dir.path()).unwrap();
+    (dir, semantics)
+}
+
+#[test]
+fn element_type_rule_precedence() {
+    let registry = custom_registry(&[
+        ("rde_test_msgs/Leaf", "int32 v\nint32 w\n"),
+        ("rde_test_msgs/Inner", "int32 v\nint32 w\nLeaf[] b\n"),
+        ("rde_test_msgs/Outer", "Inner[] a\n"),
+    ]);
+    let yaml = r#"
+types:
+  rde_test_msgs/Leaf:
+    fields:
+      v: { unit: leaf_unit, label: leaf_label, role: counter }
+      w: { unit: leaf_unit_w }
+  rde_test_msgs/Inner:
+    fields:
+      v: { unit: inner_unit, label: inner_label, role: counter }
+      w: { unit: inner_unit_w, label: inner_label_w }
+  rde_test_msgs/Outer:
+    fields:
+      "a[].v": { unit: outer_unit, label: outer_label, role: state }
+      "a[].w": { unit: outer_unit_w, label: outer_label_w, role: state }
+      "a[].b[].v": { unit: outer_unit_b, label: outer_label_b }
+entries:
+  ent:
+    fields:
+      "a[].v": { unit: entry_unit }
+"#;
+    let (_dir, semantics) = temp_semantics(yaml);
+    let mut f = Flattener::new(
+        "ent",
+        resolved("rde_test_msgs/Outer"),
+        &registry,
+        &semantics,
+    );
+    let leaf = map(vec![("v", Value::Int(1)), ("w", Value::Int(2))]);
+    let inner = map(vec![
+        ("v", Value::Int(1)),
+        ("w", Value::Int(2)),
+        ("b", Value::List(vec![leaf])),
+    ]);
+    f.push(&rec(1, map(vec![("a", Value::List(vec![inner]))])));
+    let out = f.finish();
+
+    let a = &out.topic.children[0].fields;
+    let v = field(a, "ent.a[].v");
+    // entry rule > element type rule > outer type rule, per attribute
+    assert_eq!(v.unit.as_deref(), Some("entry_unit"));
+    assert_eq!(v.label.as_deref(), Some("inner_label"));
+    assert_eq!(v.role, Some(Role::Counter));
+    let w = field(a, "ent.a[].w");
+    assert_eq!(w.unit.as_deref(), Some("inner_unit_w"));
+    assert_eq!(w.label.as_deref(), Some("inner_label_w"));
+
+    // a grandchild uses its own element type, then the outer type by full path
+    let b = &out.topic.children[1].fields;
+    let v = field(b, "ent.a[].b[].v");
+    assert_eq!(v.unit.as_deref(), Some("leaf_unit"));
+    assert_eq!(v.label.as_deref(), Some("leaf_label"));
+    assert_eq!(v.role, Some(Role::Counter));
+    let w = field(b, "ent.a[].b[].w");
+    assert_eq!(w.unit.as_deref(), Some("leaf_unit_w"));
+    assert_eq!(w.label, None);
+}
+
+#[test]
+fn outer_type_rule_applies_when_the_element_has_none() {
+    let registry = custom_registry(&[
+        ("rde_test_msgs/Inner", "int32 v\n"),
+        ("rde_test_msgs/Outer", "Inner[] a\n"),
+    ]);
+    let yaml = r#"
+types:
+  rde_test_msgs/Outer:
+    fields:
+      "a[].v": { unit: outer_unit, role: state }
+"#;
+    let (_dir, semantics) = temp_semantics(yaml);
+    let mut f = Flattener::new(
+        "ent",
+        resolved("rde_test_msgs/Outer"),
+        &registry,
+        &semantics,
+    );
+    f.push(&rec(
+        1,
+        map(vec![(
+            "a",
+            Value::List(vec![map(vec![("v", Value::Int(1))])]),
+        )]),
+    ));
+    let out = f.finish();
+    let v = field(&out.topic.children[0].fields, "ent.a[].v");
+    assert_eq!(v.unit.as_deref(), Some("outer_unit"));
+    assert_eq!(v.role, Some(Role::State));
+}
+
+#[test]
+fn third_level_message_array_is_noted_for_resolved_types() {
+    let registry = custom_registry(&[
+        ("rde_test_msgs/L3", "int32 v\n"),
+        ("rde_test_msgs/L2", "L3[] c\n"),
+        ("rde_test_msgs/L1", "L2[] b\n"),
+        ("rde_test_msgs/Outer", "L1[] a\n"),
+    ]);
+    let l3 = |v: i64| map(vec![("v", Value::Int(v))]);
+    let l2 = map(vec![("c", Value::List(vec![l3(1), l3(2)]))]);
+    let l1 = map(vec![("b", Value::List(vec![l2]))]);
+    let no_c = map(vec![("c", Value::List(vec![]))]);
+    let l1_empty = map(vec![("b", Value::List(vec![no_c]))]);
+    let records = [
+        rec(1, map(vec![("a", Value::List(vec![l1.clone()]))])),
+        rec(2, map(vec![("a", Value::List(vec![l1]))])),
+        rec(3, map(vec![("a", Value::List(vec![l1_empty]))])),
+    ];
+    let out = flatten_with(&registry, "o", resolved("rde_test_msgs/Outer"), &records);
+    let tables: Vec<&str> = out.tables.iter().map(|(n, _)| n.as_str()).collect();
+    assert_eq!(tables, ["o", "o__a", "o__a__b"]);
+    // two records had elements below the second level, the empty list does not count
+    let n = note(&out.topic.notes, "late_field_not_stored").unwrap();
+    assert_eq!(
+        n.params,
+        json!({"path": "a[].b[].c[].v", "count": 2, "infer_rows": 256})
+    );
+    assert_eq!(
+        out.topic
+            .notes
+            .iter()
+            .filter(|n| n.code == "late_field_not_stored")
+            .count(),
+        1
+    );
 }

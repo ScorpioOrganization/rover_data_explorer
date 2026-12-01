@@ -20,6 +20,8 @@ pub(crate) struct Node {
     pub col: Option<usize>,
     pub sub: Option<Tree>,
     pub array: Option<usize>,
+    /// A message array nested too deep to be a table: its elements are reported, not stored.
+    pub unstored: bool,
 }
 
 /// Lookup of the fields of one message by name.
@@ -115,6 +117,11 @@ impl Plan {
         let index = t.cols.len();
         Self::node_at(&mut t.tree, &spec.name).col = Some(index);
         t.cols.push(spec);
+    }
+
+    /// Marks the message array at `path` (in the table) as not stored (nested too deep).
+    pub(crate) fn set_unstored(&mut self, table: usize, path: &str) {
+        Self::node_at(&mut self.tables[table].tree, path).unstored = true;
     }
 
     /// Routes the message array at `path` (in the table) to the child table.
@@ -337,6 +344,15 @@ fn visit_value(
     path: &mut String,
 ) {
     let mark = path.len();
+    if node.unstored {
+        // Elements of a message array below the second level.
+        if matches!(value, Value::List(items) if items.iter().any(|i| matches!(i, Value::Map(_)))) {
+            path.push_str(name);
+            collect_late(path, value, &mut counters.record_late);
+            path.truncate(mark);
+        }
+        return;
+    }
     match value {
         Value::Null => {}
         Value::Map(inner) => match &node.sub {

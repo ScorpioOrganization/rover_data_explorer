@@ -218,6 +218,7 @@ fn fill_table(
     arrays.sort_by(|a, b| a.rel.cmp(&b.rel));
     for array in arrays {
         let Some(child) = plan.add_child(entry, table, &array.full) else {
+            plan.set_unstored(table, &array.rel);
             continue;
         };
         plan.set_array(table, &array.rel, child);

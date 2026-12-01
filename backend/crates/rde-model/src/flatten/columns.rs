@@ -244,7 +244,8 @@ impl ColState {
     }
 
     fn seen(&mut self, x: f64) {
-        if x.is_nan() {
+        // Statistics ignore NaN and both infinities.
+        if !x.is_finite() {
             return;
         }
         self.min = Some(self.min.map_or(x, |m| m.min(x)));
