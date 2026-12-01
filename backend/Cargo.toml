@@ -54,7 +54,6 @@ tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
 tempfile = "3.27.0"
 assert_cmd = "2.2.2"
 predicates = "3.1.4"
-rand = "0.10.0"
 rand_chacha = "0.10.0"
 
 # Pins of crates that no member uses yet (M1 tasks add the `foo.workspace = true` lines) are
