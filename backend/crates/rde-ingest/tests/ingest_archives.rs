@@ -1,0 +1,192 @@
+//! The ingest pipeline on `.tar.xz` sessions (M1.12): one streaming pass, a second pass only for
+//! picked backups.
+
+use std::fs::File;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use parquet::arrow::arrow_reader::ParquetRecordBatchReaderBuilder;
+use rde_formats::{DirSource, Source, SourceKind, TarXzSource, list_sessions};
+use rde_ingest::{
+    CacheDir, IngestEvent, IngestOptions, IngestReport, ProgressSink, SessionCache, SessionKey,
+    TimingConfig, ingest,
+};
+use rde_model::SessionSchema;
+use rde_schema::{Registry, Semantics};
+use serde_json::Value as Json;
+
+fn repo() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../..")
+}
+
+fn options() -> IngestOptions {
+    IngestOptions {
+        memory_budget_mib: 512,
+        threads: 2,
+        timing: TimingConfig::default(),
+        registry: Arc::new(Registry::load(&repo().join("schemas/msgs")).unwrap()),
+        semantics: Arc::new(Semantics::load(&repo().join("schemas/semantics")).unwrap()),
+    }
+}
+
+struct NoProgress;
+
+impl ProgressSink for NoProgress {
+    fn event(&self, _key: &SessionKey, _event: IngestEvent) {}
+}
+
+fn archives() -> PathBuf {
+    repo().join("fixtures/generated/archives")
+}
+
+/// The file of the `archives` case whose name starts with index `n`.
+fn archive_path(n: u32) -> PathBuf {
+    let prefix = format!("{n:020}_");
+    std::fs::read_dir(archives())
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .find(|p| {
+            let name = p.file_name().unwrap().to_str().unwrap();
+            name.starts_with(&prefix) && name.ends_with(".tar.xz")
+        })
+        .unwrap()
+}
+
+fn run(source: &dyn Source, cache: &CacheDir) -> (IngestReport, SessionCache) {
+    let report = ingest(source, cache, &options(), &NoProgress).unwrap();
+    let session = cache.session(&report.session_key);
+    (report, session)
+}
+
+fn schema(session: &SessionCache) -> SessionSchema {
+    serde_json::from_str(&std::fs::read_to_string(session.schema_path()).unwrap()).unwrap()
+}
+
+fn rows(path: &Path) -> u64 {
+    let builder = ParquetRecordBatchReaderBuilder::try_new(File::open(path).unwrap()).unwrap();
+    u64::try_from(builder.metadata().file_metadata().num_rows()).unwrap()
+}
+
+/// Writes every file of the archive below `dir`.
+fn extract(source: &TarXzSource, dir: &Path) {
+    source
+        .for_each_entry(&mut |entry, reader| {
+            let path = dir.join(&entry.path);
+            std::fs::create_dir_all(path.parent().unwrap())?;
+            let mut bytes = Vec::new();
+            reader.read_to_end(&mut bytes)?;
+            std::fs::write(path, bytes)?;
+            Ok(())
+        })
+        .unwrap();
+}
+
+#[test]
+fn ingest_tarxz_equals_dir() {
+    let archive = TarXzSource::open(&archive_path(0)).unwrap();
+    let tmp = tempfile::tempdir().unwrap();
+    let extracted = tmp.path().join("data").join(&archive.info().name);
+    extract(&archive, &extracted);
+    let dir = DirSource::open(&extracted).unwrap();
+
+    let cache = CacheDir::new(tmp.path().join("cache"));
+    let (_, from_archive) = run(&archive, &cache);
+    let (_, from_dir) = run(&dir, &cache);
+    let a = schema(&from_archive);
+    let b = schema(&from_dir);
+    assert_eq!(a.topics.len(), 3);
+    assert_eq!(a.topics.len(), b.topics.len());
+    assert_eq!((a.start_ns, a.end_ns), (b.start_ns, b.end_ns));
+    for (x, y) in a.topics.iter().zip(&b.topics) {
+        assert_eq!(x.entry, y.entry);
+        assert_eq!(x.count, y.count, "{}", x.entry);
+        assert!(x.count > 0, "{}", x.entry);
+        assert_eq!(
+            (x.first_ns, x.last_ns),
+            (y.first_ns, y.last_ns),
+            "{}",
+            x.entry
+        );
+        assert_eq!(x.fields, y.fields, "{}", x.entry);
+        assert_eq!(
+            rows(&from_archive.table_path(&x.entry)),
+            rows(&from_dir.table_path(&y.entry)),
+            "{}",
+            x.entry
+        );
+    }
+    let meta: Json =
+        serde_json::from_str(&std::fs::read_to_string(from_archive.meta_path()).unwrap()).unwrap();
+    assert_eq!(meta["source_kind"], "tar_xz");
+}
+
+#[test]
+fn ingest_leftover_prefers_archive() {
+    let candidates = list_sessions(&archives()).unwrap();
+    let s1 = candidates
+        .iter()
+        .find(|c| c.info.name.starts_with("00000000000000000001_"))
+        .expect("S1 is listed");
+    assert_eq!(s1.info.kind, SourceKind::TarXz);
+    let source = rde_formats::open_source(&s1.info.path).unwrap();
+    let tmp = tempfile::tempdir().unwrap();
+    let cache = CacheDir::new(tmp.path().join("cache"));
+    let (report, session) = run(source.as_ref(), &cache);
+    let meta: Json =
+        serde_json::from_str(&std::fs::read_to_string(session.meta_path()).unwrap()).unwrap();
+    assert_eq!(meta["source_kind"], "tar_xz");
+    assert_eq!(report.entries.len(), 2);
+}
+
+#[test]
+fn ingest_archive_backup_second_pass() {
+    // `x.yaml` is shorter than `x.backup.yaml`: the backup is read in a second pass.
+    let backups = repo()
+        .join("fixtures/generated/backups")
+        .join("00000000000000000000_2026-11-29_10_00_00");
+    let tmp = tempfile::tempdir().unwrap();
+    let name = "00000000000000000007_2026-11-29_10_00_00";
+    let session = tmp.path().join("build").join(name);
+    std::fs::create_dir_all(&session).unwrap();
+    std::fs::copy(backups.join("main_shorter.yaml"), session.join("x.yaml")).unwrap();
+    std::fs::copy(
+        backups.join("main_shorter.backup.yaml"),
+        session.join("x.backup.yaml"),
+    )
+    .unwrap();
+    assert!(
+        std::fs::metadata(session.join("x.yaml")).unwrap().len()
+            < std::fs::metadata(session.join("x.backup.yaml"))
+                .unwrap()
+                .len()
+    );
+    let data = tmp.path().join("data");
+    std::fs::create_dir_all(&data).unwrap();
+    let archive_file = data.join(format!("{name}.tar.xz"));
+    rde_fixtures::write_tar_xz(&session, &archive_file, name, 1_795_939_200).unwrap();
+
+    let expected: Json = serde_json::from_str(
+        &std::fs::read_to_string(repo().join("fixtures/generated/backups.expected.json")).unwrap(),
+    )
+    .unwrap();
+    let kept =
+        expected["sessions"]["00000000000000000000_2026-11-29_10_00_00"]["entries"]["main_shorter"]
+            ["records_kept"]
+            .as_u64()
+            .unwrap();
+
+    let source = TarXzSource::open(&archive_file).unwrap();
+    let cache = CacheDir::new(tmp.path().join("cache"));
+    let (report, cache_dir) = run(&source, &cache);
+    assert_eq!(rows(&cache_dir.table_path("x")), kept);
+    let x = report.entries.iter().find(|e| e.entry == "x").unwrap();
+    assert_eq!(x.records, kept);
+    assert!(
+        x.warnings
+            .iter()
+            .any(|w| w.code == "used_backup" && w.detail == "main_shorter"),
+        "{:?}",
+        x.warnings
+    );
+    assert_eq!(schema(&cache_dir).topics.len(), 1);
+}

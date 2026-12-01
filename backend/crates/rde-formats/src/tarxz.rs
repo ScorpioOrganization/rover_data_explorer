@@ -14,7 +14,8 @@ use crate::types::{EntryInfo, EntryRole, Source, SourceInfo};
 /// Read buffer between the file and the xz decoder.
 const READ_BUFFER_BYTES: usize = 256 * 1024;
 
-type Opener = Box<dyn Fn() -> io::Result<Box<dyn Read + Send>> + Send + Sync>;
+/// Opens the bytes of the archive file; called once per pass.
+pub type Opener = Box<dyn Fn() -> io::Result<Box<dyn Read + Send>> + Send + Sync>;
 
 /// What a pass does after the visitor looked at an entry.
 enum Flow {
@@ -42,8 +43,9 @@ impl TarXzSource {
         ))
     }
 
-    /// Source over any byte stream; `opener` is called once per pass.
-    pub(crate) fn with_opener(info: SourceInfo, opener: Opener) -> Self {
+    /// Source over any byte stream; `opener` is called once per pass. The ingest uses it to
+    /// count the compressed bytes it reads (progress, M1.12).
+    pub fn with_opener(info: SourceInfo, opener: Opener) -> Self {
         Self { info, opener }
     }
 
