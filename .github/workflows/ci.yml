@@ -126,6 +126,10 @@ jobs:
             docker exec "$1" bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080 && printf "GET %s HTTP/1.0\r\n\r\n" "$1" >&3 && cat <&3' bash "$2"
           }
 
+          # The amd64 binary loads libduckdb: --version prints "rde-server <version> duckdb v<version>".
+          docker run --rm --network none rde:ci-amd64 rde-server --version | tee /dev/stderr \
+            | grep -E '^rde-server [^ ]+ duckdb v' >/dev/null
+
           # amd64 without a network, as in the field: health answers and the UI is served. /cache is
           # a tmpfs because the compose file mounts the cache there and the server will write to it.
           docker run -d --name rde-amd64 --network none --tmpfs /cache rde:ci-amd64
@@ -134,9 +138,10 @@ jobs:
           get rde-amd64 / | grep -q 'id="root"'
           docker rm -f rde-amd64
 
-          # arm64 under QEMU: the arm64 binaries start and answer health. The arm64 libduckdb is
-          # proven from M1.15 on (no binary links it before).
-          docker run --rm --platform linux/arm64 rde:ci-arm64 rde-server --version
+          # arm64 under QEMU: the arm64 binaries start and answer health, and rde-server loads the
+          # arm64 libduckdb.
+          docker run --rm --platform linux/arm64 rde:ci-arm64 rde-server --version | tee /dev/stderr \
+            | grep -E '^rde-server [^ ]+ duckdb v' >/dev/null
           docker run -d --name rde-arm64 --platform linux/arm64 --network none --tmpfs /cache rde:ci-arm64
           health rde-arm64
           get rde-arm64 /api/v1/health | tee /dev/stderr | grep -q '"status":"ok"'

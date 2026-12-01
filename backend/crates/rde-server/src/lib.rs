@@ -1,24 +1,26 @@
 //! The axum server: API and static files.
 
+mod api;
 pub mod config;
 mod error;
+pub mod host_guard;
+pub mod ingest_queue;
+pub mod principal;
+pub mod sessions_index;
+pub mod state;
 mod static_files;
 
-use std::path::PathBuf;
-
 use axum::extract::Request;
+use axum::http::Method;
 use axum::routing::{any, get};
-use axum::{Json, Router};
+use axum::{Json, Router, middleware};
 use serde::Serialize;
 
 pub use error::ApiError;
-
-/// Shared state of every handler (M1.15 extends it).
-#[derive(Debug, Clone)]
-pub struct AppState {
-    /// Directory of the built web UI; `None` means API only.
-    pub static_dir: Option<PathBuf>,
-}
+pub use ingest_queue::IngestQueue;
+pub use principal::Principal;
+pub use sessions_index::SessionIndex;
+pub use state::AppState;
 
 /// Body of `GET /api/v1/health`.
 #[derive(Debug, Serialize)]
@@ -27,7 +29,7 @@ pub struct Health {
     pub version: &'static str,
 }
 
-async fn health() -> Json<Health> {
+async fn health(_principal: Principal) -> Json<Health> {
     Json(Health {
         status: "ok",
         version: env!("CARGO_PKG_VERSION"),
@@ -38,22 +40,44 @@ async fn api_not_found(request: Request) -> ApiError {
     ApiError::not_found(format!("no API route {}", request.uri().path()))
 }
 
-/// Builds the application: `/api/v1/*` handlers, JSON 404 for other `/api` paths, and the web UI
-/// for everything else when a static directory is configured (a missing file under `/assets/` is
-/// a 404, any other unknown path gets `index.html`).
+async fn method_not_allowed(method: Method, request: Request) -> ApiError {
+    ApiError::method_not_allowed(format!(
+        "{method} is not allowed on {}",
+        request.uri().path()
+    ))
+}
+
+/// The version of the linked DuckDB library (`SELECT version()` on an in memory database), for
+/// example `v2.0.1`.
+pub fn duckdb_version() -> Result<String, duckdb::Error> {
+    let connection = duckdb::Connection::open_in_memory()?;
+    connection.query_row("SELECT version()", [], |row| row.get(0))
+}
+
+/// Builds the application: `/api/v1/*` handlers, JSON 404 for other `/api` paths, JSON 405 for a
+/// known API path called with another method, and the web UI for everything else when a static
+/// directory is configured (a missing file under `/assets/` is a 404, any other unknown path gets
+/// `index.html`). The Host allowlist (`host_guard`) covers every route.
 pub fn router(state: AppState) -> Router {
     let app = Router::new()
         .route("/api/v1/health", get(health))
+        .merge(api::routes())
+        .method_not_allowed_fallback(method_not_allowed)
         .route("/api", any(api_not_found))
         // `{*rest}` does not match an empty segment, so `/api/` needs its own route.
         .route("/api/", any(api_not_found))
         .route("/api/{*rest}", any(api_not_found));
-    match &state.static_dir {
+    let app = match &state.config.static_dir {
         Some(dir) => app
             // A missing file below /assets/ is a plain 404; the SPA fallback below would answer a
             // stale hashed script with HTML (status 200).
             .nest_service("/assets", static_files::assets(dir))
             .fallback_service(static_files::service(dir)),
         None => app.fallback(api_not_found),
-    }
+    };
+    app.layer(middleware::from_fn_with_state(
+        state.clone(),
+        host_guard::guard,
+    ))
+    .with_state(state)
 }

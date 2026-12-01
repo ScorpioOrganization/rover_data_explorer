@@ -153,16 +153,18 @@ Commands:
 ./dev cargo build --workspace
 ./dev cargo test -p rde-server                 # tests of one crate: ./dev cargo test -p <crate>
 ./dev cargo test --workspace
-./dev cargo run -q -p rde-server -- --version  # prints "rde-server <version>"
+./dev cargo run -q -p rde-server -- --version  # prints "rde-server <version> duckdb <version>"
 ./dev rde --version                            # release build of rde, prints "rde <version>"
 ```
 
 ts-rs writes generated TypeScript types to `frontend/src/model/generated`; the path is set by
 `TS_RS_EXPORT_DIR` in `backend/.cargo/config.toml`.
 
-`GET /api/v1/health` answers `{"status":"ok","version":"<crate version>"}`. Every other `/api/...`
-path answers 404 with `{"error":{"code":"not_found","message":"..."}}`. The server stops on SIGINT
-and SIGTERM.
+`GET /api/v1/health` answers `{"status":"ok","version":"<crate version>"}`; the other endpoints
+are listed in [api.md](api.md). An unknown `/api/...` path answers 404 with
+`{"error":{"code":"not_found","message":"..."}}`, a known API path called with another method
+answers 405 with the code `method_not_allowed`. The server stops on SIGINT and SIGTERM: it closes
+every events WebSocket first, so the stop does not wait for open browser tabs.
 
 ### Server settings
 

@@ -1,0 +1,148 @@
+//! Helpers shared by the API tests: configs over temp dirs, requests through `oneshot`, polling.
+
+#![allow(dead_code)] // each test binary uses a part of the helpers
+
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+use axum::Router;
+use axum::body::Body;
+use axum::http::{Method, Request, StatusCode};
+use http_body_util::BodyExt;
+use rde_server::config::{Config, Profile};
+use rde_server::{AppState, router};
+use serde_json::Value;
+use tower::ServiceExt;
+
+/// The repository root.
+pub fn repo() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..")
+}
+
+/// `fixtures/generated/<case>`.
+pub fn case(name: &str) -> PathBuf {
+    repo().join("fixtures/generated").join(name)
+}
+
+/// `fixtures/generated/<case>.expected.json`.
+pub fn expected(name: &str) -> Value {
+    let path = repo()
+        .join("fixtures/generated")
+        .join(format!("{name}.expected.json"));
+    serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap()
+}
+
+/// A config over `data_dir` and `cache_dir`, API only, the repository schemas, 2 ingest threads.
+pub fn config(data_dir: &Path, cache_dir: &Path) -> Config {
+    Config {
+        data_dir: data_dir.to_path_buf(),
+        cache_dir: cache_dir.to_path_buf(),
+        static_dir: None,
+        schemas_dir: repo().join("schemas"),
+        sample_dir: None,
+        ingest_threads: 2,
+        ..Config::defaults(Profile::Default)
+    }
+}
+
+/// State and router over `data_dir` with a fresh cache dir (kept alive by the returned guard).
+pub fn app(data_dir: &Path) -> (tempfile::TempDir, AppState, Router) {
+    let cache = tempfile::tempdir().unwrap();
+    let state = AppState::new(config(data_dir, cache.path())).unwrap();
+    let app = router(state.clone());
+    (cache, state, app)
+}
+
+/// Sends a request and returns the status and the body as JSON (`Null` for an empty body).
+pub async fn send(app: &Router, method: Method, path: &str) -> (StatusCode, Value) {
+    let request = Request::builder()
+        .method(method)
+        .uri(path)
+        .body(Body::empty())
+        .unwrap();
+    let response = app.clone().oneshot(request).await.unwrap();
+    let status = response.status();
+    let bytes = response.into_body().collect().await.unwrap().to_bytes();
+    let json = if bytes.is_empty() {
+        Value::Null
+    } else {
+        serde_json::from_slice(&bytes)
+            .unwrap_or_else(|e| panic!("body of {path} is no JSON ({e}): {bytes:?}"))
+    };
+    (status, json)
+}
+
+pub async fn get(app: &Router, path: &str) -> (StatusCode, Value) {
+    send(app, Method::GET, path).await
+}
+
+pub async fn post(app: &Router, path: &str) -> (StatusCode, Value) {
+    send(app, Method::POST, path).await
+}
+
+/// The session list.
+pub async fn sessions(app: &Router) -> Vec<Value> {
+    let (status, json) = get(app, "/api/v1/sessions").await;
+    assert_eq!(status, StatusCode::OK, "{json}");
+    json.as_array().unwrap().clone()
+}
+
+/// The key of the only session of the list.
+pub async fn only_key(app: &Router) -> String {
+    let list = sessions(app).await;
+    assert_eq!(list.len(), 1, "{list:?}");
+    list[0]["key"].as_str().unwrap().to_owned()
+}
+
+/// The key of the session at `relative_path`.
+pub async fn key_of(app: &Router, relative_path: &str) -> String {
+    sessions(app)
+        .await
+        .iter()
+        .find(|s| s["relative_path"] == relative_path)
+        .unwrap_or_else(|| panic!("no session {relative_path}"))["key"]
+        .as_str()
+        .unwrap()
+        .to_owned()
+}
+
+/// Polls the session list until the session `key` has status `ingested` (10 s at most) and
+/// returns its summary.
+pub async fn wait_ingested(app: &Router, key: &str) -> Value {
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(10);
+    loop {
+        let list = sessions(app).await;
+        let summary = list.iter().find(|s| s["key"] == key).cloned();
+        if let Some(summary) = &summary
+            && summary["status"]["type"] == "ingested"
+        {
+            return summary.clone();
+        }
+        assert!(
+            tokio::time::Instant::now() < deadline,
+            "{key} not ingested within 10 s: {summary:?}"
+        );
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+}
+
+/// POSTs the ingest of `key` and waits until it is ingested.
+pub async fn ingest(app: &Router, key: &str) -> Value {
+    let (status, body) = post(app, &format!("/api/v1/sessions/{key}/ingest")).await;
+    assert_eq!(status, StatusCode::ACCEPTED, "{body}");
+    wait_ingested(app, key).await
+}
+
+/// Copies the directory tree `from` to `to`.
+pub fn copy_tree(from: &Path, to: &Path) {
+    std::fs::create_dir_all(to).unwrap();
+    for item in std::fs::read_dir(from).unwrap() {
+        let item = item.unwrap();
+        let target = to.join(item.file_name());
+        if item.file_type().unwrap().is_dir() {
+            copy_tree(&item.path(), &target);
+        } else {
+            std::fs::copy(item.path(), &target).unwrap();
+        }
+    }
+}

@@ -21,3 +21,4 @@ record that supersedes the old one (the old one stays, marked "Superseded by NNN
 | [0014](0014-robust-topic-timing.md) | Topic timing: CV after dropping outlier intervals, plus per entry rules | Accepted 2026-11-30 |
 | [0015](0015-cut-tail-all-leaf-paths.md) | Cut tail check compares all leaf paths with the previous record | Accepted 2026-11-30 |
 | [0016](0016-synthetic-sample-session.md) | Sample session is synthetic, labelled so in the UI | Accepted 2026-11-30 |
+| [0017](0017-host-allowlist.md) | Host allowlist against DNS rebinding, extra names through `RDE_ALLOWED_HOSTS` | Accepted 2026-11-30 |

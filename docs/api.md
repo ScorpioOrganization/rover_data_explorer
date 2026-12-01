@@ -1,9 +1,8 @@
 # API
 
 The JSON the backend exchanges with the frontend: conventions, the types that cross the API and
-the TypeScript bindings generated from them. The endpoints of `rde-server` (paths, request and
-response bodies, status codes, the events WebSocket) are added to this page by the server task
-(M1.15).
+the TypeScript bindings generated from them, and the endpoints of `rde-server` (paths, request and
+response bodies, status codes, the events WebSocket).
 
 ## JSON conventions
 
@@ -43,8 +42,89 @@ Every failing request answers with the status code of the failure and a JSON bod
 `code` is a stable identifier the UI translates (`errors.<code>`); `message` is an English
 sentence for logs and developers and is not shown to the user. A code that has machine readable
 facts adds an optional `details` object next to `message`, present only where the code defines it.
-The list of codes is added with the
-endpoints (M1.15).
+
+| code | status | when |
+|---|---|---|
+| `not_found` | 404 | an unknown `/api` path, also the bare `/api` and `/api/` |
+| `session_not_found` | 404 | no session of the data directory has the key (looked up again before answering) |
+| `not_ingested` | 409 | the session has no cache yet, or its last ingest failed |
+| `stale` | 409 | the cache was written by another ingest version or the session changed; ingest it again |
+| `bad_request` | 400 | the request is malformed (a path that cannot be decoded, `GET /api/v1/events` without the WebSocket upgrade) |
+| `method_not_allowed` | 405 | a known API path called with another method (`POST /api/v1/health`, `GET .../ingest`) |
+| `forbidden_host` | 403 | the `Host` header names a host outside the allowlist (see "Host allowlist") |
+| `internal` | 500 | anything else, for example a data directory that cannot be listed |
+
+## Endpoints
+
+Every path is below `/api/v1`. Bodies are JSON (`Content-Type: application/json`).
+
+| Endpoint | Request | Response | Errors |
+|---|---|---|---|
+| `GET /health` | | `200 {"status":"ok","version":"<crate version>"}` | |
+| `GET /sessions` | | `200 [SessionSummary]`, sorted by `relative_path` | `internal` |
+| `POST /sessions/{key}/ingest` | empty | `202`, empty body | `session_not_found` |
+| `GET /sessions/{key}/schema` | | `200 SessionSchema` | `session_not_found`, `not_ingested`, `stale` |
+| `GET /sessions/{key}/report` | | `200 IngestReport` | `session_not_found`, `not_ingested`, `stale` |
+| `GET /events` | WebSocket upgrade | one text message per `EventMessage` | `bad_request` |
+
+`{key}` is a `SessionKey`. The server keeps an index of the sessions of the data directory by key;
+`GET /sessions` rebuilds it, and a key the index does not know rebuilds it once more before the
+answer is `session_not_found`. So a key from a bookmark works right after a restart.
+
+### `GET /sessions`
+
+`SessionSummary`:
+
+| field | meaning |
+|---|---|
+| `key`, `name`, `kind`, `size_bytes`, `start_local`, `relative_path` | from the source: the session name (without `.tar.xz`), `dir` or `tar_xz`, bytes of the directory or archive, the start time in the name, the path below the data directory |
+| `status` | `CacheStatus` of the cache; `{"type":"ingesting","progress":0.0}` while an ingest of the session is queued, then the fraction of bytes read |
+| `warnings` | `SessionWarning`s, see below |
+| `duration_s`, `topic_count`, `has_voxels` | from the cache when the session is ingested, else `null` |
+| `formats` | distinct record formats of the topics, sorted (`["rdm-yaml-v3"]`); empty before ingest |
+| `contains_zst` | whether a file of the session ends in `.zst`; known for directories only (`null` for archives: listing an archive means decompressing it) |
+
+Warnings of a session:
+
+- `leftover_directory` (detail: the directory) when a session directory sits next to the archive
+  of the same name; always.
+- Before ingest, for directories only: the warnings of the file names (`used_backup`,
+  `plain_and_zst`), computed with the mapping of the ingest itself.
+- After ingest: the warnings of `report.json` merged by code and detail over all entries (so
+  `cut_tail` has `count` = the number of cut entries), then `old_format` (`count` = entries in the
+  v1 format) and one `unresolved_type` per topic whose type stayed unresolved (detail: the entry
+  name, `count` 1).
+
+### `POST /sessions/{key}/ingest`
+
+Queues an ingest of the session and answers `202` at once. At most `max_parallel_ingests` ingests
+run at a time, the others wait. Posting a session that is queued or running already changes
+nothing; posting an ingested session ingests it again. Progress arrives on the events WebSocket.
+
+### Events WebSocket
+
+`GET /api/v1/events` upgrades to a WebSocket. The server sends one text message per ingest event
+of any session, the JSON of `EventMessage`:
+
+```json
+{ "session_key": "00000000000000000000_2026-11-29_10_00_00-0123456789ab",
+  "event": { "type": "entry_done", "entry": "robot_pose", "records": 60 } }
+```
+
+`event` is an `IngestEvent`. One ingest sends `started` (`entries`: the number of entries, 0 when
+not known yet, which is the case for archives), `progress` (`fraction` 0 to 1, the share of bytes
+read, non decreasing), one `entry_done` per entry with its `warning` events after it, and
+`finished` with `ok`. When `finished` arrives the cache and the session list show the final status.
+Text the client sends is ignored. A client that falls far behind misses events (the server logs
+it). When the server stops it closes every events WebSocket with close code 1001 (going away).
+
+## Host allowlist
+
+Every request (API, WebSocket and web UI) whose `Host` header names another host than
+`localhost`, `127.0.0.1`, `[::1]` or a name of the config key `allowed_hosts`
+(`RDE_ALLOWED_HOSTS=app,rde.lan`) gets `403 forbidden_host`. The comparison ignores case and the
+port. A request without `Host` passes (HTTP/1.0 health checks send none). This guards against DNS
+rebinding, see decision [0017](decisions/0017-host-allowlist.md).
 
 ## Session warnings
 
