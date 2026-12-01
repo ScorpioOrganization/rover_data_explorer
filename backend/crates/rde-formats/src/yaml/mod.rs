@@ -5,20 +5,25 @@
 //! `flow` (`[a, b, ...]` straight from the input buffer), `block` (maps, block lists, `|`
 //! strings), `record` (header, record splitting, bad records and the cut tail rule).
 
-// Only the tests use the parser until M1.5 (formats.rs) calls it.
-#![cfg_attr(not(test), allow(dead_code, unused_imports))]
-
 mod block;
+// `parse_flow_list` and `record_leaf_set` are called by the tests only.
+#[cfg_attr(not(test), allow(dead_code))]
 mod flow;
 mod lines;
+#[cfg_attr(not(test), allow(dead_code))]
 mod record;
 mod scalar;
 
 #[cfg(test)]
 mod tests;
 
+pub(crate) use record::{TypeLine, read_rdm_yaml};
+
+#[cfg(test)]
 pub(crate) use flow::parse_flow_list;
-pub(crate) use record::{TypeLine, read_rdm_yaml, record_leaf_set};
+#[cfg(test)]
+pub(crate) use record::record_leaf_set;
+#[cfg(test)]
 pub(crate) use scalar::parse_scalar;
 
 /// Why a part of a record could not be parsed.
