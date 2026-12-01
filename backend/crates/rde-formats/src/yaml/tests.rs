@@ -614,7 +614,7 @@ fn cut_tail_inside_nested_message_all_top_level_present() {
 }
 
 #[test]
-fn cut_tail_list_contents_not_compared() {
+fn cut_tail_list_values_not_compared() {
     let joints = |n: usize| {
         msg([
             (
@@ -715,6 +715,429 @@ fn cut_inside_the_next_timestamp_prefix_keeps_the_record_before() {
             "{fragment:?}"
         );
     }
+}
+
+// ---------------------------------------------------------------- cut tail: list lengths
+
+fn header_v2(type_name: &str) -> String {
+    rde_fixtures::header(FormatVersion::V2, 1_000, Some(type_name))
+}
+
+/// v2 writes primitive arrays as block lists, one `- x` line per element.
+fn rec_v2(recv_ns: i64, value: &Val) -> String {
+    rde_fixtures::record(FormatVersion::V2, recv_ns, value)
+}
+
+/// JointState like: `name` and then `position` (the last field), `n` elements each.
+fn joint_state(n: usize) -> Val {
+    msg([
+        (
+            "name",
+            Val::Array((0..n).map(|i| text(&format!("j{i}"))).collect()),
+        ),
+        (
+            "position",
+            Val::PrimArray((0..n).map(|i| float(i as f64 + 0.5)).collect()),
+        ),
+    ])
+}
+
+/// A list of `n` messages in `data`, each with a name and a `readings` block list of `r`
+/// numbers; one element takes `3 + r` lines.
+fn devices(n: usize, r: usize) -> Val {
+    msg([(
+        "data",
+        Val::Array(
+            (0..n)
+                .map(|i| {
+                    msg([
+                        ("device_name", text(&format!("d{i}"))),
+                        (
+                            "readings",
+                            Val::PrimArray((0..r).map(|k| float(k as f64 + 0.25)).collect()),
+                        ),
+                    ])
+                })
+                .collect(),
+        ),
+    )])
+}
+
+/// The byte offset just after the `count`-th `\n` at or after `from`.
+fn after_newlines(text: &str, from: usize, count: usize) -> usize {
+    let mut at = from;
+    for _ in 0..count {
+        at += text[at..].find('\n').unwrap() + 1;
+    }
+    at
+}
+
+#[test]
+fn cut_tail_block_list_cut_at_newline_dropped() {
+    let full =
+        header_v2("JointState") + &rec_v2(10, &joint_state(19)) + &rec_v2(20, &joint_state(19));
+    let last_start = full.rfind("  - timestamp: ").unwrap();
+    let position = last_start + full[last_start..].find("position:").unwrap();
+    // The key line, then the lines of elements 1 to 10.
+    let cut = after_newlines(&full, position, 1 + 10);
+    let (records, warnings) = read(&full.as_bytes()[..cut]);
+    assert_eq!(records.len(), 1);
+    assert_eq!(warnings, vec![FormatWarning::CutTail { records_kept: 1 }]);
+    assert_eq!(records[0].recv_ns, 10);
+    // Cut right after the key line: an empty list.
+    let cut = after_newlines(&full, position, 1);
+    let (records, warnings) = read(&full.as_bytes()[..cut]);
+    assert_eq!(records.len(), 1);
+    assert_eq!(warnings, vec![FormatWarning::CutTail { records_kept: 1 }]);
+}
+
+#[test]
+fn cut_tail_message_list_cut_at_newline_dropped() {
+    let full =
+        header_v2("DevicesStatus") + &rec_v2(10, &devices(7, 3)) + &rec_v2(20, &devices(7, 3));
+    let last_start = full.rfind("  - timestamp: ").unwrap();
+    let data = last_start + full[last_start..].find("data:").unwrap();
+    // The key line, then 4 complete elements.
+    let cut = after_newlines(&full, data, 1 + 4 * (3 + 3));
+    let (records, warnings) = read(&full.as_bytes()[..cut]);
+    assert_eq!(records.len(), 1);
+    assert_eq!(warnings, vec![FormatWarning::CutTail { records_kept: 1 }]);
+    assert_eq!(items(records[0].value.get("data")).len(), 7);
+}
+
+#[test]
+fn cut_tail_nested_list_in_last_message_dropped() {
+    let full =
+        header_v2("DevicesStatus") + &rec_v2(10, &devices(7, 3)) + &rec_v2(20, &devices(7, 3));
+    let last_start = full.rfind("  - timestamp: ").unwrap();
+    let data = last_start + full[last_start..].find("data:").unwrap();
+    // 6 complete elements, then `-`, the name, `readings:` and 2 of its 3 numbers: the list of
+    // messages keeps its length, only `readings` of the last element is shorter.
+    let cut = after_newlines(&full, data, 1 + 6 * (3 + 3) + 3 + 2);
+    let (records, warnings) = read(&full.as_bytes()[..cut]);
+    assert_eq!(records.len(), 1);
+    assert_eq!(warnings, vec![FormatWarning::CutTail { records_kept: 1 }]);
+}
+
+#[test]
+fn cut_tail_list_lengths_compared_with_the_message_before_a_root_string() {
+    let full = header_v2("JointState")
+        + &rec_v2(10, &joint_state(19))
+        + &rec_v2(20, &text("Deserialization failed!"))
+        + &rec_v2(30, &joint_state(19));
+    let last_start = full.rfind("  - timestamp: ").unwrap();
+    let position = last_start + full[last_start..].find("position:").unwrap();
+    let cut = after_newlines(&full, position, 1 + 10);
+    let (records, warnings) = read(&full.as_bytes()[..cut]);
+    assert_eq!(records.len(), 2);
+    assert_eq!(warnings, vec![FormatWarning::CutTail { records_kept: 2 }]);
+    let (records, warnings) = read(full.as_bytes());
+    assert_eq!((records.len(), warnings), (3, vec![]));
+}
+
+#[test]
+fn last_record_longer_list_kept() {
+    let text =
+        header_v2("JointState") + &rec_v2(10, &joint_state(10)) + &rec_v2(20, &joint_state(19));
+    let (records, warnings) = read(text.as_bytes());
+    assert_eq!(warnings, vec![]);
+    assert_eq!(records.len(), 2);
+    match records[1].value.get("position") {
+        Some(Value::NumList(v)) => assert_eq!(v.len(), 19),
+        other => panic!("{other:?}"),
+    }
+    // A longer list of messages; `data[2].readings` is absent in the record before.
+    let text =
+        header_v2("DevicesStatus") + &rec_v2(10, &devices(2, 3)) + &rec_v2(20, &devices(3, 3));
+    let (records, warnings) = read(text.as_bytes());
+    assert_eq!(warnings, vec![]);
+    assert_eq!(items(records[1].value.get("data")).len(), 3);
+}
+
+#[test]
+fn last_record_equal_lists_kept() {
+    let block =
+        header_v2("JointState") + &rec_v2(10, &joint_state(19)) + &rec_v2(20, &joint_state(19));
+    let flow = header_v3("JointState") + &rec(10, &joint_state(19)) + &rec(20, &joint_state(19));
+    let messages =
+        header_v2("DevicesStatus") + &rec_v2(10, &devices(7, 3)) + &rec_v2(20, &devices(7, 3));
+    let empty =
+        header_v2("DevicesStatus") + &rec_v2(10, &devices(0, 0)) + &rec_v2(20, &devices(0, 0));
+    for text in [block, flow, messages, empty] {
+        let (records, warnings) = read(text.as_bytes());
+        assert_eq!(warnings, vec![], "{text}");
+        assert_eq!(records.len(), 2, "{text}");
+    }
+}
+
+#[test]
+fn cut_between_fields_of_the_last_list_message_dropped() {
+    // The element count is unchanged, but the last element lacks a field of the element before
+    // it.
+    let full =
+        header_v2("DevicesStatus") + &rec_v2(10, &devices(7, 3)) + &rec_v2(20, &devices(7, 3));
+    let last_start = full.rfind("  - timestamp: ").unwrap();
+    let data = last_start + full[last_start..].find("data:").unwrap();
+    // 6 complete elements, then `-` and the name of the 7th.
+    let cut = after_newlines(&full, data, 1 + 6 * (3 + 3) + 2);
+    let (records, warnings) = read(&full.as_bytes()[..cut]);
+    assert_eq!(records.len(), 1);
+    assert_eq!(warnings, vec![FormatWarning::CutTail { records_kept: 1 }]);
+    // Only the `-` of the 7th: an element without fields.
+    let cut = after_newlines(&full, data, 1 + 6 * (3 + 3) + 1);
+    let (records, warnings) = read(&full.as_bytes()[..cut]);
+    assert_eq!(records.len(), 1);
+    assert_eq!(warnings, vec![FormatWarning::CutTail { records_kept: 1 }]);
+}
+
+#[test]
+fn single_record_partial_last_list_message_dropped() {
+    let full = header_v2("DevicesStatus") + &rec_v2(10, &devices(3, 2));
+    let data = full.find("      data:").unwrap();
+    let cut = after_newlines(&full, data, 1 + 2 * (3 + 2) + 2);
+    let (records, warnings) = read(&full.as_bytes()[..cut]);
+    assert_eq!(records.len(), 0);
+    assert_eq!(warnings, vec![FormatWarning::CutTail { records_kept: 0 }]);
+    let (records, warnings) = read(full.as_bytes());
+    assert_eq!((records.len(), warnings), (1, vec![]));
+}
+
+#[test]
+fn last_record_shorter_flow_list_kept() {
+    // A flow list ends only with `]` and a newline, so a cut inside it is already caught; a
+    // shorter one is a complete record.
+    let payload = |n: usize| {
+        msg([
+            (
+                "values",
+                Val::PrimArray((0..n).map(|i| float(i as f64)).collect()),
+            ),
+            (
+                "data",
+                Val::PrimArray((0..n).map(|i| Val::UInt(i as u64 % 256)).collect()),
+            ),
+        ])
+    };
+    let text = header_v3("Payload") + &rec(10, &payload(19)) + &rec(20, &payload(10));
+    let (records, warnings) = read(text.as_bytes());
+    assert_eq!(warnings, vec![]);
+    assert_eq!(records.len(), 2);
+    assert!(matches!(records[1].value.get("data"), Some(Value::Bytes(b)) if b.len() == 10));
+}
+
+#[test]
+fn known_gap_block_string_cut_at_newline_kept() {
+    // A cut right after a newline inside a trailing `|` string keeps the shortened string: there
+    // is no length to compare (decision 0015, amendment).
+    let note = |s: &str| msg([("n", Val::Int(1)), ("note", text(s))]);
+    let full = header_v2("Note") + &rec_v2(10, &note("a\nb\nc")) + &rec_v2(20, &note("a\nb\nc"));
+    let cut = full.len() - "          c\n".len();
+    let (records, warnings) = read(&full.as_bytes()[..cut]);
+    assert_eq!((records.len(), warnings), (2, vec![]));
+    assert_eq!(records[1].value.get("note"), Some(&t("a\nb")));
+}
+
+#[test]
+fn cut_tail_at_every_byte_of_a_last_message_list() {
+    let full = header_v2("DevicesStatus")
+        + &rec_v2(10, &devices(4, 2))
+        + &rec_v2(20, &devices(4, 2))
+        + &rec_v2(30, &devices(4, 2));
+    assert!(full.ends_with("- 1.250000\n"), "data is the last field");
+    let last_start = full.rfind("  - timestamp: ").unwrap();
+    for cut in last_start + 1..full.len() {
+        let kept = if cut < last_start + 3 { 1 } else { 2 };
+        let (records, warnings) = read(&full.as_bytes()[..cut]);
+        assert_eq!(records.len(), kept, "cut at {cut}");
+        assert_eq!(
+            warnings,
+            vec![FormatWarning::CutTail {
+                records_kept: kept as u64
+            }],
+            "cut at {cut}"
+        );
+    }
+    let (records, warnings) = read(full.as_bytes());
+    assert_eq!((records.len(), warnings), (3, vec![]));
+}
+
+/// Every cut inside the last record of `full` (records before it complete) keeps the records
+/// before it and reports `CutTail`; the full text keeps every record without a warning.
+fn assert_every_cut_of_the_last_record_reported(full: &str, records_before: usize) {
+    let last_start = full.rfind("  - timestamp: ").unwrap();
+    for cut in last_start + 1..full.len() {
+        // One or two spaces after the record before could also continue it.
+        let kept = if cut < last_start + 3 {
+            records_before - 1
+        } else {
+            records_before
+        };
+        let (records, warnings) = read(&full.as_bytes()[..cut]);
+        assert_eq!(records.len(), kept, "cut at {cut}");
+        assert_eq!(
+            warnings,
+            vec![FormatWarning::CutTail {
+                records_kept: kept as u64
+            }],
+            "cut at {cut}"
+        );
+    }
+    let (records, warnings) = read(full.as_bytes());
+    assert_eq!((records.len(), warnings), (records_before + 1, vec![]));
+}
+
+#[test]
+fn one_element_list_message_cut_between_fields_dropped() {
+    // Review probe 1: no element before the last one in its list; its reference is an element
+    // of the same list in the previous record (fix round 1).
+    let full =
+        header_v2("DevicesStatus") + &rec_v2(10, &devices(1, 3)) + &rec_v2(20, &devices(1, 3));
+    let last_start = full.rfind("  - timestamp: ").unwrap();
+    let data = last_start + full[last_start..].find("data:").unwrap();
+    for lines in [1 + 1, 1 + 2] {
+        let cut = after_newlines(&full, data, lines);
+        let (records, warnings) = read(&full.as_bytes()[..cut]);
+        assert_eq!(records.len(), 1, "{lines} lines");
+        assert_eq!(
+            warnings,
+            vec![FormatWarning::CutTail { records_kept: 1 }],
+            "{lines} lines"
+        );
+    }
+}
+
+#[test]
+fn single_record_one_element_list_message_known_gap_kept() {
+    // Review probe 4: a single record file has no element to compare the only one with; the
+    // format layer keeps it (known gap, the type is needed: M4.9).
+    let full = header_v2("DevicesStatus") + &rec_v2(10, &devices(1, 3));
+    let data = full.find("      data:").unwrap();
+    let cut = after_newlines(&full, data, 1 + 2);
+    let (records, warnings) = read(&full.as_bytes()[..cut]);
+    assert_eq!((records.len(), warnings), (1, vec![]));
+}
+
+#[test]
+fn grown_list_message_cut_in_trailing_block_list_dropped() {
+    // Review probe 3: `data[2]` is absent in the previous record; its trailing `readings` is
+    // compared with the element before it.
+    let full =
+        header_v2("DevicesStatus") + &rec_v2(10, &devices(2, 3)) + &rec_v2(20, &devices(3, 3));
+    let last_start = full.rfind("  - timestamp: ").unwrap();
+    let data = last_start + full[last_start..].find("data:").unwrap();
+    // 2 complete elements, then `-`, the name, `readings:` and 1 of its 3 numbers.
+    let cut = after_newlines(&full, data, 1 + 2 * (3 + 3) + 3 + 1);
+    let (records, warnings) = read(&full.as_bytes()[..cut]);
+    assert_eq!(records.len(), 1);
+    assert_eq!(warnings, vec![FormatWarning::CutTail { records_kept: 1 }]);
+    // Grown and complete: kept.
+    let (records, warnings) = read(full.as_bytes());
+    assert_eq!((records.len(), warnings), (2, vec![]));
+}
+
+#[test]
+fn single_record_last_list_message_shorter_trailing_list_dropped() {
+    let full = header_v2("DevicesStatus") + &rec_v2(10, &devices(3, 3));
+    let data = full.find("      data:").unwrap();
+    let cut = after_newlines(&full, data, 1 + 2 * (3 + 3) + 3 + 1);
+    let (records, warnings) = read(&full.as_bytes()[..cut]);
+    assert_eq!(records.len(), 0);
+    assert_eq!(warnings, vec![FormatWarning::CutTail { records_kept: 0 }]);
+}
+
+#[test]
+fn cut_tail_at_every_byte_of_a_one_element_message_list() {
+    let full = header_v2("DevicesStatus")
+        + &rec_v2(10, &devices(1, 2))
+        + &rec_v2(20, &devices(1, 2))
+        + &rec_v2(30, &devices(1, 2));
+    assert!(full.ends_with("- 1.250000\n"), "data is the last field");
+    assert_every_cut_of_the_last_record_reported(&full, 2);
+}
+
+#[test]
+fn cut_tail_at_every_byte_of_nested_one_element_message_lists() {
+    // `data` holds one message whose last field `sensors` holds one message.
+    let nested = msg([(
+        "data",
+        Val::Array(vec![msg([
+            ("id", Val::Int(7)),
+            (
+                "sensors",
+                Val::Array(vec![msg([
+                    ("name", text("s0")),
+                    ("level", Val::Int(3)),
+                    ("tags", Val::Array(vec![text("a"), text("b")])),
+                ])]),
+            ),
+        ])]),
+    )]);
+    let full =
+        header_v2("Nested") + &rec_v2(10, &nested) + &rec_v2(20, &nested) + &rec_v2(30, &nested);
+    assert!(full.ends_with("- \"b\"\n"), "tags is the last field");
+    assert_every_cut_of_the_last_record_reported(&full, 2);
+}
+
+#[test]
+fn cut_tail_at_every_byte_of_a_grown_message_list() {
+    let full = header_v2("DevicesStatus")
+        + &rec_v2(10, &devices(2, 3))
+        + &rec_v2(20, &devices(2, 3))
+        + &rec_v2(30, &devices(3, 3));
+    let (complete, _) = read(full.as_bytes());
+    let whole = items(complete[2].value.get("data"));
+    let last_start = full.rfind("  - timestamp: ").unwrap();
+    let mut kept_cuts = Vec::new();
+    for cut in last_start + 3..full.len() {
+        let (records, warnings) = read(&full.as_bytes()[..cut]);
+        if records.len() == 3 {
+            // A cut right after an element the previous record also had looks like a complete
+            // record with the old length (known gap); never a partial element.
+            assert_eq!(warnings, vec![], "cut at {cut}");
+            let data = items(records[2].value.get("data"));
+            assert_eq!(data, &whole[..data.len()], "cut at {cut}");
+            kept_cuts.push(cut);
+        } else {
+            assert_eq!(records.len(), 2, "cut at {cut}");
+            assert_eq!(
+                warnings,
+                vec![FormatWarning::CutTail { records_kept: 2 }],
+                "cut at {cut}"
+            );
+        }
+    }
+    // Only the cut right after the second element.
+    let third = full.rfind("        -\n").unwrap();
+    assert_eq!(kept_cuts, vec![third]);
+}
+
+#[test]
+fn cut_tail_at_every_byte_of_a_last_block_list() {
+    let full = header_v2("JointState")
+        + &rec_v2(10, &joint_state(19))
+        + &rec_v2(20, &joint_state(19))
+        + &rec_v2(30, &joint_state(19));
+    assert!(
+        full.ends_with("- 18.500000\n"),
+        "position is the last field"
+    );
+    // Every cut either keeps the complete record or reports it cut, never a shortened list:
+    // the only complete last record is the full input.
+    let last_start = full.rfind("  - timestamp: ").unwrap();
+    for cut in last_start + 1..full.len() {
+        let kept = if cut < last_start + 3 { 1 } else { 2 };
+        let (records, warnings) = read(&full.as_bytes()[..cut]);
+        assert_eq!(records.len(), kept, "cut at {cut}");
+        assert_eq!(
+            warnings,
+            vec![FormatWarning::CutTail {
+                records_kept: kept as u64
+            }],
+            "cut at {cut}"
+        );
+    }
+    let (records, warnings) = read(full.as_bytes());
+    assert_eq!((records.len(), warnings), (3, vec![]));
 }
 
 #[test]

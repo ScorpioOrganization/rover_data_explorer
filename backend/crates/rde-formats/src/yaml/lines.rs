@@ -32,6 +32,8 @@ pub(crate) struct Lines<'a> {
     number: u64,
     /// The last byte taken from the input was `\n`.
     ended_with_newline: bool,
+    /// A flow list was parsed (`take_flow`) since the start of the input.
+    took_flow_list: bool,
 }
 
 impl<'a> Lines<'a> {
@@ -43,6 +45,7 @@ impl<'a> Lines<'a> {
             loaded: false,
             number: 0,
             ended_with_newline: false,
+            took_flow_list: false,
         }
     }
 
@@ -119,6 +122,11 @@ impl<'a> Lines<'a> {
         self.ended_with_newline
     }
 
+    /// A flow list was parsed since the start of the input.
+    pub(crate) fn took_flow_list(&self) -> bool {
+        self.took_flow_list
+    }
+
     /// Takes the loaded line; the rest of a flow line is skipped without copying it.
     pub(crate) fn advance(&mut self) -> io::Result<()> {
         if self.loaded && self.ending == Ending::Flow {
@@ -135,6 +143,7 @@ impl<'a> Lines<'a> {
         let result = parse_flow(self.input);
         // On success the list ended with `]\n`; on an error the record is not kept anyway.
         self.ended_with_newline = result.is_ok();
+        self.took_flow_list |= result.is_ok();
         result
     }
 
