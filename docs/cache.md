@@ -1,0 +1,216 @@
+# Session cache
+
+What `rde ingest` and the server write for every ingested session, documented for reading it
+from Python, DuckDB or a notebook. Every table is a plain Parquet file (zstd), every other file is
+JSON or raw bytes, so no RDE code is needed to read a cache.
+
+## Layout
+
+```text
+<cache_dir>/sessions/
+  <key>/                       a complete cache of one session
+    meta.json                  written last: a dir with meta.json is complete
+    schema.json                topics, fields, units, enums, roles, timing, notes
+    report.json                what each entry gave, with warnings
+    tables/<entry>.parquet     main table of an entry
+    tables/<entry>__<field>.parquet   child table of a message array field
+    events.parquet             state bands, counter steps, gaps, voxel breaks
+    voxels/<entry>/updates.bin payloads of a voxel stream entry, as recorded
+    workspaces/                saved workspaces (written by the server)
+  <key>.tmp-<pid>-<n>/         an ingest in progress, or an old cache being removed
+  <key>.failed.json            {"reason": "..."} of the last failed ingest of <key>
+```
+
+`<key>` is the session name with every character outside `[A-Za-z0-9_-]` replaced by `_`, then
+`-` and the first 12 hex digits of the fingerprint, for example
+`00000000000000000003_2026-08-08_12_58_01-ab12cd34ef56`. The fingerprint is a SHA-256 over the
+source name, its kind and its file listing (path, size and mtime of every file of a directory;
+size and mtime of an archive), so any change of the recorded files gives a new key and a new
+ingest.
+
+An ingest writes into a staging dir `<key>.tmp-<pid>-<n>/` and renames it to `<key>/` at the end,
+so a reader never sees a half written cache. A staging dir holds a locked `.lock` file while its
+ingest runs; the server removes the unlocked `.tmp-` dirs (left by a killed ingest) at startup.
+A failed ingest leaves no `<key>/` and no `.tmp-` dir, only `<key>.failed.json`; the next
+successful ingest of the key removes it. Ingesting a session again replaces `<key>/` as a whole.
+
+## meta.json
+
+| Field | Meaning |
+|---|---|
+| `cache_version` | layout of the files (`CACHE_VERSION`) |
+| `ingest_version` | meaning of the content (`INGEST_VERSION`, see "Ingest versions") |
+| `session_name` | session name as recorded (with `:` where the recorder wrote one) |
+| `source_path` | path of the session directory or archive given to the ingest |
+| `source_kind` | `"dir"` or `"tar_xz"` |
+| `fingerprint` | full SHA-256 hex of the source (see Layout) |
+| `ingested_at` | RFC 3339 UTC time of the ingest, nanoseconds |
+| `start_ns`, `end_ns` | session bounds, as in `schema.json` |
+
+All times in the cache are nanoseconds since the Unix epoch (UTC), as the recorder writes them.
+
+## schema.json
+
+The `SessionSchema` of the session (the TypeScript type `SessionSchema` in
+`frontend/src/model/generated/`):
+
+- `session_key`, `start_ns` (the earliest header `start_timestamp` or first receive time of any
+  entry), `end_ns` (the latest receive time of any entry).
+- `topics`: one per entry of the session, sorted by entry name, also for entries without records
+  (header only files, unreadable files: `count` 0, an empty main table). A topic has `entry`,
+  `full_type` and `short_type` (null when the type could not be resolved), `resolved_by`
+  (`manifest`, `header_name`, `field_set` or `unresolved`), `format` (`rdm-yaml-v1` to
+  `rdm-yaml-v3`, empty for an unreadable file), `count`, `rate_hz`, `first_ns`, `last_ns` (receive
+  times of the first and last row in file order), `has_stamp`, `timing`, `fields`, `children` and
+  `notes`.
+- `timing`: `class` is `{"type":"periodic","median_interval_s":...}` or `{"type":"on_change"}`,
+  `hold_s` how long a sample stays valid (2.5 median intervals for a periodic topic, until the
+  session end for an on change topic, 0 without samples), `decided_by` (`semantics`, `data`, or
+  `manifest` from format v4 on).
+- `fields`: one per column of the main table that the UI shows: `field` (the field reference,
+  `<entry>.<path>`), `column` (the Parquet column name), `ty` (`bool`, `int`, `uint`, `float`,
+  `text`, `enum`, `float_list`, `int_list`, `text_list`), `unit`, `label`, `enum_labels`
+  (`[[value, "LABEL"], ...]` for `enum` columns, from the constants of the message), `role`,
+  `derived`, `min`, `max`, `null_count`.
+- `children`: one per child table, `{ table, field, fields }`.
+
+## Tables
+
+`tables/<entry>.parquet` is the main table of an entry: one row per kept record, in the order of
+the file (receive times can step back, see `clock_backwards`). Its first columns are:
+
+| Column | Type | Meaning |
+|---|---|---|
+| `row` | UInt64 | row number, 0, 1, 2, ... |
+| `t_ns` | Int64 | receive time of the record (recorder clock) |
+| `stamp_ns` | Int64, nullable | `header.stamp` of the message, else a top level `stamp` |
+
+Then one column per leaf field, named by its dotted path (`pose.position.x`,
+`header.frame_id`). Lists of primitives are list columns (`position`, `cpu_percent`). Enum fields
+are Int64 columns with `enum_labels` in `schema.json`. A field missing in a record is null.
+
+A message array field (`data[]` of a CAN status message) becomes a child table
+`tables/<entry>__<field>.parquet` with one row per element:
+
+| Column | Type | Meaning |
+|---|---|---|
+| `parent_row` | UInt64 | `row` of the main table the element belongs to |
+| `t_ns` | Int64 | receive time of that record |
+| `idx` | UInt32 | index of the element in its list |
+| `parent_idx` | UInt32 | second level tables only (`<entry>__<a>__<b>`): `idx` of the enclosing element |
+
+followed by the element's fields. Arrays nested deeper than two levels are not stored (topic note
+`late_field_not_stored`). Join a child table to its main table on `parent_row = row`.
+
+Tables are written as a stream of row groups while an entry is read, so a large topic has
+several row groups; the row order is still the file order.
+
+```python
+import pandas as pd, json
+cache = "/path/to/cache/sessions/<key>"
+schema = json.load(open(f"{cache}/schema.json"))
+pose = pd.read_parquet(f"{cache}/tables/robot_pose.parquet")
+```
+
+## events.parquet
+
+| Column | Type | Meaning |
+|---|---|---|
+| `entry` | Utf8 | entry name |
+| `kind` | Utf8 | `state`, `counter`, `gap`, `voxel_break` |
+| `field` | Utf8, nullable | field reference of a `state` or `counter` row; null for `gap` and `voxel_break` |
+| `t0_ns`, `t1_ns` | Int64 | start and end of the event (equal for a point event) |
+| `label` | Utf8 | see below |
+| `value` | Int64, nullable | the value of a `state` or `counter` row |
+
+Rows are sorted by `t0_ns`.
+
+- `state`: one row per run of equal values of an enum, bool or `state` role field, from its first
+  sample to the first sample of the next run (or the session end); `label` is the enum label,
+  `true`/`false`, or the number.
+- `counter`: one row per change of a `counter` role field (the first sample is the baseline);
+  `label` is `+<delta>`, or `reset` when it went down.
+- `gap`: a silence of a periodic topic, from `hold_s` after the last sample to the next one;
+  `label` is `silent`.
+- `voxel_break`: a break of a voxel stream's history at that record; `label` is
+  `delta_before_full`, `sequence_gap` or `new_session` (see `voxel_history_break`).
+
+## Voxel streams
+
+An entry whose type has a field with role `voxel_stream` (`r3v_interfaces/VoxelMapUpdate`) keeps
+its payloads out of the table. Every record's `data` bytes are appended to
+`voxels/<entry>/updates.bin` exactly as recorded (still zstd compressed when the record's
+`compression` is ZSTD), and the main table has two columns in place of `data`:
+
+| Column | Type | Meaning |
+|---|---|---|
+| `data_offset` | UInt64 | byte offset of the payload in `updates.bin` (not listed in `fields`) |
+| `data_len` | UInt64 | payload length in bytes (`fields`: label "data size", unit `B`) |
+
+The other columns (`session`, `sequence`, `kind`, `compression`, `resolution` and the header) are
+ordinary columns. The payload of row `k` is `updates.bin[data_offset[k] : data_offset[k] +
+data_len[k]]`.
+
+## report.json
+
+The `IngestReport`: `session_key`, `seconds` the ingest took, and per entry `entry`, `format`,
+`records` (rows kept) and `warnings`.
+
+## Warning codes
+
+Warnings are `{ "code", "count", "detail" }`, one per code and detail, `count` = occurrences.
+The UI translates `sessions.warning.<code>`; `detail` is machine readable. `report.json` holds the
+per entry ones; the codes marked "session list only" are added by the sessions API.
+
+| Code | Detail | Meaning |
+|---|---|---|
+| `leftover_directory` | the directory | a session directory next to its archive; the archive is used (session list only) |
+| `cut_tail` | | the last record was cut and dropped (also a single record file that lacks a top level field of its type) |
+| `truncated_stream` | decoded bytes | a zstd stream ends inside a frame (a killed recording); the records before are kept |
+| `used_backup` | `main_missing` or `main_shorter` | the backup file was read instead of the main file |
+| `plain_and_zst` | | both `<file>` and `<file>.zst` exist; the `.zst` one is read |
+| `bad_record` | `<index>:<line>:<reason>` | a record that does not parse was skipped; or, as `<row>::voxel payload is not a byte list`, the row of a voxel entry is kept but its payload is not stored (null `data_offset`/`data_len`) |
+| `unreadable_entry` | the reason (`empty file`, `header cut`, ...) | the file could not be read at all |
+| `old_format` | | some entry is in format v1 (no `type:` line); session list only |
+| `unresolved_type` | the entry name | no message type fits, columns are inferred from the records; session list only, one per topic |
+| `clock_backwards` | | the receive time stepped back `count` times; rows keep the file order |
+| `voxel_history_break` | `delta_before_full`, `sequence_gap:<a>:<b>` or `new_session` | a DELTA before the first FULL of a session, a sequence step from `a` to `b` other than +1, a new voxelizer session |
+
+## Topic note codes
+
+Notes are `{ "code", "params" }` in `topics[].notes`; the UI translates `topics.note.<code>`.
+
+| Code | Params | Meaning |
+|---|---|---|
+| `receive_time_resolution` | `resolution_ms` | receive times are sampled at this resolution (every topic) |
+| `type_by_field_set` | `full_type` | the type was found by the set of fields |
+| `type_inferred` | | no type fits; columns come from the first records |
+| `recorder_deserialization_failed` | `count` | records the recorder wrote as `"Deserialization failed!"` |
+| `value_did_not_fit` | `count` | records whose value did not fit the columns |
+| `late_field_not_stored` | `path`, `count`, `infer_rows` | a field first seen after the columns were fixed |
+| `timing_periodic` | `median_interval_s`, `hold_s`, `decided_by` | the topic is periodic |
+| `timing_on_change` | `decided_by` | the topic changes on events |
+| `stamp_other_clock` | `median_offset_s` | the median of `abs(stamp_ns - t_ns)` is above 10 s: the stamps come from another clock (a simulation) |
+| `derived_column_exists` | `name`, `column` | a derived field was not added because the column exists (M3.2) |
+| `recorder_filter_period` | `filter_period_s` | the recorder kept at most one message per period (format v4) |
+| `manifest_type_differs` | `manifest_type`, `resolved_type` | the manifest names another type than the one used (format v4) |
+
+## Versions
+
+- `CACHE_VERSION` (in `meta.json` as `cache_version`) changes when the files change shape: a new
+  file layout, a renamed or retyped fixed column. Readers of another layout must not read the
+  cache.
+- `INGEST_VERSION` (`ingest_version`) is raised by one whenever the content of a cache changes
+  meaning: other rows kept, other columns, other timing or warnings for the same recording. A
+  cache with another version of either number has the status `Stale` and is ingested again; the
+  versions are not part of the key.
+
+Every change of `INGEST_VERSION` adds a row below. Tasks that raise it on parallel branches
+renumber when they merge: the second one takes the previous highest version plus one, for its
+constant and its row.
+
+### Ingest versions
+
+| Version | Task | Change |
+|---|---|---|
+| 1 | M1.12 | first cache layout |
