@@ -2,7 +2,7 @@
 //! permit. Progress goes to the events channel and to the session list (`Ingesting`).
 
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use rde_formats::open_source;
@@ -47,35 +47,56 @@ pub struct IngestQueue {
 }
 
 /// Forwards the events of one ingest to the broadcast channel and keeps its progress.
+///
+/// Every event goes out under the key the client posted (the job key). The pipeline computes its
+/// own key from the files, which differs when the session changed since it was listed; the
+/// client follows the key it posted.
 struct Sink {
-    /// The key the ingest was submitted for (the pipeline computes its own, normally the same).
     key: SessionKey,
     id: u64,
     jobs: Arc<Jobs>,
     events: broadcast::Sender<EventMessage>,
+    /// Set once `Finished` went out; the job sends exactly one.
+    finished: Arc<AtomicBool>,
+}
+
+impl Sink {
+    fn send(&self, event: IngestEvent) {
+        // No receiver (no WebSocket open) is fine.
+        let _ = self.events.send(EventMessage {
+            session_key: self.key.clone(),
+            event,
+        });
+    }
+
+    /// Ends the job: drops it from the queue, then sends `Finished { ok }` unless one went out
+    /// already. The cache is committed (or the failure recorded) before, so a client that reloads
+    /// the list on `finished` sees the final status, never `Ingesting`.
+    fn finish(&self, ok: bool) {
+        self.jobs.finish(&self.key, self.id);
+        if !self.finished.swap(true, Ordering::SeqCst) {
+            self.send(IngestEvent::Finished { ok });
+        }
+    }
 }
 
 impl ProgressSink for Sink {
-    fn event(&self, key: &SessionKey, event: IngestEvent) {
-        match &event {
+    fn event(&self, _pipeline_key: &SessionKey, event: IngestEvent) {
+        match event {
             IngestEvent::Progress { fraction } => {
-                let mut map = self.jobs.map.lock().unwrap_or_else(PoisonError::into_inner);
-                if let Some(job) = map.get_mut(&self.key)
-                    && job.id == self.id
                 {
-                    job.progress = fraction.clamp(0.0, 1.0);
+                    let mut map = self.jobs.map.lock().unwrap_or_else(PoisonError::into_inner);
+                    if let Some(job) = map.get_mut(&self.key)
+                        && job.id == self.id
+                    {
+                        job.progress = fraction.clamp(0.0, 1.0);
+                    }
                 }
+                self.send(IngestEvent::Progress { fraction });
             }
-            // The cache is committed (or the failure recorded) before `Finished`, so a client
-            // that reloads the list on it sees the final status, never `Ingesting`.
-            IngestEvent::Finished { .. } => self.jobs.finish(&self.key, self.id),
-            _ => {}
+            IngestEvent::Finished { ok } => self.finish(ok),
+            other => self.send(other),
         }
-        // No receiver (no WebSocket open) is fine.
-        let _ = self.events.send(EventMessage {
-            session_key: key.clone(),
-            event,
-        });
     }
 }
 
@@ -120,14 +141,15 @@ impl IngestQueue {
             .sessions
             .get(&key)
             .ok_or_else(|| ApiError::session_not_found(&key.0))?;
-        let id = self.jobs.next_id.fetch_add(1, Ordering::Relaxed);
-        {
+        let id = {
             let mut map = self.jobs.map.lock().unwrap_or_else(PoisonError::into_inner);
             if map.contains_key(&key) {
                 return Ok(());
             }
+            let id = self.jobs.next_id.fetch_add(1, Ordering::Relaxed);
             map.insert(key.clone(), Job { id, progress: 0.0 });
-        }
+            id
+        };
         let config = &state.config;
         let opts = IngestOptions {
             memory_budget_mib: config.ingest_memory_budget_mib,
@@ -141,44 +163,41 @@ impl IngestQueue {
             semantics: Arc::clone(&state.semantics),
         };
         let cache = state.cache.clone();
+        let finished = Arc::new(AtomicBool::new(false));
         let sink = Sink {
             key: key.clone(),
             id,
             jobs: Arc::clone(&self.jobs),
             events: state.events.clone(),
+            finished: Arc::clone(&finished),
+        };
+        // A second handle on the same job, to end it when the pipeline did not (an error before
+        // its first event, such as a source that vanished or a failed fingerprint, or a panic).
+        let fallback = Sink {
+            key: key.clone(),
+            id,
+            jobs: Arc::clone(&self.jobs),
+            events: state.events.clone(),
+            finished,
         };
         let permits = Arc::clone(&self.permits);
-        let jobs = Arc::clone(&self.jobs);
-        let events = state.events.clone();
         let path = candidate.info.path;
         tokio::spawn(async move {
             // The semaphore is never closed, so `acquire_owned` cannot fail.
             let _permit = permits.acquire_owned().await;
-            let job = tokio::task::spawn_blocking(move || match open_source(&path) {
-                Ok(source) => ingest(source.as_ref(), &cache, &opts, &sink)
+            let job = tokio::task::spawn_blocking(move || {
+                let source = open_source(&path).map_err(|e| e.to_string())?;
+                ingest(source.as_ref(), &cache, &opts, &sink)
                     .map(|_| ())
-                    .map_err(|e| e.to_string()),
-                Err(e) => {
-                    // The session vanished since it was listed: no ingest started, so the
-                    // clients get the end of it here.
-                    sink.event(&sink.key, IngestEvent::Finished { ok: false });
-                    Err(e.to_string())
-                }
+                    .map_err(|e| e.to_string())
             });
             match job.await {
                 Ok(Ok(())) => {}
                 Ok(Err(e)) => tracing::warn!(session = %key.0, "ingest failed: {e}"),
-                Err(e) => {
-                    // A panic of the ingest: tell the clients it ended.
-                    tracing::error!(session = %key.0, "ingest task failed: {e}");
-                    let _ = events.send(EventMessage {
-                        session_key: key.clone(),
-                        event: IngestEvent::Finished { ok: false },
-                    });
-                }
+                Err(e) => tracing::error!(session = %key.0, "ingest task failed: {e}"),
             }
-            // Normally removed with `Finished` already; never leave the key queued for ever.
-            jobs.finish(&key, id);
+            // Exactly one `finished` per job: this sends it only when the pipeline did not.
+            fallback.finish(false);
         });
         Ok(())
     }

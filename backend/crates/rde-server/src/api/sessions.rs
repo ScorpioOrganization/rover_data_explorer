@@ -133,6 +133,8 @@ fn summary(state: &AppState, session: &IndexedSession) -> SessionSummary {
             summary.formats = schema
                 .topics
                 .iter()
+                // A topic whose entry could not be read has no format ("").
+                .filter(|t| !t.format.is_empty())
                 .map(|t| t.format.clone())
                 .collect::<BTreeSet<_>>()
                 .into_iter()

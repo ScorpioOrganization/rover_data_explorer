@@ -171,7 +171,7 @@ per entry ones; the codes marked "session list only" are added by the sessions A
 | `plain_and_zst` | | both `<file>` and `<file>.zst` exist; the `.zst` one is read |
 | `bad_record` | `<index>:<line>:<reason>` | a record that does not parse was skipped; or, as `<row>::voxel payload is not a byte list`, the row of a voxel entry is kept but its payload is not stored (null `data_offset`/`data_len`) |
 | `unreadable_entry` | the reason (`empty file`, `header cut`, ...) | the file could not be read at all |
-| `old_format` | | some entry is in format v1 (no `type:` line); session list only |
+| `old_format` | | `count` entries are in format v1 (no `type:` line); session list and `rde inspect` only |
 | `unresolved_type` | the entry name | no message type fits, columns are inferred from the records; session list only, one per topic |
 | `clock_backwards` | | the receive time stepped back `count` times; rows keep the file order |
 | `voxel_history_break` | `delta_before_full`, `sequence_gap:<a>:<b>` or `new_session` | a DELTA before the first FULL of a session, a sequence step from `a` to `b` other than +1, a new voxelizer session |

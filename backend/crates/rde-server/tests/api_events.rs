@@ -206,3 +206,95 @@ async fn events_websocket_closes_on_shutdown() {
         .unwrap()
         .unwrap();
 }
+
+#[tokio::test]
+async fn cross_origin_websocket_refused() {
+    use tokio_tungstenite::tungstenite::client::IntoClientRequest;
+
+    let (_cache, state, _app) = app(&case("v3_basic"));
+    let addr = serve(state).await;
+    let request_with = |origin: &str| {
+        let mut request = format!("ws://{addr}/api/v1/events")
+            .into_client_request()
+            .unwrap();
+        request
+            .headers_mut()
+            .insert("origin", origin.parse().unwrap());
+        request
+    };
+    for origin in ["http://evil.example", "null"] {
+        let error = tokio_tungstenite::connect_async(request_with(origin))
+            .await
+            .expect_err(origin);
+        match error {
+            tokio_tungstenite::tungstenite::Error::Http(response) => {
+                assert_eq!(response.status(), StatusCode::FORBIDDEN, "{origin}");
+            }
+            other => panic!("{origin}: expected HTTP 403, got {other:?}"),
+        }
+    }
+    // Same origin, and the Vite dev server's origin, connect.
+    for origin in [format!("http://{addr}"), "http://localhost:5173".to_owned()] {
+        tokio_tungstenite::connect_async(request_with(&origin))
+            .await
+            .unwrap_or_else(|e| panic!("{origin}: {e}"));
+    }
+}
+
+/// A temp data dir with a copy of the `v3_basic` session.
+fn copied_v3_basic() -> tempfile::TempDir {
+    let data = tempfile::tempdir().unwrap();
+    copy_tree(&case("v3_basic").join(SMALL), &data.path().join(SMALL));
+    data
+}
+
+/// The events that arrive within `wait` (none is fine).
+async fn events_within(client: &mut Client, wait: Duration) -> Vec<Value> {
+    let mut events = Vec::new();
+    while let Ok(Some(Ok(message))) = tokio::time::timeout(wait, client.next()).await {
+        if let Message::Text(text) = message {
+            events.push(serde_json::from_str(&text).unwrap());
+        }
+    }
+    events
+}
+
+#[tokio::test]
+async fn events_carry_the_posted_key_when_files_changed() {
+    let data = copied_v3_basic();
+    let (_cache, state, app) = app(data.path());
+    let key = only_key(&app).await;
+    // The session changes after the list was read (still being copied, say): the ingest computes
+    // another key, but the client follows the one it posted.
+    std::fs::write(data.path().join(SMALL).join("late_file.txt"), b"late").unwrap();
+    let addr = serve(state).await;
+    let mut client = connect(addr).await;
+    submit(&app, &key).await;
+    let mut events = events_until_finished(&mut client, &[key.as_str()]).await;
+    events.extend(events_within(&mut client, Duration::from_millis(500)).await);
+    for event in &events {
+        assert_eq!(event["session_key"], key.as_str(), "{event}");
+    }
+    let count = |ty: &str| events.iter().filter(|e| event_type(e) == ty).count();
+    assert_eq!(count("started"), 1, "{events:?}");
+    assert_eq!(count("finished"), 1, "{events:?}");
+    assert_eq!(events.last().unwrap()["event"]["ok"], true, "{events:?}");
+}
+
+#[tokio::test]
+async fn vanished_session_ends_with_one_finished() {
+    let data = copied_v3_basic();
+    let (_cache, state, app) = app(data.path());
+    let key = only_key(&app).await;
+    // Gone after the list was read: the key is still in the index, the ingest cannot run.
+    std::fs::remove_dir_all(data.path().join(SMALL)).unwrap();
+    let addr = serve(state).await;
+    let mut client = connect(addr).await;
+    submit(&app, &key).await;
+    let mut events = events_until_finished(&mut client, &[key.as_str()]).await;
+    events.extend(events_within(&mut client, Duration::from_millis(500)).await);
+    assert_eq!(events.len(), 1, "{events:?}");
+    assert_eq!(events[0]["session_key"], key.as_str());
+    assert_eq!(event_type(&events[0]), "finished");
+    assert_eq!(events[0]["event"]["ok"], false);
+}

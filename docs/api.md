@@ -91,8 +91,8 @@ Warnings of a session:
 - Before ingest, for directories only: the warnings of the file names (`used_backup`,
   `plain_and_zst`), computed with the mapping of the ingest itself.
 - After ingest: the warnings of `report.json` merged by code and detail over all entries (so
-  `cut_tail` has `count` = the number of cut entries), then `old_format` (`count` = entries in the
-  v1 format) and one `unresolved_type` per topic whose type stayed unresolved (detail: the entry
+  `cut_tail` has `count` = the number of cut entries), then `old_format` (`count` = the number of
+  topics in the v1 format, the same count as `rde inspect`) and one `unresolved_type` per topic whose type stayed unresolved (detail: the entry
   name, `count` 1).
 
 ### `POST /sessions/{key}/ingest`
@@ -114,7 +114,11 @@ of any session, the JSON of `EventMessage`:
 `event` is an `IngestEvent`. One ingest sends `started` (`entries`: the number of entries, 0 when
 not known yet, which is the case for archives), `progress` (`fraction` 0 to 1, the share of bytes
 read, non decreasing), one `entry_done` per entry with its `warning` events after it, and
-`finished` with `ok`. When `finished` arrives the cache and the session list show the final status.
+`finished` with `ok`. Every queued ingest ends with exactly one `finished`, also when it fails
+before reading anything (`ok: false`, for example a session removed since it was listed). Every
+event carries the key the client posted, also when the session's files changed since it was
+listed (the new cache then has another key, which the next `GET /sessions` shows). When
+`finished` arrives the cache and the session list show the final status.
 Text the client sends is ignored. A client that falls far behind misses events (the server logs
 it). When the server stops it closes every events WebSocket with close code 1001 (going away).
 
@@ -123,8 +127,12 @@ it). When the server stops it closes every events WebSocket with close code 1001
 Every request (API, WebSocket and web UI) whose `Host` header names another host than
 `localhost`, `127.0.0.1`, `[::1]` or a name of the config key `allowed_hosts`
 (`RDE_ALLOWED_HOSTS=app,rde.lan`) gets `403 forbidden_host`. The comparison ignores case and the
-port. A request without `Host` passes (HTTP/1.0 health checks send none). This guards against DNS
-rebinding, see decision [0017](decisions/0017-host-allowlist.md).
+port. A request without `Host` passes (HTTP/1.0 health checks send none); over HTTP/2 the authority
+of the request URI is checked in its place. A WebSocket upgrade, and a request with another method
+than GET or HEAD, whose `Origin` header names a host outside the same allowlist (`Origin: null`
+included) also gets `403 forbidden_host`; without `Origin` (curl, scripts) it passes. This guards
+against DNS rebinding and against other sites using the events WebSocket or starting ingests, see
+decision [0017](decisions/0017-host-allowlist.md).
 
 ## Session warnings
 

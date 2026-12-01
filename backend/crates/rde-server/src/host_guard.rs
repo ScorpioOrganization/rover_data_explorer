@@ -5,9 +5,15 @@
 //! names another host than `localhost`, `127.0.0.1`, `[::1]` or one of `allowed_hosts` gets
 //! `403 forbidden_host`. The port is ignored. A request without `Host` passes: health checks over
 //! HTTP/1.0 send none, and a browser always sends it.
+//!
+//! The Host check cannot stop a page on another site from opening the events WebSocket or sending
+//! a "simple" POST to `localhost` (the browser then sends the right `Host`). Browsers send
+//! `Origin` with both, so a WebSocket upgrade or a request with another method than GET or HEAD
+//! whose `Origin` names a host outside the same allowlist also gets `403 forbidden_host`
+//! (`Origin: null` included). Without `Origin` (curl, the CLI) such a request passes.
 
 use axum::extract::{Request, State};
-use axum::http::header;
+use axum::http::{Method, header};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 
@@ -52,9 +58,31 @@ pub fn host_allowed(value: &str, allowed_hosts: &[String]) -> bool {
             .any(|allowed| allowed.eq_ignore_ascii_case(&host))
 }
 
+/// Whether the `Origin` value `value` (`<scheme>://<host>[:<port>]`) names an allowed host.
+/// `null`, a value without a scheme and a value with a path are not allowed.
+pub fn origin_allowed(value: &str, allowed_hosts: &[String]) -> bool {
+    let Some((scheme, rest)) = value.trim().split_once("://") else {
+        return false;
+    };
+    let scheme_ok = !scheme.is_empty()
+        && scheme
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'+' || b == b'-' || b == b'.');
+    scheme_ok && !rest.contains(['/', '@']) && host_allowed(rest, allowed_hosts)
+}
+
+/// Whether the request asks for a WebSocket (`Upgrade: websocket`, any case).
+fn is_websocket_upgrade(request: &Request) -> bool {
+    request.headers().get_all(header::UPGRADE).iter().any(|v| {
+        v.to_str()
+            .is_ok_and(|v| v.eq_ignore_ascii_case("websocket"))
+    })
+}
+
 /// Middleware of the whole router: 403 `forbidden_host` for a `Host` outside the allowlist.
 /// Without a `Host` header the authority of the request URI (HTTP/2) is checked instead; a
-/// request with neither passes.
+/// request with neither passes. Then a WebSocket upgrade or a method other than GET and HEAD
+/// with an `Origin` outside the allowlist gets 403 too.
 pub async fn guard(State(state): State<AppState>, request: Request, next: Next) -> Response {
     let host = match request.headers().get(header::HOST) {
         Some(value) => Some(value.to_str().unwrap_or_default().to_owned()),
@@ -68,6 +96,18 @@ pub async fn guard(State(state): State<AppState>, request: Request, next: Next) 
             "host {host:?} is not allowed; add it to RDE_ALLOWED_HOSTS to serve it"
         ))
         .into_response();
+    }
+    let checks_origin =
+        !matches!(*request.method(), Method::GET | Method::HEAD) || is_websocket_upgrade(&request);
+    if checks_origin && let Some(origin) = request.headers().get(header::ORIGIN) {
+        let origin = origin.to_str().unwrap_or_default();
+        if !origin_allowed(origin, &state.config.allowed_hosts) {
+            tracing::warn!(origin = %origin, "cross origin request refused");
+            return ApiError::forbidden_host(format!(
+                "origin {origin:?} is not allowed; add its host to RDE_ALLOWED_HOSTS to serve it"
+            ))
+            .into_response();
+        }
     }
     next.run(request).await
 }
@@ -115,5 +155,32 @@ mod tests {
             assert!(!host_allowed(bad, &extra), "{bad}");
         }
         assert!(!host_allowed("app", &[]));
+    }
+
+    #[test]
+    fn origins() {
+        let extra = vec!["app".to_owned()];
+        for ok in [
+            "http://localhost:5173",
+            "https://LOCALHOST",
+            "http://127.0.0.1:8080",
+            "http://[::1]:8080",
+            "http://app:8080",
+        ] {
+            assert!(origin_allowed(ok, &extra), "{ok}");
+        }
+        for bad in [
+            "null",
+            "",
+            "localhost",
+            "http://evil.example",
+            "http://localhost.evil.example",
+            "http://localhost@evil.example",
+            "http://localhost:8080/path",
+            "://localhost",
+            "http://",
+        ] {
+            assert!(!origin_allowed(bad, &extra), "{bad}");
+        }
     }
 }

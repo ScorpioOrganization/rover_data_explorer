@@ -55,11 +55,21 @@ pub fn app(data_dir: &Path) -> (tempfile::TempDir, AppState, Router) {
 
 /// Sends a request and returns the status and the body as JSON (`Null` for an empty body).
 pub async fn send(app: &Router, method: Method, path: &str) -> (StatusCode, Value) {
-    let request = Request::builder()
-        .method(method)
-        .uri(path)
-        .body(Body::empty())
-        .unwrap();
+    send_with(app, method, path, &[]).await
+}
+
+/// `send` with extra request headers.
+pub async fn send_with(
+    app: &Router,
+    method: Method,
+    path: &str,
+    headers: &[(&str, &str)],
+) -> (StatusCode, Value) {
+    let mut builder = Request::builder().method(method).uri(path);
+    for (name, value) in headers {
+        builder = builder.header(*name, *value);
+    }
+    let request = builder.body(Body::empty()).unwrap();
     let response = app.clone().oneshot(request).await.unwrap();
     let status = response.status();
     let bytes = response.into_body().collect().await.unwrap().to_bytes();

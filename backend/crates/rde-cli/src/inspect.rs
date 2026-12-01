@@ -197,7 +197,8 @@ pub fn inspect(source: &dyn Source) -> Result<Inspection, FormatError> {
     let picked = pick_entries(&infos);
     let notes = pick_notes(&infos);
     let mut entries = Vec::with_capacity(infos.len());
-    let mut old_format = false;
+    // Picked entries in the v1 format; the server counts its v1 topics the same way.
+    let mut old_format: u32 = 0;
     for (info, read) in infos.iter().zip(reads) {
         let is_picked = picked.iter().any(|p| p.path == info.path);
         let (format, records, warnings) = match read {
@@ -214,7 +215,9 @@ pub fn inspect(source: &dyn Source) -> Result<Inspection, FormatError> {
                 (format, records, warnings)
             }
         };
-        old_format |= is_picked && format.as_deref() == Some(OLD_FORMAT);
+        if is_picked && format.as_deref() == Some(OLD_FORMAT) {
+            old_format = old_format.saturating_add(1);
+        }
         entries.push(InspectEntry {
             entry_name: info.entry_name.clone(),
             path: info.path.clone(),
@@ -227,10 +230,10 @@ pub fn inspect(source: &dyn Source) -> Result<Inspection, FormatError> {
         });
     }
     let mut session_notes = Vec::new();
-    if old_format {
+    if old_format > 0 {
         session_notes.push(SessionWarning {
             code: "old_format".to_string(),
-            count: 1,
+            count: old_format,
             detail: String::new(),
         });
     }

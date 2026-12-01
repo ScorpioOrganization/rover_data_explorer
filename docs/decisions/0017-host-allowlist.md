@@ -41,3 +41,16 @@ passes.
   `RDE_ALLOWED_HOSTS`. The browser tests of M2.21 run against `http://app:8080`, so their compose
   setup sets `RDE_ALLOWED_HOSTS=app`.
 - A shared server (decision 0009, later) lists its own name there.
+
+## Amendment: Origin check (added 2026-12-01)
+
+The Host check does not stop a page on another site from opening
+`ws://localhost:8080/api/v1/events` or sending a "simple" POST to `localhost`: the browser then
+sends the right `Host`, and WebSockets are not bound by the same origin policy, so such a page
+could read every ingest event and start ingests (task review of M1.15, I1). Browsers send
+`Origin` on WebSocket handshakes and on cross origin POSTs. So a WebSocket upgrade, and a request
+with another method than GET or HEAD, whose `Origin` header names a host outside the same
+allowlist (same normalisation: case insensitive, port stripped, IPv6 in brackets; `Origin: null`
+counts as outside) gets `403 forbidden_host`. A request without `Origin` (curl, the CLI, scripts)
+passes. The Vite dev server's `Origin: http://localhost:5173` passes. GET requests are not
+checked: the same origin policy already keeps their answers from other sites.

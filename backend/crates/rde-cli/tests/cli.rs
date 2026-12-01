@@ -153,6 +153,27 @@ fn inspect_text_prints_one_line_per_entry() {
     }
 }
 
+/// The `count` of the `old_format` note of `rde inspect --json` (0 when there is none).
+fn old_format_count(case: &str) -> u64 {
+    let json = inspect_json(&case_session(case));
+    let notes: Vec<&Json> = json["notes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|n| n["code"] == "old_format")
+        .collect();
+    assert!(notes.len() <= 1, "{json}");
+    notes.first().map_or(0, |n| n["count"].as_u64().unwrap())
+}
+
+/// Same count as the session list of the server: the number of v1 topics.
+#[test]
+fn inspect_old_format_counts_v1_entries() {
+    assert_eq!(old_format_count("v1_basic"), 6);
+    assert_eq!(old_format_count("mixed_versions"), 1);
+    assert_eq!(old_format_count("v3_basic"), 0);
+}
+
 #[test]
 fn inspect_archive_lists_entries_in_archive_order() {
     let json = inspect_json(&archive(0));

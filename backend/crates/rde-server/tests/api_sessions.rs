@@ -5,7 +5,7 @@ use std::path::Path;
 use std::time::UNIX_EPOCH;
 
 use axum::extract::FromRequestParts;
-use axum::http::{Request, StatusCode};
+use axum::http::{Method, Request, StatusCode};
 use common::*;
 use rde_server::{AppState, Principal, router};
 use serde_json::Value;
@@ -370,4 +370,76 @@ async fn other_methods_and_plain_get_of_events_are_json_errors() {
     // A GET without the WebSocket upgrade headers.
     let (status, body) = get(&app, "/api/v1/events").await;
     assert_error(status, &body, StatusCode::BAD_REQUEST, "bad_request");
+}
+
+#[tokio::test]
+async fn formats_skip_unreadable_entries() {
+    let (_cache, _state, app) = app(&case("cut_zst"));
+    let key = only_key(&app).await;
+    let summary = ingest(&app, &key).await;
+    // `last_only_cut` cannot be read, so its topic has no format; it must not show up as "".
+    assert_eq!(
+        summary["formats"],
+        serde_json::json!(["rdm-yaml-v3"]),
+        "{summary}"
+    );
+}
+
+/// The `count` of the `old_format` warning of the ingested case (0 when there is none).
+async fn old_format_count(case_name: &str) -> u64 {
+    let (_cache, _state, app) = app(&case(case_name));
+    let key = only_key(&app).await;
+    let summary = ingest(&app, &key).await;
+    let warnings = warnings_of(&summary, "old_format");
+    assert!(warnings.len() <= 1, "{summary}");
+    warnings.first().map_or(0, |w| w["count"].as_u64().unwrap())
+}
+
+#[tokio::test]
+async fn old_format_counts_v1_topics() {
+    assert_eq!(old_format_count("v1_basic").await, 6);
+    assert_eq!(old_format_count("mixed_versions").await, 1);
+    assert_eq!(old_format_count("v3_basic").await, 0);
+}
+
+#[tokio::test]
+async fn cross_origin_post_refused() {
+    let (_cache, _state, app) = app(&case("v3_basic"));
+    let key = only_key(&app).await;
+    let path = format!("/api/v1/sessions/{key}/ingest");
+    for origin in [
+        "http://evil.example",
+        "http://evil.example:8080",
+        "null",
+        "localhost",
+    ] {
+        let (status, body) = send_with(
+            &app,
+            Method::POST,
+            &path,
+            &[("host", "localhost:8080"), ("origin", origin)],
+        )
+        .await;
+        assert_error(status, &body, StatusCode::FORBIDDEN, "forbidden_host");
+    }
+    // A GET is not checked: the same origin policy keeps its answer from another site.
+    let (status, body) = send_with(
+        &app,
+        Method::GET,
+        "/api/v1/sessions",
+        &[("origin", "http://evil.example")],
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    // Same origin (also the Vite dev server) and no Origin at all pass.
+    for headers in [
+        &[("origin", "http://localhost:8080")][..],
+        &[("origin", "http://LOCALHOST:5173")][..],
+        &[("origin", "http://[::1]:8080")][..],
+        &[][..],
+    ] {
+        let (status, body) = send_with(&app, Method::POST, &path, headers).await;
+        assert_eq!(status, StatusCode::ACCEPTED, "{headers:?}: {body}");
+    }
+    wait_ingested(&app, &key).await;
 }
