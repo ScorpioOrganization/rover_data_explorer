@@ -36,6 +36,9 @@ const WORK_DIR: &str = ".work";
 /// A topic whose stamps are this far from the receive times (median) runs on another clock.
 const STAMP_OTHER_CLOCK_NS: f64 = 10e9;
 
+/// Reason of the `bad_record` warning of a voxel record whose payload is no byte list.
+const UNSTORED_PAYLOAD: &str = "voxel payload is not a byte list";
+
 /// Progress events are sent when the fraction grew by this much.
 const PROGRESS_STEP: f64 = 0.01;
 
@@ -447,6 +450,16 @@ fn finalize(
         let mut warnings: Vec<SessionWarning> = entry_warnings(&outcome.read, &notes, &entry);
         if outcome.cut_tail_dropped {
             add_warning(&mut warnings, "cut_tail", "", 1);
+        }
+        // The row is kept, its voxel payload is not: `bad_record` with the row in place of the
+        // record index and no line (the format layer read the record fine).
+        for row in &outcome.unstored_payload_rows {
+            add_warning(
+                &mut warnings,
+                "bad_record",
+                &format!("{row}::{UNSTORED_PAYLOAD}"),
+                1,
+            );
         }
         add_warning(
             &mut warnings,

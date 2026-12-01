@@ -233,3 +233,61 @@ fn ingest_voxels_history_warnings() {
     assert_eq!(got, wanted);
     assert!(wanted.len() >= 3);
 }
+
+/// One v3 VoxelMapUpdate record with the given `data` text.
+fn voxel_record(t_ns: i64, sequence: u64, data: &str) -> String {
+    format!(
+        "  - timestamp: {t_ns}\n    message:\n      data: {data}\n      compression: 0\n      header:\n        frame_id: \"map\"\n        stamp:\n          sec: 1\n          nanosec: 0\n      kind: 1\n      sequence: {sequence}\n      session: 5\n      resolution: 0.020000\n"
+    )
+}
+
+#[test]
+fn ingest_voxels_payload_not_bytes_is_reported() {
+    // The second record's `data` holds 300, which is no byte: its payload cannot be stored as
+    // recorded, so the row keeps null `data_offset`/`data_len` and a `bad_record` says so.
+    let tmp = tempfile::tempdir().unwrap();
+    let session = tmp.path().join("data").join(SESSION);
+    std::fs::create_dir_all(&session).unwrap();
+    let t0 = 1_795_942_800_000_000_000_i64;
+    let mut text =
+        format!("data:\n  start_timestamp: {t0}\n  type: \"VoxelMapUpdate\"\n  messages:\n");
+    text.push_str(&voxel_record(t0 + 1_000_000_000, 0, "[1, 2, 3]"));
+    text.push_str(&voxel_record(t0 + 2_000_000_000, 1, "[1, 300, 3]"));
+    text.push_str(&voxel_record(t0 + 3_000_000_000, 2, "[4, 5]"));
+    std::fs::write(session.join("v.yaml"), text).unwrap();
+
+    let source = DirSource::open(&session).unwrap();
+    let cache = CacheDir::new(tmp.path().join("cache"));
+    let report = ingest(&source, &cache, &options(), &NoProgress).unwrap();
+    let cache_dir = cache.session(&report.session_key);
+    let table = batches(&cache_dir.table_path("v"));
+    assert_eq!(table.iter().map(RecordBatch::num_rows).sum::<usize>(), 3);
+    let lens = table[0]
+        .column_by_name("data_len")
+        .unwrap()
+        .as_any()
+        .downcast_ref::<UInt64Array>()
+        .unwrap()
+        .clone();
+    assert_eq!(
+        (0..3).map(|i| lens.is_valid(i)).collect::<Vec<_>>(),
+        vec![true, false, true]
+    );
+    assert_eq!(
+        std::fs::read(cache_dir.voxel_updates_path("v")).unwrap(),
+        vec![1, 2, 3, 4, 5]
+    );
+    let v = report.entries.iter().find(|e| e.entry == "v").unwrap();
+    let bad: Vec<&str> = v
+        .warnings
+        .iter()
+        .filter(|w| w.code == "bad_record")
+        .map(|w| w.detail.as_str())
+        .collect();
+    assert_eq!(
+        bad,
+        vec!["1::voxel payload is not a byte list"],
+        "{:?}",
+        v.warnings
+    );
+}

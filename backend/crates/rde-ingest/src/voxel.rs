@@ -88,12 +88,6 @@ impl<W: Write> VoxelSink<W> {
         Ok(())
     }
 
-    /// Payload bytes held in memory between records: none, every payload is written at once.
-    #[cfg(test)]
-    pub(crate) fn held_bytes(&self) -> usize {
-        0
-    }
-
     /// Bytes written to `out` so far.
     #[cfg(test)]
     pub(crate) fn written(&self) -> u64 {
@@ -270,7 +264,11 @@ mod tests {
             );
             assert!(r.value.get("data").is_none());
             flattener.push(&r);
-            let held = sink.held_bytes() + flattener.buffered_bytes();
+            // The sink owns no payload buffer by construction: its fields are the writer, the
+            // field name and a byte count, and `take_payload` hands every payload to the
+            // writer before it returns (the growth check above). What stays in memory between
+            // records is the Flattener's rows, which must stay below one payload.
+            let held = flattener.buffered_bytes();
             assert!(held < 2 * MIB, "record {k}: {held} bytes held");
         }
         assert_eq!(sink.written(), 300 * MIB as u64);

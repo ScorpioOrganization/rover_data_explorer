@@ -47,7 +47,10 @@ pub enum CacheStatus {
 #[serde(tag = "type", rename_all = "snake_case")]
 #[ts(export)]
 pub enum IngestEvent {
+    /// The ingest began.
     Started {
+        /// Number of entries to read; 0 = not known yet (archives: the entries are known only
+        /// after the single pass over the archive, which is the reading itself).
         entries: u32,
     },
     EntryDone {

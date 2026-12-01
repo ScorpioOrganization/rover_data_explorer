@@ -4,4 +4,9 @@ import type { SessionWarning } from "./SessionWarning";
 /**
  * Progress message of a running ingest.
  */
-export type IngestEvent = { "type": "started", entries: number, } | { "type": "entry_done", entry: string, records: number, } | { "type": "warning", entry: string, warning: SessionWarning, } | { "type": "progress", fraction: number, } | { "type": "finished", ok: boolean, };
+export type IngestEvent = { "type": "started", 
+/**
+ * Number of entries to read; 0 = not known yet (archives: the entries are known only
+ * after the single pass over the archive, which is the reading itself).
+ */
+entries: number, } | { "type": "entry_done", entry: string, records: number, } | { "type": "warning", entry: string, warning: SessionWarning, } | { "type": "progress", fraction: number, } | { "type": "finished", ok: boolean, };

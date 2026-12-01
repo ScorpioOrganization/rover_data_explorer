@@ -169,7 +169,7 @@ per entry ones; the codes marked "session list only" are added by the sessions A
 | `truncated_stream` | decoded bytes | a zstd stream ends inside a frame (a killed recording); the records before are kept |
 | `used_backup` | `main_missing` or `main_shorter` | the backup file was read instead of the main file |
 | `plain_and_zst` | | both `<file>` and `<file>.zst` exist; the `.zst` one is read |
-| `bad_record` | `<index>:<line>:<reason>` | a record that does not parse was skipped |
+| `bad_record` | `<index>:<line>:<reason>` | a record that does not parse was skipped; or, as `<row>::voxel payload is not a byte list`, the row of a voxel entry is kept but its payload is not stored (null `data_offset`/`data_len`) |
 | `unreadable_entry` | the reason (`empty file`, `header cut`, ...) | the file could not be read at all |
 | `old_format` | | some entry is in format v1 (no `type:` line); session list only |
 | `unresolved_type` | the entry name | no message type fits, columns are inferred from the records; session list only, one per topic |

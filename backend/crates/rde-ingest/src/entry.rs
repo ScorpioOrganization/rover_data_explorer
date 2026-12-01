@@ -53,6 +53,9 @@ pub(crate) struct EntryOutcome {
     /// type (`cut_tail`).
     pub cut_tail_dropped: bool,
     pub voxel: Option<VoxelHistory>,
+    /// Rows of a voxel entry whose payload is no byte list, so it was not stored (its
+    /// `data_offset`/`data_len` are null).
+    pub unstored_payload_rows: Vec<u64>,
 }
 
 /// Reads one entry file from `raw` into the files below `work`. An entry that cannot be read is
@@ -89,6 +92,7 @@ pub(crate) fn read_entry(
         stamp_offsets: done.stamp_offsets,
         cut_tail_dropped: done.cut_tail_dropped,
         voxel: done.voxel,
+        unstored_payload_rows: done.unstored_payload_rows,
     })
 }
 
@@ -128,6 +132,7 @@ struct Finished {
     stamp_offsets: Vec<u64>,
     cut_tail_dropped: bool,
     voxel: Option<VoxelHistory>,
+    unstored_payload_rows: Vec<u64>,
 }
 
 struct EntrySink<'c, 'a> {
@@ -148,6 +153,9 @@ struct EntrySink<'c, 'a> {
     history: Option<VoxelHistory>,
     tables: TableWriters,
     stamp_offsets: Vec<u64>,
+    /// Records fed to the Flattener so far: the row of the next one.
+    rows: u64,
+    unstored_payload_rows: Vec<u64>,
     /// The first failure; `RecordSink` cannot return one, so it is kept and reported after the
     /// read.
     error: Option<IngestError>,
@@ -169,6 +177,8 @@ impl<'c, 'a> EntrySink<'c, 'a> {
             voxel_field: None,
             history: None,
             stamp_offsets: Vec::new(),
+            rows: 0,
+            unstored_payload_rows: Vec::new(),
             error: None,
         }
     }
@@ -293,6 +303,14 @@ impl<'c, 'a> EntrySink<'c, 'a> {
         if let Some(history) = &mut self.history {
             history.observe(&self.entry, &record);
         }
+        // `take_payload` left the payload in place: it is no byte list and cannot be stored
+        // as recorded.
+        if let Some(field) = &self.voxel_field
+            && record.value.get(field).is_some()
+        {
+            self.unstored_payload_rows.push(self.rows);
+        }
+        self.rows += 1;
         ready.flattener.push(&record);
         drop(record);
         if ready.flattener.buffered_bytes() > self.ctx.drain_bytes {
@@ -414,6 +432,7 @@ impl<'c, 'a> EntrySink<'c, 'a> {
             stamp_offsets: self.stamp_offsets,
             cut_tail_dropped,
             voxel: self.history,
+            unstored_payload_rows: self.unstored_payload_rows,
         })
     }
 }
