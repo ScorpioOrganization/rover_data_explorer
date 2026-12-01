@@ -5,3 +5,19 @@ types:
   nav_msgs/Path:
     fields:
       poses: { role: path }   # a list of PoseStamped drawn as a line on the map
+  nav_msgs/Odometry:   # filtered odometry (entry odometry_filtered): pose in the odom frame, body twist
+    fields:
+      pose.pose.position.x: { unit: m, role: position_x }
+      pose.pose.position.y: { unit: m, role: position_y }
+      pose.pose.position.z: { unit: m, role: position_z }
+      pose.pose.orientation: { role: orientation }
+      twist.twist.linear.x: { unit: m/s }
+      twist.twist.linear.y: { unit: m/s }
+      twist.twist.linear.z: { unit: m/s }
+      twist.twist.angular.x: { unit: rad/s }
+      twist.twist.angular.y: { unit: rad/s }
+      twist.twist.angular.z: { unit: rad/s }
+    derived:   # the same attitude fields as geometry_msgs/PoseStamped
+      - { name: yaw, from: [pose.pose.orientation], kind: yaw_from_quaternion, unit: rad }
+      - { name: pitch, from: [pose.pose.orientation], kind: pitch_from_quaternion, unit: rad }
+      - { name: roll, from: [pose.pose.orientation], kind: roll_from_quaternion, unit: rad }

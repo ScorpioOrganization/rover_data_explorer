@@ -35,3 +35,12 @@ entries:
     # Decision 0014: the pose stream is periodic even when its intervals look irregular, so the
     # data rules must not turn it into an on change topic.
     timing: periodic
+  battery_voltage:    # real battery voltage from the RouterBoard monitor; silent while the router is unreachable
+    type: std_msgs/Float64
+    fields:
+      data: { unit: V, label: Battery voltage }
+  # type hints: core_entries.generated.yaml comes from the reference recorder and does not know these entries
+  gnss_fix: { type: sensor_msgs/NavSatFix }
+  odometry_filtered: { type: nav_msgs/Odometry }
+  routerboard_status: { type: scorpio_interfaces/RouterboardStatus }
+  subsystems_status: { type: scorpio_interfaces/SubsystemsStatus }
