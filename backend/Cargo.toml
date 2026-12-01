@@ -5,7 +5,7 @@ members = ["crates/*"]
 [workspace.package]
 version = "0.1.0"
 edition = "2024"
-rust-version = "1.88"
+rust-version = "1.89"
 publish = false
 
 # Every external crate M0 and M1 use is pinned here; member crates write `foo.workspace = true`.
@@ -58,7 +58,3 @@ rand_chacha = "0.10.0"
 # intended, so cargo's unused-dependency lint for the workspace manifest is off.
 [workspace.lints.cargo]
 unused_workspace_dependencies = "allow"
-# The first task of each crate declares every dependency its milestone needs (crate layout rule),
-# so some are unused until the later tasks land (M1.1 declares tar, xz2, zstd for M1.2 and M1.3).
-# Ruling allowed until M1.13, which removes this line.
-unused_dependencies = "allow"

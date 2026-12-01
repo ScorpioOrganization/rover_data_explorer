@@ -201,10 +201,7 @@ fn lock_dir(dir: &Path) -> std::io::Result<Option<File>> {
         .write(true)
         .truncate(false)
         .open(dir.join(LOCK_FILE))?;
-    // `File::try_lock` is stable since Rust 1.89; the workspace declares rust-version 1.88 but
-    // builds with the pinned toolchain 1.100 (rust-toolchain.toml). Raising the declared version
-    // is a change of the workspace manifest, left to the coordinator.
-    #[allow(clippy::incompatible_msrv)]
+    // `File::try_lock` is stable since Rust 1.89, the workspace `rust-version`.
     let locked = file.try_lock();
     match locked {
         Ok(()) => Ok(Some(file)),
