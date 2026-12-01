@@ -3,9 +3,9 @@
 
 use std::io::BufRead;
 
-use super::ParseError;
 use super::lines::{fill_buf, skip_line};
 use super::scalar::parse_scalar;
+use super::{Dialect, ParseError};
 use crate::types::Value;
 
 /// Longest element text accepted (`-9223372036854775808`, `18446744073709551615` and six
@@ -16,12 +16,12 @@ const MAX_ELEMENT: usize = 400;
 /// by `, `; all integers 0..=255 -> `Bytes`, other numbers -> `NumList`, any `0x` element ->
 /// `NumList` of code points, `true`/`false` -> `BoolList`, `[]` -> `NumList(vec![])`.
 /// On an error the input is consumed through the end of the line (or the end of the input).
-pub(crate) fn parse_flow_list(input: &mut dyn BufRead) -> Result<Value, String> {
-    parse_flow(input).map_err(|e| e.to_string())
+pub(crate) fn parse_flow_list(input: &mut dyn BufRead, dialect: Dialect) -> Result<Value, String> {
+    parse_flow(input, dialect).map_err(|e| e.to_string())
 }
 
 /// `parse_flow_list` that keeps an input error apart from a grammar error.
-pub(super) fn parse_flow(input: &mut dyn BufRead) -> Result<Value, ParseError> {
+pub(super) fn parse_flow(input: &mut dyn BufRead, dialect: Dialect) -> Result<Value, ParseError> {
     let mut acc = Acc::Empty;
     let mut element: Vec<u8> = Vec::with_capacity(32);
     let mut closed = false;
@@ -48,7 +48,7 @@ pub(super) fn parse_flow(input: &mut dyn BufRead) -> Result<Value, ParseError> {
             }
             match b {
                 b',' => {
-                    if let Err(e) = acc.push(&element) {
+                    if let Err(e) = acc.push(&element, dialect) {
                         outcome = Some(Err(e));
                         break;
                     }
@@ -58,7 +58,7 @@ pub(super) fn parse_flow(input: &mut dyn BufRead) -> Result<Value, ParseError> {
                 b']' => {
                     // `[]` is the only list whose `]` closes no element.
                     let empty_list = element.is_empty() && matches!(acc, Acc::Empty);
-                    if !empty_list && let Err(e) = acc.push(&element) {
+                    if !empty_list && let Err(e) = acc.push(&element, dialect) {
                         outcome = Some(Err(e));
                         break;
                     }
@@ -100,7 +100,7 @@ enum Acc {
 }
 
 impl Acc {
-    fn push(&mut self, element: &[u8]) -> Result<(), String> {
+    fn push(&mut self, element: &[u8], dialect: Dialect) -> Result<(), String> {
         if element.is_empty() {
             return Err("empty element in a flow list".to_string());
         }
@@ -114,7 +114,7 @@ impl Acc {
                 Err(_) => self.push_num(f64::from(n)),
             };
         }
-        match parse_scalar(element)? {
+        match parse_scalar(element, dialect)? {
             Value::Int(i) => match u8::try_from(i) {
                 Ok(byte) => self.push_byte(byte),
                 Err(_) => self.push_num(i as f64),

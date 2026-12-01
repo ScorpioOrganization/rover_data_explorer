@@ -8,7 +8,7 @@ use rde_fixtures::entries::{float, msg, text};
 use rde_fixtures::val::{FormatVersion, Val};
 
 use super::lines::{Ending, Lines};
-use super::{TypeLine, parse_flow_list, parse_scalar, read_rdm_yaml, record_leaf_set};
+use super::{Dialect, TypeLine, parse_flow_list, parse_scalar, read_rdm_yaml, record_leaf_set};
 use crate::error::FormatError;
 use crate::types::{FileHeader, FormatId, FormatWarning, RawRecord, ReadReport, RecordSink, Value};
 
@@ -50,10 +50,20 @@ fn type_line_of(text: &[u8]) -> TypeLine {
     }
 }
 
+/// `V4` when the fourth line of the text is the v4 marker, else `Legacy`.
+fn dialect_of(text: &[u8]) -> Dialect {
+    let fourth = text.split(|&b| b == b'\n').nth(3).unwrap_or(b"");
+    if fourth == b"  format_version: 4" {
+        Dialect::V4
+    } else {
+        Dialect::Legacy
+    }
+}
+
 fn read_with(text: &[u8], type_line: TypeLine) -> (Collect, Result<ReadReport, FormatError>) {
     let mut sink = Collect::default();
     let mut input: &[u8] = text;
-    let result = read_rdm_yaml(&mut input, &mut sink, V3, type_line);
+    let result = read_rdm_yaml(&mut input, &mut sink, V3, type_line, dialect_of(text));
     (sink, result)
 }
 
@@ -137,34 +147,55 @@ fn items(value: Option<&Value>) -> &[Value] {
 #[test]
 #[allow(clippy::approx_constant)] // 3.14 is the brief's example value, not pi
 fn scalars_from_value_table() {
-    assert_eq!(parse_scalar(b"3.140000"), Ok(Value::Float(3.14)));
-    assert_eq!(parse_scalar(b"0.000000"), Ok(Value::Float(0.0)));
-    match parse_scalar(b"-0.000000") {
+    assert_eq!(
+        parse_scalar(b"3.140000", Dialect::Legacy),
+        Ok(Value::Float(3.14))
+    );
+    assert_eq!(
+        parse_scalar(b"0.000000", Dialect::Legacy),
+        Ok(Value::Float(0.0))
+    );
+    match parse_scalar(b"-0.000000", Dialect::Legacy) {
         Ok(Value::Float(f)) => assert!(f == 0.0 && f.is_sign_negative()),
         other => panic!("{other:?}"),
     }
     for nan in [&b"nan"[..], b"-nan"] {
-        match parse_scalar(nan) {
+        match parse_scalar(nan, Dialect::Legacy) {
             Ok(Value::Float(f)) => assert!(f.is_nan()),
             other => panic!("{other:?}"),
         }
     }
-    assert_eq!(parse_scalar(b"inf"), Ok(Value::Float(f64::INFINITY)));
-    assert_eq!(parse_scalar(b"-inf"), Ok(Value::Float(f64::NEG_INFINITY)));
-    assert_eq!(parse_scalar(b"0x41"), Ok(Value::Char(0x41)));
-    assert_eq!(parse_scalar(b"0"), Ok(Value::Int(0)));
     assert_eq!(
-        parse_scalar(b"-9223372036854775808"),
+        parse_scalar(b"inf", Dialect::Legacy),
+        Ok(Value::Float(f64::INFINITY))
+    );
+    assert_eq!(
+        parse_scalar(b"-inf", Dialect::Legacy),
+        Ok(Value::Float(f64::NEG_INFINITY))
+    );
+    assert_eq!(
+        parse_scalar(b"0x41", Dialect::Legacy),
+        Ok(Value::Char(0x41))
+    );
+    assert_eq!(parse_scalar(b"0", Dialect::Legacy), Ok(Value::Int(0)));
+    assert_eq!(
+        parse_scalar(b"-9223372036854775808", Dialect::Legacy),
         Ok(Value::Int(i64::MIN))
     );
     assert_eq!(
-        parse_scalar(b"18446744073709551615"),
+        parse_scalar(b"18446744073709551615", Dialect::Legacy),
         Ok(Value::UInt(u64::MAX))
     );
-    assert_eq!(parse_scalar(b"true"), Ok(Value::Bool(true)));
-    assert_eq!(parse_scalar(b"false"), Ok(Value::Bool(false)));
     assert_eq!(
-        parse_scalar(b"\"<unsupported type>\""),
+        parse_scalar(b"true", Dialect::Legacy),
+        Ok(Value::Bool(true))
+    );
+    assert_eq!(
+        parse_scalar(b"false", Dialect::Legacy),
+        Ok(Value::Bool(false))
+    );
+    assert_eq!(
+        parse_scalar(b"\"<unsupported type>\"", Dialect::Legacy),
         Ok(t("<unsupported type>"))
     );
 }
@@ -181,7 +212,7 @@ fn scalars_reject_garbage() {
         b"184467440737095516150",
     ] {
         assert!(
-            parse_scalar(bad).is_err(),
+            parse_scalar(bad, Dialect::Legacy).is_err(),
             "{:?}",
             String::from_utf8_lossy(bad)
         );
@@ -190,7 +221,7 @@ fn scalars_reject_garbage() {
 
 fn flow(text: &[u8]) -> Result<Value, String> {
     let mut input: &[u8] = text;
-    parse_flow_list(&mut input)
+    parse_flow_list(&mut input, Dialect::Legacy)
 }
 
 #[test]
@@ -216,10 +247,16 @@ fn flow_lists() {
 #[test]
 fn flow_list_consumes_through_its_newline_only() {
     let mut input: &[u8] = b"1, 2]\nnext line\n";
-    assert_eq!(parse_flow_list(&mut input), Ok(Value::Bytes(vec![1, 2])));
+    assert_eq!(
+        parse_flow_list(&mut input, Dialect::Legacy),
+        Ok(Value::Bytes(vec![1, 2]))
+    );
     assert_eq!(input, b"next line\n");
     let mut crlf: &[u8] = b"1, 2]\r\nnext\n";
-    assert_eq!(parse_flow_list(&mut crlf), Ok(Value::Bytes(vec![1, 2])));
+    assert_eq!(
+        parse_flow_list(&mut crlf, Dialect::Legacy),
+        Ok(Value::Bytes(vec![1, 2]))
+    );
     assert_eq!(crlf, b"next\n");
 }
 
@@ -234,7 +271,7 @@ fn flow_list_errors_stop_at_the_end_of_their_line() {
     ] {
         let mut input: &[u8] = bad;
         assert!(
-            parse_flow_list(&mut input).is_err(),
+            parse_flow_list(&mut input, Dialect::Legacy).is_err(),
             "{:?}",
             String::from_utf8_lossy(bad)
         );
@@ -288,7 +325,7 @@ fn byte_list_gen(n: usize) -> ByteListGen {
 fn large_flow_list_streams() {
     let n = 5_000_000;
     let mut input = BufReader::new(byte_list_gen(n));
-    let value = parse_flow_list(&mut input).unwrap();
+    let value = parse_flow_list(&mut input, Dialect::Legacy).unwrap();
     let Value::Bytes(bytes) = value else {
         panic!("expected Bytes");
     };
@@ -305,7 +342,7 @@ fn flow_line_is_not_copied_into_the_line_buffer() {
     text.extend_from_slice(list.join(", ").as_bytes());
     text.extend_from_slice(b"]\n      x: 1\n");
     let mut input = BufReader::new(&text[..]);
-    let mut lines = Lines::new(&mut input);
+    let mut lines = Lines::new(&mut input, Dialect::Legacy);
     assert!(lines.fill().unwrap());
     assert_eq!(lines.ending(), Ending::Flow);
     assert_eq!(lines.text(), b"      data: [");
@@ -326,7 +363,14 @@ fn large_flow_list_inside_a_record() {
     let input = head.chain(byte_list_gen(n)).chain(&tail[..]);
     let mut input = BufReader::new(input);
     let mut sink = Collect::default();
-    let report = read_rdm_yaml(&mut input, &mut sink, V3, TypeLine::Present).unwrap();
+    let report = read_rdm_yaml(
+        &mut input,
+        &mut sink,
+        V3,
+        TypeLine::Present,
+        Dialect::Legacy,
+    )
+    .unwrap();
     assert_eq!(report.warnings, vec![]);
     assert_eq!(sink.records.len(), 1);
     match sink.records[0].value.get("data") {
@@ -1300,7 +1344,7 @@ fn all_plain_fixture_files_read_expected_counts() {
 #[test]
 fn lines_track_numbers_and_endings() {
     let mut input: &[u8] = b"a\r\nb\nc";
-    let mut lines = Lines::new(&mut input as &mut dyn BufRead);
+    let mut lines = Lines::new(&mut input as &mut dyn BufRead, Dialect::Legacy);
     assert!(lines.fill().unwrap());
     assert_eq!((lines.text(), lines.number()), (&b"a"[..], 1));
     lines.advance().unwrap();
@@ -1329,4 +1373,147 @@ fn block_string_followed_by_flow_list() {
         records[1].value.get("data"),
         Some(&Value::NumList(vec![1.0, 300.0]))
     );
+}
+
+// ---------------------------------------------------------------- dialect V4 (M4.8)
+
+#[test]
+fn v4_scalars_floats_and_special_values() {
+    let v4 = |text: &str| parse_scalar(text.as_bytes(), Dialect::V4);
+    assert_eq!(v4("0.1"), Ok(Value::Float(0.1)));
+    assert_eq!(v4("3.0"), Ok(Value::Float(3.0)));
+    assert_eq!(v4("3"), Ok(Value::Int(3)));
+    assert_eq!(v4("-3"), Ok(Value::Int(-3)));
+    assert_eq!(v4("1e-07"), Ok(Value::Float(1e-7)));
+    assert_eq!(v4("1e+21"), Ok(Value::Float(1e21)));
+    assert_eq!(v4("1.5E+3"), Ok(Value::Float(1500.0)));
+    assert_eq!(v4(".inf"), Ok(Value::Float(f64::INFINITY)));
+    assert_eq!(v4("-.inf"), Ok(Value::Float(f64::NEG_INFINITY)));
+    assert!(matches!(v4(".nan"), Ok(Value::Float(f)) if f.is_nan()));
+    assert_eq!(v4("18446744073709551615"), Ok(Value::UInt(u64::MAX)));
+    assert_eq!(v4("0x41"), Ok(Value::Char(0x41)));
+    assert_eq!(v4("true"), Ok(Value::Bool(true)));
+    // the spellings of v1 to v3 are no v4 values
+    for old in [
+        "nan", "-nan", "inf", "-inf", "+.inf", "1e", "1.2.3", "e5", "",
+    ] {
+        assert!(v4(old).is_err(), "{old:?}");
+    }
+}
+
+#[test]
+fn legacy_scalars_do_not_know_v4_forms() {
+    let legacy = |text: &str| parse_scalar(text.as_bytes(), Dialect::Legacy);
+    for v4_only in [".nan", ".inf", "-.inf", "1e-07", "1e+21", "3e5"] {
+        assert!(legacy(v4_only).is_err(), "{v4_only:?}");
+    }
+    // strings are not unescaped: the text between the first and the last quote is the value
+    assert_eq!(legacy(r#""a\nb""#), Ok(t(r"a\nb")));
+    assert_eq!(legacy(r#""a"b""#), Ok(t("a\"b")));
+    assert_eq!(legacy(r#""a\q""#), Ok(t(r"a\q")));
+}
+
+#[test]
+fn v4_strings_are_unescaped() {
+    let v4 = |text: &str| parse_scalar(text.as_bytes(), Dialect::V4);
+    assert_eq!(v4(r#""""#), Ok(t("")));
+    assert_eq!(v4(r#""a: b # c""#), Ok(t("a: b # c")));
+    assert_eq!(v4(r#""\"\\\n\r\t\0""#), Ok(t("\"\\\n\r\t\0")));
+    assert_eq!(
+        v4(r#""\x01\x1f\x1F\x7f""#),
+        Ok(t("\u{1}\u{1f}\u{1f}\u{7f}"))
+    );
+    assert_eq!(v4(r#""\N\L\P""#), Ok(t("\u{85}\u{2028}\u{2029}")));
+    assert_eq!(v4("\"z\u{105}\u{1f600}\""), Ok(t("z\u{105}\u{1f600}")));
+    // an invalid UTF-8 byte becomes U+FFFD
+    assert_eq!(
+        parse_scalar(b"\"a\xffb\"", Dialect::V4),
+        Ok(t("a\u{fffd}b"))
+    );
+    // a backslash before the last quote escapes it: no closing quote
+    assert!(v4(r#""a\""#).is_err());
+    for bad in [
+        r#""\q""#,
+        r#""\a""#,
+        r#""\/""#,
+        r#""\u0041""#,
+        r#""\x""#,
+        r#""\x1""#,
+        r#""\xZZ""#,
+        r#""\x80""#,
+        r#""\xff""#,
+        r#""a"b""#,
+        r#""a"#,
+        r#""a\"#,
+        r#"""#,
+        r#""a" "#,
+    ] {
+        assert!(v4(bad).is_err(), "{bad}");
+    }
+    // the reason names the escape
+    assert!(v4(r#""\q""#).unwrap_err().contains("escape"));
+}
+
+#[test]
+fn v4_flow_lists_hold_floats() {
+    let list = |text: &str| {
+        let mut input = text.as_bytes();
+        parse_flow_list(&mut input, Dialect::V4)
+    };
+    match list("0.1, 3.0, .nan]\n").unwrap() {
+        Value::NumList(v) => assert_eq!((v[0], v[1], v[2].is_nan(), v.len()), (0.1, 3.0, true, 3)),
+        other => panic!("{other:?}"),
+    }
+    assert_eq!(list("1.0, 2.0]\n"), Ok(Value::NumList(vec![1.0, 2.0])));
+    assert_eq!(list("1, 2]\n"), Ok(Value::Bytes(vec![1, 2])));
+    assert_eq!(
+        list("1e-07, -.inf]\n"),
+        Ok(Value::NumList(vec![1e-7, f64::NEG_INFINITY]))
+    );
+    assert_eq!(list("]\n"), Ok(Value::NumList(Vec::new())));
+    assert!(list("nan]\n").is_err());
+    assert!(list("0.1, .nan\n").is_err());
+}
+
+#[test]
+fn v4_header_needs_the_marker_line() {
+    let v4 = b"data:\n  start_timestamp: 1\n  type: \"T\"\n  format_version: 4\n  messages:\n  - timestamp: 2\n    message:\n      data: 1.5\n";
+    let read_v4 = |text: &[u8]| {
+        let mut sink = Collect::default();
+        let mut input: &[u8] = text;
+        let result = read_rdm_yaml(&mut input, &mut sink, V3, TypeLine::Present, Dialect::V4);
+        (sink, result)
+    };
+    let (sink, result) = read_v4(v4);
+    assert_eq!(result.unwrap().records, 1);
+    assert_eq!(sink.headers[0].type_name.as_deref(), Some("T"));
+    assert_eq!(sink.records[0].value.get("data"), Some(&Value::Float(1.5)));
+    // a v3 header, a marker with another number and a cut marker are not a v4 header
+    for text in [
+        &b"data:\n  start_timestamp: 1\n  type: \"T\"\n  messages:\n"[..],
+        b"data:\n  start_timestamp: 1\n  type: \"T\"\n  format_version: 5\n  messages:\n",
+        b"data:\n  start_timestamp: 1\n  type: \"T\"\n  format_version: 4",
+        b"data:\n  start_timestamp: 1\n  type: \"T\"\n  format_version: 4\n",
+    ] {
+        let (_, result) = read_v4(text);
+        assert_eq!(corrupt_text(result), "header cut");
+    }
+    // the older dialect does not skip the marker line
+    let mut sink = Collect::default();
+    let mut input: &[u8] = v4;
+    let result = read_rdm_yaml(
+        &mut input,
+        &mut sink,
+        V3,
+        TypeLine::Present,
+        Dialect::Legacy,
+    );
+    assert_eq!(corrupt_text(result), "header cut");
+}
+
+fn corrupt_text(result: Result<ReadReport, FormatError>) -> String {
+    match result {
+        Err(FormatError::Corrupt { reason, .. }) => reason,
+        other => panic!("expected Corrupt, got {other:?}"),
+    }
 }

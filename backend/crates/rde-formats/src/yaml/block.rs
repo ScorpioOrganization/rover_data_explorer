@@ -24,7 +24,7 @@ pub(super) fn parse_value(
     match rest {
         b"" => parse_children(lines, n + 2),
         b" |" => block_string(lines, n + 4),
-        [b' ', scalar @ ..] => parse_scalar(scalar).map_err(ParseError::Bad),
+        [b' ', scalar @ ..] => parse_scalar(scalar, lines.dialect()).map_err(ParseError::Bad),
         _ => Err(ParseError::bad("expected a space after ':'")),
     }
 }
@@ -99,7 +99,9 @@ fn parse_list(lines: &mut Lines<'_>, m: usize) -> Result<Value, ParseError> {
         let item = match rest.as_slice() {
             b"" => Value::Map(item_fields(lines, m + 2)?),
             b" |" => block_string(lines, m + 4)?,
-            [b' ', scalar @ ..] => parse_scalar(scalar).map_err(ParseError::Bad)?,
+            [b' ', scalar @ ..] => {
+                parse_scalar(scalar, lines.dialect()).map_err(ParseError::Bad)?
+            }
             _ => return Err(ParseError::bad("expected a space after '-'")),
         };
         items.push(item);

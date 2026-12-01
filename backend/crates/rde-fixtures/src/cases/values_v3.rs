@@ -24,13 +24,13 @@ fn at(clock: &Clock, values: Vec<Val>) -> Vec<(i64, Val)> {
         .collect()
 }
 
-/// The value entries in `version` (v3 flow lists, or the v1 and v2 block lists).
+/// The value entries in `version` (v3 and v4 flow lists, or the v1 and v2 block lists).
 // 3.14 is the value of the encoding table, not an approximation of pi.
 #[allow(clippy::approx_constant)]
 pub fn values_case(case: &str, version: FormatVersion, style: NameStyle) -> Case {
     let mut rnd = Rnd::for_case(case);
     let clock = Clock::random(&mut rnd);
-    let v3 = version == FormatVersion::V3;
+    let v3 = matches!(version, FormatVersion::V3 | FormatVersion::V4);
     let start = clock.start_ns;
     let plan = |name: &str, full_type: &str| EntryPlan::new(name, version, full_type, start);
     let mut session = Session::dir(&session_zero(style));
@@ -39,7 +39,7 @@ pub fn values_case(case: &str, version: FormatVersion, style: NameStyle) -> Case
     };
 
     // floats: std::to_string, six decimals
-    let floats = |values: [f64; 8], f32v: f64| {
+    let floats = |values: [f64; 8], f32v: f32| {
         msg([
             ("pi", Val::Float(values[0])),
             ("tiny", Val::Float(values[1])),
@@ -49,7 +49,7 @@ pub fn values_case(case: &str, version: FormatVersion, style: NameStyle) -> Case
             ("negative_nan", Val::Float(values[5])),
             ("infinity", Val::Float(values[6])),
             ("negative_infinity", Val::Float(values[7])),
-            ("single", Val::Float(f32v)),
+            ("single", Val::Float32(f32v)),
             ("big", Val::Float(1e20)),
         ])
     };
@@ -67,9 +67,9 @@ pub fn values_case(case: &str, version: FormatVersion, style: NameStyle) -> Case
     let records = at(
         &clock,
         vec![
-            floats(special, f64::from(0.1f32)),
-            floats(ordinary, f64::from(-16777216.0f32)),
-            floats(special, f64::from(3.4e38f32)),
+            floats(special, 0.1f32),
+            floats(ordinary, -16777216.0f32),
+            floats(special, 3.4e38f32),
         ],
     );
     add(

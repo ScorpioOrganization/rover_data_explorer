@@ -1,5 +1,6 @@
 //! rdm-yaml: the record text rover_data_manager writes (docs/data-formats.md, "Record grammar").
-//! One parser core reads format v1 to v3; `formats.rs` (M1.5) wraps it in `RecordFormat`s.
+//! One parser core reads format v1 to v4 (`Dialect`); `formats.rs` (M1.5) and `formats_v4.rs`
+//! wrap it in `RecordFormat`s.
 //!
 //! Layers: `lines` (line reader that leaves flow lists in the input), `scalar` (one value),
 //! `flow` (`[a, b, ...]` straight from the input buffer), `block` (maps, block lists, `|`
@@ -17,7 +18,18 @@ mod scalar;
 #[cfg(test)]
 mod tests;
 
-pub(crate) use record::{TypeLine, read_rdm_yaml};
+pub(crate) use record::{FORMAT_VERSION_LINE, TypeLine, read_rdm_yaml};
+
+/// How the values of a file are written: the text of v1 to v3, or the one of v4.
+///
+/// `Legacy`: `std::to_string` floats (6 decimals, `nan`, `inf`), strings without escapes.
+/// `V4`: `format_version: 4` in the header, shortest round trip floats (`1e-07`, `3.0`), `.nan`,
+/// `.inf`, `-.inf`, strings YAML double quoted on one line.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Dialect {
+    Legacy,
+    V4,
+}
 
 #[cfg(test)]
 pub(crate) use flow::parse_flow_list;

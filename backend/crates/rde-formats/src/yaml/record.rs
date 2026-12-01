@@ -5,13 +5,13 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 use std::io::BufRead;
 
-use super::ParseError;
 use super::block::parse_value;
 use super::lines::{Ending, Lines};
+use super::{Dialect, ParseError};
 use crate::error::FormatError;
 use crate::types::{FileHeader, FormatId, FormatWarning, RawRecord, ReadReport, RecordSink, Value};
 
-/// Whether the header has a `type:` line (v2 and v3) or not (v1).
+/// Whether the header has a `type:` line (v2 to v4) or not (v1).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum TypeLine {
     Absent,
@@ -21,8 +21,11 @@ pub(crate) enum TypeLine {
 /// Every record starts with a line beginning with exactly this.
 const RECORD_START: &[u8] = b"  - timestamp: ";
 const MESSAGE_LINE: &[u8] = b"    message:";
+/// The per file marker of format v4.
+pub(crate) const FORMAT_VERSION_LINE: &[u8] = b"  format_version: 4";
 
-/// Reads the header and every record of one rdm-yaml file into `sink`.
+/// Reads the header and every record of one rdm-yaml file into `sink`. `Dialect::V4` also needs
+/// the line `  format_version: 4` between `type:` and `messages:` (and `TypeLine::Present`).
 ///
 /// A record that fails to parse and is followed by another record is skipped with
 /// `BadRecord`. The last record is kept only when the input ends with `\n`, it has a
@@ -39,8 +42,9 @@ pub(crate) fn read_rdm_yaml(
     sink: &mut dyn RecordSink,
     format: FormatId,
     type_line: TypeLine,
+    dialect: Dialect,
 ) -> Result<ReadReport, FormatError> {
-    let mut lines = Lines::new(input);
+    let mut lines = Lines::new(input, dialect);
     let header = read_header(&mut lines, format, type_line)?;
     sink.header(header);
 
@@ -351,7 +355,8 @@ pub(crate) fn record_leaf_set(value: &Value) -> BTreeSet<String> {
     Skeleton::of(value).leaves()
 }
 
-/// `data:`, `  start_timestamp: <i64>`, `  type: <std::quoted>` when present, `  messages:`.
+/// `data:`, `  start_timestamp: <i64>`, `  type: <std::quoted>` when present,
+/// `  format_version: 4` (v4 only), `  messages:`.
 fn read_header(
     lines: &mut Lines<'_>,
     format: FormatId,
@@ -371,6 +376,9 @@ fn read_header(
             unquote(text.strip_prefix(b"  type: ")?)
         })?),
     };
+    if lines.dialect() == Dialect::V4 {
+        header_line(lines, |text| (text == FORMAT_VERSION_LINE).then_some(()))?;
+    }
     header_line(lines, |text| (text == b"  messages:").then_some(()))?;
     Ok(FileHeader {
         start_ns,

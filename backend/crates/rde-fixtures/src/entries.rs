@@ -160,9 +160,10 @@ pub fn float(f: f64) -> Val {
     Val::Float(f)
 }
 
-/// A float32 field: the value is rounded to f32 first, as the recorder prints the f32.
+/// A float32 field: the value is rounded to f32 first, as the recorder prints the f32 (v1 to v3
+/// print its exact `f64` value like a `Float`, v4 the shortest text of the `f32`).
 pub fn float32(f: f64) -> Val {
-    Val::Float(f64::from(f as f32))
+    Val::Float32(f as f32)
 }
 
 /// `builtin_interfaces/Time` of a time in ns.
@@ -516,10 +517,11 @@ pub fn short_type(full_type: &str) -> String {
         .to_string()
 }
 
-/// The file format of an entry: header only v2 and v3 count as v3.
+/// The file format of an entry: header only v2 and v3 count as v3 (v4 has its marker).
 pub fn format_name(version: FormatVersion, has_records: bool) -> &'static str {
     match (version, has_records) {
         (FormatVersion::V1, _) => "rdm-yaml-v1",
+        (FormatVersion::V4, _) => "rdm-yaml-v4",
         (FormatVersion::V2, true) => "rdm-yaml-v2",
         _ => "rdm-yaml-v3",
     }

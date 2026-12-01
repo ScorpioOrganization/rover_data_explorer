@@ -1,6 +1,6 @@
 //! Record formats v1 to v3 of rdm-yaml and the registry that picks one per file
-//! (data-formats.md "Format versions"). The three formats share one parser core
-//! (`crate::yaml`); they differ in the header (v1 has no `type:` line) and in detection.
+//! (data-formats.md "Format versions"; v4 is in `formats_v4.rs`). The formats share one parser
+//! core (`crate::yaml`); they differ in the header (v1 has no `type:` line) and in detection.
 //!
 //! Both list styles (block and flow) are accepted by every version, so a wrong v2 or v3 guess
 //! never misreads data.
@@ -8,8 +8,9 @@
 use std::io::BufRead;
 
 use crate::error::FormatError;
+use crate::formats_v4::RdmYamlV4;
 use crate::types::{Detection, FormatId, ReadReport, RecordFormat, RecordSink};
-use crate::yaml::{TypeLine, read_rdm_yaml};
+use crate::yaml::{Dialect, FORMAT_VERSION_LINE, TypeLine, read_rdm_yaml};
 
 /// rdm-yaml without a `type:` line in the header (first sessions, March 2026).
 #[derive(Debug, Clone, Copy, Default)]
@@ -40,7 +41,7 @@ impl RecordFormat for RdmYamlV1 {
         input: &mut dyn BufRead,
         sink: &mut dyn RecordSink,
     ) -> Result<ReadReport, FormatError> {
-        read_rdm_yaml(input, sink, self.id(), TypeLine::Absent)
+        read_rdm_yaml(input, sink, self.id(), TypeLine::Absent, Dialect::Legacy)
     }
 }
 
@@ -50,6 +51,9 @@ impl RecordFormat for RdmYamlV2 {
     }
 
     fn detect(&self, head: &[u8]) -> Detection {
+        if has_v4_marker(head) {
+            return Detection::No;
+        }
         let Some(head) = Head::parse(head).filter(Head::has_type) else {
             return Detection::No;
         };
@@ -68,7 +72,7 @@ impl RecordFormat for RdmYamlV2 {
         input: &mut dyn BufRead,
         sink: &mut dyn RecordSink,
     ) -> Result<ReadReport, FormatError> {
-        read_rdm_yaml(input, sink, self.id(), TypeLine::Present)
+        read_rdm_yaml(input, sink, self.id(), TypeLine::Present, Dialect::Legacy)
     }
 }
 
@@ -78,6 +82,9 @@ impl RecordFormat for RdmYamlV3 {
     }
 
     fn detect(&self, head: &[u8]) -> Detection {
+        if has_v4_marker(head) {
+            return Detection::No;
+        }
         let Some(head) = Head::parse(head).filter(Head::has_type) else {
             return Detection::No;
         };
@@ -96,7 +103,7 @@ impl RecordFormat for RdmYamlV3 {
         input: &mut dyn BufRead,
         sink: &mut dyn RecordSink,
     ) -> Result<ReadReport, FormatError> {
-        read_rdm_yaml(input, sink, self.id(), TypeLine::Present)
+        read_rdm_yaml(input, sink, self.id(), TypeLine::Present, Dialect::Legacy)
     }
 }
 
@@ -126,6 +133,18 @@ impl<'a> Head<'a> {
     fn has_type(&self) -> bool {
         self.third_line.starts_with(b"  type: \"")
     }
+}
+
+/// Whether the line after the `type:` line is `  format_version: 4`, the marker of format v4
+/// (`formats_v4.rs`). By the rules below a v4 head would also look like v2 or v3 (a `type:` line,
+/// lists), so v2 and v3 say `No` to it.
+pub(crate) fn has_v4_marker(head: &[u8]) -> bool {
+    let Some(head) = Head::parse(head).filter(Head::has_type) else {
+        return false;
+    };
+    let mut lines = head.rest.split(|&b| b == b'\n');
+    lines.next();
+    lines.next() == Some(FORMAT_VERSION_LINE)
 }
 
 const START_PREFIX: &[u8] = b"data:\n  start_timestamp: ";
@@ -193,13 +212,14 @@ pub struct FormatRegistry {
 }
 
 impl FormatRegistry {
-    /// rdm-yaml v1, v2 and v3.
+    /// rdm-yaml v1 to v4.
     pub fn with_defaults() -> Self {
         FormatRegistry {
             formats: vec![
                 Box::new(RdmYamlV1),
                 Box::new(RdmYamlV2),
                 Box::new(RdmYamlV3),
+                Box::new(RdmYamlV4),
             ],
         }
     }

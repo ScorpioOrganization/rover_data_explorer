@@ -17,6 +17,10 @@ mod cut_zst;
 mod header_only;
 mod mixed_versions;
 mod names;
+mod rdm_v4_complete;
+mod rdm_v4_cut;
+mod rdm_v4_strings;
+mod rdm_v4_values;
 mod sample;
 mod strings;
 mod timing;
@@ -66,6 +70,10 @@ registry! {
         header_only,
         mixed_versions,
         names,
+        rdm_v4_complete,
+        rdm_v4_cut,
+        rdm_v4_strings,
+        rdm_v4_values,
         strings,
         timing,
         v1_basic,
