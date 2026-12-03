@@ -60,3 +60,12 @@ rand_chacha = "0.10.0"
 # intended, so cargo's unused-dependency lint for the workspace manifest is off.
 [workspace.lints.cargo]
 unused_workspace_dependencies = "allow"
+
+# Debug builds keep file and line tables only (backtraces and panics still name the line), and
+# dependencies carry no debug info. Full debug info made each target dir about 10 GB, which filled
+# the disk with one target per worktree. Set `debug = true` locally when stepping with a debugger.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
