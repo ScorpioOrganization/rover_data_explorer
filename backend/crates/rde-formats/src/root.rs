@@ -90,7 +90,8 @@ fn scan(
     hook(dir);
     for stem in &archives {
         let relative_path = format!("{prefix}{stem}.tar.xz");
-        let Some(info) = skip_vanished(archive_info(&dir.join(format!("{stem}.tar.xz"))))? else {
+        let path = dir.join(format!("{stem}.tar.xz"));
+        let Some(info) = skip_unreadable(&path, skip_vanished(archive_info(&path)))? else {
             continue;
         };
         let warnings = if dirs.contains(stem) {
@@ -107,7 +108,8 @@ fn scan(
         });
     }
     for name in dirs.iter().filter(|name| !archives.contains(*name)) {
-        let Some(info) = skip_vanished(dir_info(&dir.join(name)))? else {
+        let path = dir.join(name);
+        let Some(info) = skip_unreadable(&path, skip_vanished(dir_info(&path)))? else {
             continue;
         };
         found.push(SessionCandidate {
@@ -118,15 +120,33 @@ fn scan(
     }
     for name in folders {
         let folder = dir.join(&name);
-        skip_vanished(scan(
+        let scanned = skip_vanished(scan(
             &folder,
             &format!("{prefix}{name}/"),
             depth + 1,
             hook,
             found,
-        ))?;
+        ));
+        skip_unreadable(&folder, scanned)?;
     }
     Ok(())
+}
+
+/// A folder or candidate below the data dir that cannot be read (permission denied, a broken
+/// disk) is skipped with a log line, so one foreign folder (`lost+found` of a USB disk) does not
+/// hide every other session. Only the data dir itself must be readable: `scan` of the data dir
+/// returns its own `read_dir` error.
+fn skip_unreadable<T>(
+    path: &Path,
+    result: Result<Option<T>, FormatError>,
+) -> Result<Option<T>, FormatError> {
+    match result {
+        Err(FormatError::Io(e)) => {
+            tracing::warn!("skipping {}: cannot read it: {e}", path.display());
+            Ok(None)
+        }
+        other => other,
+    }
 }
 
 /// The data dir is live: the recorder deletes old sessions and renames archived ones. A

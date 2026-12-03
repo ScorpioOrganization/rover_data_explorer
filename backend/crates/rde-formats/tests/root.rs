@@ -188,3 +188,57 @@ fn list_sessions_missing_data_dir_is_an_io_error() {
         Err(rde_formats::FormatError::Io(_))
     ));
 }
+
+/// Sets the mode of `path` (unix permission bits).
+fn set_mode(path: &std::path::Path, mode: u32) {
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode)).unwrap();
+}
+
+/// A folder below the data dir that cannot be read (`lost+found` of a USB disk) is skipped; the
+/// readable sessions are still listed (I4). Root reads any folder, so the test has nothing to
+/// check there and returns early.
+#[test]
+fn unreadable_folder_is_skipped() {
+    let tmp = tempfile::tempdir().unwrap();
+    let good = "00000000000000000009_2026-11-29_10_00_00";
+    std::fs::create_dir_all(tmp.path().join(good)).unwrap();
+    std::fs::write(tmp.path().join(good).join("robot_pose.yaml"), b"data:\n").unwrap();
+    let locked_folder = tmp.path().join("lost+found");
+    std::fs::create_dir_all(locked_folder.join("x")).unwrap();
+    // A session directory that cannot be read is skipped as well.
+    let locked_session = tmp.path().join("00000000000000000008_2026-11-29_10_00_00");
+    std::fs::create_dir_all(&locked_session).unwrap();
+    set_mode(&locked_folder, 0o000);
+    set_mode(&locked_session, 0o000);
+    let readable_anyway = std::fs::read_dir(&locked_folder).is_ok();
+    let result = list_sessions(tmp.path());
+    set_mode(&locked_folder, 0o755);
+    set_mode(&locked_session, 0o755);
+    if readable_anyway {
+        eprintln!("skipped: running as root, mode 000 does not block reading");
+        return;
+    }
+    let paths: Vec<String> = result
+        .unwrap()
+        .into_iter()
+        .map(|c| c.relative_path)
+        .collect();
+    assert_eq!(paths, [good]);
+}
+
+#[test]
+fn unreadable_data_dir_fails() {
+    let tmp = tempfile::tempdir().unwrap();
+    let data = tmp.path().join("data");
+    std::fs::create_dir_all(&data).unwrap();
+    set_mode(&data, 0o000);
+    let readable_anyway = std::fs::read_dir(&data).is_ok();
+    let result = list_sessions(&data);
+    set_mode(&data, 0o755);
+    if readable_anyway {
+        eprintln!("skipped: running as root, mode 000 does not block reading");
+        return;
+    }
+    assert!(result.is_err());
+}
