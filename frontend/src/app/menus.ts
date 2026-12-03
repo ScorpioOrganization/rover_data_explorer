@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from "react";
+import { useMemo, useSyncExternalStore } from "react";
 import type { MenuItem } from "./ui/Menu";
 
 // Items of the header menus, registered by feature folders (register.ts).
@@ -28,7 +28,11 @@ export function registerMenuItem(menu: HeaderMenuId, item: HeaderMenuItem): void
   for (const l of listeners) l();
 }
 
-/** Items of a header menu sorted by order; re-renders when items are registered. */
+/**
+ * Items of a header menu sorted by order; re-renders when items are registered. The array is a
+ * copy (stable until the menu changes), so a caller may sort or splice it.
+ */
 export function useMenuItems(menu: HeaderMenuId): HeaderMenuItem[] {
-  return useSyncExternalStore(subscribe, () => menus[menu] ?? EMPTY) as HeaderMenuItem[];
+  const items = useSyncExternalStore(subscribe, () => menus[menu] ?? EMPTY);
+  return useMemo(() => [...items], [items]);
 }

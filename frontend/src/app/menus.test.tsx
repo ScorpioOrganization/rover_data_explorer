@@ -25,4 +25,20 @@ describe("menus", () => {
     act(() => registerMenuItem("templates", { id: "t", label: "late", order: 1, run: noop }));
     expect(screen.getByTestId("labels")).toHaveTextContent("late");
   });
+
+  it("hands out a copy, so a caller that sorts it cannot change the store", () => {
+    registerMenuItem("help", { id: "h1", label: "first", order: 1, run: noop });
+    registerMenuItem("help", { id: "h2", label: "second", order: 2, run: noop });
+    function Sorter() {
+      useMenuItems("help").sort((a, b) => b.order - a.order);
+      return null;
+    }
+    render(
+      <>
+        <Sorter />
+        <Labels menu="help" />
+      </>,
+    );
+    expect(screen.getByTestId("labels")).toHaveTextContent("first,second");
+  });
 });

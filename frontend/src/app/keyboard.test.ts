@@ -41,4 +41,43 @@ describe("keyboard", () => {
     fireEvent.keyDown(document.body, { key: "ArrowRight" });
     expect(handler).not.toHaveBeenCalled();
   });
+
+  it("does not fire a Space shortcut for Space on a focused control", () => {
+    const handler = vi.fn();
+    renderHook(() => useShortcut("Space", handler));
+    const editable = document.createElement("div");
+    editable.setAttribute("contenteditable", "true");
+    const controls = [
+      document.createElement("button"),
+      document.createElement("input"),
+      document.createElement("textarea"),
+      document.createElement("select"),
+      editable,
+    ];
+    for (const c of controls) document.body.appendChild(c);
+    try {
+      for (const c of controls) {
+        fireEvent.keyDown(c, { key: " ", code: "Space" });
+        fireEvent.keyDown(c, { key: "Enter", code: "Enter" });
+      }
+      expect(handler).not.toHaveBeenCalled();
+      fireEvent.keyDown(document.body, { key: " ", code: "Space" });
+      expect(handler).toHaveBeenCalledTimes(1);
+    } finally {
+      for (const c of controls) c.remove();
+    }
+  });
+
+  it("still fires a non-Space shortcut on a focused button", () => {
+    const handler = vi.fn();
+    renderHook(() => useShortcut("ArrowRight", handler));
+    const button = document.createElement("button");
+    document.body.appendChild(button);
+    try {
+      fireEvent.keyDown(button, { key: "ArrowRight", code: "ArrowRight" });
+      expect(handler).toHaveBeenCalledTimes(1);
+    } finally {
+      button.remove();
+    }
+  });
 });

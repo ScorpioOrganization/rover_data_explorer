@@ -20,6 +20,12 @@ function isTyping(target: EventTarget | null): boolean {
   return editable !== null && editable.getAttribute("contenteditable") !== "false";
 }
 
+/** True for Space or Enter on a focused button, which that key already clicks. */
+function isButtonActivation(e: KeyboardEvent): boolean {
+  if (e.key !== " " && e.code !== "Space" && e.key !== "Enter") return false;
+  return e.target instanceof Element && e.target.closest("button") !== null;
+}
+
 /**
  * Whether a key event matches a combo such as "Space", "ArrowLeft", "Mod+K" or "Shift+N".
  * Modifiers are Mod (Ctrl or Cmd), Ctrl, Meta (or Cmd), Alt and Shift; Ctrl, Cmd and Alt must
@@ -49,7 +55,8 @@ export function matchesCombo(combo: string, e: KeyboardEvent): boolean {
 
 /**
  * Calls `handler` on a keydown matching `combo` anywhere in the page. Ignored while focus is in
- * an input, textarea, select or contenteditable unless `allowInInputs`. Escape layers
+ * an input, textarea, select or contenteditable unless `allowInInputs`, and for Space or Enter on
+ * a focused button (the key clicks the button). Escape layers
  * (useEscapeLayer) take Escape first.
  */
 export function useShortcut(
@@ -67,7 +74,7 @@ export function useShortcut(
     if (!enabled) return;
     const onKey = (e: KeyboardEvent) => {
       if (!matchesCombo(combo, e)) return;
-      if (!allowInInputs && isTyping(e.target)) return;
+      if (!allowInInputs && (isTyping(e.target) || isButtonActivation(e))) return;
       latest.current(e);
     };
     window.addEventListener("keydown", onKey);

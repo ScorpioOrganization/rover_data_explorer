@@ -11,7 +11,7 @@ import {
 import * as echarts from "echarts/core";
 import type { ECharts } from "echarts/core";
 import { CanvasRenderer, SVGRenderer } from "echarts/renderers";
-import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { themeColors } from "../../app/ui/themeColors";
 
 // Only the parts of ECharts the views use, registered once (keeps the bundle small).
@@ -42,25 +42,48 @@ export function useECharts(
   events?: Record<string, (p: unknown) => void>,
 ): RefObject<ECharts | null> {
   const chart = useRef<ECharts | null>(null);
+  // The instance as state, so that the option and event effects run again when it is created.
+  const [instance, setInstance] = useState<ECharts | null>(null);
+  const mounted = useRef<{
+    el: HTMLDivElement;
+    instance: ECharts;
+    observer: ResizeObserver | null;
+  }>(null);
 
+  function disposeMounted() {
+    const m = mounted.current;
+    if (!m) return;
+    m.observer?.disconnect();
+    m.instance.dispose();
+    mounted.current = null;
+    chart.current = null;
+  }
+
+  // Runs after every commit on purpose: the element of the ref may appear, change or go away at
+  // any render. It only sets state when the element changed, so it cannot loop.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => {
     const el = ref.current;
-    if (!el) return;
-    const instance = echarts.init(el, undefined, { renderer: "canvas" });
-    chart.current = instance;
+    if (mounted.current?.el === el) return;
+    disposeMounted();
+    if (!el) {
+      setInstance(null);
+      return;
+    }
+    const created = echarts.init(el, undefined, { renderer: "canvas" });
     const observer =
-      typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => instance.resize());
+      typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => created.resize());
     observer?.observe(el);
-    return () => {
-      observer?.disconnect();
-      instance.dispose();
-      chart.current = null;
-    };
-  }, [ref]);
+    mounted.current = { el, instance: created, observer };
+    chart.current = created;
+    setInstance(created);
+  });
+
+  useEffect(() => disposeMounted, []);
 
   useEffect(() => {
-    chart.current?.setOption(option, { notMerge: true, lazyUpdate: true });
-  }, [option]);
+    instance?.setOption(option, { notMerge: true, lazyUpdate: true });
+  }, [instance, option]);
 
   const latestEvents = useRef(events);
   useLayoutEffect(() => {
@@ -70,7 +93,6 @@ export function useECharts(
     .sort()
     .join(",");
   useEffect(() => {
-    const instance = chart.current;
     if (!instance || !names) return;
     const bound = names.split(",").map((name) => {
       const handler = (params: unknown) => latestEvents.current?.[name]?.(params);
@@ -78,9 +100,11 @@ export function useECharts(
       return [name, handler] as const;
     });
     return () => {
+      // The instance may be disposed already (element gone, unmount); ECharts warns on off() then.
+      if (instance.isDisposed()) return;
       for (const [name, handler] of bound) instance.off(name, handler);
     };
-  }, [names]);
+  }, [instance, names]);
 
   return chart;
 }
