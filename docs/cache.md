@@ -35,9 +35,13 @@ A failed ingest leaves no `<key>/` and no `.tmp-` dir, only `<key>.failed.json`;
 successful ingest of the key removes it. Ingesting a session again replaces `<key>/` as a whole.
 A successful ingest also removes the caches of earlier versions of the same session: the other
 keys of the same name whose `meta.json` has the same `source_path` (a session still being
-recorded, or touched, gets a new key). A `workspaces/` dir of such a cache moves to the new
-`<key>/` when that has none. A cache whose own ingest runs is kept. A session of the same name in
-another folder of the data dir has another `source_path` and is never touched.
+recorded, or touched, gets a new key). Its saved workspaces move file by file into the new
+`<key>/workspaces/`; a name that is taken there gets the hex part of the old key
+(`w.json` becomes `w-<12 hex>.json`), so nothing is overwritten, and a cache that still holds a
+workspace file after the move is kept. A cache whose own ingest runs is kept, and so is one with a
+later `fingerprinted_at` (it holds newer files: an ingest of older files that ends last does not
+remove it). A session of the same name in another folder of the data dir has another
+`source_path` and is never touched.
 
 ## meta.json
 
@@ -46,10 +50,11 @@ another folder of the data dir has another `source_path` and is never touched.
 | `cache_version` | layout of the files (`CACHE_VERSION`) |
 | `ingest_version` | meaning of the content (`INGEST_VERSION`, see "Ingest versions") |
 | `session_name` | session name as recorded (with `:` where the recorder wrote one) |
-| `source_path` | path of the session directory or archive given to the ingest |
+| `source_path` | canonical path (absolute, symlinks resolved) of the session directory or archive given to the ingest; the path as given when it cannot be resolved |
 | `source_kind` | `"dir"` or `"tar_xz"` |
 | `fingerprint` | full SHA-256 hex of the source (see Layout) |
-| `ingested_at` | RFC 3339 UTC time of the ingest, nanoseconds |
+| `fingerprinted_at` | RFC 3339 UTC time the ingest started and took the fingerprint, nanoseconds: the age of the files the cache holds |
+| `ingested_at` | RFC 3339 UTC time the cache was complete, nanoseconds |
 | `start_ns`, `end_ns` | session bounds, as in `schema.json` |
 
 All times in the cache are nanoseconds since the Unix epoch (UTC), as the recorder writes them.
@@ -228,4 +233,4 @@ constant and its row.
 | Version | Task | Change |
 |---|---|---|
 | 1 | M1.12 | first cache layout |
-| 2 | M1 final fixes | `data_len` of voxel streams has role `voxel_stream`; topic note `extra_fields`; `std_msgs/Empty` found by the recorder's placeholder field in v1 (no placeholder column); `file` in `report.json` entries; caches of earlier versions of a session are removed |
+| 2 | M1 final fixes | `data_len` of voxel streams has role `voxel_stream`; topic note `extra_fields`; `std_msgs/Empty` found by the recorder's placeholder field in v1 (no placeholder column); `file` in `report.json` entries; caches of earlier versions of a session are removed; canonical `source_path`; `fingerprinted_at` in `meta.json` |

@@ -28,7 +28,7 @@ fn source_path_of(text: &str) -> Option<String> {
 
 impl CacheDir {
     /// Status of the session `key`, whose source is at `source_path` (as the ingest records it
-    /// in `meta.json`: `SourceInfo::path` shown with `Path::display`).
+    /// in `meta.json`: `source_path_text` of `SourceInfo::path`).
     ///
     /// 1. `<key>/meta.json` exists: `Ingested` when `cache_version` and `ingest_version` are the
     ///    current ones, else `Stale`.

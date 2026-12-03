@@ -566,6 +566,26 @@ fn ingest_parallel_equals_serial() {
     assert_eq!(a, b);
 }
 
+/// `meta.json` records the canonical source path, so `rde ingest` with a relative or dotted path
+/// and the server's absolute one name the same source.
+#[test]
+fn ingest_meta_source_path_is_canonical() {
+    let path = case_session("cut_plain");
+    assert!(path.to_string_lossy().contains(".."));
+    let run = ingest_dir(&path);
+    let text = std::fs::read_to_string(run.session.meta_path()).unwrap();
+    let meta: Json = serde_json::from_str(&text).unwrap();
+    assert_eq!(
+        meta["source_path"],
+        std::fs::canonicalize(&path).unwrap().display().to_string()
+    );
+    assert!(
+        meta["fingerprinted_at"]
+            .as_str()
+            .is_some_and(|t| t <= meta["ingested_at"].as_str().unwrap())
+    );
+}
+
 #[test]
 fn ingest_progress_events_order() {
     let source = DirSource::open(&case_session("cut_plain")).unwrap();
