@@ -213,6 +213,47 @@ fn resolve_field_set_empty_message_array() {
     );
 }
 
+/// The recorder writes `structure_needs_at_least_one_member: 0` for a message without fields
+/// (the member rosidl adds to such a struct): it is that type's one leaf (m12).
+#[test]
+fn resolve_field_set_empty_message_placeholder() {
+    let reg = vendored();
+    assert_eq!(
+        reg.leaf_paths("std_msgs/Empty").unwrap(),
+        ["structure_needs_at_least_one_member"]
+    );
+    assert_eq!(
+        reg.resolve(None, None, &paths(&["structure_needs_at_least_one_member"])),
+        res(Some("std_msgs/Empty"), ResolvedBy::FieldSet)
+    );
+    assert_eq!(
+        reg.resolve(
+            None,
+            Some("Empty"),
+            &paths(&["structure_needs_at_least_one_member"])
+        ),
+        res(Some("std_msgs/Empty"), ResolvedBy::HeaderName)
+    );
+
+    // Nested: a field of a type without fields.
+    let (_tmp, reg) = registry(&[
+        ("pkg/Nothing", ""),
+        ("pkg/Holder", "uint8 a\npkg/Nothing n\n"),
+    ]);
+    assert_eq!(
+        reg.leaf_paths("pkg/Holder").unwrap(),
+        ["a", "n.structure_needs_at_least_one_member"]
+    );
+    assert_eq!(
+        reg.resolve(
+            None,
+            None,
+            &paths(&["a", "n.structure_needs_at_least_one_member"])
+        ),
+        res(Some("pkg/Holder"), ResolvedBy::FieldSet)
+    );
+}
+
 #[test]
 fn resolve_plain_primitive_array_fits_any_array_field() {
     let (_tmp, reg) = registry(&[
@@ -258,9 +299,14 @@ fn resolve_field_set_ambiguous_is_unresolved() {
         reg.resolve_hinted(None, None, &observed, Some("std_msgs/Empty")),
         res(None, ResolvedBy::Unresolved)
     );
-    // No leaves at all: only the empty message matches exactly.
+    // No leaves at all: nothing fits, not even the empty message, whose records carry the
+    // recorder's placeholder (m12).
     assert_eq!(
         reg.resolve(None, None, &[]),
+        res(None, ResolvedBy::Unresolved)
+    );
+    assert_eq!(
+        reg.resolve(None, None, &paths(&["structure_needs_at_least_one_member"])),
         res(Some("std_msgs/Empty"), ResolvedBy::FieldSet)
     );
 }
