@@ -146,10 +146,35 @@ pub struct ViewSpec {
     #[serde(default)]
     pub ignore_workspace_conditions: bool,
     pub time: TimeScope,
-    /// Free form settings per view kind, documented in the kind's folder.
-    #[serde(default)]
+    /// Free form settings per view kind, documented in the kind's folder. A missing or null
+    /// style reads as `{}`, so the value is always a JSON object as the TS type says.
+    #[serde(default = "empty_object", with = "style_object")]
     #[ts(type = "Record<string, unknown>")]
     pub style: serde_json::Value,
+}
+
+/// An empty JSON object, the default `style`.
+fn empty_object() -> serde_json::Value {
+    serde_json::Value::Object(serde_json::Map::new())
+}
+
+/// Serde of `style`: written as it is, null read as an empty object. A `with` module, not
+/// `deserialize_with`, because ts-rs understands only the former.
+mod style_object {
+    use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+    pub fn serialize<S: Serializer>(value: &serde_json::Value, s: S) -> Result<S::Ok, S::Error> {
+        value.serialize(s)
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<serde_json::Value, D::Error> {
+        let value = serde_json::Value::deserialize(d)?;
+        Ok(if value.is_null() {
+            super::empty_object()
+        } else {
+            value
+        })
+    }
 }
 
 /// The entry of a field reference: the text up to the first `.`; None for `@time` and empty text.

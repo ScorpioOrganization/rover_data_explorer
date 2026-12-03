@@ -27,7 +27,7 @@ fn spec(encodings: Encodings, filters: Vec<Condition>) -> ViewSpec {
         filters,
         ignore_workspace_conditions: false,
         time: TimeScope::Global,
-        style: serde_json::Value::Null,
+        style: json!({}),
     }
 }
 
@@ -230,11 +230,27 @@ fn missing_optional_fields_read_as_defaults() {
     assert!(s.encodings.tooltip.is_empty());
     assert_eq!(s.encodings.x, None);
     assert!(!s.ignore_workspace_conditions);
-    assert_eq!(s.style, serde_json::Value::Null);
-    // Options serialize as null.
+    assert_eq!(s.style, json!({}));
+    // Options serialize as null; a missing style as an empty object.
     let back = js(&s);
     assert_eq!(back["align"], serde_json::Value::Null);
     assert_eq!(back["encodings"]["color"], serde_json::Value::Null);
+    assert_eq!(back["style"], json!({}));
+}
+
+#[test]
+fn null_style_reads_as_empty_object() {
+    let text = r#"{"spec_version":1,"id":"v","kind":"table","title":"","encodings":{},
+        "time":{"scope":"global"},"style":null}"#;
+    let s = parse_view_spec(text).unwrap();
+    assert_eq!(s.style, json!({}));
+    assert_eq!(js(&s)["style"], json!({}));
+}
+
+#[test]
+fn record_tree_is_eq() {
+    fn assert_eq_impl<T: Eq>() {}
+    assert_eq_impl::<RecordTree>();
 }
 
 #[test]

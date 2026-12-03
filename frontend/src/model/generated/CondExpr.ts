@@ -4,4 +4,4 @@ import type { CondOp } from "./CondOp";
 /**
  * The test of a condition.
  */
-export type CondExpr = { "type": "compare", field: string, op: CondOp, value: number | string | boolean | Array<number | string | boolean>, } | { "type": "in_area", x: string, y: string, x0: number, x1: number, y0: number, y1: number, };
+export type CondExpr = { "type": "compare", field: string, op: CondOp, value: number | string | boolean | Array<number | string | boolean> | null, } | { "type": "in_area", x: string, y: string, x0: number, x1: number, y0: number, y1: number, };

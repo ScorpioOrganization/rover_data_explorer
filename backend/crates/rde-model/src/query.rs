@@ -88,7 +88,7 @@ pub struct ExportRequest {
 }
 
 /// One record of an entry as a value tree.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub struct RecordTree {
     pub entry: String,

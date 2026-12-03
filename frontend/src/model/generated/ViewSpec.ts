@@ -18,6 +18,7 @@ spec_version: number, id: string, kind: ViewKind, title: string, encodings: Enco
  */
 filters: Array<Condition>, ignore_workspace_conditions: boolean, time: TimeScope, 
 /**
- * Free form settings per view kind, documented in the kind's folder.
+ * Free form settings per view kind, documented in the kind's folder. A missing or null
+ * style reads as `{}`, so the value is always a JSON object as the TS type says.
  */
 style: Record<string, unknown>, };

@@ -88,12 +88,12 @@ pub enum CondMode {
 #[serde(tag = "type", rename_all = "snake_case")]
 #[ts(export)]
 pub enum CondExpr {
-    /// `field op value`; `value` is a number, a string (an enum label), a bool, or a list of them
-    /// for `in`.
+    /// `field op value`; `value` is a number, a string (an enum label), a bool, a list of them
+    /// for `in`, or null for `changed` (1 s).
     Compare {
         field: String,
         op: CondOp,
-        #[ts(type = "number | string | boolean | Array<number | string | boolean>")]
+        #[ts(type = "number | string | boolean | Array<number | string | boolean> | null")]
         value: serde_json::Value,
     },
     /// The point (`x`, `y`) lies in the rectangle `[x0, x1] x [y0, y1]`; evaluated from M3.6.
