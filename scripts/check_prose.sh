@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Prose uses plain characters: no en dash, em dash or curly quotes (U+2013, U+2014, U+2018,
-# U+2019, U+201C, U+201D) in tracked *.md, frontend/src/i18n/*.json, schemas/**/*.yaml and
+# U+2019, U+201C, U+201D) in tracked *.md, frontend/src/i18n/**/*.json, schemas/**/*.yaml and
 # templates/*.json. Other characters (for example the degree sign) are allowed.
 # Usage: scripts/check_prose.sh [--root DIR]   (default: the repository of this script)
 # Exit 2 when git fails. Exit 1 with "<file>:<line>: <char name>" for each occurrence.
@@ -35,5 +35,5 @@ while IFS= read -r -d '' f; do
       status=1
     done < <(grep -nF -e "${chars[$i]}" -- "$root/$f" | cut -d: -f1 || true)
   done
-done < <(grep -zE '(\.md|^frontend/src/i18n/[^/]*\.json|^schemas/(.*/)?[^/]*\.yaml|^templates/[^/]*\.json)$' "$list" || true)
+done < <(grep -zE '(\.md|^frontend/src/i18n/(.*/)?[^/]*\.json|^schemas/(.*/)?[^/]*\.yaml|^templates/[^/]*\.json)$' "$list" || true)
 exit "$status"

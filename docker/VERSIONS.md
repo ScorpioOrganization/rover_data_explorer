@@ -52,6 +52,8 @@ are the day the pin was chosen (newest stable release at that time).
 | @testing-library/jest-dom | 8.0.0 | `frontend/package.json`, `frontend/pnpm-lock.yaml` | npm integrity `sha512-Nu45KEeFgP/ydCMipnisMblq6YHViqEFi3fKN0a40s+zdKDDD7vEPCEavS0i7i4RxmclcEIL8q2o42pu+WgNgg==` | 2026-11-30 |
 | @testing-library/dom | 10.4.2 | `frontend/package.json`, `frontend/pnpm-lock.yaml` | npm integrity `sha512-yzr2S9HyAIdhz2/6qHgbs665Q7PKVcDF05vsOlHPxG1mo36gKVesdYVeDLnXgfjJ03CrKRk08knc6+E/9m8v2Q==` | 2026-11-30 |
 | prettier | 3.10.1 | `frontend/package.json`, `frontend/pnpm-lock.yaml` | npm integrity `sha512-70vp3ZUYoPlFbF9uiTdXHUUCGEIp7d4+6p+8DYbkm2jP7x/3i/paXVF6dopSI3zd/CEitrZN1rc4i85xWmmXlg==` | 2026-11-30 |
+| lucide-react (icons of the UI kit) | 1.86.0 (1.87.0 was younger than the pnpm minimum release age) | `frontend/package.json`, `frontend/pnpm-lock.yaml` | npm integrity `sha512-sz3CEWXJFforErVZRHQ6mRG0v7DNHt/mW9eFwb+aURJQN963zxloYr+Qeqr2yQJeKopxVPZHQmAb2esyXG05Fw==` | 2026-12-03 |
+| echarts (charts; `echarts/core` with the parts the views use) | 6.1.0 | `frontend/package.json`, `frontend/pnpm-lock.yaml` | npm integrity `sha512-q0yaFPggC9FUdsWH4blavRWFmxdrIodbkoKNAjJudAI6CA9gNPxHtV2RcZNEepZVlk4yvBYkOkbk6HIVpIyHZA==` | 2026-12-03 |
 
 ## Release image
 

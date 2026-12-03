@@ -47,10 +47,12 @@ test_degree_sign_allowed() {
 test_long_dash_in_i18n_schema_template_fails() {
   local r; r="$(make_repo)"
   add_text "$r" frontend/src/i18n/en.json '{"a": "x\xe2\x80\x94y"}\n'
+  add_text "$r" frontend/src/i18n/en/ui.json '{"ui": "x\xe2\x80\x94y"}\n'
   add_text "$r" schemas/semantics/units.yaml 'a: x\xe2\x80\x94y\n'
   add_text "$r" templates/t.json '{"a": "x\xe2\x80\x94y"}\n'
   assert_exit 1 "$CHECK" --root "$r"
   assert_contains "frontend/src/i18n/en.json:1: EM DASH" -
+  assert_contains "frontend/src/i18n/en/ui.json:1: EM DASH" -
   assert_contains "schemas/semantics/units.yaml:1: EM DASH" -
   assert_contains "templates/t.json:1: EM DASH" -
 }

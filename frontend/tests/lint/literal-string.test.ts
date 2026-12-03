@@ -15,7 +15,8 @@ async function lintFixture(name: string) {
   return result?.messages ?? [];
 }
 
-describe("lint rules", () => {
+// The first lint loads the TypeScript project (type aware rule), which takes a few seconds.
+describe("lint rules", { timeout: 60_000 }, () => {
   it("rejects a literal string in JSX", async () => {
     const messages = await lintFixture("Literal.tsx");
     expect(messages).toHaveLength(1);
@@ -24,6 +25,16 @@ describe("lint rules", () => {
 
   it("accepts t() calls in JSX", async () => {
     expect(await lintFixture("Translated.tsx")).toHaveLength(0);
+  });
+
+  it("rejects text given to a string prop of a component", async () => {
+    const messages = await lintFixture("PropText.tsx");
+    expect(messages).toHaveLength(1);
+    expect(messages[0]?.ruleId).toBe("i18next/no-literal-string");
+  });
+
+  it("accepts literal union props and i18n keys", async () => {
+    expect(await lintFixture("Identifiers.tsx")).toHaveLength(0);
   });
 
   // ts-rs output is committed as generated; neither ESLint nor Prettier may rewrite or flag it

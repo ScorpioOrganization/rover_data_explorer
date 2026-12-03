@@ -1,0 +1,10 @@
+{
+  "ui": {
+    "close": "Close",
+    "more": "More options",
+    "remove": "Remove",
+    "help": {
+      "open": "Help"
+    }
+  }
+}
