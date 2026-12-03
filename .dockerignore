@@ -1,6 +1,7 @@
 # Keeps the build context of the release image small and free of local state.
 .git
 .rde_cache/
+.rde_demo/
 /data/
 # Patterns are anchored at the context root, so these use **/ to also match frontend/node_modules,
 # frontend/dist and backend/target (tests/scripts/dockerignore_test.sh keeps the rule).
