@@ -1,5 +1,7 @@
 # Local cache and data
 .rde_cache/
+# Demo data (copied from fixtures/ by ./run.sh demo) and its cache
+.rde_demo/
 /data/
 # Temporary files of fixture tools
 /fixtures/**/*.tmp

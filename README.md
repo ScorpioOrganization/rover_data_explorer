@@ -27,6 +27,9 @@ powershell -ExecutionPolicy Bypass -File .\run.ps1
 # Get-ChildItem -Recurse . | Unblock-File
 ```
 
+To try it without your own data, run `./run.sh demo` (Windows: the same with `demo` after
+`run.ps1`): it mounts a synthetic sample session and a few trimmed real sessions.
+
 The first start builds the image (a few minutes). Settings are environment variables:
 `RDE_DATA_DIR` (folder with the recorder sessions, default `~/rover_data`, mounted read only),
 `RDE_PORT` (default 8080), `RDE_CACHE_DIR`, `RDE_PROFILE` (`small` on a Raspberry Pi) and more,
