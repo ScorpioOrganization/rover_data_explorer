@@ -25,7 +25,7 @@ use crate::error::IngestError;
 use crate::events::{EventRow, gap_rows, write_events};
 use crate::fingerprint::fingerprint;
 use crate::key::{EntryReport, IngestEvent, IngestReport, SessionKey};
-use crate::meta::Meta;
+use crate::meta::{Meta, source_path_text};
 use crate::report::{add_warning, entry_warnings};
 use crate::stats::TimingConfig;
 use crate::timing::timing_note;
@@ -223,7 +223,8 @@ impl Results {
 }
 
 /// Ingests `source` into `cache`: on success the cache of the session is complete and replaces
-/// any earlier one of the same key; on failure nothing of the run is left but
+/// any earlier one of the same key, and the caches of earlier versions of the same source are
+/// removed (`CacheDir::remove_superseded`); on failure nothing of the run is left but
 /// `<key>.failed.json`.
 pub fn ingest(
     source: &dyn Source,
@@ -231,7 +232,10 @@ pub fn ingest(
     opts: &IngestOptions,
     progress: &dyn ProgressSink,
 ) -> Result<IngestReport, IngestError> {
-    let started = Instant::now();
+    let started = Started {
+        instant: Instant::now(),
+        at: now_rfc3339(),
+    };
     let fingerprint = fingerprint(source)?;
     let key = SessionKey::new(&source.info().name, &fingerprint);
     let result = cache
@@ -239,6 +243,12 @@ pub fn ingest(
         .and_then(|staging| run(source, staging, &key, &fingerprint, opts, progress, started));
     match result {
         Ok(report) => {
+            // Caches of earlier versions of this session are replaced by this one; failing to
+            // remove them does not undo the ingest.
+            let source_path = source_path_text(&source.info().path);
+            if let Err(e) = cache.remove_superseded(&key, &source_path) {
+                tracing::warn!("cannot remove the older caches of {}: {e}", key.0);
+            }
             progress.event(&key, IngestEvent::Finished { ok: true });
             Ok(report)
         }
@@ -252,6 +262,17 @@ pub fn ingest(
     }
 }
 
+/// When an ingest started: for its duration and for `Meta::fingerprinted_at`.
+struct Started {
+    instant: Instant,
+    at: String,
+}
+
+/// The current time, RFC 3339 UTC with nanoseconds, as `meta.json` stores it.
+fn now_rfc3339() -> String {
+    chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Nanos, true)
+}
+
 fn run(
     source: &dyn Source,
     staging: Staging,
@@ -259,7 +280,7 @@ fn run(
     fingerprint: &str,
     opts: &IngestOptions,
     sink: &dyn ProgressSink,
-    started: Instant,
+    started: Started,
 ) -> Result<IngestReport, IngestError> {
     let threads = effective_threads(opts.threads);
     let pool = rayon::ThreadPoolBuilder::new()
@@ -401,7 +422,7 @@ fn finalize(
     progress: &Progress<'_>,
     collected: Collected,
     work_root: &Path,
-    started: Instant,
+    started: Started,
 ) -> Result<IngestReport, IngestError> {
     let Collected { outcomes, notes } = collected;
 
@@ -478,6 +499,7 @@ fn finalize(
         topics.push(topic);
         reports.push(EntryReport {
             entry,
+            file: outcome.info.path.clone(),
             format: outcome.format,
             records: stats.count,
             warnings,
@@ -516,7 +538,7 @@ fn finalize(
     let report = IngestReport {
         session_key: key.clone(),
         entries: reports,
-        seconds: started.elapsed().as_secs_f64(),
+        seconds: started.instant.elapsed().as_secs_f64(),
     };
     write_json(&cache.report_path(), &report)?;
     write_json(
@@ -525,10 +547,11 @@ fn finalize(
             cache_version: CACHE_VERSION,
             ingest_version: INGEST_VERSION,
             session_name: info.name.clone(),
-            source_path: info.path.display().to_string(),
+            source_path: source_path_text(&info.path),
             source_kind: info.kind,
             fingerprint: fingerprint.to_string(),
-            ingested_at: chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Nanos, true),
+            fingerprinted_at: started.at,
+            ingested_at: now_rfc3339(),
             start_ns,
             end_ns,
         },

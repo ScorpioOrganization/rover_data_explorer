@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 
 use crate::registry::normalize_type_name;
-use crate::{ArrayKind, FieldKind, Registry, Resolution, ResolvedBy};
+use crate::{ArrayKind, EMPTY_MESSAGE_PLACEHOLDER, FieldKind, Registry, Resolution, ResolvedBy};
 
 /// Order of packages when several candidates share a short name; unknown packages come last,
 /// alphabetically.
@@ -43,6 +43,13 @@ impl Registry {
         if depth > MAX_DEPTH {
             return;
         }
+        // The elements of a message array without fields have no leaf (the caller makes the
+        // list its own leaf); anywhere else such a message has the recorder's placeholder.
+        if t.fields.is_empty() && !prefix.ends_with("[].") {
+            out.leaves
+                .insert(format!("{prefix}{EMPTY_MESSAGE_PLACEHOLDER}"));
+            return;
+        }
         for f in &t.fields {
             let path = format!("{prefix}{}", f.name);
             let is_array = f.array != ArrayKind::None;
@@ -53,18 +60,16 @@ impl Registry {
                 FieldKind::Prim(_) => {
                     out.leaves.insert(path);
                 }
-                FieldKind::Msg(ty) => {
-                    let child_prefix = if is_array {
-                        format!("{path}[].")
-                    } else {
-                        format!("{path}.")
-                    };
+                FieldKind::Msg(ty) if is_array => {
                     let before = out.leaves.len();
-                    self.collect_paths(ty, &child_prefix, depth + 1, out);
+                    self.collect_paths(ty, &format!("{path}[]."), depth + 1, out);
                     // An element type without fields has no leaf: the list is its own leaf.
-                    if is_array && out.leaves.len() == before {
+                    if out.leaves.len() == before {
                         out.leaves.insert(path);
                     }
+                }
+                FieldKind::Msg(ty) => {
+                    self.collect_paths(ty, &format!("{path}."), depth + 1, out);
                 }
             }
         }

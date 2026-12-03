@@ -27,12 +27,13 @@ pub const CACHE_VERSION: u32 = 1;
 
 /// Raised by one by every task that changes what the cache content means (see the "Ingest
 /// versions" table of `docs/cache.md`). A session ingested with another version is stale.
-pub const INGEST_VERSION: u32 = 1;
+pub const INGEST_VERSION: u32 = 2;
 
 const SESSIONS: &str = "sessions";
 const TMP_MARK: &str = ".tmp-";
 const FAILED_SUFFIX: &str = ".failed.json";
 const LOCK_FILE: &str = ".lock";
+const WORKSPACES_DIR: &str = "workspaces";
 
 /// Counter that makes the names of staging dirs of this process unique.
 static NEXT: AtomicU64 = AtomicU64::new(0);
@@ -77,7 +78,7 @@ impl SessionCache {
 
     /// `workspaces/`
     pub fn workspaces_dir(&self) -> PathBuf {
-        self.dir.join("workspaces")
+        self.dir.join(WORKSPACES_DIR)
     }
 
     /// `voxels/<entry>/updates.bin`
@@ -320,6 +321,108 @@ impl CacheDir {
         }
     }
 
+    /// Removes the caches that the committed cache of `key` replaces: the other keys of the
+    /// same session name whose `meta.json` has this `source_path` (`source_path_text`; the
+    /// session changed since they were ingested). Call it after a successful commit of `key`.
+    ///
+    /// - A sibling whose files are newer than those of `key` (later `fingerprinted_at`, or a
+    ///   later `meta.json` mtime when that field is missing) is kept: an ingest of older files
+    ///   that ends last must not remove the current cache.
+    /// - A sibling whose own ingest runs (a locked staging dir of its key) is kept.
+    /// - Saved workspaces move file by file into `<key>/workspaces/`. A name that is taken there
+    ///   gets the hex part of the sibling's key (`w.json` -> `w-<12 hex>.json`); nothing is
+    ///   overwritten. A sibling that still holds a workspace file after the move is kept.
+    /// - A sibling is renamed to a `.tmp-` name before it is deleted, so readers never see half
+    ///   of it, and a delete that is cut is finished by `cleanup_staging`. Workspaces saved into
+    ///   it just before that rename move too; if one cannot, the sibling is renamed back.
+    ///
+    /// Returns how many caches were removed.
+    pub fn remove_superseded(
+        &self,
+        key: &SessionKey,
+        source_path: &str,
+    ) -> Result<u32, IngestError> {
+        let sessions = self.sessions_dir();
+        let target = self.session(key).workspaces_dir();
+        let current = files_seen_at(&self.session(key).meta_path());
+        let mut removed = 0;
+        for sibling in self.siblings(key, source_path) {
+            let dir = self.session(&sibling).dir;
+            let seen = files_seen_at(&dir.join("meta.json"));
+            if let (Some(current), Some(seen)) = (current, seen)
+                && seen > current
+            {
+                continue;
+            }
+            if self.ingest_running(&sibling)? {
+                continue;
+            }
+            let hex = sibling.0.rsplit('-').next().unwrap_or(&sibling.0);
+            if !move_workspaces(&dir.join(WORKSPACES_DIR), &target, hex)? {
+                tracing::warn!(
+                    "keeping {}: a saved workspace could not move",
+                    dir.display()
+                );
+                continue;
+            }
+            let trash = unique_tmp(&sessions, &sibling.0);
+            match fs::rename(&dir, &trash) {
+                Ok(()) => {}
+                // Removed by another process meanwhile.
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
+                Err(e) => return Err(e.into()),
+            }
+            if !move_workspaces(&trash.join(WORKSPACES_DIR), &target, hex)? {
+                tracing::warn!(
+                    "keeping {}: a saved workspace could not move",
+                    dir.display()
+                );
+                fs::rename(&trash, &dir)?;
+                continue;
+            }
+            if let Err(e) = fs::remove_dir_all(&trash) {
+                tracing::warn!("cannot remove replaced cache {}: {e}", trash.display());
+            }
+            removed += 1;
+        }
+        Ok(removed)
+    }
+
+    /// Whether a staging dir of `key` holds its lock: an ingest of that key runs, in any
+    /// process. The lock file is opened, never created, so a leftover is not touched.
+    fn ingest_running(&self, key: &SessionKey) -> Result<bool, IngestError> {
+        let entries = match fs::read_dir(self.sessions_dir()) {
+            Ok(entries) => entries,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(false),
+            Err(e) => return Err(e.into()),
+        };
+        for entry in entries.flatten() {
+            let Some(name) = entry.file_name().to_str().map(str::to_owned) else {
+                continue;
+            };
+            let Some(rest) = name.strip_prefix(key.0.as_str()) else {
+                continue;
+            };
+            if !rest.starts_with(TMP_MARK) || !is_staging_name(&name) {
+                continue;
+            }
+            let lock = match OpenOptions::new()
+                .write(true)
+                .open(entry.path().join(LOCK_FILE))
+            {
+                Ok(lock) => lock,
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
+                Err(e) => return Err(e.into()),
+            };
+            match lock.try_lock() {
+                Ok(()) => {}
+                Err(TryLockError::WouldBlock) => return Ok(true),
+                Err(TryLockError::Error(e)) => return Err(e.into()),
+            }
+        }
+        Ok(false)
+    }
+
     /// Records that the ingest of `key` failed: `<root>/sessions/<key>.failed.json`.
     pub fn write_failed(&self, key: &SessionKey, reason: &str) -> Result<(), IngestError> {
         fs::create_dir_all(self.sessions_dir())?;
@@ -330,4 +433,64 @@ impl CacheDir {
         )?;
         Ok(())
     }
+}
+
+/// When the files of the cache with this `meta.json` were looked at: its `fingerprinted_at`, or
+/// the file's mtime when the field is missing or unreadable. `None` when neither can be read.
+fn files_seen_at(meta: &Path) -> Option<chrono::DateTime<chrono::Utc>> {
+    let from_field = fs::read_to_string(meta).ok().and_then(|text| {
+        let json: serde_json::Value = serde_json::from_str(&text).ok()?;
+        let at = json.get("fingerprinted_at")?.as_str()?;
+        Some(chrono::DateTime::parse_from_rfc3339(at).ok()?.to_utc())
+    });
+    from_field.or_else(|| Some(fs::metadata(meta).ok()?.modified().ok()?.into()))
+}
+
+/// Moves the files of the workspaces dir `from` into `to` (created when needed) without ever
+/// overwriting: a name that is taken in `to` becomes `<stem>-<suffix>.<ext>`, then
+/// `<stem>-<suffix>-2.<ext>` and so on. Returns whether `from` is empty (or missing) afterwards;
+/// a file that cannot move is logged and stays.
+fn move_workspaces(from: &Path, to: &Path, suffix: &str) -> Result<bool, IngestError> {
+    let entries = match fs::read_dir(from) {
+        Ok(entries) => entries,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(true),
+        Err(e) => return Err(e.into()),
+    };
+    let mut all_moved = true;
+    for entry in entries {
+        let entry = entry?;
+        let name = entry.file_name();
+        let Some(name) = name.to_str() else {
+            all_moved = false;
+            continue;
+        };
+        if let Err(e) = move_one(&entry.path(), to, name, suffix) {
+            tracing::warn!("cannot move workspace {}: {e}", entry.path().display());
+            all_moved = false;
+        }
+    }
+    Ok(all_moved)
+}
+
+/// Moves the file `src` into `dir` under `name` or the first free suffixed name. A hard link
+/// fails when the name exists, so a file saved there meanwhile is never replaced.
+fn move_one(src: &Path, dir: &Path, name: &str, suffix: &str) -> std::io::Result<()> {
+    fs::create_dir_all(dir)?;
+    let (stem, ext) = match name.rsplit_once('.') {
+        Some((stem, ext)) if !stem.is_empty() => (stem, format!(".{ext}")),
+        _ => (name, String::new()),
+    };
+    for n in 0u32.. {
+        let candidate = match n {
+            0 => name.to_string(),
+            1 => format!("{stem}-{suffix}{ext}"),
+            _ => format!("{stem}-{suffix}-{n}{ext}"),
+        };
+        match fs::hard_link(src, dir.join(&candidate)) {
+            Ok(()) => return fs::remove_file(src),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(e) => return Err(e),
+        }
+    }
+    unreachable!("u32 names run out")
 }

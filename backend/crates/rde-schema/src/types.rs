@@ -131,3 +131,8 @@ pub struct DerivedField {
     pub kind: DerivedKind,
     pub unit: Option<String>,
 }
+
+/// The member rosidl adds to the C struct of a message without fields; the recorder writes it
+/// (`structure_needs_at_least_one_member: 0`), so it is the one leaf of such a message, at the
+/// top level and nested. The Flattener stores no column for it.
+pub const EMPTY_MESSAGE_PLACEHOLDER: &str = "structure_needs_at_least_one_member";

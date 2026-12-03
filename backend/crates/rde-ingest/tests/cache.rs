@@ -6,6 +6,7 @@ use std::time::Duration;
 use rde_formats::{DirSource, EntryInfo, FormatError, Source, SourceInfo, SourceKind, open_source};
 use rde_ingest::{
     CACHE_VERSION, CacheDir, CacheStatus, INGEST_VERSION, Meta, SessionKey, fingerprint,
+    source_path_text,
 };
 
 const SESSION: &str = "00000000000000000000_2026-11-29_10_00_00";
@@ -36,6 +37,7 @@ fn meta(session_name: &str, ingest_version: u32) -> Meta {
         source_path: format!("/data/{session_name}"),
         source_kind: SourceKind::Dir,
         fingerprint: "ab".repeat(32),
+        fingerprinted_at: "2026-11-30T11:00:00Z".to_string(),
         ingested_at: "2026-11-30T12:00:00Z".to_string(),
         start_ns: 1,
         end_ns: 2,
@@ -155,26 +157,26 @@ fn status_transitions() {
     let tmp = tempfile::tempdir().unwrap();
     let cache = CacheDir::new(tmp.path().to_path_buf());
     let key = SessionKey::new("name", &"c".repeat(64));
-    assert_eq!(cache.status(&key, "name"), CacheStatus::NotIngested);
+    assert_eq!(cache.status(&key, "/data/name"), CacheStatus::NotIngested);
 
     commit_meta(&cache, &key, &meta("name", INGEST_VERSION));
-    assert_eq!(cache.status(&key, "name"), CacheStatus::Ingested);
+    assert_eq!(cache.status(&key, "/data/name"), CacheStatus::Ingested);
 
     // A cache of an older ingest is stale, whatever else is in it.
     let old = SessionKey::new("old", &"d".repeat(64));
     commit_meta(&cache, &old, &meta("old", 0));
-    assert_eq!(cache.status(&old, "old"), CacheStatus::Stale);
+    assert_eq!(cache.status(&old, "/data/old"), CacheStatus::Stale);
 
     let mut other_layout = meta("layout", INGEST_VERSION);
     other_layout.cache_version = CACHE_VERSION + 1;
     let layout = SessionKey::new("layout", &"e".repeat(64));
     commit_meta(&cache, &layout, &other_layout);
-    assert_eq!(cache.status(&layout, "layout"), CacheStatus::Stale);
+    assert_eq!(cache.status(&layout, "/data/layout"), CacheStatus::Stale);
 
     let failed = SessionKey::new("bad", &"f".repeat(64));
     cache.write_failed(&failed, "boom").unwrap();
     assert_eq!(
-        cache.status(&failed, "bad"),
+        cache.status(&failed, "/data/bad"),
         CacheStatus::Failed {
             reason: "boom".to_string()
         }
@@ -182,10 +184,10 @@ fn status_transitions() {
 
     // A committed ingest replaces the failure of an earlier run.
     commit_meta(&cache, &failed, &meta("bad", INGEST_VERSION));
-    assert_eq!(cache.status(&failed, "bad"), CacheStatus::Ingested);
+    assert_eq!(cache.status(&failed, "/data/bad"), CacheStatus::Ingested);
 
     cache.remove(&key).unwrap();
-    assert_eq!(cache.status(&key, "name"), CacheStatus::NotIngested);
+    assert_eq!(cache.status(&key, "/data/name"), CacheStatus::NotIngested);
     cache.remove(&key).unwrap();
 }
 
@@ -196,8 +198,8 @@ fn status_source_changed_is_stale() {
     let ingested = SessionKey("name-aaaaaaaaaaaa".to_string());
     commit_meta(&cache, &ingested, &meta("name", INGEST_VERSION));
     let changed = SessionKey("name-bbbbbbbbbbbb".to_string());
-    assert_eq!(cache.status(&changed, "name"), CacheStatus::Stale);
-    assert_eq!(cache.status(&ingested, "name"), CacheStatus::Ingested);
+    assert_eq!(cache.status(&changed, "/data/name"), CacheStatus::Stale);
+    assert_eq!(cache.status(&ingested, "/data/name"), CacheStatus::Ingested);
 
     // A session whose name only starts the same is not a sibling: `name-more-cccccccccccc` has
     // 17 characters after `name-`, not 12 hex digits.
@@ -205,7 +207,7 @@ fn status_source_changed_is_stale() {
     commit_meta(&cache, &longer, &meta("name-more", INGEST_VERSION));
     let other = SessionKey("name-dddddddddddd".to_string());
     assert_eq!(
-        cache.status(&other, "name"),
+        cache.status(&other, "/data/name"),
         CacheStatus::Stale,
         "sibling aaaa"
     );
@@ -215,7 +217,194 @@ fn status_source_changed_is_stale() {
         &SessionKey("lonely-more-ffffffffffff".to_string()),
         &meta("lonely-more", INGEST_VERSION),
     );
-    assert_eq!(cache.status(&lonely, "lonely"), CacheStatus::NotIngested);
+    assert_eq!(
+        cache.status(&lonely, "/data/lonely"),
+        CacheStatus::NotIngested
+    );
+}
+
+#[test]
+fn status_sibling_of_another_source_is_not_stale() {
+    let tmp = tempfile::tempdir().unwrap();
+    let cache = CacheDir::new(tmp.path().to_path_buf());
+    // `sub/name` was ingested; `name` at the top is another session with the same name.
+    let mut nested = meta("name", INGEST_VERSION);
+    nested.source_path = "/data/sub/name".to_string();
+    commit_meta(
+        &cache,
+        &SessionKey("name-aaaaaaaaaaaa".to_string()),
+        &nested,
+    );
+    let top = SessionKey("name-bbbbbbbbbbbb".to_string());
+    assert_eq!(cache.status(&top, "/data/name"), CacheStatus::NotIngested);
+    assert_eq!(cache.status(&top, "/data/sub/name"), CacheStatus::Stale);
+}
+
+fn session_names(cache: &CacheDir) -> Vec<String> {
+    let mut names: Vec<String> = fs::read_dir(cache.root.join("sessions"))
+        .unwrap()
+        .map(|e| e.unwrap().file_name().into_string().unwrap())
+        .collect();
+    names.sort();
+    names
+}
+
+#[test]
+fn remove_superseded_deletes_older_caches_of_the_source() {
+    let tmp = tempfile::tempdir().unwrap();
+    let cache = CacheDir::new(tmp.path().to_path_buf());
+    let old = SessionKey("name-aaaaaaaaaaaa".to_string());
+    let older = SessionKey("name-cccccccccccc".to_string());
+    let other_source = SessionKey("name-dddddddddddd".to_string());
+    let new = SessionKey("name-bbbbbbbbbbbb".to_string());
+    commit_meta(&cache, &old, &meta("name", INGEST_VERSION));
+    commit_meta(&cache, &older, &meta("name", 0));
+    let mut elsewhere = meta("name", INGEST_VERSION);
+    elsewhere.source_path = "/data/sub/name".to_string();
+    commit_meta(&cache, &other_source, &elsewhere);
+    // Saved workspaces of the old cache move to the new one.
+    fs::create_dir_all(cache.session(&old).workspaces_dir()).unwrap();
+    fs::write(cache.session(&old).workspaces_dir().join("w.json"), b"{}").unwrap();
+    commit_meta(&cache, &new, &meta("name", INGEST_VERSION));
+
+    assert_eq!(cache.remove_superseded(&new, "/data/name").unwrap(), 2);
+    assert_eq!(
+        session_names(&cache),
+        [new.0.clone(), other_source.0.clone()]
+    );
+    assert_eq!(
+        fs::read(cache.session(&new).workspaces_dir().join("w.json")).unwrap(),
+        b"{}"
+    );
+    assert_eq!(cache.status(&new, "/data/name"), CacheStatus::Ingested);
+    assert_eq!(cache.remove_superseded(&new, "/data/name").unwrap(), 0);
+}
+
+#[test]
+fn remove_superseded_keeps_a_cache_whose_ingest_runs() {
+    let tmp = tempfile::tempdir().unwrap();
+    let cache = CacheDir::new(tmp.path().to_path_buf());
+    let old = SessionKey("name-aaaaaaaaaaaa".to_string());
+    let new = SessionKey("name-bbbbbbbbbbbb".to_string());
+    commit_meta(&cache, &old, &meta("name", 0));
+    commit_meta(&cache, &new, &meta("name", INGEST_VERSION));
+    // The old key is being ingested again (its staging dir holds the lock).
+    let running = cache.begin(&old).unwrap();
+    assert_eq!(cache.remove_superseded(&new, "/data/name").unwrap(), 0);
+    assert!(cache.session(&old).meta_path().is_file());
+    drop(running);
+    assert_eq!(cache.remove_superseded(&new, "/data/name").unwrap(), 1);
+    assert_eq!(session_names(&cache), [new.0]);
+}
+
+/// Workspace file name -> content of the `workspaces/` dir of `key`.
+fn workspace_files(cache: &CacheDir, key: &SessionKey) -> Vec<(String, String)> {
+    let mut files: Vec<(String, String)> = fs::read_dir(cache.session(key).workspaces_dir())
+        .unwrap()
+        .map(|e| {
+            let e = e.unwrap();
+            (
+                e.file_name().into_string().unwrap(),
+                fs::read_to_string(e.path()).unwrap(),
+            )
+        })
+        .collect();
+    files.sort();
+    files
+}
+
+fn save_workspace(cache: &CacheDir, key: &SessionKey, name: &str, content: &str) {
+    let dir = cache.session(key).workspaces_dir();
+    fs::create_dir_all(&dir).unwrap();
+    fs::write(dir.join(name), content).unwrap();
+}
+
+#[test]
+fn remove_superseded_keeps_the_workspaces_of_every_sibling() {
+    let tmp = tempfile::tempdir().unwrap();
+    let cache = CacheDir::new(tmp.path().to_path_buf());
+    let first = SessionKey("name-aaaaaaaaaaaa".to_string());
+    let second = SessionKey("name-cccccccccccc".to_string());
+    let new = SessionKey("name-bbbbbbbbbbbb".to_string());
+    commit_meta(&cache, &first, &meta("name", INGEST_VERSION));
+    commit_meta(&cache, &second, &meta("name", INGEST_VERSION));
+    commit_meta(&cache, &new, &meta("name", INGEST_VERSION));
+    // The same name in both siblings and in the new cache: nothing is overwritten.
+    save_workspace(&cache, &first, "w.json", "first");
+    save_workspace(&cache, &first, "only_first.json", "a");
+    save_workspace(&cache, &second, "w.json", "second");
+    save_workspace(&cache, &new, "w.json", "new");
+
+    assert_eq!(cache.remove_superseded(&new, "/data/name").unwrap(), 2);
+    assert_eq!(session_names(&cache), std::slice::from_ref(&new.0));
+    let files = workspace_files(&cache, &new);
+    let mut contents: Vec<&str> = files.iter().map(|(_, c)| c.as_str()).collect();
+    contents.sort_unstable();
+    assert_eq!(contents, ["a", "first", "new", "second"], "{files:?}");
+    assert!(files.contains(&("w.json".to_string(), "new".to_string())));
+    assert!(files.contains(&("only_first.json".to_string(), "a".to_string())));
+    // A moved file that clashed carries the hex part of the key it came from.
+    assert!(files.contains(&("w-aaaaaaaaaaaa.json".to_string(), "first".to_string())));
+    assert!(files.contains(&("w-cccccccccccc.json".to_string(), "second".to_string())));
+}
+
+#[test]
+fn remove_superseded_keeps_newer_caches() {
+    let tmp = tempfile::tempdir().unwrap();
+    let cache = CacheDir::new(tmp.path().to_path_buf());
+    let older = SessionKey("name-aaaaaaaaaaaa".to_string());
+    let newer = SessionKey("name-cccccccccccc".to_string());
+    let no_field_old = SessionKey("name-dddddddddddd".to_string());
+    let no_field_new = SessionKey("name-eeeeeeeeeeee".to_string());
+    let current = SessionKey("name-bbbbbbbbbbbb".to_string());
+    commit_meta(&cache, &older, &meta("name", INGEST_VERSION));
+    let mut later = meta("name", INGEST_VERSION);
+    later.fingerprinted_at = "2026-11-30T11:30:00Z".to_string();
+    commit_meta(&cache, &newer, &later);
+    // A meta.json without the field is ordered by its mtime.
+    for (key, mtime) in [
+        (
+            &no_field_old,
+            std::time::UNIX_EPOCH + Duration::from_secs(1_000_000_000),
+        ),
+        (&no_field_new, std::time::SystemTime::now()),
+    ] {
+        let mut json = serde_json::to_value(meta("name", INGEST_VERSION)).unwrap();
+        json.as_object_mut().unwrap().remove("fingerprinted_at");
+        let staging = cache.begin(key).unwrap();
+        fs::write(staging.cache.meta_path(), json.to_string()).unwrap();
+        staging.commit().unwrap();
+        fs::File::options()
+            .write(true)
+            .open(cache.session(key).meta_path())
+            .unwrap()
+            .set_modified(mtime)
+            .unwrap();
+    }
+    commit_meta(&cache, &current, &meta("name", INGEST_VERSION));
+
+    assert_eq!(cache.remove_superseded(&current, "/data/name").unwrap(), 2);
+    assert_eq!(
+        session_names(&cache),
+        [current.0.clone(), newer.0.clone(), no_field_new.0.clone()]
+    );
+}
+
+#[test]
+fn source_path_text_is_canonical() {
+    let tmp = tempfile::tempdir().unwrap();
+    let session = tmp.path().join("data").join(SESSION);
+    fs::create_dir_all(&session).unwrap();
+    let canonical = fs::canonicalize(&session).unwrap().display().to_string();
+    let dotted = tmp.path().join("data/../data/.").join(SESSION);
+    assert_eq!(source_path_text(&dotted), canonical);
+    std::os::unix::fs::symlink(tmp.path().join("data"), tmp.path().join("link")).unwrap();
+    assert_eq!(
+        source_path_text(&tmp.path().join("link").join(SESSION)),
+        canonical
+    );
+    // A path that does not resolve is kept as written.
+    assert_eq!(source_path_text(Path::new("missing/x")), "missing/x");
 }
 
 fn tmp_dirs(cache: &CacheDir) -> Vec<String> {
@@ -274,14 +463,14 @@ fn staging_commit_is_atomic_and_cleanup_removes_leftovers() {
     assert!(committed.meta_path().is_file());
     assert!(!committed.dir.join("old_only.txt").exists());
     assert!(tmp_dirs(&cache).is_empty(), "{:?}", tmp_dirs(&cache));
-    assert_eq!(cache.status(&key, "name"), CacheStatus::Ingested);
+    assert_eq!(cache.status(&key, "/data/name"), CacheStatus::Ingested);
 
     // A staging dir that is dropped without a commit is removed.
     let staging = cache.begin(&key).unwrap();
     let dir = staging.cache.dir.clone();
     drop(staging);
     assert!(!dir.exists());
-    assert_eq!(cache.status(&key, "name"), CacheStatus::Ingested);
+    assert_eq!(cache.status(&key, "/data/name"), CacheStatus::Ingested);
 
     // A leftover with this process id that no `Staging` owns (a previous run in the same
     // container) is removed too.
@@ -334,7 +523,7 @@ fn cleanup_without_a_cache_dir_is_zero() {
     let cache = CacheDir::new(tmp.path().join("missing"));
     assert_eq!(cache.cleanup_staging().unwrap(), 0);
     assert_eq!(
-        cache.status(&SessionKey("a-000000000000".to_string()), "a"),
+        cache.status(&SessionKey("a-000000000000".to_string()), "/data/a"),
         CacheStatus::NotIngested
     );
 }
@@ -356,6 +545,7 @@ fn meta_json_fields() {
         "source_path",
         "source_kind",
         "fingerprint",
+        "fingerprinted_at",
         "ingested_at",
         "start_ns",
         "end_ns",

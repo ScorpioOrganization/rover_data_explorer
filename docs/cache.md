@@ -33,6 +33,15 @@ so a reader never sees a half written cache. A staging dir holds a locked `.lock
 ingest runs; the server removes the unlocked `.tmp-` dirs (left by a killed ingest) at startup.
 A failed ingest leaves no `<key>/` and no `.tmp-` dir, only `<key>.failed.json`; the next
 successful ingest of the key removes it. Ingesting a session again replaces `<key>/` as a whole.
+A successful ingest also removes the caches of earlier versions of the same session: the other
+keys of the same name whose `meta.json` has the same `source_path` (a session still being
+recorded, or touched, gets a new key). Its saved workspaces move file by file into the new
+`<key>/workspaces/`; a name that is taken there gets the hex part of the old key
+(`w.json` becomes `w-<12 hex>.json`), so nothing is overwritten, and a cache that still holds a
+workspace file after the move is kept. A cache whose own ingest runs is kept, and so is one with a
+later `fingerprinted_at` (it holds newer files: an ingest of older files that ends last does not
+remove it). A session of the same name in another folder of the data dir has another
+`source_path` and is never touched.
 
 ## meta.json
 
@@ -41,10 +50,11 @@ successful ingest of the key removes it. Ingesting a session again replaces `<ke
 | `cache_version` | layout of the files (`CACHE_VERSION`) |
 | `ingest_version` | meaning of the content (`INGEST_VERSION`, see "Ingest versions") |
 | `session_name` | session name as recorded (with `:` where the recorder wrote one) |
-| `source_path` | path of the session directory or archive given to the ingest |
+| `source_path` | canonical path (absolute, symlinks resolved) of the session directory or archive given to the ingest; the path as given when it cannot be resolved |
 | `source_kind` | `"dir"` or `"tar_xz"` |
 | `fingerprint` | full SHA-256 hex of the source (see Layout) |
-| `ingested_at` | RFC 3339 UTC time of the ingest, nanoseconds |
+| `fingerprinted_at` | RFC 3339 UTC time the ingest started and took the fingerprint, nanoseconds: the age of the files the cache holds |
+| `ingested_at` | RFC 3339 UTC time the cache was complete, nanoseconds |
 | `start_ns`, `end_ns` | session bounds, as in `schema.json` |
 
 All times in the cache are nanoseconds since the Unix epoch (UTC), as the recorder writes them.
@@ -60,7 +70,7 @@ The `SessionSchema` of the session (the TypeScript type `SessionSchema` in
   (header only files, unreadable files: `count` 0, an empty main table). A topic has `entry`,
   `full_type` and `short_type` (null when the type could not be resolved), `resolved_by`
   (`manifest`, `header_name`, `field_set` or `unresolved`), `format` (`rdm-yaml-v1` to
-  `rdm-yaml-v3`, empty for an unreadable file), `count`, `rate_hz`, `first_ns`, `last_ns` (receive
+  `rdm-yaml-v4`, empty for an unreadable file), `count`, `rate_hz`, `first_ns`, `last_ns` (receive
   times of the first and last row in file order), `has_stamp`, `timing`, `fields`, `children` and
   `notes`.
 - `timing`: `class` is `{"type":"periodic","median_interval_s":...}` or `{"type":"on_change"}`,
@@ -87,7 +97,10 @@ the file (receive times can step back, see `clock_backwards`). Its first columns
 
 Then one column per leaf field, named by its dotted path (`pose.position.x`,
 `header.frame_id`). Lists of primitives are list columns (`position`, `cpu_percent`). Enum fields
-are Int64 columns with `enum_labels` in `schema.json`. A field missing in a record is null.
+are Int64 columns with `enum_labels` in `schema.json`. A field missing in a record is null. A
+field a record has and the resolved type lacks is not stored (topic note `extra_fields`). A
+message without fields (`std_msgs/Empty`) has no column: the recorder writes the placeholder
+`structure_needs_at_least_one_member: 0` for it, which is not stored.
 
 A message array field (`data[]` of a CAN status message) becomes a child table
 `tables/<entry>__<field>.parquet` with one row per element:
@@ -135,6 +148,9 @@ Rows are sorted by `t0_ns`.
 - `voxel_break`: a break of a voxel stream's history at that record; `label` is
   `delta_before_full`, `sequence_gap` or `new_session` (see `voxel_history_break`).
 
+`state` and `counter` rows come from the fields of the main table only: a field of a child table
+(an element of a message array) gives no events.
+
 ## Voxel streams
 
 An entry whose type has a field with role `voxel_stream` (`r3v_interfaces/VoxelMapUpdate`) keeps
@@ -145,16 +161,18 @@ its payloads out of the table. Every record's `data` bytes are appended to
 | Column | Type | Meaning |
 |---|---|---|
 | `data_offset` | UInt64 | byte offset of the payload in `updates.bin` (not listed in `fields`) |
-| `data_len` | UInt64 | payload length in bytes (`fields`: label "data size", unit `B`) |
+| `data_len` | UInt64 | payload length in bytes (`fields`: label "data size", unit `B`, role `voxel_stream`) |
 
 The other columns (`session`, `sequence`, `kind`, `compression`, `resolution` and the header) are
-ordinary columns. The payload of row `k` is `updates.bin[data_offset[k] : data_offset[k] +
+ordinary columns. `data_len` carries the role `voxel_stream` of the payload it stands for, so a
+topic is a voxel stream when one of its `fields` has that role. The payload of row `k` is `updates.bin[data_offset[k] : data_offset[k] +
 data_len[k]]`.
 
 ## report.json
 
-The `IngestReport`: `session_key`, `seconds` the ingest took, and per entry `entry`, `format`,
-`records` (rows kept) and `warnings`.
+The `IngestReport`: `session_key`, `seconds` the ingest took, and per entry `entry`, `file` (the
+file that was read, relative to the session, for example `robot_pose.yaml.zst` or
+`robot_pose.backup.yaml`), `format`, `records` (rows kept) and `warnings`.
 
 ## Warning codes
 
@@ -188,6 +206,7 @@ Notes are `{ "code", "params" }` in `topics[].notes`; the UI translates `topics.
 | `recorder_deserialization_failed` | `count` | records the recorder wrote as `"Deserialization failed!"` |
 | `value_did_not_fit` | `count` | records whose value did not fit the columns |
 | `late_field_not_stored` | `path`, `count`, `infer_rows` | a field first seen after the columns were fixed |
+| `extra_fields` | `paths`, `path_count`, `count` | records had fields the resolved type lacks; their values are not stored. `paths`: the first 20 such field paths (sorted, `a[].b` inside message arrays), `path_count`: how many paths there were, `count`: records with at least one |
 | `timing_periodic` | `median_interval_s`, `hold_s`, `decided_by` | the topic is periodic |
 | `timing_on_change` | `decided_by` | the topic changes on events |
 | `stamp_other_clock` | `median_offset_s` | the median of `abs(stamp_ns - t_ns)` is above 10 s: the stamps come from another clock (a simulation) |
@@ -214,3 +233,4 @@ constant and its row.
 | Version | Task | Change |
 |---|---|---|
 | 1 | M1.12 | first cache layout |
+| 2 | M1 final fixes | `data_len` of voxel streams has role `voxel_stream`; topic note `extra_fields`; `std_msgs/Empty` found by the recorder's placeholder field in v1 (no placeholder column); `file` in `report.json` entries; caches of earlier versions of a session are removed; canonical `source_path`; `fingerprinted_at` in `meta.json` |

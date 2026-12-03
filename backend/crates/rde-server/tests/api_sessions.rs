@@ -77,6 +77,16 @@ async fn sessions_lists_archives_case() {
     }
 }
 
+/// After ingest an archive knows from its report whether it holds `.zst` files.
+#[tokio::test]
+async fn archive_contains_zst_after_ingest() {
+    let (_cache, _state, app) = app(&case("archives"));
+    let zst = key_of(&app, "00000000000000000000_2026-11-29_10_00_00.tar.xz").await;
+    let plain = key_of(&app, "00000000000000000005_2026-11-29_10_00_00.tar.xz").await;
+    assert_eq!(ingest(&app, &zst).await["contains_zst"], true);
+    assert_eq!(ingest(&app, &plain).await["contains_zst"], false);
+}
+
 #[tokio::test]
 async fn ingest_then_schema_and_report() {
     let (_cache, _state, app) = app(&case("v3_basic"));
@@ -136,6 +146,14 @@ async fn summary_fields_after_ingest() {
     let duration = summary["duration_s"].as_f64().unwrap();
     assert!((duration - span).abs() <= 1.0, "{duration} vs {span}");
     assert!(warnings_of(&summary, "old_format").is_empty(), "{summary}");
+}
+
+#[tokio::test]
+async fn has_voxels_true_for_voxel_session() {
+    let (_cache, _state, app) = app(&case("voxels"));
+    let key = only_key(&app).await;
+    let summary = ingest(&app, &key).await;
+    assert_eq!(summary["has_voxels"], true, "{summary}");
 }
 
 #[tokio::test]
@@ -215,6 +233,56 @@ async fn stale_cache_reported() {
     assert_eq!(list[0]["status"]["type"], "stale", "{:?}", list[0]);
     let (status, body) = get(&app, &format!("/api/v1/sessions/{key}/schema")).await;
     assert_error(status, &body, StatusCode::CONFLICT, "stale");
+}
+
+/// Two different sessions with one name, `X` and `sub/X`: the ingest of one says nothing about
+/// the other.
+#[tokio::test]
+async fn same_name_in_other_folder_is_not_stale() {
+    let data = tempfile::tempdir().unwrap();
+    let session = "00000000000000000000_2026-11-29_10_00_00";
+    copy_tree(&case("v3_basic"), data.path());
+    copy_tree(
+        &case("v1_basic").join(session),
+        &data.path().join("sub").join(session),
+    );
+    let (_cache, _state, app) = app(data.path());
+    let nested = key_of(&app, &format!("sub/{session}")).await;
+    let top = key_of(&app, session).await;
+    assert_ne!(nested, top);
+    ingest(&app, &nested).await;
+
+    let list = sessions(&app).await;
+    let top_summary = list.iter().find(|s| s["key"] == top.as_str()).unwrap();
+    assert_eq!(
+        top_summary["status"]["type"], "not_ingested",
+        "{top_summary}"
+    );
+    let (status, body) = get(&app, &format!("/api/v1/sessions/{top}/schema")).await;
+    assert_error(status, &body, StatusCode::CONFLICT, "not_ingested");
+}
+
+/// A session that changed after its ingest is stale; its new ingest removes the old cache.
+#[tokio::test]
+async fn changed_session_is_stale_then_old_cache_removed() {
+    let data = tempfile::tempdir().unwrap();
+    copy_tree(&case("v3_basic"), data.path());
+    let (cache, _state, app) = app(data.path());
+    let old = only_key(&app).await;
+    ingest(&app, &old).await;
+
+    let session = data.path().join("00000000000000000000_2026-11-29_10_00_00");
+    std::fs::write(session.join("notes.txt"), b"changed").unwrap();
+    let new = only_key(&app).await;
+    assert_ne!(new, old);
+    assert_eq!(sessions(&app).await[0]["status"]["type"], "stale");
+
+    ingest(&app, &new).await;
+    let dirs: Vec<String> = std::fs::read_dir(cache.path().join("sessions"))
+        .unwrap()
+        .map(|e| e.unwrap().file_name().into_string().unwrap())
+        .collect();
+    assert_eq!(dirs, [new], "{dirs:?}");
 }
 
 #[tokio::test]
@@ -347,6 +415,11 @@ async fn unresolved_types_in_summary() {
             .iter()
             .any(|d| d == "field_order" || d == "empty_message")
     );
+
+    // v1 has no type line: `empty_message` is found by its placeholder field (std_msgs/Empty).
+    let values_v1 = unresolved_details("values_v1").await;
+    assert_eq!(values_v1, test_msgs_entries("values_v1"));
+    assert!(!values_v1.iter().any(|d| d == "empty_message"));
 }
 
 #[tokio::test]

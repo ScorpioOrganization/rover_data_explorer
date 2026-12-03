@@ -1598,6 +1598,7 @@ dependencies = [
  "tar",
  "tempfile",
  "thiserror",
+ "tracing",
  "ts-rs",
  "xz2",
  "zstd",

@@ -82,7 +82,7 @@ answer is `session_not_found`. So a key from a bookmark works right after a rest
 | `warnings` | `SessionWarning`s, see below |
 | `duration_s`, `topic_count`, `has_voxels` | from the cache when the session is ingested, else `null` |
 | `formats` | distinct record formats of the topics, sorted (`["rdm-yaml-v3"]`); empty before ingest |
-| `contains_zst` | whether a file of the session ends in `.zst`; known for directories only (`null` for archives: listing an archive means decompressing it) |
+| `contains_zst` | whether a file of the session ends in `.zst`; for a directory from its file list; for an archive only after ingest, from the files the ingest read (`file` in `report.json`), `null` before (listing an archive means decompressing it) |
 
 Warnings of a session:
 

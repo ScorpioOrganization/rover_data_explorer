@@ -144,6 +144,7 @@ fn ingest_voxels_raw_layout() {
         .expect("data_len listed");
     assert_eq!(data_len.unit.as_deref(), Some("B"));
     assert_eq!(data_len.label.as_deref(), Some("data size"));
+    assert_eq!(data_len.role, Some(rde_schema::Role::VoxelStream));
     assert!(!topic.fields.iter().any(|f| f.column == "data_offset"));
 }
 

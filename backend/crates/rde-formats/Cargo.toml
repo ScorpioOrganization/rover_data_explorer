@@ -11,6 +11,7 @@ memchr.workspace = true
 serde.workspace = true
 tar.workspace = true
 thiserror.workspace = true
+tracing.workspace = true
 ts-rs.workspace = true
 xz2.workspace = true
 zstd.workspace = true

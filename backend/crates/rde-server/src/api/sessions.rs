@@ -65,7 +65,9 @@ fn ingested_files(state: &AppState, key: &SessionKey) -> Option<(SessionSchema, 
 fn summary(state: &AppState, session: &IndexedSession) -> SessionSummary {
     let key = &session.key;
     let info = &session.candidate.info;
-    let cache_status = state.cache.status(key, &info.name);
+    let cache_status = state
+        .cache
+        .status(key, &rde_ingest::source_path_text(&info.path));
     let status = match state.queue.progress(key) {
         Some(progress) => CacheStatus::Ingesting { progress },
         None => cache_status.clone(),
@@ -140,6 +142,11 @@ fn summary(state: &AppState, session: &IndexedSession) -> SessionSummary {
                 .into_iter()
                 .collect();
             summary.topic_count = Some(u32::try_from(schema.topics.len()).unwrap_or(u32::MAX));
+            // An archive is not listed before ingest; its report names the files read.
+            if info.kind == SourceKind::TarXz {
+                summary.contains_zst =
+                    Some(report.entries.iter().any(|e| e.file.ends_with(".zst")));
+            }
             summary.has_voxels = Some(schema.topics.iter().any(|t| {
                 t.fields
                     .iter()
@@ -191,15 +198,16 @@ fn key_of(path: Result<extract::Path<String>, PathRejection>) -> Result<SessionK
         .map_err(|e| ApiError::bad_request(e.body_text()))
 }
 
-/// Checks that `key` is a session (rebuilding the index once on a miss).
-async fn lookup(state: &AppState, key: &SessionKey) -> Result<(), ApiError> {
+/// Checks that `key` is a session (rebuilding the index once on a miss); returns the path of its
+/// source as `meta.json` records it.
+async fn lookup(state: &AppState, key: &SessionKey) -> Result<String, ApiError> {
     let state = state.clone();
     let key = key.clone();
     blocking(move || {
         state
             .sessions
             .lookup(&state.config.data_dir, &key)
-            .map(|_| ())
+            .map(|candidate| rde_ingest::source_path_text(&candidate.info.path))
     })
     .await
 }
@@ -226,10 +234,9 @@ where
     T: DeserializeOwned + Send + 'static,
 {
     let key = key_of(path)?;
-    lookup(&state, &key).await?;
+    let source_path = lookup(&state, &key).await?;
     blocking(move || {
-        // The name argument is not used by `status`; the key holds it.
-        match state.cache.status(&key, "") {
+        match state.cache.status(&key, &source_path) {
             CacheStatus::Ingested => {}
             CacheStatus::Stale => return Err(ApiError::stale(&key.0)),
             _ => return Err(ApiError::not_ingested(&key.0)),
