@@ -1,13 +1,18 @@
 # Starts Rover Data Explorer (RDE) in Docker on Windows (PowerShell 5.1 or 7). Needs only Docker
-# Desktop. Usage: ./run.ps1 [start|dev|stop|logs]   (default: start)
+# Desktop. Usage: ./run.ps1 [start|demo|dev|stop|logs]   (default: start)
 #   start  build the image when it is missing or outdated, start RDE, open the browser
+#   demo   like start, but with demo data (the sample session and trimmed real sessions from
+#          fixtures/) copied to .rde_demo\data here, with its own cache in .rde_demo\cache. For
+#          trying RDE without your own data; RDE_DATA_DIR and RDE_CACHE_DIR are ignored
 #   dev    developer mode: Vite dev server with live reload plus cargo watch
 #   stop   stop RDE and the dev services
 #   logs   follow the server log (`logs dev` follows the dev services)
 #
 # Settings (environment variables; all documented in docs/configuration.md):
 #   RDE_DATA_DIR        folder with the recorder sessions, mounted read only. Default ~/rover_data
+#                       (ignored by demo)
 #   RDE_CACHE_DIR       folder for RDE's own cache, the only place RDE writes. Default .rde_cache here
+#                       (ignored by demo)
 #   RDE_PORT            host port, published on 127.0.0.1 only. Default 8080
 #   RDE_PROFILE         resource profile: default or small. Default default
 #   RDE_NO_BROWSER=1    do not open a browser
@@ -36,8 +41,9 @@ function Stop-Script([int]$Code, [string]$Message) {
 
 function Write-Usage {
     [Console]::Error.WriteLine(@'
-usage: ./run.ps1 [start|dev|stop|logs]
+usage: ./run.ps1 [start|demo|dev|stop|logs]
   start        build if needed, start RDE and open http://localhost:8080 (default)
+  demo         like start, with demo data from fixtures/ (no data of your own needed)
   dev          developer mode with live reload on http://localhost:5173
   stop         stop RDE and the dev services
   logs [dev]   follow the log of RDE (or of the dev services)
@@ -132,10 +138,20 @@ if ($portText -notmatch '^\d+$' -or [int]$portText -lt 1 -or [int]$portText -gt 
     Stop-Script 1 "RDE_PORT must be a number between 1 and 65535 (got '$portText')."
 }
 $Port = [int]$portText
-$dataText = if ($env:RDE_DATA_DIR) { $env:RDE_DATA_DIR } else { Join-Path ([Environment]::GetFolderPath('UserProfile')) 'rover_data' }
-$cacheText = if ($env:RDE_CACHE_DIR) { $env:RDE_CACHE_DIR } else { Join-Path $Root '.rde_cache' }
-$env:RDE_DATA_DIR = Get-AbsPath $dataText
-$env:RDE_CACHE_DIR = Get-AbsPath $cacheText
+$DemoDir = Join-Path $Root '.rde_demo'   # demo mode: data copied from fixtures/ (data) and RDE's cache (cache)
+if ($Verb -eq 'demo') {
+    # Demo means demo data: the folders of the environment are not used.
+    if ($env:RDE_DATA_DIR -or $env:RDE_CACHE_DIR) {
+        [Console]::Error.WriteLine('demo: ignoring RDE_DATA_DIR and RDE_CACHE_DIR (demo data and its own cache are used)')
+    }
+    $env:RDE_DATA_DIR = Join-Path $DemoDir 'data'
+    $env:RDE_CACHE_DIR = Join-Path $DemoDir 'cache'
+} else {
+    $dataText = if ($env:RDE_DATA_DIR) { $env:RDE_DATA_DIR } else { Join-Path ([Environment]::GetFolderPath('UserProfile')) 'rover_data' }
+    $cacheText = if ($env:RDE_CACHE_DIR) { $env:RDE_CACHE_DIR } else { Join-Path $Root '.rde_cache' }
+    $env:RDE_DATA_DIR = Get-AbsPath $dataText
+    $env:RDE_CACHE_DIR = Get-AbsPath $cacheText
+}
 $env:RDE_PORT = "$Port"
 if (-not $env:RDE_PROFILE) { $env:RDE_PROFILE = 'default' }
 # Docker Desktop handles file ownership of bind mounts on Windows; the container user is fixed.
@@ -224,8 +240,45 @@ function Invoke-Start {
         exit 5
     }
     Write-Output "Rover Data Explorer is running at $url"
-    Write-Output "Sessions are read from $($env:RDE_DATA_DIR). Stop it with ./run.ps1 stop"
+    if ($Verb -eq 'demo') {
+        Write-Output "demo data: $($env:RDE_DATA_DIR) (synthetic sample + trimmed real sessions)"
+        Write-Output 'Stop it with ./run.ps1 stop'
+    } else {
+        Write-Output "Sessions are read from $($env:RDE_DATA_DIR). Stop it with ./run.ps1 stop"
+    }
     Open-Browser $url
+}
+
+# Prints a command in a dry run (a value with a space is printed in double quotes), else runs the
+# script block.
+function Invoke-Step([string]$Text, [scriptblock]$Action) {
+    if ($DryRun) { Write-Output $Text } else { & $Action }
+}
+
+# Rebuilds the demo data folder from the fixtures (so it always matches the checkout and is never
+# edited by hand), then starts exactly like `start`. The folder itself is kept and only its content
+# replaced: a running demo container has it bind mounted, and a new folder would not show.
+function Invoke-Demo {
+    $fx = Join-Path $Root 'fixtures'
+    $sample = @(Get-ChildItem -LiteralPath (Join-Path $fx 'sample') -Filter '*.tar.xz' -ErrorAction SilentlyContinue)
+    $real = Join-Path (Join-Path $fx 'real') 'local-v1'
+    if ($sample.Count -eq 0 -or -not (Test-Path -LiteralPath $real -PathType Container)) {
+        Stop-Script 1 "The demo data is missing: fixtures/sample and fixtures/real/local-v1 are not in $Root."
+    }
+    $data = $env:RDE_DATA_DIR
+    if ($DryRun) { Write-Output '# dry run: rebuild the demo data folder from the fixtures' } else { Assert-Docker }
+    Invoke-Step "New-Item -ItemType Directory -Force -Path `"$data`"" { New-Item -ItemType Directory -Force -Path $data | Out-Null }
+    Invoke-Step "Remove-Item -Recurse -Force `"$data\*`"" { Get-ChildItem -LiteralPath $data -Force | Remove-Item -Recurse -Force }
+    foreach ($f in $sample) {
+        Invoke-Step "Copy-Item -Recurse `"$($f.FullName)`" `"$data`"" { Copy-Item -Recurse -LiteralPath $f.FullName -Destination $data }
+    }
+    Invoke-Step "Copy-Item -Recurse `"$real\*`" `"$data`"" { Copy-Item -Recurse -Path (Join-Path $real '*') -Destination $data }
+    # Present once the drive_short_v3 fixture exists (a data dir with one session); skipped otherwise.
+    $drive = Join-Path (Join-Path $fx 'generated') 'drive_short_v3'
+    if (Test-Path -LiteralPath $drive -PathType Container) {
+        Invoke-Step "Copy-Item -Recurse `"$drive\*`" `"$data`"" { Copy-Item -Recurse -Path (Join-Path $drive '*') -Destination $data }
+    }
+    Invoke-Start
 }
 
 function Invoke-Dev {
@@ -272,6 +325,7 @@ function Invoke-Logs {
 Set-Location $Root
 switch ($Verb) {
     'start' { Invoke-Start }
+    'demo' { Invoke-Demo }
     'dev' { Invoke-Dev }
     'stop' { Invoke-Stop }
     'logs' { Invoke-Logs }

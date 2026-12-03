@@ -37,8 +37,8 @@ A `git clone` does not set the mark. Everywhere below, `./run.ps1` stands for th
 
 | Variable | Meaning | Default |
 |---|---|---|
-| `RDE_DATA_DIR` | Folder with the recorder sessions (rover_data_manager output). Mounted read only at `/data`; RDE never writes there. A relative path is relative to where you start the script. The script creates the folder when it is missing and says so. | `~/rover_data` |
-| `RDE_CACHE_DIR` | Folder for RDE's own cache (converted data, indexes); the only place RDE writes. Created by the script as you, so the files belong to you. A relative path is relative to where you start the script. Safe to delete; it is rebuilt from the sessions. | `./.rde_cache` (in the repository) |
+| `RDE_DATA_DIR` | Folder with the recorder sessions (rover_data_manager output). Not used by `demo`. Mounted read only at `/data`; RDE never writes there. A relative path is relative to where you start the script. The script creates the folder when it is missing and says so. | `~/rover_data` |
+| `RDE_CACHE_DIR` | Folder for RDE's own cache (converted data, indexes); the only place RDE writes. Not used by `demo` (it uses `.rde_demo/cache`). Created by the script as you, so the files belong to you. A relative path is relative to where you start the script. Safe to delete; it is rebuilt from the sessions. | `./.rde_cache` (in the repository) |
 | `RDE_PORT` | Port on your machine. It is published on `127.0.0.1` only, so other machines cannot reach RDE. | `8080` |
 | `RDE_PROFILE` | Resource profile, `default` or `small` (see "Profiles"). Use `small` on a Raspberry Pi. | `default` |
 | `RDE_NO_BROWSER` | `1`: do not open a browser after the start. | unset (open it) |
@@ -51,11 +51,12 @@ image label `rde.git_rev`) to Docker Compose. You do not set them.
 
 ### Commands and exit codes
 
-`./run.sh [start|dev|stop|logs]` and `./run.ps1 [start|dev|stop|logs]`, default `start`:
+`./run.sh [start|demo|dev|stop|logs]` and `./run.ps1 [start|demo|dev|stop|logs]`, default `start`:
 
 | Command | What it does |
 |---|---|
 | `start` | Builds the image `rde:local` when it is missing or was built from another commit than the checkout's `HEAD` (uncommitted edits are not detected: rebuild with `docker compose -p rde -f docker/compose.yml build`), starts it, waits until it is healthy, prints `Rover Data Explorer is running at http://localhost:<port>` and opens it. Running it again while RDE runs just reprints the address. |
+| `demo` | Starts like `start`, but with demo data, so you can try RDE without your own sessions. It rebuilds the folder `.rde_demo/data` in the repository from the fixtures on every call (the old content is deleted first, so never edit it) and mounts it as the data folder, with `.rde_demo/cache` as the cache, so demo conversions never mix with the cache of your real data. The data are the synthetic sample session (`fixtures/sample`, 20 minutes, v3), the three trimmed real sessions of `fixtures/real/local-v1` (v1 and header only) and, when the checkout has it, `fixtures/generated/drive_short_v3`. All sessions start as not ingested. `RDE_DATA_DIR` and `RDE_CACHE_DIR` are ignored (the script says so); `RDE_PORT`, `RDE_PROFILE`, `RDE_NO_BROWSER`, `RDE_DRY_RUN` and `RDE_HEALTH_TIMEOUT` work as for `start`, and a dry run only prints the copy commands. `stop` and `logs` are the same. Running `start` afterwards replaces the demo container with one on your data. |
 | `dev` | Dev mode: Vite with live reload on `http://localhost:5173` plus the server restarted by `cargo watch` (see [development.md](development.md)). |
 | `stop` | Stops and removes the RDE container and the dev services. The cache and data folders are left alone. |
 | `logs` | Follows the server log; `logs dev` follows the dev services. |

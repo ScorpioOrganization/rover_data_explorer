@@ -1,14 +1,19 @@
 #!/usr/bin/env bash
 # Starts Rover Data Explorer (RDE) in Docker. Needs only Docker with Compose v2 (and git for the
-# rebuild check). Usage: ./run.sh [start|dev|stop|logs]   (default: start)
+# rebuild check). Usage: ./run.sh [start|demo|dev|stop|logs]   (default: start)
 #   start  build the image when it is missing or outdated, start RDE, open the browser
+#   demo   like start, but with demo data (the sample session and trimmed real sessions from
+#          fixtures/) copied to ./.rde_demo/data, with its own cache in ./.rde_demo/cache. For
+#          trying RDE without your own data; RDE_DATA_DIR and RDE_CACHE_DIR are ignored
 #   dev    developer mode: Vite dev server with live reload plus cargo watch (docs/development.md)
 #   stop   stop RDE and the dev services
 #   logs   follow the server log (`logs dev` follows the dev services)
 #
 # Settings (environment variables; all documented in docs/configuration.md):
 #   RDE_DATA_DIR        host folder with the recorder sessions, mounted read only. Default ~/rover_data
+#                       (ignored by demo)
 #   RDE_CACHE_DIR       host folder for RDE's own cache, the only place RDE writes. Default ./.rde_cache
+#                       (ignored by demo)
 #   RDE_PORT            host port, published on 127.0.0.1 only. Default 8080
 #   RDE_PROFILE         resource profile: default or small. Default default
 #   RDE_NO_BROWSER=1    do not open a browser
@@ -44,8 +49,9 @@ die() { # die <exit code> <message>
 
 usage() {
   cat >&2 <<'USAGE'
-usage: ./run.sh [start|dev|stop|logs]
+usage: ./run.sh [start|demo|dev|stop|logs]
   start        build if needed, start RDE and open http://localhost:8080 (default)
+  demo         like start, with demo data from fixtures/ (no data of your own needed)
   dev          developer mode with live reload on http://localhost:5173
   stop         stop RDE and the dev services
   logs [dev]   follow the log of RDE (or of the dev services)
@@ -100,6 +106,8 @@ check_port() { # check_port <port> <hint>
   fi
 }
 
+verb="${1:-start}"
+
 # Settings, resolved to absolute paths. Exported because the compose files read them.
 RDE_PORT="${RDE_PORT:-8080}"
 case "$RDE_PORT" in
@@ -108,8 +116,18 @@ esac
 if [ "$RDE_PORT" -lt 1 ] || [ "$RDE_PORT" -gt 65535 ]; then
   die 1 "RDE_PORT must be a number between 1 and 65535 (got '$RDE_PORT')."
 fi
-RDE_DATA_DIR="$(abs_path "${RDE_DATA_DIR:-${HOME:-}/rover_data}")"
-RDE_CACHE_DIR="$(abs_path "${RDE_CACHE_DIR:-$ROOT/.rde_cache}")"
+DEMO_DIR="$ROOT/.rde_demo"       # demo mode: data copied from fixtures/ (data) and RDE's cache (cache)
+if [ "$verb" = demo ]; then
+  # Demo means demo data: the folders of the environment are not used.
+  if [ -n "${RDE_DATA_DIR:-}" ] || [ -n "${RDE_CACHE_DIR:-}" ]; then
+    echo "demo: ignoring RDE_DATA_DIR and RDE_CACHE_DIR (demo data and its own cache are used)" >&2
+  fi
+  RDE_DATA_DIR="$DEMO_DIR/data"
+  RDE_CACHE_DIR="$DEMO_DIR/cache"
+else
+  RDE_DATA_DIR="$(abs_path "${RDE_DATA_DIR:-${HOME:-}/rover_data}")"
+  RDE_CACHE_DIR="$(abs_path "${RDE_CACHE_DIR:-$ROOT/.rde_cache}")"
+fi
 RDE_PROFILE="${RDE_PROFILE:-default}"
 RDE_UID="$(id -u)"
 RDE_GID="$(id -g)"
@@ -194,8 +212,47 @@ cmd_start() {
     exit 5
   fi
   echo "Rover Data Explorer is running at $url"
-  echo "Sessions are read from $RDE_DATA_DIR. Stop it with ./run.sh stop"
+  if [ "$verb" = demo ]; then
+    echo "demo data: $RDE_DATA_DIR (synthetic sample + trimmed real sessions)"
+    echo "Stop it with ./run.sh stop"
+  else
+    echo "Sessions are read from $RDE_DATA_DIR. Stop it with ./run.sh stop"
+  fi
   open_browser "$url"
+}
+
+# run_step <command...>: run the command, or print it in a dry run.
+run_step() {
+  if [ -n "$DRY_RUN" ]; then
+    printf '%q ' "$@"
+    echo
+  else
+    "$@"
+  fi
+}
+
+# cmd_demo: rebuild the demo data folder from the fixtures (so it always matches the checkout and
+# is never edited by hand), then start exactly like `start`. The folder itself is kept and only its
+# content replaced: a running demo container has it bind mounted, and a new folder would not show.
+cmd_demo() {
+  local fx="$ROOT/fixtures" f
+  if [ -z "$(ls "$fx"/sample/*.tar.xz 2>/dev/null)" ] || [ ! -d "$fx/real/local-v1" ]; then
+    die 1 "The demo data is missing: fixtures/sample and fixtures/real/local-v1 are not in $ROOT."
+  fi
+  if [ -n "$DRY_RUN" ]; then
+    echo "# dry run: rebuild the demo data folder from the fixtures"
+  else
+    check_docker
+  fi
+  run_step mkdir -p "$RDE_DATA_DIR"
+  run_step find "$RDE_DATA_DIR" -mindepth 1 -delete
+  for f in "$fx"/sample/*.tar.xz; do run_step cp -R "$f" "$RDE_DATA_DIR/"; done
+  run_step cp -R "$fx/real/local-v1/." "$RDE_DATA_DIR/"
+  # Present once the drive_short_v3 fixture exists (a data dir with one session); skipped otherwise.
+  if [ -d "$fx/generated/drive_short_v3" ]; then
+    run_step cp -R "$fx/generated/drive_short_v3/." "$RDE_DATA_DIR/"
+  fi
+  cmd_start
 }
 
 cmd_dev() {
@@ -237,9 +294,9 @@ cmd_logs() {
   fi
 }
 
-verb="${1:-start}"
 case "$verb" in
   start) cmd_start ;;
+  demo) cmd_demo ;;
   dev) cmd_dev ;;
   stop) cmd_stop ;;
   logs)

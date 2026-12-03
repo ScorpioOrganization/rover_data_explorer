@@ -323,6 +323,92 @@ test_dry_run_prints_commands_only() {
   [ ! -e "$RDE_DATA_DIR" ] || { echo "dry run created the data dir" >&2; exit 1; }
 }
 
+# add_demo_fixtures: the fixtures `demo` copies, as small stand ins, in the project of new_case.
+add_demo_fixtures() {
+  mkdir -p "$P/fixtures/sample" "$P/fixtures/real/local-v1/00000000000000000002_2026-03-31_20_58_00"
+  echo archive >"$P/fixtures/sample/00000000000000000000_2026-11-29_10_00_00.tar.xz"
+  echo yaml >"$P/fixtures/real/local-v1/00000000000000000002_2026-03-31_20_58_00/robot_pose.yaml"
+}
+
+test_demo_dry_run_prints_copy_and_demo_dirs() {
+  new_case
+  add_demo_fixtures
+  assert_exit 0 env RDE_DRY_RUN=1 "$P/run.sh" demo
+  assert_contains "demo: ignoring RDE_DATA_DIR and RDE_CACHE_DIR" -
+  assert_contains "cp -R $P/fixtures/sample/00000000000000000000_2026-11-29_10_00_00.tar.xz $P/.rde_demo/data/" -
+  assert_contains "cp -R $P/fixtures/real/local-v1/. $P/.rde_demo/data/" -
+  assert_contains "RDE_DATA_DIR=$P/.rde_demo/data RDE_CACHE_DIR=$P/.rde_demo/cache" -
+  assert_contains "docker compose -p rde -f docker/compose.yml up -d" -
+  [ ! -s "$STUB_LOG" ] || { echo "docker was called in a dry run" >&2; exit 1; }
+  [ ! -e "$P/.rde_demo" ] || { echo "dry run created .rde_demo" >&2; exit 1; }
+  [ ! -e "$P/fixtures/generated" ] || { echo "test setup is wrong" >&2; exit 1; }
+}
+
+test_demo_copies_fixtures_and_starts_on_demo_dirs() {
+  new_case
+  add_demo_fixtures
+  assert_exit 0 "$P/run.sh" demo
+  assert_contains "demo data: $P/.rde_demo/data (synthetic sample + trimmed real sessions)" -
+  assert_contains "ENV RDE_DATA_DIR=$P/.rde_demo/data" "$STUB_LOG"
+  assert_contains "ENV RDE_CACHE_DIR=$P/.rde_demo/cache" "$STUB_LOG"
+  [ -f "$P/.rde_demo/data/00000000000000000000_2026-11-29_10_00_00.tar.xz" ] || { echo "sample archive not copied" >&2; exit 1; }
+  [ -f "$P/.rde_demo/data/00000000000000000002_2026-03-31_20_58_00/robot_pose.yaml" ] || { echo "local-v1 session not copied" >&2; exit 1; }
+  [ -d "$P/.rde_demo/cache" ] || { echo "demo cache not created" >&2; exit 1; }
+  # The environment folders of the user are left alone.
+  [ -z "$(ls -A "$RDE_DATA_DIR")" ] || { echo "demo wrote into RDE_DATA_DIR" >&2; exit 1; }
+}
+
+test_demo_ignores_explicit_dirs_with_one_notice() {
+  new_case
+  add_demo_fixtures
+  assert_exit 0 "$P/run.sh" demo
+  assert_contains "demo: ignoring RDE_DATA_DIR and RDE_CACHE_DIR" -
+  [ "$(grep -c "ignoring" <<<"$LAST_OUTPUT")" = 1 ] || { echo "expected one notice" >&2; exit 1; }
+  assert_not_contains "ENV RDE_DATA_DIR=$T/data" "$STUB_LOG"
+}
+
+test_demo_rebuilds_data_dir_and_keeps_the_folder() {
+  new_case
+  add_demo_fixtures
+  assert_exit 0 env -u RDE_DATA_DIR -u RDE_CACHE_DIR "$P/run.sh" demo
+  ! grep -qF ignoring <<<"$LAST_OUTPUT" || { echo "unexpected notice: $LAST_OUTPUT" >&2; exit 1; }
+  echo mine >"$P/.rde_demo/data/edited_by_hand"
+  mkdir -p "$P/.rde_demo/data/stale_session"
+  local inode
+  inode="$(stat -c %i "$P/.rde_demo/data")"
+  assert_exit 0 env -u RDE_DATA_DIR -u RDE_CACHE_DIR "$P/run.sh" demo
+  [ ! -e "$P/.rde_demo/data/edited_by_hand" ] || { echo "old demo file kept" >&2; exit 1; }
+  [ ! -e "$P/.rde_demo/data/stale_session" ] || { echo "old demo folder kept" >&2; exit 1; }
+  [ -f "$P/.rde_demo/data/00000000000000000000_2026-11-29_10_00_00.tar.xz" ] || { echo "sample archive missing" >&2; exit 1; }
+  # A running demo container has the folder bind mounted, so it must stay the same folder.
+  [ "$(stat -c %i "$P/.rde_demo/data")" = "$inode" ] || { echo "the demo data folder was replaced" >&2; exit 1; }
+}
+
+test_demo_copies_drive_short_v3_when_present() {
+  new_case
+  add_demo_fixtures
+  mkdir -p "$P/fixtures/generated/drive_short_v3/00000000000000000001_2026-11-29_11_00_00"
+  echo yaml >"$P/fixtures/generated/drive_short_v3/00000000000000000001_2026-11-29_11_00_00/robot_pose.yaml"
+  assert_exit 0 "$P/run.sh" demo
+  [ -f "$P/.rde_demo/data/00000000000000000001_2026-11-29_11_00_00/robot_pose.yaml" ] || { echo "drive_short_v3 not copied" >&2; exit 1; }
+}
+
+test_demo_without_fixtures_exit_1() {
+  new_case
+  assert_exit 1 "$P/run.sh" demo
+  assert_contains "The demo data is missing" -
+  assert_not_contains " up " "$STUB_LOG"
+}
+
+test_demo_honours_port_and_profile() {
+  new_case
+  add_demo_fixtures
+  assert_exit 0 env RDE_PROFILE=small "$P/run.sh" demo
+  assert_contains "ENV RDE_PROFILE=small" "$STUB_LOG"
+  assert_contains "ENV RDE_PORT=$RDE_PORT" "$STUB_LOG"
+  assert_contains "http://localhost:$RDE_PORT" -
+}
+
 test_dev_prints_vite_url() {
   new_case
   assert_exit 0 env RDE_DRY_RUN=1 "$P/run.sh" dev
