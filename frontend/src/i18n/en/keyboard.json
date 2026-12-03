@@ -1,0 +1,9 @@
+{
+  "keyboard": {
+    "playPause": "Play or pause",
+    "stepBack": "Step back",
+    "stepForward": "Step forward",
+    "search": "Search the data tree",
+    "close": "Close the open popup, menu or dialog"
+  }
+}

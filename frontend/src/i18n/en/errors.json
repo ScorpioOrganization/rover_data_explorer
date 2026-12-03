@@ -1,0 +1,24 @@
+{
+  "errors": {
+    "not_found": "The server does not know this address. The app and the server may be different versions.",
+    "session_not_found": "This session is no longer in the data folder.",
+    "not_ingested": "This session is not ingested yet, or its last ingest failed. Ingest it first.",
+    "stale": "The cache of this session is out of date. Ingest the session again.",
+    "bad_request": "The server could not read this request.",
+    "method_not_allowed": "The server does not accept this kind of request here. The app and the server may be different versions.",
+    "forbidden_host": "The server refuses requests for this address. Add the host name to allowed_hosts in the server configuration.",
+    "internal": "Something went wrong on the server. Its log has the details.",
+    "ingesting": "This session is being ingested right now. Wait until the ingest has finished.",
+    "workspace_not_found": "There is no saved workspace with this name.",
+    "bad_workspace_name": "This workspace name is not allowed. Use letters, digits, dashes and underscores.",
+    "unsupported_version": "This file was made by another version of Rover Data Explorer and cannot be read.",
+    "unknown_entry": "A topic used here is not in this session.",
+    "unknown_field": "A field used here is not in this session.",
+    "unknown_enum_label": "This value name does not exist for the field.",
+    "bad_value": "A value in this setting is not valid for the field.",
+    "no_stamp": "This topic has no header stamp. Use the receive time instead.",
+    "unsupported": "This combination of fields and settings is not supported yet.",
+    "invalid_request": "The settings of this view are not complete or do not fit together.",
+    "unknown": "Something went wrong. Try again."
+  }
+}

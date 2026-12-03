@@ -1,0 +1,76 @@
+import { useEffect, useLayoutEffect, useRef } from "react";
+
+/**
+ * Shortcuts bound in M2, with the catalog key of their name (keyboard.json). The help menu lists
+ * them. Mod is Ctrl, or Cmd on a Mac. N and ? arrive with the M3 help.
+ */
+export const SHORTCUTS = [
+  { combo: "Space", label: "keyboard.playPause" },
+  { combo: "ArrowLeft", label: "keyboard.stepBack" },
+  { combo: "ArrowRight", label: "keyboard.stepForward" },
+  { combo: "Mod+K", label: "keyboard.search" },
+  { combo: "Escape", label: "keyboard.close" },
+] as const;
+
+/** True while focus is in a text field, where plain keys belong to the field. */
+function isTyping(target: EventTarget | null): boolean {
+  if (!(target instanceof Element)) return false;
+  if (target.closest("input, textarea, select")) return true;
+  const editable = target.closest("[contenteditable]");
+  return editable !== null && editable.getAttribute("contenteditable") !== "false";
+}
+
+/**
+ * Whether a key event matches a combo such as "Space", "ArrowLeft", "Mod+K" or "Shift+N".
+ * Modifiers are Mod (Ctrl or Cmd), Ctrl, Meta (or Cmd), Alt and Shift; Ctrl, Cmd and Alt must
+ * match exactly. Shift must match exactly for named keys; for a single character it is only
+ * checked when the combo names it (so "?" works on every layout).
+ */
+export function matchesCombo(combo: string, e: KeyboardEvent): boolean {
+  const parts = combo.split("+");
+  const key = parts.pop() ?? "";
+  const mods = new Set(parts.map((p) => p.toLowerCase()));
+  const wantMod = mods.has("mod");
+  const wantCtrl = mods.has("ctrl");
+  const wantMeta = mods.has("meta") || mods.has("cmd");
+  if (wantMod) {
+    if (!(e.ctrlKey || e.metaKey)) return false;
+    if ((e.ctrlKey && e.metaKey) !== (wantCtrl && wantMeta)) return false;
+  } else if (e.ctrlKey !== wantCtrl || e.metaKey !== wantMeta) {
+    return false;
+  }
+  if (e.altKey !== mods.has("alt")) return false;
+  const single = key.length === 1;
+  if (mods.has("shift") ? !e.shiftKey : !single && e.shiftKey) return false;
+  if (key === "Space") return e.key === " " || e.code === "Space";
+  if (single) return e.key.toLowerCase() === key.toLowerCase();
+  return e.key === key;
+}
+
+/**
+ * Calls `handler` on a keydown matching `combo` anywhere in the page. Ignored while focus is in
+ * an input, textarea, select or contenteditable unless `allowInInputs`. Escape layers
+ * (useEscapeLayer) take Escape first.
+ */
+export function useShortcut(
+  combo: "Space" | "ArrowLeft" | "ArrowRight" | "Mod+K" | "Escape" | string,
+  handler: (e: KeyboardEvent) => void,
+  opts?: { allowInInputs?: boolean; enabled?: boolean },
+): void {
+  const latest = useRef(handler);
+  useLayoutEffect(() => {
+    latest.current = handler;
+  });
+  const enabled = opts?.enabled ?? true;
+  const allowInInputs = opts?.allowInInputs ?? false;
+  useEffect(() => {
+    if (!enabled) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (!matchesCombo(combo, e)) return;
+      if (!allowInInputs && isTyping(e.target)) return;
+      latest.current(e);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [combo, enabled, allowInInputs]);
+}

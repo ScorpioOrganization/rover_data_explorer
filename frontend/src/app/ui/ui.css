@@ -1,0 +1,428 @@
+/* UI kit styles. Colours come from the variables of src/app/theme.css only. */
+
+.rde-mono {
+  font-family: var(--rde-font-mono);
+}
+
+.rde-icon {
+  flex: none;
+  vertical-align: middle;
+}
+
+/* Buttons */
+.rde-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.25rem 0.7rem;
+  font: inherit;
+  font-size: 0.85rem;
+  color: var(--rde-text);
+  background: var(--rde-panel);
+  border: 1px solid var(--rde-border);
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.rde-button:hover:not(:disabled) {
+  border-color: var(--rde-accent);
+}
+
+.rde-button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.rde-button-primary {
+  background: var(--rde-accent);
+  border-color: var(--rde-accent);
+  color: var(--rde-text);
+}
+
+.rde-button-ghost {
+  background: transparent;
+  border-color: transparent;
+}
+
+.rde-icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.2rem;
+  color: inherit;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.rde-icon-button:hover:not(:disabled),
+.rde-icon-button[data-active="true"] {
+  color: var(--rde-accent);
+  border-color: var(--rde-border);
+}
+
+.rde-icon-button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+:where(.rde-button, .rde-icon-button, .rde-menu-item, .rde-switch, .rde-chip-body):focus-visible,
+:where(.rde-input, .rde-select):focus-visible {
+  outline: 2px solid var(--rde-accent);
+  outline-offset: 1px;
+}
+
+.rde-split-button {
+  display: inline-flex;
+}
+
+.rde-split-button > .rde-button {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.rde-split-button > .rde-split-expand {
+  background: var(--rde-accent);
+  border-color: var(--rde-accent);
+  border-left-color: var(--rde-bg);
+  border-radius: 0 4px 4px 0;
+  color: var(--rde-text);
+}
+
+/* Floating layers */
+.rde-popover {
+  position: fixed;
+  z-index: 50;
+  max-width: 22rem;
+  padding: 0.5rem;
+  color: var(--rde-text);
+  background: var(--rde-panel);
+  border: 1px solid var(--rde-border);
+  border-radius: 6px;
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--rde-bg) 70%, transparent);
+  outline: none;
+}
+
+.rde-menu {
+  padding: 0.25rem 0;
+  min-width: 12rem;
+}
+
+.rde-menu-items {
+  display: flex;
+  flex-direction: column;
+}
+
+.rde-menu-item {
+  display: grid;
+  grid-template-columns: 1.25rem 1fr;
+  align-items: center;
+  column-gap: 0.4rem;
+  padding: 0.3rem 0.75rem;
+  font: inherit;
+  font-size: 0.85rem;
+  text-align: left;
+  color: var(--rde-text);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+}
+
+.rde-menu-item:hover:not([aria-disabled="true"]),
+.rde-menu-item:focus-visible {
+  background: var(--rde-bg);
+}
+
+.rde-menu-item[aria-disabled="true"] {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.rde-menu-hint {
+  grid-column: 2;
+  font-size: 0.75rem;
+  opacity: 0.8;
+}
+
+.rde-help-button {
+  padding: 0.1rem;
+  opacity: 0.75;
+}
+
+.rde-help-popover {
+  font-size: 0.85rem;
+}
+
+.rde-help-title {
+  margin: 0 0 0.35rem;
+  font-size: 0.9rem;
+  color: var(--rde-accent);
+}
+
+.rde-help-body {
+  margin: 0;
+  line-height: 1.4;
+}
+
+.rde-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--rde-bg) 70%, transparent);
+}
+
+.rde-dialog {
+  display: flex;
+  flex-direction: column;
+  min-width: 22rem;
+  max-width: min(40rem, 90vw);
+  max-height: 85vh;
+  color: var(--rde-text);
+  background: var(--rde-panel);
+  border: 1px solid var(--rde-border);
+  border-radius: 6px;
+  outline: none;
+}
+
+.rde-dialog-header,
+.rde-drawer-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid var(--rde-border);
+}
+
+.rde-dialog-header h2,
+.rde-drawer-header h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.rde-dialog-body,
+.rde-drawer-body {
+  padding: 0.75rem;
+  overflow: auto;
+}
+
+.rde-dialog-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  border-top: 1px solid var(--rde-border);
+}
+
+.rde-drawer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  width: min(32rem, 90vw);
+  color: var(--rde-text);
+  background: var(--rde-panel);
+  border-left: 1px solid var(--rde-border);
+  box-shadow: -6px 0 18px color-mix(in srgb, var(--rde-bg) 70%, transparent);
+}
+
+/* Chips */
+.rde-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15rem;
+  padding: 0.05rem 0.2rem 0.05rem 0.5rem;
+  font-size: 0.8rem;
+  background: var(--rde-bg);
+  border: 1px solid var(--rde-border);
+  border-radius: 999px;
+}
+
+.rde-chip-accent {
+  border-color: var(--rde-accent);
+}
+
+.rde-chip-warn {
+  border-color: var(--rde-warn);
+  color: var(--rde-warn);
+}
+
+.rde-chip-error {
+  border-color: var(--rde-error);
+  color: var(--rde-error);
+}
+
+.rde-chip-body {
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: none;
+}
+
+button.rde-chip-body {
+  cursor: pointer;
+}
+
+.rde-chip-remove {
+  padding: 0.05rem;
+}
+
+/* Form controls */
+.rde-input,
+.rde-select {
+  padding: 0.2rem 0.4rem;
+  font: inherit;
+  font-size: 0.85rem;
+  color: var(--rde-text);
+  background: var(--rde-bg);
+  border: 1px solid var(--rde-border);
+  border-radius: 4px;
+}
+
+.rde-input.rde-mono {
+  font-family: var(--rde-font-mono);
+}
+
+.rde-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0;
+  font: inherit;
+  font-size: 0.85rem;
+  color: var(--rde-text);
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+.rde-switch:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.rde-switch-track {
+  position: relative;
+  width: 1.8rem;
+  height: 1rem;
+  background: var(--rde-bg);
+  border: 1px solid var(--rde-border);
+  border-radius: 999px;
+}
+
+.rde-switch-thumb {
+  position: absolute;
+  top: 1px;
+  left: 1px;
+  width: 0.75rem;
+  height: 0.75rem;
+  background: var(--rde-text);
+  border-radius: 50%;
+  transition: left 0.1s;
+}
+
+.rde-switch[aria-checked="true"] .rde-switch-track {
+  background: var(--rde-accent);
+  border-color: var(--rde-accent);
+}
+
+.rde-switch[aria-checked="true"] .rde-switch-thumb {
+  left: calc(100% - 0.75rem - 1px);
+}
+
+/* Tooltip */
+.rde-tooltip-anchor {
+  position: relative;
+  display: inline-flex;
+}
+
+.rde-tooltip {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: 50%;
+  z-index: 60;
+  padding: 0.2rem 0.45rem;
+  font-size: 0.75rem;
+  white-space: nowrap;
+  color: var(--rde-text);
+  background: var(--rde-bg);
+  border: 1px solid var(--rde-border);
+  border-radius: 4px;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+/* Inspector sections */
+.rde-inspector-section {
+  border-bottom: 1px solid var(--rde-border);
+}
+
+.rde-inspector-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.25rem 0.5rem;
+}
+
+.rde-inspector-section-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--rde-text);
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+.rde-inspector-section[data-open="false"] .rde-inspector-section-toggle .rde-icon {
+  transform: rotate(-90deg);
+}
+
+.rde-inspector-section-body {
+  padding: 0.25rem 0.5rem 0.6rem;
+}
+
+/* Toasts */
+.rde-toasts {
+  position: fixed;
+  right: 1rem;
+  bottom: 1rem;
+  z-index: 70;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.rde-toast {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  max-width: 28rem;
+  padding: 0.45rem 0.6rem 0.45rem 0.8rem;
+  font-size: 0.85rem;
+  color: var(--rde-text);
+  background: var(--rde-panel);
+  border: 1px solid var(--rde-border);
+  border-left: 4px solid var(--rde-accent);
+  border-radius: 4px;
+}
+
+.rde-toast-warn {
+  border-left-color: var(--rde-warn);
+}
+
+.rde-toast-error {
+  border-left-color: var(--rde-error);
+}

@@ -113,7 +113,7 @@ All steps run in the dev containers. To run only the script tests:
   `"` `<` `>` `|`, and no path component ends in a dot or a space, so every checkout works on
   Windows. Committed session names replace `:` with `_`. The check reports `BAD PATH: <path>`.
 - **Prose rule** (`scripts/check_prose.sh [--root DIR]`): no en dash, em dash or curly quotes
-  (U+2013, U+2014, U+2018, U+2019, U+201C, U+201D) in `*.md`, `frontend/src/i18n/*.json`,
+  (U+2013, U+2014, U+2018, U+2019, U+201C, U+201D) in `*.md`, `frontend/src/i18n/**/*.json`,
   `schemas/**/*.yaml` and `templates/*.json`. The check reports `<file>:<line>: <char name>`.
   Other characters such as the degree sign are fine.
 - All three rule scripts exit 2 (and print `git ls-files failed`) when git cannot list the files,
@@ -228,21 +228,32 @@ checkout (gitignored); the pnpm store is a named volume.
 
 ### Translations and the literal string rule
 
-Every UI string comes from the English catalog `frontend/src/i18n/en.json` through `react-i18next`
+Every UI string comes from the English catalog through `react-i18next`
 (`const { t } = useTranslation()`, then `t("area.key")`). Keys are `<area>.<key>`, nested in the
-JSON by their dots. To add a string:
+JSON by their dots. The catalog is `frontend/src/i18n/en.json` deep merged with every area file
+`frontend/src/i18n/en/<area>.json`, whose single top key is the file name
+(`frontend/src/i18n/catalog.ts`); a key defined twice is an error. Each feature keeps its strings in
+its own area file, so parallel work never edits the same catalog file. To add a string:
 
-1. Add the key under its area in `en.json` (plain characters only; `./dev check` rejects en dash,
-   em dash and curly quotes). Variables use `{{name}}` and are passed as `t("app.serverVersion", { version })`.
+1. Add the key under its area in the area file (plain characters only; `./dev check` rejects en
+   dash, em dash and curly quotes). Variables use `{{name}}` and are passed as
+   `t("app.serverVersion", { version })`.
 2. Use it with a string literal key: `t("area.key")`. The catalog test finds keys by this pattern,
-   fails for a key missing from `en.json` and for a key in `en.json` that no source file uses.
+   fails for a key missing from the catalog and for a key that no source file uses. Keys reached
+   through a code or an id are exempt from the unused check: `errors.<code>`,
+   `sessions.warning.<code>`, `topics.note.<code>` (texts of backend codes), the help topics
+   (`helpKeys` of `src/help/topics.ts`) and the shortcut names (`SHORTCUTS` of
+   `src/app/keyboard.ts`).
 
 The ESLint rule `i18next/no-literal-string` (mode `jsx-only`: text and attributes in JSX) is an
 error in `src/**/*.tsx`, so a literal string in a component fails `./dev pnpm lint` and
 `./dev check`. The reason is that every string must be translatable and reviewable in one place.
-Test files (`*.test.tsx`) and `src/model/generated/**` are exempt. The rule has its own test,
-`frontend/tests/lint/literal-string.test.ts`, with fixtures in `frontend/tests/lint/fixtures`
-(ignored by the normal lint).
+Literals that are not UI text pass: a prop typed as a union of string literals (`icon="close"`,
+`topic="panel.datatree"`; the rule reads the type, so this block of `eslint.config.js` lints with
+type information through `projectService`) and an i18n key (`title="area.key"`) for a prop that
+takes a key. Test files (`*.test.tsx`) and `src/model/generated/**` are exempt. The rule has its
+own test, `frontend/tests/lint/literal-string.test.ts`, with fixtures in
+`frontend/tests/lint/fixtures` (ignored by the normal lint).
 
 ### Theme
 

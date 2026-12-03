@@ -1,0 +1,92 @@
+{
+  "help": {
+    "panel_datatree": {
+      "title": "Data tree",
+      "body": "Every topic of the session with its fields. Search filters topics and fields as you type (Ctrl+K). Drag a field onto a shelf of the inspector, or double click it to add it to the selected view. Time under Built-in is the receive time of each message."
+    },
+    "panel_inspector": {
+      "title": "Inspector",
+      "body": "Settings of the selected view: the mark, the shelves with its fields, how values of several topics are paired, style and export. Click a view to select it."
+    },
+    "panel_conditions": {
+      "title": "Conditions",
+      "body": "A condition marks the times when a field meets a test, for example speed > 0.5 for at least 2 s. Highlight shows those times in every view, Only these times keeps them and Exclude these times removes them. The chip shows how many intervals match and their total length."
+    },
+    "panel_timeline": {
+      "title": "Timeline",
+      "body": "The whole session at a glance: which topics have data, states, errors and condition intervals. Drag the window to choose the time every view shows, drag the playhead or press Space to play."
+    },
+    "panel_sessions": {
+      "title": "Sessions",
+      "body": "The recorder sessions of the data folder. A session is ingested once into a fast cache before it can be opened; the data folder itself is never changed. Warnings tell you what in a session is missing or damaged."
+    },
+    "view_timeseries": {
+      "title": "Time series",
+      "body": "Values over time. Each series is drawn at its own topic's times, so nothing is paired or invented. Hover to see the last sample of every series, drag inside the chart to zoom the time window, double click to reset."
+    },
+    "view_table": {
+      "title": "Table",
+      "body": "The messages of one topic, one row per message. Sort by a column, filter a column with a value or a test such as <-80, and click a row to see the whole message as recorded."
+    },
+    "view_events": {
+      "title": "Events and states",
+      "body": "State fields as coloured bands with their names, counters and errors as markers. Click a band or a marker to move the playhead there."
+    },
+    "view_empty": {
+      "title": "Empty view",
+      "body": "Drag fields from the data tree onto X, Y or Color to build a view. The view says why it is empty when there is no data in the time window."
+    },
+    "shelf_x": {
+      "title": "X",
+      "body": "The horizontal axis. Usually Time; any numeric field works for scatter and other marks."
+    },
+    "shelf_y": {
+      "title": "Y",
+      "body": "The vertical axis. A time series can show several fields here, each as its own series."
+    },
+    "shelf_color": {
+      "title": "Color",
+      "body": "Colours the marks by a field: categories for enums and text, a colour scale for numbers."
+    },
+    "shelf_size": {
+      "title": "Size",
+      "body": "Sets the size of points by a numeric field."
+    },
+    "shelf_split": {
+      "title": "Split by",
+      "body": "Draws one series per value of a field, for example one line per device name."
+    },
+    "shelf_filter": {
+      "title": "Filter",
+      "body": "Conditions that apply to this view only. Here a view can also opt out of the conditions of the condition bar."
+    },
+    "shelf_tooltip": {
+      "title": "Tooltip",
+      "body": "Extra fields shown when you hover over the view."
+    },
+    "inspector_mark": {
+      "title": "Mark",
+      "body": "How the data is drawn: line, scatter, table, events and others. Marks that do not fit the fields on the shelves are disabled."
+    },
+    "inspector_showme": {
+      "title": "Show me",
+      "body": "Marks that fit the fields on the shelves. Click one to switch the view to it."
+    },
+    "inspector_align": {
+      "title": "Align on",
+      "body": "When values of several topics must pair, each value of a matched topic is taken at the times of the base topic: the previous sample, the nearest one, or a linear blend. A sample farther away than the tolerance is not used; the value is then empty, never invented."
+    },
+    "inspector_style": {
+      "title": "Style",
+      "body": "Title, axis labels, colour scale, bin size and ranges of the view."
+    },
+    "inspector_export": {
+      "title": "Export",
+      "body": "Save the view as an image (PNG, SVG) or its data at full resolution (CSV, JSON) for the current time window."
+    },
+    "time_field": {
+      "title": "Time",
+      "body": "The receive time of each message: when the recorder got it, with a resolution of about 100 ms. Each topic uses its own times. A view can switch a topic to the header stamp of its messages, when the message has one; the chip then says so."
+    }
+  }
+}
