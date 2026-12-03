@@ -20,19 +20,26 @@ fn versions(text: &str) -> Option<(u64, u64)> {
     ))
 }
 
+/// `source_path` of a `meta.json`, `None` when it is unreadable or lacks it.
+fn source_path_of(text: &str) -> Option<String> {
+    let json: serde_json::Value = serde_json::from_str(text).ok()?;
+    Some(json.get("source_path")?.as_str()?.to_owned())
+}
+
 impl CacheDir {
-    /// Status of the session `key` (`session_name` is the name of the source; the key already
-    /// holds it, so only the key is looked at).
+    /// Status of the session `key`, whose source is at `source_path` (as the ingest records it
+    /// in `meta.json`: `SourceInfo::path` shown with `Path::display`).
     ///
     /// 1. `<key>/meta.json` exists: `Ingested` when `cache_version` and `ingest_version` are the
     ///    current ones, else `Stale`.
     /// 2. `<key>.failed.json` exists: `Failed`.
-    /// 3. A sibling `<same name>-<other 12 hex>/meta.json` exists: `Stale` (the source changed
-    ///    since that ingest).
+    /// 3. A sibling `<same name>-<other 12 hex>/meta.json` with the same `source_path` exists:
+    ///    `Stale` (the source changed since that ingest). A session of the same name in another
+    ///    folder of the data dir is not a sibling.
     /// 4. Else `NotIngested`.
     ///
     /// `Ingesting` is never returned here; the server knows which ingests run.
-    pub fn status(&self, key: &SessionKey, _session_name: &str) -> CacheStatus {
+    pub fn status(&self, key: &SessionKey, source_path: &str) -> CacheStatus {
         if let Ok(text) = fs::read_to_string(self.session(key).meta_path()) {
             return match versions(&text) {
                 Some((cache, ingest))
@@ -50,26 +57,31 @@ impl CacheDir {
                 .unwrap_or_else(|| UNREADABLE_FAILURE.to_string());
             return CacheStatus::Failed { reason };
         }
-        if self.has_sibling(key) {
+        if !self.siblings(key, source_path).is_empty() {
             return CacheStatus::Stale;
         }
         CacheStatus::NotIngested
     }
 
-    /// Whether another key of the same sanitized name has a `meta.json`.
-    fn has_sibling(&self, key: &SessionKey) -> bool {
+    /// The other keys of the same sanitized name whose `meta.json` has this `source_path`:
+    /// caches of earlier versions of the same session.
+    pub(crate) fn siblings(&self, key: &SessionKey, source_path: &str) -> Vec<SessionKey> {
         let Some(name) = sanitized_name(key) else {
-            return false;
+            return Vec::new();
         };
         let Ok(entries) = fs::read_dir(self.sessions_dir()) else {
-            return false;
+            return Vec::new();
         };
-        entries.flatten().any(|entry| {
-            entry.file_name().to_str().is_some_and(|candidate| {
-                candidate != key.0
-                    && has_name(candidate, name)
-                    && entry.path().join("meta.json").is_file()
+        entries
+            .flatten()
+            .filter_map(|entry| {
+                let candidate = entry.file_name().to_str()?.to_owned();
+                if candidate == key.0 || !has_name(&candidate, name) {
+                    return None;
+                }
+                let text = fs::read_to_string(entry.path().join("meta.json")).ok()?;
+                (source_path_of(&text)? == source_path).then_some(SessionKey(candidate))
             })
-        })
+            .collect()
     }
 }

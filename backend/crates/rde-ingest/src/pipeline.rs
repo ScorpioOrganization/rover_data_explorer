@@ -223,7 +223,8 @@ impl Results {
 }
 
 /// Ingests `source` into `cache`: on success the cache of the session is complete and replaces
-/// any earlier one of the same key; on failure nothing of the run is left but
+/// any earlier one of the same key, and the caches of earlier versions of the same source are
+/// removed (`CacheDir::remove_superseded`); on failure nothing of the run is left but
 /// `<key>.failed.json`.
 pub fn ingest(
     source: &dyn Source,
@@ -239,6 +240,12 @@ pub fn ingest(
         .and_then(|staging| run(source, staging, &key, &fingerprint, opts, progress, started));
     match result {
         Ok(report) => {
+            // Caches of earlier versions of this session are replaced by this one; failing to
+            // remove them does not undo the ingest.
+            let source_path = source.info().path.display().to_string();
+            if let Err(e) = cache.remove_superseded(&key, &source_path) {
+                tracing::warn!("cannot remove the older caches of {}: {e}", key.0);
+            }
             progress.event(&key, IngestEvent::Finished { ok: true });
             Ok(report)
         }
@@ -478,6 +485,7 @@ fn finalize(
         topics.push(topic);
         reports.push(EntryReport {
             entry,
+            file: outcome.info.path.clone(),
             format: outcome.format,
             records: stats.count,
             warnings,

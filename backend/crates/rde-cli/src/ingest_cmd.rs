@@ -174,7 +174,8 @@ pub fn run(args: &IngestArgs, out: &mut dyn Write) -> Result<()> {
 
     let name = source.info().name.clone();
     let key = SessionKey::new(&name, &fingerprint(source.as_ref())?);
-    if cache.status(&key, &name) == CacheStatus::Ingested {
+    let source_path = source.info().path.display().to_string();
+    if cache.status(&key, &source_path) == CacheStatus::Ingested {
         // The stored report is what `--json` consumers expect; the text line is the sign for
         // people (and the fallback of a report that cannot be read).
         let stored = std::fs::read_to_string(cache.session(&key).report_path());

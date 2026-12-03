@@ -236,6 +236,81 @@ fn ingest_v3_resolves_by_header_name() {
     assert_eq!(field.ty, ColumnType::Enum);
 }
 
+/// v1 has no type line: the recorder's placeholder field of an empty message finds
+/// `std_msgs/Empty` by its field set, and the placeholder is no column (m12).
+#[test]
+fn ingest_v1_empty_message_resolves_as_std_msgs_empty() {
+    let run = ingest_dir(&case_session("values_v1"));
+    let topic = run.topic("empty_message");
+    assert_eq!(topic.full_type.as_deref(), Some("std_msgs/Empty"));
+    assert_eq!(topic.resolved_by, ResolvedBy::FieldSet);
+    assert!(topic.fields.is_empty(), "{:?}", topic.fields);
+    assert!(
+        !topic.notes.iter().any(|n| n.code == "extra_fields"),
+        "{:?}",
+        topic.notes
+    );
+    assert!(topic.count > 0);
+}
+
+/// A v3 record of the header type with fields the type lacks: the values are dropped, a topic
+/// note names them (I2).
+#[test]
+fn ingest_fields_the_type_lacks_are_noted() {
+    let data = tempfile::tempdir().unwrap();
+    let session = data.path().join(SESSION);
+    std::fs::create_dir_all(&session).unwrap();
+    let mut yaml = String::from(
+        "data:\n  start_timestamp: 1795942800000000000\n  type: \"PoseStamped\"\n  messages:\n",
+    );
+    for i in 0..3 {
+        yaml.push_str(&format!(
+            "  - timestamp: 179594280{i}000000000\n    message:\n      covariance_hint: 42\n      \
+             pose:\n        orientation:\n          z: 0.0\n          y: 0.0\n          x: 0.0\n          \
+             w: 1.0\n        position:\n          extra_w: 7.0\n          z: 0.0\n          y: 0.0\n          \
+             x: {i}.0\n      header:\n        frame_id: \"map\"\n        stamp:\n          \
+             sec: 1795942800\n          nanosec: 0\n"
+        ));
+    }
+    std::fs::write(session.join("robot_pose.yaml"), yaml).unwrap();
+    let run = ingest_dir(&session);
+    let topic = run.topic("robot_pose");
+    assert_eq!(
+        topic.full_type.as_deref(),
+        Some("geometry_msgs/PoseStamped")
+    );
+    assert_eq!(topic.count, 3);
+    assert!(
+        !topic
+            .fields
+            .iter()
+            .any(|f| f.column == "covariance_hint" || f.column == "pose.position.extra_w")
+    );
+    let note = topic
+        .notes
+        .iter()
+        .find(|n| n.code == "extra_fields")
+        .unwrap_or_else(|| panic!("{:?}", topic.notes));
+    assert_eq!(
+        note.params,
+        serde_json::json!({
+            "paths": ["covariance_hint", "pose.position.extra_w"],
+            "path_count": 2,
+            "count": 3
+        })
+    );
+}
+
+/// Every entry of the report names the file that was read (`contains_zst` of archives).
+#[test]
+fn ingest_report_names_the_file_read() {
+    let run = ingest_dir(&case_session("backups"));
+    for (name, e) in expected_entries("backups") {
+        let report = run.report.entries.iter().find(|r| r.entry == name).unwrap();
+        assert_eq!(report.file, e["picked"].as_str().unwrap(), "{name}");
+    }
+}
+
 #[test]
 fn ingest_mixed_versions_formats_in_report() {
     let run = ingest_dir(&case_session("mixed_versions"));

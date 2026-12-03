@@ -27,7 +27,7 @@ pub const CACHE_VERSION: u32 = 1;
 
 /// Raised by one by every task that changes what the cache content means (see the "Ingest
 /// versions" table of `docs/cache.md`). A session ingested with another version is stale.
-pub const INGEST_VERSION: u32 = 1;
+pub const INGEST_VERSION: u32 = 2;
 
 const SESSIONS: &str = "sessions";
 const TMP_MARK: &str = ".tmp-";
@@ -318,6 +318,80 @@ impl CacheDir {
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
             Err(e) => Err(e.into()),
         }
+    }
+
+    /// Removes the caches that the committed cache of `key` replaces: the other keys of the
+    /// same session name whose `meta.json` has this `source_path` (the session changed since
+    /// they were ingested). Call it after a successful commit of `key`. A saved `workspaces/`
+    /// dir moves to `<key>/` first when that has none. A sibling is renamed to a `.tmp-` name
+    /// before it is deleted, so readers never see half of it, and a delete that is cut is
+    /// finished by `cleanup_staging`. A sibling whose own ingest runs (a locked staging dir of
+    /// its key) is kept. Returns how many caches were removed.
+    pub fn remove_superseded(
+        &self,
+        key: &SessionKey,
+        source_path: &str,
+    ) -> Result<u32, IngestError> {
+        let sessions = self.sessions_dir();
+        let mut removed = 0;
+        for sibling in self.siblings(key, source_path) {
+            if self.ingest_running(&sibling)? {
+                continue;
+            }
+            let dir = self.session(&sibling).dir;
+            let workspaces = self.session(&sibling).workspaces_dir();
+            let target = self.session(key).workspaces_dir();
+            if workspaces.is_dir() && !target.exists() {
+                fs::rename(&workspaces, &target)?;
+            }
+            let trash = unique_tmp(&sessions, &sibling.0);
+            match fs::rename(&dir, &trash) {
+                Ok(()) => {}
+                // Removed by another process meanwhile.
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
+                Err(e) => return Err(e.into()),
+            }
+            if let Err(e) = fs::remove_dir_all(&trash) {
+                tracing::warn!("cannot remove replaced cache {}: {e}", trash.display());
+            }
+            removed += 1;
+        }
+        Ok(removed)
+    }
+
+    /// Whether a staging dir of `key` holds its lock: an ingest of that key runs, in any
+    /// process. The lock file is opened, never created, so a leftover is not touched.
+    fn ingest_running(&self, key: &SessionKey) -> Result<bool, IngestError> {
+        let entries = match fs::read_dir(self.sessions_dir()) {
+            Ok(entries) => entries,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(false),
+            Err(e) => return Err(e.into()),
+        };
+        for entry in entries.flatten() {
+            let Some(name) = entry.file_name().to_str().map(str::to_owned) else {
+                continue;
+            };
+            let Some(rest) = name.strip_prefix(key.0.as_str()) else {
+                continue;
+            };
+            if !rest.starts_with(TMP_MARK) || !is_staging_name(&name) {
+                continue;
+            }
+            let lock = match OpenOptions::new()
+                .write(true)
+                .open(entry.path().join(LOCK_FILE))
+            {
+                Ok(lock) => lock,
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
+                Err(e) => return Err(e.into()),
+            };
+            match lock.try_lock() {
+                Ok(()) => {}
+                Err(TryLockError::WouldBlock) => return Ok(true),
+                Err(TryLockError::Error(e)) => return Err(e.into()),
+            }
+        }
+        Ok(false)
     }
 
     /// Records that the ingest of `key` failed: `<root>/sessions/<key>.failed.json`.

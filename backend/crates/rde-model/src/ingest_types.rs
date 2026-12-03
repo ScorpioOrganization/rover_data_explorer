@@ -75,6 +75,9 @@ pub enum IngestEvent {
 #[ts(export)]
 pub struct EntryReport {
     pub entry: String,
+    /// The file that was read, relative to the session (`robot_pose.yaml.zst`, or the backup
+    /// file); tells whether an archive holds `.zst` files.
+    pub file: String,
     pub format: String,
     #[ts(type = "number")]
     pub records: u64,

@@ -4,4 +4,9 @@ import type { SessionWarning } from "./SessionWarning";
 /**
  * What one entry of a session gave.
  */
-export type EntryReport = { entry: string, format: string, records: number, warnings: Array<SessionWarning>, };
+export type EntryReport = { entry: string, 
+/**
+ * The file that was read, relative to the session (`robot_pose.yaml.zst`, or the backup
+ * file); tells whether an archive holds `.zst` files.
+ */
+file: string, format: string, records: number, warnings: Array<SessionWarning>, };
