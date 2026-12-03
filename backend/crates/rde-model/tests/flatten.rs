@@ -831,6 +831,8 @@ fn voxel_mode_replaces_payload_column() {
     assert_eq!(len.label.as_deref(), Some("data size"));
     assert_eq!(len.unit.as_deref(), Some("B"));
     assert_eq!(len.ty, ColumnType::UInt);
+    // The stand-in of the payload carries the role, so readers of schema.json find the stream.
+    assert_eq!(len.role, Some(Role::VoxelStream));
     assert!(out.topic.fields.iter().all(|f| {
         f.field != "voxels_recording.data_offset" && f.field != "voxels_recording.data"
     }));
@@ -1114,5 +1116,137 @@ fn unresolved_message_array_empty_in_some_records_has_no_list_column() {
         [1, 1]
     );
     assert_eq!(out.topic.children[0].field, "odd.items[]");
+    assert!(note(&out.topic.notes, "value_did_not_fit").is_none());
+}
+
+/// Fields a record has and the resolved type lacks are dropped and named in one note (I2).
+#[test]
+fn fields_the_resolved_type_lacks_are_noted() {
+    let with_extras = |x: f64| {
+        let Value::Map(mut fields) = pose_stamped(x) else {
+            unreachable!()
+        };
+        fields.push(("covariance_hint".to_string(), Value::Int(42)));
+        for (name, value) in &mut fields {
+            if name == "pose"
+                && let Value::Map(pose) = value
+                && let Some((_, Value::Map(position))) =
+                    pose.iter_mut().find(|(n, _)| n == "position")
+            {
+                position.push(("extra_w".to_string(), Value::Float(7.0)));
+            }
+        }
+        Value::Map(fields)
+    };
+    let records = [
+        rec(1, with_extras(1.0)),
+        rec(2, pose_stamped(2.0)),
+        rec(3, with_extras(3.0)),
+    ];
+    let out = flatten(
+        "robot_pose",
+        resolved("geometry_msgs/PoseStamped"),
+        &records,
+    );
+    let t = table(&out, "robot_pose");
+    assert_eq!(t.num_rows(), 3);
+    let names = column_names(&t);
+    assert!(
+        !names
+            .iter()
+            .any(|n| n == "covariance_hint" || n.ends_with("extra_w"))
+    );
+    let n = note(&out.topic.notes, "extra_fields").unwrap();
+    assert_eq!(
+        n.params,
+        json!({
+            "paths": ["covariance_hint", "pose.position.extra_w"],
+            "path_count": 2,
+            "count": 2
+        })
+    );
+    // Without extras there is no note.
+    let out = flatten(
+        "robot_pose",
+        resolved("geometry_msgs/PoseStamped"),
+        &[rec(1, pose_stamped(1.0))],
+    );
+    assert!(note(&out.topic.notes, "extra_fields").is_none());
+}
+
+/// The note lists at most 20 paths (sorted) and counts them all.
+#[test]
+fn extra_fields_note_is_bounded() {
+    let Value::Map(mut fields) = pose_stamped(1.0) else {
+        unreachable!()
+    };
+    for i in 0..25 {
+        fields.push((format!("extra_{i:02}"), Value::Int(i)));
+    }
+    let out = flatten(
+        "robot_pose",
+        resolved("geometry_msgs/PoseStamped"),
+        &[rec(1, Value::Map(fields))],
+    );
+    let n = note(&out.topic.notes, "extra_fields").unwrap();
+    let want: Vec<String> = (0..20).map(|i| format!("extra_{i:02}")).collect();
+    assert_eq!(
+        n.params,
+        json!({ "paths": want, "path_count": 25, "count": 1 })
+    );
+}
+
+/// An element of a message array with a field its type lacks is named with its `[]` path.
+#[test]
+fn extra_fields_in_child_elements_are_noted() {
+    let registry = custom_registry(&[
+        ("rde_test_msgs/Item", "int32 v\n"),
+        ("rde_test_msgs/Outer", "Item[] a\n"),
+    ]);
+    let item = map(vec![("v", Value::Int(1)), ("w", Value::Int(2))]);
+    let records = [rec(1, map(vec![("a", Value::List(vec![item]))]))];
+    let out = flatten_with(&registry, "o", resolved("rde_test_msgs/Outer"), &records);
+    let n = note(&out.topic.notes, "extra_fields").unwrap();
+    assert_eq!(
+        n.params,
+        json!({ "paths": ["a[].w"], "path_count": 1, "count": 1 })
+    );
+}
+
+/// The recorder's placeholder member of a message without fields is no column and no extra
+/// field, at the top level and nested (m12).
+#[test]
+fn empty_message_placeholder_is_dropped() {
+    let placeholder = || {
+        map(vec![(
+            "structure_needs_at_least_one_member",
+            Value::UInt(0),
+        )])
+    };
+    let out = flatten(
+        "empty_message",
+        resolved("std_msgs/Empty"),
+        &[rec(1, placeholder()), rec(2, placeholder())],
+    );
+    assert!(out.topic.fields.is_empty(), "{:?}", out.topic.fields);
+    assert!(note(&out.topic.notes, "extra_fields").is_none());
+    assert!(note(&out.topic.notes, "value_did_not_fit").is_none());
+    assert_eq!(table(&out, "empty_message").num_rows(), 2);
+
+    let registry = custom_registry(&[
+        ("rde_test_msgs/Nothing", ""),
+        ("rde_test_msgs/Holder", "int32 a\nNothing n\n"),
+    ]);
+    let records = [rec(
+        1,
+        map(vec![("a", Value::Int(1)), ("n", placeholder())]),
+    )];
+    let out = flatten_with(&registry, "h", resolved("rde_test_msgs/Holder"), &records);
+    let names = column_names(&table(&out, "h"));
+    assert!(
+        !names.iter().any(|n| n.contains("structure_needs")),
+        "{names:?}"
+    );
+    assert!(note(&out.topic.notes, "extra_fields").is_none());
     assert!(note(&out.topic.notes, "value_did_not_fit").is_none());
 }

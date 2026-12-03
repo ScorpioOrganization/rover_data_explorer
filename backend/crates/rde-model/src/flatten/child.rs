@@ -7,6 +7,7 @@ use std::sync::Arc;
 use arrow::array::{ArrayRef, Int64Builder, UInt32Builder, UInt64Builder};
 use arrow::record_batch::RecordBatch;
 use rde_formats::Value;
+use rde_schema::EMPTY_MESSAGE_PLACEHOLDER;
 
 use super::columns::{ColSpec, ColState};
 
@@ -151,13 +152,28 @@ pub(crate) struct Counters {
     /// Paths a record had that the inferred schema does not store, with the number of records.
     pub late: BTreeMap<String, u64>,
     record_late: BTreeSet<String>,
+    /// Paths a record had that the resolved type lacks (the values are dropped).
+    pub extra: BTreeSet<String>,
+    /// Records with at least one such path.
+    pub extra_records: u64,
+    record_extra: BTreeSet<String>,
 }
 
 impl Counters {
-    /// Counts the late paths of the record just walked, once per record.
+    /// Counts the late and extra paths of the record just walked, once per record.
     pub(crate) fn end_record(&mut self) {
         for path in std::mem::take(&mut self.record_late) {
             *self.late.entry(path).or_default() += 1;
+        }
+        let extra = std::mem::take(&mut self.record_extra);
+        // The recorder's member of a message without fields is no field of the type.
+        let mut extra = extra
+            .into_iter()
+            .filter(|p| p.rsplit('.').next() != Some(EMPTY_MESSAGE_PLACEHOLDER))
+            .peekable();
+        if extra.peek().is_some() {
+            self.extra_records += 1;
+            self.extra.extend(extra);
         }
     }
 }
@@ -310,13 +326,17 @@ fn visit_map(
     for (name, value) in fields {
         match tree.children.get(name.as_str()) {
             Some(node) => visit_value(plan, state, ti, node, name, value, ctx, counters, path),
-            None if plan.infer => {
+            None => {
+                let out = if plan.infer {
+                    &mut counters.record_late
+                } else {
+                    &mut counters.record_extra
+                };
                 let mark = path.len();
                 path.push_str(name);
-                collect_late(path, value, &mut counters.record_late);
+                collect_late(path, value, out);
                 path.truncate(mark);
             }
-            None => {}
         }
     }
 }

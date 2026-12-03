@@ -342,10 +342,12 @@ fn resolved_plan(entry: &str, full_type: &str, registry: &Registry, semantics: &
             0,
             uint(
                 "data_len",
+                // The stand-in of the payload carries its role, so readers of schema.json
+                // (`has_voxels`, the 3D view) find the voxel stream.
                 FieldSemantics {
                     unit: Some("B".to_string()),
                     label: Some("data size".to_string()),
-                    role: None,
+                    role: Some(Role::VoxelStream),
                 },
                 false,
             ),

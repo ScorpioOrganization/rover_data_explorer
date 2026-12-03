@@ -9,6 +9,10 @@ use crate::schema::TopicNote;
 /// Resolution of the receive time `t_ns` in milliseconds, as the recorder samples it.
 const RECEIVE_TIME_RESOLUTION_MS: u32 = 100;
 
+/// Paths an `extra_fields` note lists at most (the first ones in sorted order); `path_count`
+/// says how many there were.
+const MAX_EXTRA_PATHS: usize = 20;
+
 fn note(code: &str, params: serde_json::Value) -> TopicNote {
     TopicNote {
         code: code.to_string(),
@@ -44,6 +48,17 @@ pub(crate) fn topic_notes(
         notes.push(note(
             "value_did_not_fit",
             json!({ "count": counters.did_not_fit }),
+        ));
+    }
+    if !counters.extra.is_empty() {
+        let paths: Vec<&String> = counters.extra.iter().take(MAX_EXTRA_PATHS).collect();
+        notes.push(note(
+            "extra_fields",
+            json!({
+                "paths": paths,
+                "path_count": counters.extra.len(),
+                "count": counters.extra_records,
+            }),
         ));
     }
     for (path, count) in &counters.late {
