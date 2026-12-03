@@ -94,15 +94,18 @@ Test-Case 'dev_dry_run_prints_vite_url' {
 Test-Case 'demo_dry_run_prints_copy_and_demo_dirs' {
     $env1 = $dry.Clone()
     $env1['RDE_DATA_DIR'] = (Join-Path $TmpRoot 'mine')   # ignored by demo
-    $r = Invoke-Run $env1 @('demo')
     $demo = Join-Path $RepoRoot '.rde_demo'
+    $before = if (Test-Path $demo) { (Get-ChildItem -Recurse -Force $demo | ForEach-Object { "$($_.FullName)|$($_.LastWriteTimeUtc.Ticks)" }) -join "`n" } else { $null }
+    $r = Invoke-Run $env1 @('demo')
     Assert-Run $r 0 'demo: ignoring RDE_DATA_DIR and RDE_CACHE_DIR'
     Assert-True ($r.Out.Contains('Copy-Item -Recurse')) "no copy command: $($r.Out)"
     Assert-True ($r.Out.Contains('.tar.xz')) "the sample archive is not copied: $($r.Out)"
     Assert-True ($r.Out.Contains('local-v1')) "local-v1 is not copied: $($r.Out)"
     Assert-True ($r.Out.Contains("RDE_DATA_DIR=$(Join-Path $demo 'data') RDE_CACHE_DIR=$(Join-Path $demo 'cache')")) "demo dirs not passed to docker: $($r.Out)"
     Assert-True ($r.Out.Contains('docker compose -p rde -f docker/compose.yml up -d')) "no compose up: $($r.Out)"
-    Assert-True (-not (Test-Path $demo)) 'dry run created .rde_demo'
+    # A demo run of the developer may have left .rde_demo: the dry run must leave it as it was.
+    $after = if (Test-Path $demo) { (Get-ChildItem -Recurse -Force $demo | ForEach-Object { "$($_.FullName)|$($_.LastWriteTimeUtc.Ticks)" }) -join "`n" } else { $null }
+    Assert-True ($before -eq $after) 'dry run created or changed .rde_demo'
 }
 
 Test-Case 'stop_dry_run_runs_down' {
