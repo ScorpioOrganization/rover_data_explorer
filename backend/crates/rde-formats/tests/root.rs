@@ -242,3 +242,23 @@ fn unreadable_data_dir_fails() {
     }
     assert!(result.is_err());
 }
+
+/// A data dir that can be listed but not searched (mode `r--`): every candidate would fail, so
+/// the listing is an error, not an empty list.
+#[test]
+fn data_dir_without_search_permission_fails() {
+    let tmp = tempfile::tempdir().unwrap();
+    let data = tmp.path().join("data");
+    let session = data.join("00000000000000000007_2026-11-29_10_00_00");
+    std::fs::create_dir_all(&session).unwrap();
+    std::fs::write(session.join("a.yaml"), b"").unwrap();
+    set_mode(&data, 0o444);
+    let searchable_anyway = std::fs::metadata(&session).is_ok();
+    let result = list_sessions(&data);
+    set_mode(&data, 0o755);
+    if searchable_anyway {
+        eprintln!("skipped: running as root, mode 444 does not block searching");
+        return;
+    }
+    assert!(result.is_err(), "{result:?}");
+}

@@ -44,6 +44,10 @@ pub(crate) fn list_sessions_hooked(
     data_dir: &Path,
     hook: &dyn Fn(&Path),
 ) -> Result<Vec<SessionCandidate>, FormatError> {
+    // The data dir must be searchable, not only listable: with mode `r--` its names can be read
+    // but every candidate would be skipped as unreadable, which would hide the cause behind an
+    // empty list. Looking up `.` in it needs the search permission.
+    std::fs::metadata(data_dir.join("."))?;
     let mut found = Vec::new();
     scan(data_dir, "", 1, hook, &mut found)?;
     found.sort_by(|a, b| a.relative_path.cmp(&b.relative_path));
@@ -134,8 +138,9 @@ fn scan(
 
 /// A folder or candidate below the data dir that cannot be read (permission denied, a broken
 /// disk) is skipped with a log line, so one foreign folder (`lost+found` of a USB disk) does not
-/// hide every other session. Only the data dir itself must be readable: `scan` of the data dir
-/// returns its own `read_dir` error.
+/// hide every other session. Only the data dir itself must be readable and searchable: its own
+/// errors (`read_dir`, reading its entries, the search probe of `list_sessions_hooked`) are
+/// returned.
 fn skip_unreadable<T>(
     path: &Path,
     result: Result<Option<T>, FormatError>,
