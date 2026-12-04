@@ -54,6 +54,9 @@ are the day the pin was chosen (newest stable release at that time).
 | prettier | 3.10.1 | `frontend/package.json`, `frontend/pnpm-lock.yaml` | npm integrity `sha512-70vp3ZUYoPlFbF9uiTdXHUUCGEIp7d4+6p+8DYbkm2jP7x/3i/paXVF6dopSI3zd/CEitrZN1rc4i85xWmmXlg==` | 2026-11-30 |
 | lucide-react (icons of the UI kit) | 1.86.0 (1.87.0 was younger than the pnpm minimum release age) | `frontend/package.json`, `frontend/pnpm-lock.yaml` | npm integrity `sha512-sz3CEWXJFforErVZRHQ6mRG0v7DNHt/mW9eFwb+aURJQN963zxloYr+Qeqr2yQJeKopxVPZHQmAb2esyXG05Fw==` | 2026-12-03 |
 | echarts (charts; `echarts/core` with the parts the views use) | 6.1.0 | `frontend/package.json`, `frontend/pnpm-lock.yaml` | npm integrity `sha512-q0yaFPggC9FUdsWH4blavRWFmxdrIodbkoKNAjJudAI6CA9gNPxHtV2RcZNEepZVlk4yvBYkOkbk6HIVpIyHZA==` | 2026-12-03 |
+| zustand (UI stores) | 5.1.0 | `frontend/package.json`, `frontend/pnpm-lock.yaml` | npm integrity `sha512-ciJZlP48M1PTQbVQq81CGVFxHTLpZNrFjKqwjtCU34AWuXTZT/jrF3p9+fI84Cf1eSCMLapxqBy/SNTfwOBuqA==` | 2026-12-04 |
+| @tanstack/react-query (server data cache of the views) | 5.108.4 (with `@tanstack/query-core` 5.108.4) | `frontend/package.json`, `frontend/pnpm-lock.yaml` | npm integrity `sha512-GlTa94kfEKTVsbzXe58rFA3GZ0ZE7N1aFtbZAfOS3XxMv8YNn4C+8rsz40LorHLazdm5PsqCroWaYAR+ZkMXMQ==` | 2026-12-04 |
+| apache-arrow (decodes the Arrow IPC query results) | 21.2.0 | `frontend/package.json`, `frontend/pnpm-lock.yaml` | npm integrity `sha512-Hxe6Agq26gQOM954qpzYSllJBPJl+e16U5CkfuMUhLrNba+5nKkttIVlflaovN6oaTratqMGAO8H5u/aNhmHWQ==` | 2026-12-04 |
 
 ## Release image
 
