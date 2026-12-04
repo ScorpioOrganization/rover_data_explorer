@@ -1,0 +1,111 @@
+import { QueryClientProvider } from "@tanstack/react-query";
+import { renderHook, waitFor } from "@testing-library/react";
+import type { ReactNode } from "react";
+import { beforeEach, describe, expect, it } from "vitest";
+import { useSessionStore } from "../app/stores/sessionStore";
+import { useTimeStore } from "../app/stores/timeStore";
+import { useWorkspaceStore } from "../app/stores/workspaceStore";
+import type { Condition } from "../model/generated/Condition";
+import type { ConditionsRequest } from "../model/generated/ConditionsRequest";
+import { makeSchemaContext } from "../model/schemaContext";
+import { emptyViewSpec } from "../model/viewSpec";
+import { mockFetch } from "../test/fetchMock";
+import { S0, at, testSchema } from "../test/fixtures/schema";
+import { createQueryClient } from "./queryClient";
+import { useConditionIntervals, useViewConditionIntervals } from "./useConditionIntervals";
+
+const KEY = testSchema.session_key;
+const CONDITIONS = `POST /api/v1/sessions/${KEY}/conditions`;
+const session = { t0_ns: S0, t1_ns: at(600) };
+
+function condition(id: string, enabled = true): Condition {
+  return {
+    id,
+    expr: { type: "compare", field: "autonomy_manager_state.state", op: "==", value: "HALT" },
+    min_duration_s: null,
+    mode: "highlight",
+    enabled,
+  };
+}
+
+const iv = (a: number, b: number) => ({ t0_ns: at(a), t1_ns: at(b) });
+
+const initial = {
+  session: useSessionStore.getState(),
+  time: useTimeStore.getState(),
+  workspace: useWorkspaceStore.getState(),
+};
+
+beforeEach(() => {
+  useSessionStore.setState(initial.session, true);
+  useTimeStore.setState(initial.time, true);
+  useWorkspaceStore.setState(initial.workspace, true);
+  useSessionStore.setState({ key: KEY, schema: testSchema, ctx: makeSchemaContext(testSchema) });
+  useTimeStore.getState().init(session, iv(100, 200));
+});
+
+function wrapper({ children }: { children: ReactNode }) {
+  return <QueryClientProvider client={createQueryClient()}>{children}</QueryClientProvider>;
+}
+
+describe("useConditionIntervals", () => {
+  it("splits @keep and @highlight from per condition results", async () => {
+    useWorkspaceStore.setState({ conditions: [condition("c1"), condition("c2", false)] });
+    const { calls } = mockFetch({
+      [CONDITIONS]: () =>
+        Response.json([
+          { id: "c1", intervals: [iv(10, 20)] },
+          { id: "@keep", intervals: [iv(0, 600)] },
+          { id: "@highlight", intervals: [iv(10, 20)] },
+        ]),
+    });
+    const { result } = renderHook(() => useConditionIntervals(), { wrapper });
+    await waitFor(() => expect(result.current.keep).not.toBeNull());
+    expect(result.current).toEqual({
+      byId: { c1: [iv(10, 20)] },
+      keep: [iv(0, 600)],
+      highlight: [iv(10, 20)],
+      loading: false,
+      error: null,
+    });
+    // enabled workspace conditions over the whole session
+    expect(calls[0]?.body).toEqual({
+      conditions: [condition("c1")],
+      window: session,
+    } satisfies ConditionsRequest);
+  });
+
+  it("asks nothing without enabled conditions", async () => {
+    useWorkspaceStore.setState({ conditions: [condition("c1", false)] });
+    const { calls } = mockFetch({});
+    const { result } = renderHook(() => useConditionIntervals(), { wrapper });
+    await new Promise((r) => setTimeout(r, 200));
+    expect(calls).toHaveLength(0);
+    expect(result.current).toEqual({
+      byId: {},
+      keep: null,
+      highlight: null,
+      loading: false,
+      error: null,
+    });
+  });
+
+  it("view intervals combine workspace conditions and filters over the view window", async () => {
+    useWorkspaceStore.setState({ conditions: [condition("c1")] });
+    const { calls } = mockFetch({ [CONDITIONS]: () => Response.json([]) });
+    const spec = { ...emptyViewSpec(), filters: [condition("f1"), condition("f2", false)] };
+    const { result, rerender } = renderHook((p) => useViewConditionIntervals(p.spec), {
+      wrapper,
+      initialProps: { spec },
+    });
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(calls[0]?.body).toEqual({
+      conditions: [condition("c1"), condition("f1")],
+      window: iv(100, 200),
+    });
+    rerender({ spec: { ...spec, ignore_workspace_conditions: true } });
+    await waitFor(() => expect(calls).toHaveLength(2));
+    expect((calls[1]?.body as ConditionsRequest).conditions).toEqual([condition("f1")]);
+    await waitFor(() => expect(result.current.loading).toBe(false));
+  });
+});
