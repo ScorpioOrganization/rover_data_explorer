@@ -19,6 +19,7 @@
     "no_stamp": "This topic has no header stamp. Use the receive time instead.",
     "unsupported": "This combination of fields and settings is not supported yet.",
     "invalid_request": "The settings of this view are not complete or do not fit together.",
+    "network": "The server does not answer. Check that it is running, then try again.",
     "unknown": "Something went wrong. Try again."
   }
 }

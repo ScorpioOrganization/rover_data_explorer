@@ -1,15 +1,232 @@
-// Client of the RDE server REST API (/api/v1). One function per endpoint.
+// Client of the RDE server REST API (/api/v1, docs/api.md). One function per endpoint. Arrow
+// responses are decoded with tableFromIPC. A failed request throws ApiError; the UI shows
+// t("errors.<code>") (errorText), never the message of the server.
+import { tableFromIPC, type Table } from "apache-arrow";
+import type { ConditionResult } from "../model/generated/ConditionResult";
+import type { ConditionsRequest } from "../model/generated/ConditionsRequest";
+import type { ExportFormat } from "../model/generated/ExportFormat";
+import type { ExportRequest } from "../model/generated/ExportRequest";
+import type { IngestReport } from "../model/generated/IngestReport";
+import type { Interval } from "../model/generated/Interval";
+import type { QueryRequest } from "../model/generated/QueryRequest";
+import type { RecordTree } from "../model/generated/RecordTree";
+import type { SessionSchema } from "../model/generated/SessionSchema";
+import type { SessionSummary } from "../model/generated/SessionSummary";
+import type { Workspace } from "../model/generated/Workspace";
 
-export interface Health {
-  status: "ok";
-  version: string;
+const BASE = "/api/v1";
+
+/**
+ * A failed request. `code` is the `error.code` of the server's JSON body; "unknown" when the body
+ * has none, "network" (status 0) when the server could not be reached.
+ */
+export class ApiError extends Error {
+  status: number;
+  code: string;
+  constructor(status: number, code: string, message: string) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+    this.code = code;
+  }
 }
 
-/** GET /api/v1/health. Throws when the server answers with a non 2xx status. */
-export async function getHealth(): Promise<Health> {
-  const response = await fetch("/api/v1/health");
-  if (!response.ok) {
-    throw new Error(`GET /api/v1/health failed: ${response.status}`);
+export interface Health {
+  status: string;
+  version: string;
+  /** The data folder of the server, shown by the session picker. */
+  data_dir: string;
+}
+
+function isAbort(e: unknown): boolean {
+  return typeof e === "object" && e !== null && (e as { name?: unknown }).name === "AbortError";
+}
+
+async function errorOf(response: Response): Promise<ApiError> {
+  let code = "unknown";
+  let message = `HTTP ${response.status}`;
+  try {
+    const body = (await response.json()) as { error?: { code?: unknown; message?: unknown } };
+    if (typeof body.error?.code === "string") code = body.error.code;
+    if (typeof body.error?.message === "string") message = body.error.message;
+  } catch {
+    // not JSON: keep "unknown"
   }
-  return (await response.json()) as Health;
+  return new ApiError(response.status, code, message);
+}
+
+/** fetch with the API error rules: non 2xx -> ApiError, network failure -> ApiError "network". */
+async function call(path: string, init?: RequestInit): Promise<Response> {
+  let response: Response;
+  try {
+    // Without init, fetch gets the URL alone (as a plain GET does).
+    response = await (init ? fetch(BASE + path, init) : fetch(BASE + path));
+  } catch (e) {
+    if (isAbort(e)) throw e;
+    throw new ApiError(0, "network", e instanceof Error ? e.message : String(e));
+  }
+  if (!response.ok) throw await errorOf(response);
+  return response;
+}
+
+function jsonInit(method: string, body: unknown, signal?: AbortSignal): RequestInit {
+  return {
+    method,
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    signal,
+  };
+}
+
+async function json<T>(path: string, init?: RequestInit): Promise<T> {
+  return (await (await call(path, init)).json()) as T;
+}
+
+async function arrow(path: string, init?: RequestInit): Promise<Table> {
+  const response = await call(path, init);
+  return tableFromIPC(new Uint8Array(await response.arrayBuffer()));
+}
+
+const session = (key: string) => `/sessions/${encodeURIComponent(key)}`;
+
+/** A query string; numbers (ns times, counts) are sent as integers. */
+function query(params: Record<string, string | number>): string {
+  const parts = Object.entries(params).map(([k, v]) => {
+    const text = typeof v === "number" ? String(Math.round(v)) : v;
+    return `${k}=${encodeURIComponent(text)}`;
+  });
+  return `?${parts.join("&")}`;
+}
+
+/** GET /health. */
+export function getHealth(): Promise<Health> {
+  return json<Health>("/health");
+}
+
+/** GET /sessions, sorted by relative_path. */
+export function listSessions(): Promise<SessionSummary[]> {
+  return json<SessionSummary[]>("/sessions");
+}
+
+/** POST /sessions/{key}/ingest: queues an ingest; progress comes on the events socket. */
+export async function startIngest(key: string): Promise<void> {
+  await call(`${session(key)}/ingest`, { method: "POST" });
+}
+
+/** DELETE /sessions/{key}/cache: removes the cache, saved workspaces included. */
+export async function removeFromCache(key: string): Promise<void> {
+  await call(`${session(key)}/cache`, { method: "DELETE" });
+}
+
+/** GET /sessions/{key}/schema. */
+export function getSchema(key: string): Promise<SessionSchema> {
+  return json<SessionSchema>(`${session(key)}/schema`);
+}
+
+/** GET /sessions/{key}/report. */
+export function getReport(key: string): Promise<IngestReport> {
+  return json<IngestReport>(`${session(key)}/report`);
+}
+
+/** POST /sessions/{key}/query: the data of one view as an Arrow table with rde.* metadata. */
+export function queryView(key: string, req: QueryRequest, signal?: AbortSignal): Promise<Table> {
+  return arrow(`${session(key)}/query`, jsonInit("POST", req, signal));
+}
+
+/** POST /sessions/{key}/conditions: matched intervals per condition, plus @keep and @highlight. */
+export function evaluateConditions(
+  key: string,
+  req: ConditionsRequest,
+  signal?: AbortSignal,
+): Promise<ConditionResult[]> {
+  return json<ConditionResult[]>(`${session(key)}/conditions`, jsonInit("POST", req, signal));
+}
+
+/** GET /sessions/{key}/records: rows of one entry in [t0, t1), paged. */
+export function getRecords(
+  key: string,
+  p: { entry: string; t0: number; t1: number; limit: number; offset: number },
+): Promise<Table> {
+  return arrow(`${session(key)}/records${query(p)}`);
+}
+
+/** GET /sessions/{key}/record: one record as a value tree. */
+export function getRecord(key: string, entry: string, row: number): Promise<RecordTree> {
+  return json<RecordTree>(`${session(key)}/record${query({ entry, row })}`);
+}
+
+/** GET /sessions/{key}/availability: per entry and bin, sample count and covered share. */
+export function getAvailability(
+  key: string,
+  entries: string[],
+  window: Interval,
+  bins: number,
+  signal?: AbortSignal,
+): Promise<Table> {
+  // Entries joined with plain commas (each name encoded on its own).
+  const list = entries.map(encodeURIComponent).join(",");
+  const rest = query({ t0: window.t0_ns, t1: window.t1_ns, bins }).slice(1);
+  return arrow(`${session(key)}/availability?entries=${list}&${rest}`, { signal });
+}
+
+/** GET /sessions/{key}/timeline-events: state bands, counter markers, gaps of the window. */
+export function getTimelineEvents(
+  key: string,
+  window: Interval,
+  signal?: AbortSignal,
+): Promise<Table> {
+  const q = query({ t0: window.t0_ns, t1: window.t1_ns });
+  return arrow(`${session(key)}/timeline-events${q}`, { signal });
+}
+
+/** The file name of a Content-Disposition header (filename* first, then filename). */
+function fileNameOf(header: string | null): string | null {
+  if (!header) return null;
+  const star = /filename\*\s*=\s*UTF-8''([^;]+)/i.exec(header);
+  if (star?.[1]) {
+    try {
+      return decodeURIComponent(star[1].trim());
+    } catch {
+      // bad encoding: fall through to filename
+    }
+  }
+  const plain = /filename\s*=\s*(?:"([^"]*)"|([^;]+))/i.exec(header);
+  const name = (plain?.[1] ?? plain?.[2])?.trim();
+  return name ? name : null;
+}
+
+/** POST /sessions/{key}/export: the file of a view's data and its name from the server. */
+export async function exportView(
+  key: string,
+  req: QueryRequest,
+  format: ExportFormat,
+): Promise<{ blob: Blob; fileName: string }> {
+  const body: ExportRequest = { request: req, format };
+  const response = await call(`${session(key)}/export`, jsonInit("POST", body));
+  const fileName = fileNameOf(response.headers.get("Content-Disposition")) ?? `export.${format}`;
+  return { blob: await response.blob(), fileName };
+}
+
+const workspacePath = (key: string, name: string) =>
+  `${session(key)}/workspaces/${encodeURIComponent(name)}`;
+
+/** GET /sessions/{key}/workspaces/{name}; null when no workspace of this name is saved. */
+export async function getWorkspace(key: string, name: string): Promise<Workspace | null> {
+  try {
+    return await json<Workspace>(workspacePath(key, name));
+  } catch (e) {
+    // Only "no such workspace" is null; an unknown session (also a 404) stays an error.
+    if (e instanceof ApiError && e.status === 404 && e.code === "workspace_not_found") return null;
+    throw e;
+  }
+}
+
+/** PUT /sessions/{key}/workspaces/{name}; returns the saved workspace. */
+export function putWorkspace(key: string, name: string, ws: Workspace): Promise<Workspace> {
+  return json<Workspace>(workspacePath(key, name), jsonInit("PUT", ws));
+}
+
+/** GET /templates: the workspace templates of the server. */
+export function listTemplates(): Promise<Workspace[]> {
+  return json<Workspace[]>("/templates");
 }

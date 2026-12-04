@@ -71,6 +71,8 @@ const API_ERROR_CODES = [
   "no_stamp",
   "unsupported",
   "invalid_request",
+  // set by the API client (src/data/api.ts) when the server cannot be reached
+  "network",
 ];
 
 describe("catalog", () => {
