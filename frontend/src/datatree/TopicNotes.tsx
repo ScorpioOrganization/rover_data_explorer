@@ -48,6 +48,8 @@ export function noteText(t: TFunction, note: TopicNote): string {
   }
   const key = `topics.note.${note.code}`;
   return t(key, {
+    // plural forms of "{{count}} messages"
+    count: 0,
     ...params,
     defaultValue: t("datatree.notes.unknown", { code: note.code }),
   });
@@ -76,23 +78,30 @@ export function TopicNotes(p: { topic: TopicInfo }) {
         }}
         onDoubleClick={(e) => e.stopPropagation()}
       />
-      <Popover
-        open={open}
-        onClose={() => setOpen(false)}
-        anchorRef={anchor}
-        labelledBy={titleId}
-        className="rde-notes-popover"
+      {/* React events bubble through the portal: keep clicks in the popover from the tree row. */}
+      <span
+        className="rde-contents"
+        onClick={(e) => e.stopPropagation()}
+        onDoubleClick={(e) => e.stopPropagation()}
       >
-        <h3 id={titleId} className="rde-help-title">
-          {t("datatree.notes.title", { entry: p.topic.entry })}
-        </h3>
-        <ul className="rde-notes-list">
-          {p.topic.full_type === null && <li>{t("datatree.notes.unknownType")}</li>}
-          {p.topic.notes.map((n, i) => (
-            <li key={`${n.code}#${i}`}>{noteText(t, n)}</li>
-          ))}
-        </ul>
-      </Popover>
+        <Popover
+          open={open}
+          onClose={() => setOpen(false)}
+          anchorRef={anchor}
+          labelledBy={titleId}
+          className="rde-notes-popover"
+        >
+          <h3 id={titleId} className="rde-help-title">
+            {t("datatree.notes.title", { entry: p.topic.entry })}
+          </h3>
+          <ul className="rde-notes-list">
+            {p.topic.full_type === null && <li>{t("datatree.notes.unknownType")}</li>}
+            {p.topic.notes.map((n, i) => (
+              <li key={`${n.code}#${i}`}>{noteText(t, n)}</li>
+            ))}
+          </ul>
+        </Popover>
+      </span>
     </>
   );
 }

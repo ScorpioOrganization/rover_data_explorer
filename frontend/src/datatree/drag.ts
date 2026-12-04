@@ -10,7 +10,10 @@ export function setFieldDrag(e: DragEvent, field: string): void {
   e.dataTransfer.effectAllowed = "copy";
 }
 
-/** The FieldRef of a field drag, or null when the drag carries something else. */
+/**
+ * The field of a field drag, or null when the drag carries something else. Only the shape is
+ * checked: a drop handler validates the string with parseFieldRef before it uses it.
+ */
 export function readFieldDrag(e: DragEvent): string | null {
   const raw = e.dataTransfer.getData(FIELD_MIME);
   if (raw === "") return null;
@@ -24,4 +27,12 @@ export function readFieldDrag(e: DragEvent): string | null {
     // not JSON: not ours
   }
   return null;
+}
+
+/**
+ * True when the drag carries a field. Use it in `dragover` and `dragenter` handlers (to accept the
+ * drag and call preventDefault): the data itself cannot be read before the drop, only the types.
+ */
+export function hasFieldDrag(e: DragEvent): boolean {
+  return Array.from(e.dataTransfer.types).includes(FIELD_MIME);
 }

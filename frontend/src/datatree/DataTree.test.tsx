@@ -10,7 +10,7 @@ import { makeSchemaContext } from "../model/schemaContext";
 import { specFieldRefs } from "../model/viewSpec";
 import { testSchema } from "../test/fixtures/schema";
 import { DataTree } from "./DataTree";
-import { FIELD_MIME, readFieldDrag, setFieldDrag } from "./drag";
+import { FIELD_MIME, hasFieldDrag, readFieldDrag, setFieldDrag } from "./drag";
 import "./register";
 
 const initialSession = useSessionStore.getState();
@@ -68,6 +68,16 @@ describe("DataTree", () => {
     expect(row(/robot_pose/)).toHaveTextContent("6000 records");
     expect(row(/vesc1_current/)).toHaveTextContent(i18n.t("datatree.unknownType"));
     expect(row(/path_planner_cancel_path/)).toHaveTextContent("0 records");
+    expect(row(/autonomy_manager_state/)).toHaveTextContent("5 records");
+  });
+
+  it("uses the singular for one record", () => {
+    openSession({
+      ...testSchema,
+      topics: testSchema.topics.map((t) => (t.entry === "vesc1_current" ? { ...t, count: 1 } : t)),
+    });
+    render(<DataTree />);
+    expect(row(/vesc1_current/)).toHaveTextContent(/1 record(?!s)/);
   });
 
   it("shows unit and enum badges", () => {
@@ -158,6 +168,12 @@ describe("DataTree", () => {
 });
 
 describe("drag helpers", () => {
+  it("hasFieldDrag looks at the types of the drag", () => {
+    const e = (types: string[]) => ({ dataTransfer: { types } }) as unknown as React.DragEvent;
+    expect(hasFieldDrag(e([FIELD_MIME, "text/plain"]))).toBe(true);
+    expect(hasFieldDrag(e(["Files"]))).toBe(false);
+    expect(hasFieldDrag(e([]))).toBe(false);
+  });
   const make = (raw: string) =>
     ({ dataTransfer: { getData: () => raw, setData: vi.fn() } }) as unknown as React.DragEvent;
   it("reads what it wrote", () => {
@@ -195,6 +211,20 @@ describe("topic notes", () => {
     expect(dialog).toHaveTextContent("the data");
   });
 
+  it("keeps the topic open state when the popover is clicked", () => {
+    openSession(withNotes("vesc1_current", [periodic]));
+    render(<DataTree />);
+    expand(/vesc1_current/);
+    expect(row(/vesc1_current/)).toHaveAttribute("aria-expanded", "true");
+    openNotes("vesc1_current");
+    const dialog = screen.getByRole("dialog");
+    fireEvent.click(dialog);
+    fireEvent.click(within(dialog).getByRole("heading"));
+    fireEvent.click(within(dialog).getAllByRole("listitem")[0]!);
+    fireEvent.doubleClick(dialog);
+    expect(row(/vesc1_current/)).toHaveAttribute("aria-expanded", "true");
+  });
+
   it("shows every note with its params", () => {
     openSession(
       withNotes("vesc1_current", [
@@ -214,6 +244,13 @@ describe("topic notes", () => {
     expect(items[2]).toHaveTextContent("100");
   });
 
+  it("uses the singular for one message in a note", () => {
+    openSession(withNotes("vesc1_current", [{ code: "value_did_not_fit", params: { count: 1 } }]));
+    render(<DataTree />);
+    openNotes("vesc1_current");
+    expect(screen.getByRole("dialog")).toHaveTextContent(/1 message(?!s)/);
+  });
+
   it("translates every note code", () => {
     const codes = [
       "receive_time_resolution",
@@ -227,7 +264,9 @@ describe("topic notes", () => {
       "timing_on_change",
       "stamp_other_clock",
     ];
-    for (const code of codes) expect(i18n.exists(`topics.note.${code}`), code).toBe(true);
+    for (const code of codes) {
+      expect(i18n.exists(`topics.note.${code}`, { count: 2 }), code).toBe(true);
+    }
     openSession(
       withNotes(
         "vesc1_current",

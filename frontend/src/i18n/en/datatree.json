@@ -9,7 +9,8 @@
     "noMatch": "Nothing matches the search.",
     "onChange": "on change",
     "rate": "{{hz}} Hz",
-    "records": "{{count}} records",
+    "records_one": "{{count}} record",
+    "records_other": "{{count}} records",
     "unknownType": "unknown type",
     "enumBadge": "enum",
     "enumTitle": "Values: {{labels}}",
@@ -28,7 +29,8 @@
       "label": "Search fields",
       "none": "No field matches.",
       "list": "Fields",
-      "more": "{{count}} more fields. Narrow the search to see them."
+      "more_one": "{{count}} more field. Narrow the search to see it.",
+      "more_other": "{{count}} more fields. Narrow the search to see them."
     }
   }
 }

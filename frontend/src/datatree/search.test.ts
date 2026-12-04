@@ -42,6 +42,11 @@ describe("search", () => {
     expect(ids(filterTree(tree, "time"))).toEqual(["builtin", "@time"]);
   });
 
+  it("does not match the internal column type", () => {
+    expect(filterTree(tree, "uint")).toEqual([]);
+    expect(filterTree(tree, "text")).toEqual([]);
+  });
+
   it("returns nothing when nothing matches", () => {
     expect(filterTree(tree, "no such thing")).toEqual([]);
   });

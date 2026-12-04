@@ -23,6 +23,12 @@ function flatten(node: unknown, prefix = ""): string[] {
   );
 }
 
+// i18next plural forms (key_one, key_other) count as the key itself: t("area.key", { count }).
+const PLURAL = /_(zero|one|two|few|many|other)$/;
+function catalogKeys(): string[] {
+  return [...new Set(flatten(englishCatalog()).map((k) => k.replace(PLURAL, "")))];
+}
+
 // Keys used as t("area.key") in non test source files.
 function usedKeys(): Set<string> {
   const keys = new Set<string>();
@@ -99,7 +105,7 @@ describe("catalog", () => {
   });
 
   it("has a title and body for every HELP_TOPIC_IDS item", () => {
-    const catalog = new Set(flatten(englishCatalog()));
+    const catalog = new Set(catalogKeys());
     for (const id of HELP_TOPIC_IDS) {
       const { title, body } = helpKeys(id);
       expect(catalog.has(title), title).toBe(true);
@@ -108,21 +114,21 @@ describe("catalog", () => {
   });
 
   it("has an errors key for every API error code", () => {
-    const catalog = new Set(flatten(englishCatalog()));
+    const catalog = new Set(catalogKeys());
     for (const code of [...API_ERROR_CODES, "unknown"]) {
       expect(catalog.has(`errors.${code}`), code).toBe(true);
     }
   });
 
   it("has every key used with t() in src", () => {
-    const catalog = new Set(flatten(englishCatalog()));
+    const catalog = new Set(catalogKeys());
     const missing = [...usedKeys(), ...indirectKeys()].filter((k) => !catalog.has(k));
     expect(missing).toEqual([]);
   });
 
   it("has no unused keys", () => {
     const used = new Set([...usedKeys(), ...indirectKeys()]);
-    const unused = flatten(englishCatalog()).filter(
+    const unused = catalogKeys().filter(
       (k) => !used.has(k) && !CODE_PREFIXES.some((p) => k.startsWith(p)),
     );
     expect(unused).toEqual([]);

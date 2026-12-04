@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useSessionStore } from "../app/stores/sessionStore";
 import { makeSchemaContext } from "../model/schemaContext";
 import { testSchema } from "../test/fixtures/schema";
+import i18n from "../i18n";
 import { FieldPicker } from "./FieldPicker";
 
 const initial = useSessionStore.getState();
@@ -59,6 +60,6 @@ describe("FieldPicker", () => {
     render(<FieldPicker value={null} onChange={() => {}} />);
     fireEvent.change(screen.getByRole("searchbox"), { target: { value: "zzz" } });
     expect(screen.queryAllByRole("option")).toHaveLength(0);
-    expect(screen.getByText("No field matches.")).toBeInTheDocument();
+    expect(screen.getByText(i18n.t("datatree.picker.none"))).toBeInTheDocument();
   });
 });

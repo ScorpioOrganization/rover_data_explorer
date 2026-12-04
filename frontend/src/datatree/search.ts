@@ -27,7 +27,7 @@ function keep(node: TreeNodeData, q: string): TreeNodeData | null {
       return children.length > 0 ? { ...node, children } : null;
     }
     case "field":
-      return has(node.field, q) || has(node.info.ty, q) ? node : null;
+      return has(node.field, q) ? node : null;
   }
 }
 
