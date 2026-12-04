@@ -1,0 +1,11 @@
+{
+  "views": {
+    "export": {
+      "png": "PNG image",
+      "svg": "SVG image",
+      "csv": "CSV data",
+      "json": "JSON data",
+      "failed": "The export did not work. Try again, or choose another format."
+    }
+  }
+}
