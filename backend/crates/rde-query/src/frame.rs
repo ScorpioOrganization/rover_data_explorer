@@ -1,0 +1,229 @@
+//! Frames (one row per base sample in a window) and the SQL pieces shared by the query kinds.
+
+use rde_model::{FieldRef, Interval, ViewSpec};
+
+use crate::QueryError;
+use crate::align;
+use crate::fields::{ResolvedField, resolve};
+use crate::session::{Ctx, ident};
+
+/// One row per base sample in the window.
+#[derive(Debug, Clone)]
+#[allow(dead_code)] // fields read by test_support, align (M2.3) and export (M2.6)
+pub(crate) struct Frame {
+    /// `SELECT t_ns, "c0", "c1", ... [, split] ... ORDER BY t_ns`; the split column is `"split"`.
+    pub sql: String,
+    pub base_entry: String,
+    pub columns: Vec<FrameColumn>,
+    pub split: Option<ResolvedField>,
+}
+
+#[derive(Debug, Clone)]
+#[allow(dead_code)] // fields read by test_support, align (M2.3) and export (M2.6)
+pub(crate) struct FrameColumn {
+    /// `c<i>`.
+    pub name: String,
+    pub field: ResolvedField,
+    /// The field comes from another topic than the base and is matched onto its times.
+    pub matched: bool,
+}
+
+/// Alias of the base table in [`Source::from_sql`].
+pub(crate) const BASE: &str = "b";
+/// Alias of the main table joined to a child base table.
+pub(crate) const MAIN: &str = "m";
+
+/// The tables of one topic that a set of its fields needs: the base table (the main table, or
+/// the one child table the fields use) as `b`, and the main table as `m` when a child base
+/// needs main columns or the header stamp.
+#[derive(Debug, Clone)]
+pub(crate) struct Source {
+    pub from_sql: String,
+    /// The base table is a child table.
+    pub child: bool,
+}
+
+impl Source {
+    /// Table of `fields` (all of one topic); `need_stamp` joins the main table to a child base.
+    pub(crate) fn of(fields: &[&ResolvedField], need_stamp: bool) -> Result<Self, QueryError> {
+        let Some(first) = fields.first() else {
+            return Err(QueryError::InvalidRequest("no fields".into()));
+        };
+        let mut child_table: Option<&str> = None;
+        for f in fields.iter().filter(|f| f.child) {
+            match child_table {
+                Some(t) if t != f.table => {
+                    return Err(QueryError::InvalidRequest(format!(
+                        "fields of two child tables of {}: {t} and {}",
+                        f.entry, f.table
+                    )));
+                }
+                _ => child_table = Some(&f.table),
+            }
+        }
+        Ok(match child_table {
+            None => Source {
+                from_sql: format!("{} AS {BASE}", ident(&first.entry)),
+                child: false,
+            },
+            Some(table) => {
+                let needs_main = need_stamp || fields.iter().any(|f| !f.child);
+                let mut from_sql = format!("{} AS {BASE}", ident(table));
+                if needs_main {
+                    from_sql.push_str(&format!(
+                        " JOIN {} AS {MAIN} ON {MAIN}.\"row\" = {BASE}.\"parent_row\"",
+                        ident(&first.entry)
+                    ));
+                }
+                Source {
+                    from_sql,
+                    child: true,
+                }
+            }
+        })
+    }
+
+    /// The value of `field` in this source.
+    pub(crate) fn column(&self, field: &ResolvedField) -> String {
+        if self.child && !field.child {
+            format!("{MAIN}.{}", field.column_sql)
+        } else {
+            format!("{BASE}.{}", field.column_sql)
+        }
+    }
+
+    /// The time of a row: receive time, or the header stamp (of the main table) with
+    /// `use_stamp`.
+    pub(crate) fn time(
+        &self,
+        field: &ResolvedField,
+        use_stamp: bool,
+    ) -> Result<String, QueryError> {
+        let column = time_column_sql(field, use_stamp)?;
+        let table = if self.child && use_stamp { MAIN } else { BASE };
+        Ok(format!("{table}.{}", ident(&column)))
+    }
+
+    /// Two columns that order rows of equal time in file order.
+    pub(crate) fn order_keys(&self) -> [String; 2] {
+        if self.child {
+            [format!("{BASE}.\"parent_row\""), format!("{BASE}.\"idx\"")]
+        } else {
+            // The row again: a literal would be an ORDER BY position.
+            [format!("{BASE}.\"row\""), format!("{BASE}.\"row\"")]
+        }
+    }
+}
+
+/// The time column of a field's topic: `t_ns`, or `stamp_ns` with `use_stamp` (`NoStamp` when
+/// the topic has no stamp). A child table has no `stamp_ns`: [`Source`] reads it from the main
+/// table.
+pub(crate) fn time_column_sql(
+    entry: &ResolvedField,
+    use_stamp: bool,
+) -> Result<String, QueryError> {
+    if !use_stamp {
+        return Ok("t_ns".to_string());
+    }
+    if !entry.has_stamp {
+        return Err(QueryError::NoStamp(entry.entry.clone()));
+    }
+    Ok("stamp_ns".to_string())
+}
+
+/// A table `(t0, t1)` of the intervals for joins, as a parenthesized subquery.
+pub(crate) fn intervals_sql(list: &[Interval]) -> String {
+    if list.is_empty() {
+        return "(SELECT CAST(NULL AS BIGINT) AS t0, CAST(NULL AS BIGINT) AS t1 WHERE false)"
+            .to_string();
+    }
+    let rows: Vec<String> = list
+        .iter()
+        .map(|i| format!("(CAST({} AS BIGINT), CAST({} AS BIGINT))", i.t0_ns, i.t1_ns))
+        .collect();
+    format!("(SELECT * FROM (VALUES {}) AS k(t0, t1))", rows.join(", "))
+}
+
+/// Whether the view's X is `@time` with `use_stamp` (then every topic runs on stamps).
+pub(crate) fn x_uses_stamp(spec: &ViewSpec) -> bool {
+    spec.encodings
+        .x
+        .as_ref()
+        .is_some_and(|x| x.field == FieldRef::TIME && x.use_stamp)
+}
+
+/// One row per base sample in the window with a column per field (`@time` is skipped) and the
+/// view's split field as `"split"`. Fields of one topic are read from its tables; fields of
+/// several topics, or a base other than their topic, go through `align::aligned_frame` with
+/// base `spec.align.base`, else `spec.default_base_entry(schema)`.
+pub(crate) fn build_frame(
+    ctx: &Ctx,
+    spec: &ViewSpec,
+    fields: &[String],
+    window: Interval,
+) -> Result<Frame, QueryError> {
+    window.check()?;
+    let resolved: Vec<ResolvedField> = fields
+        .iter()
+        .filter(|f| f.as_str() != FieldRef::TIME)
+        .map(|f| resolve(ctx, f))
+        .collect::<Result<_, _>>()?;
+    let split = match &spec.encodings.split {
+        Some(s) if s.field != FieldRef::TIME => Some(resolve(ctx, &s.field)?),
+        _ => None,
+    };
+    let all: Vec<&ResolvedField> = resolved.iter().chain(&split).collect();
+    let mut entries: Vec<&str> = Vec::new();
+    for f in &all {
+        if !entries.contains(&f.entry.as_str()) {
+            entries.push(&f.entry);
+        }
+    }
+    let Some(&entry) = entries.first() else {
+        return Err(QueryError::InvalidRequest("a frame needs a field".into()));
+    };
+    let explicit_base = spec.align.as_ref().map(|a| a.base.as_str());
+    if entries.len() > 1 || explicit_base.is_some_and(|b| b != entry) {
+        let base = explicit_base
+            .map(str::to_string)
+            .or_else(|| spec.default_base_entry(ctx.schema))
+            .ok_or_else(|| QueryError::InvalidRequest("no base topic".into()))?;
+        let fields: Vec<ResolvedField> = all.into_iter().cloned().collect();
+        return align::aligned_frame(ctx, &base, &fields, spec.align.as_ref(), window);
+    }
+
+    let use_stamp = x_uses_stamp(spec);
+    let source = Source::of(&all, use_stamp)?;
+    let t = source.time(all[0], use_stamp)?;
+    let mut select = vec![format!("{t} AS \"t_ns\"")];
+    let columns: Vec<FrameColumn> = resolved
+        .iter()
+        .enumerate()
+        .map(|(i, f)| {
+            let name = format!("c{i}");
+            select.push(format!("{} AS {}", source.column(f), ident(&name)));
+            FrameColumn {
+                name,
+                field: f.clone(),
+                matched: false,
+            }
+        })
+        .collect();
+    if let Some(s) = &split {
+        select.push(format!("{} AS \"split\"", source.column(s)));
+    }
+    let [k1, k2] = source.order_keys();
+    let sql = format!(
+        "SELECT {} FROM {} WHERE {t} >= {} AND {t} < {} ORDER BY {t}, {k1}, {k2}",
+        select.join(", "),
+        source.from_sql,
+        window.t0_ns,
+        window.t1_ns
+    );
+    Ok(Frame {
+        sql,
+        base_entry: entry.to_string(),
+        columns,
+        split,
+    })
+}

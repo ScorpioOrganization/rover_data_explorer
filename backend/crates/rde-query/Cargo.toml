@@ -5,8 +5,26 @@ edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 
-[dev-dependencies]
+[features]
+# rde_query::test_support: hand made session caches and query helpers for the tests of this crate,
+# of rde-server (M2.7) and of M3. parquet writes the hand made tables, rde-formats and rde-schema
+# serve open_fixture.
+test-support = ["dep:tempfile", "dep:parquet", "dep:rde-formats", "dep:rde-schema"]
+
+[dependencies]
+arrow.workspace = true
 duckdb.workspace = true
+parquet = { workspace = true, optional = true }
+rde-formats = { path = "../rde-formats", optional = true }
+rde-ingest = { path = "../rde-ingest" }
+rde-model = { path = "../rde-model" }
+rde-schema = { path = "../rde-schema", optional = true }
+serde_json.workspace = true
+tempfile = { workspace = true, optional = true }
+thiserror.workspace = true
+
+[dev-dependencies]
+rde-query = { path = ".", features = ["test-support"] }
 
 [lints]
 workspace = true
