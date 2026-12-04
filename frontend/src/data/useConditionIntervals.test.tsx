@@ -1,5 +1,5 @@
 import { QueryClientProvider } from "@tanstack/react-query";
-import { renderHook, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it } from "vitest";
 import { useSessionStore } from "../app/stores/sessionStore";
@@ -107,5 +107,36 @@ describe("useConditionIntervals", () => {
     await waitFor(() => expect(calls).toHaveLength(2));
     expect((calls[1]?.body as ConditionsRequest).conditions).toEqual([condition("f1")]);
     await waitFor(() => expect(result.current.loading).toBe(false));
+  });
+  it("returns empty intervals once the session or the window is gone", async () => {
+    useWorkspaceStore.setState({ conditions: [condition("c1")] });
+    const answer = () =>
+      Response.json([
+        { id: "c1", intervals: [iv(10, 20)] },
+        { id: "@keep", intervals: [iv(0, 600)] },
+        { id: "@highlight", intervals: [iv(10, 20)] },
+      ]);
+    mockFetch({ [CONDITIONS]: answer });
+    const empty = { byId: {}, keep: null, highlight: null, loading: false, error: null };
+
+    const whole = renderHook(() => useConditionIntervals(), { wrapper });
+    await waitFor(() => expect(whole.result.current.keep).not.toBeNull());
+    // session closed: no key and no ctx (so no window)
+    act(() => useSessionStore.getState().close());
+    expect(whole.result.current).toEqual(empty);
+
+    useSessionStore.setState({ key: KEY, schema: testSchema, ctx: makeSchemaContext(testSchema) });
+    const view = renderHook(() => useViewConditionIntervals(emptyViewSpec()), { wrapper });
+    await waitFor(() => expect(view.result.current.keep).not.toBeNull());
+    // the key goes away, the window stays
+    act(() => useSessionStore.setState({ key: null }));
+    expect(view.result.current).toEqual(empty);
+
+    useSessionStore.setState({ key: KEY });
+    const windowed = renderHook(() => useViewConditionIntervals(emptyViewSpec()), { wrapper });
+    await waitFor(() => expect(windowed.result.current.keep).not.toBeNull());
+    // the window goes away (time store reset), the key stays
+    act(() => useTimeStore.setState({ session: null, window: null }));
+    await waitFor(() => expect(windowed.result.current).toEqual(empty));
   });
 });

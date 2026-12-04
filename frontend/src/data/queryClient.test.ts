@@ -13,6 +13,9 @@ describe("queryClient", () => {
     expect(retry(1, new ApiError(0, "network", ""))).toBe(true);
     expect(retry(2, new ApiError(503, "unknown", ""))).toBe(false);
     expect(retry(0, new Error("bad arrow"))).toBe(false);
+    // status 0 errors of the client side (load() of a newer workspace) are never retried
+    expect(retry(0, new ApiError(0, "unsupported_version", ""))).toBe(false);
+    expect(retry(0, new ApiError(0, "unknown", ""))).toBe(false);
   });
 
   it("keeps results of a session until they are invalidated", () => {

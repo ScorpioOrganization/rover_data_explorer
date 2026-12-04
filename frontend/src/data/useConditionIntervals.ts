@@ -38,17 +38,23 @@ function split(results: ConditionResult[] | undefined) {
 
 function useIntervals(conditions: Condition[], window: Interval | null): ConditionIntervals {
   const sessionKey = useSessionStore((s) => s.key);
+  const enabled = sessionKey !== null && window !== null && conditions.length > 0;
   const query = useQuery({
     queryKey: ["conditions", sessionKey, conditions, window],
     queryFn: ({ signal }) =>
       evaluateConditions(sessionKey as string, { conditions, window: window as Interval }, signal),
-    enabled: sessionKey !== null && window !== null && conditions.length > 0,
+    enabled,
     placeholderData: keepPreviousData,
   });
-  const active = conditions.length > 0;
-  const data = active ? query.data : undefined;
+  // placeholderData also applies to a disabled query: without a session, a window or conditions
+  // the previous intervals must not stay.
+  const data = enabled ? query.data : undefined;
   const parts = useMemo(() => split(data), [data]);
-  return { ...parts, loading: query.isFetching, error: active ? asApiError(query.error) : null };
+  return {
+    ...parts,
+    loading: enabled && query.isFetching,
+    error: enabled ? asApiError(query.error) : null,
+  };
 }
 
 /** The enabled workspace conditions over the whole session. */

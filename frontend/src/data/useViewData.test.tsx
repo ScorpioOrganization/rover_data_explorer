@@ -154,6 +154,23 @@ describe("useViewData", () => {
     expect(hook.current).toEqual({ table: null, meta: null, loading: false, error: null });
   });
 
+  it("returns no data after the last field is removed", async () => {
+    mockFetch({ [QUERY]: () => arrowResponse(result()) });
+    const spec = currentSpec();
+    const { result: hook, rerender } = render(spec);
+    await waitFor(() => expect(hook.current.table).not.toBeNull());
+    rerender({ spec: { ...spec, encodings: { ...spec.encodings, y: [] } } });
+    expect(hook.current).toEqual({ table: null, meta: null, loading: false, error: null });
+  });
+
+  it("returns no data after the session is closed", async () => {
+    mockFetch({ [QUERY]: () => arrowResponse(result()) });
+    const { result: hook } = render(currentSpec());
+    await waitFor(() => expect(hook.current.table).not.toBeNull());
+    act(() => useSessionStore.getState().close());
+    expect(hook.current).toEqual({ table: null, meta: null, loading: false, error: null });
+  });
+
   it("reports the API error", async () => {
     mockFetch({ [QUERY]: () => apiErrorResponse(400, "unknown_field") });
     const { result: hook } = render(currentSpec());

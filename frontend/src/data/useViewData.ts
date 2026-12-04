@@ -92,6 +92,7 @@ export function useViewData(spec: ViewSpec): {
 
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const { title, style, ...dataSpec } = spec;
+  const enabled = sessionKey !== null && window !== null && hasField;
   const query = useQuery({
     queryKey: ["view", sessionKey, dataSpec, window, conditions, width],
     queryFn: ({ signal }) =>
@@ -100,11 +101,18 @@ export function useViewData(spec: ViewSpec): {
         { view: spec, window: window as Interval, pixel_width: width, conditions },
         signal,
       ),
-    enabled: sessionKey !== null && window !== null && hasField,
+    enabled,
     placeholderData: keepPreviousData,
   });
 
-  const table = query.data ?? null;
+  // react-query applies placeholderData to disabled queries too: a view that lost its last field,
+  // or whose session closed, must not keep showing the previous result.
+  const table = enabled ? (query.data ?? null) : null;
   const meta = useMemo(() => (table ? parseResultMeta(table) : null), [table]);
-  return { table, meta, loading: query.isFetching, error: asApiError(query.error) };
+  return {
+    table,
+    meta,
+    loading: enabled && query.isFetching,
+    error: enabled ? asApiError(query.error) : null,
+  };
 }
