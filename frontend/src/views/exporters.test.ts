@@ -13,7 +13,12 @@ import { S0, at, testSchema } from "../test/fixtures/schema";
 import { dataExporters, imageExporters, runExporter } from "./exporters";
 import { registerView } from "./registry";
 import type { ViewType } from "./types";
-import { getViewHandle, reportViewWidth, useRegisterViewHandle, type ViewHandle } from "./viewHandles";
+import {
+  getViewHandle,
+  reportViewWidth,
+  useRegisterViewHandle,
+  type ViewHandle,
+} from "./viewHandles";
 
 const KEY = testSchema.session_key;
 const EXPORT = `POST /api/v1/sessions/${KEY}/export`;

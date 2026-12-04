@@ -20,9 +20,7 @@ import { ViewFrame } from "./ViewFrame";
 const KEY = testSchema.session_key;
 
 function TestRenderer(p: RendererProps<ViewSpec>) {
-  return (
-    <div data-testid="renderer" data-y={p.spec.encodings.y.map((e) => e.field).join(",")} />
-  );
+  return <div data-testid="renderer" data-y={p.spec.encodings.y.map((e) => e.field).join(",")} />;
 }
 
 const defaults = { ...emptyViewSpec(), title: "fresh" };
@@ -166,7 +164,11 @@ describe("ViewFrame", () => {
   it("click selects the view and the body carries kind and row counts", async () => {
     const table = arrowTable(
       { series: utf8(["vesc1_current.data"]), t_ns: i64([S0]), v: f64([1]) },
-      { "rde.kind": "timeseries", "rde.rows_in_window": "1200", "rde.rows_after_conditions": "300" },
+      {
+        "rde.kind": "timeseries",
+        "rde.rows_in_window": "1200",
+        "rde.rows_after_conditions": "300",
+      },
     );
     mockFetch({ [`POST /api/v1/sessions/${KEY}/query`]: () => arrowResponse(table) });
     const id = show(addFieldToSpec(emptyViewSpec(), "vesc1_current.data"));

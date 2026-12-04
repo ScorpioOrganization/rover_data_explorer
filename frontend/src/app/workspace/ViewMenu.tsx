@@ -14,7 +14,11 @@ import { Menu, type MenuItem } from "../ui/Menu";
  * The menu of a view frame: Duplicate, Export (a second menu with the exporters of the type),
  * Pin time window or Unpin, Reset (to the type's defaults), Close.
  */
-export function ViewMenu(p: { spec: ViewSpec; type: ViewType | undefined; ctx: SchemaContext | null }) {
+export function ViewMenu(p: {
+  spec: ViewSpec;
+  type: ViewType | undefined;
+  ctx: SchemaContext | null;
+}) {
   const { t } = useTranslation();
   const anchor = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState<"main" | "export" | null>(null);

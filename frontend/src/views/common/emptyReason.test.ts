@@ -53,9 +53,9 @@ describe("emptyReason", () => {
 
   it("topic has no records: path_planner_cancel_path count 0 gives topic_empty", () => {
     const spec = withY("path_planner_cancel_path.structure_needs_at_least_one_member");
-    expect(emptyReason(spec, ctx, meta({ rowsInWindow: 0, rowsAfterConditions: 0 }), 0, null)).toEqual(
-      { kind: "topic_empty", entries: ["path_planner_cancel_path"] },
-    );
+    expect(
+      emptyReason(spec, ctx, meta({ rowsInWindow: 0, rowsAfterConditions: 0 }), 0, null),
+    ).toEqual({ kind: "topic_empty", entries: ["path_planner_cancel_path"] });
     // with another topic that has records, the view is not empty for that reason
     const mixed = withY(
       "path_planner_cancel_path.structure_needs_at_least_one_member",
@@ -66,19 +66,21 @@ describe("emptyReason", () => {
 
   it("no data in window when rowsInWindow is 0", () => {
     const spec = withY("vesc1_current.data");
-    expect(emptyReason(spec, ctx, meta({ rowsInWindow: 0, rowsAfterConditions: 0 }), 0, null)).toEqual(
-      { kind: "no_data" },
-    );
+    expect(
+      emptyReason(spec, ctx, meta({ rowsInWindow: 0, rowsAfterConditions: 0 }), 0, null),
+    ).toEqual({ kind: "no_data" });
     // still loading: no meta, no reason yet
     expect(emptyReason(spec, ctx, null, 0, null)).toBeNull();
   });
 
   it("all excluded by conditions when rows remain only before conditions", () => {
     const spec = withY("vesc1_current.data");
-    expect(emptyReason(spec, ctx, meta({ rowsInWindow: 40, rowsAfterConditions: 0 }), 0, null)).toEqual(
-      { kind: "all_excluded" },
-    );
-    expect(emptyReason(spec, ctx, meta({ rowsInWindow: 40, rowsAfterConditions: 3 }), 3, null)).toBeNull();
+    expect(
+      emptyReason(spec, ctx, meta({ rowsInWindow: 40, rowsAfterConditions: 0 }), 0, null),
+    ).toEqual({ kind: "all_excluded" });
+    expect(
+      emptyReason(spec, ctx, meta({ rowsInWindow: 40, rowsAfterConditions: 3 }), 3, null),
+    ).toBeNull();
   });
 
   it("tolerance too small when a series is unmatched, partial when others have rows", () => {

@@ -33,7 +33,10 @@ export function ViewEmptyState(p: {
     case "topic_missing":
       text = t("empty.topicMissing", { entries: reason.entries.join(", ") });
       if (ctx) {
-        fix = { label: t("empty.removeMissing"), run: () => onChange(removeMissingTopics(spec, ctx)) };
+        fix = {
+          label: t("empty.removeMissing"),
+          run: () => onChange(removeMissingTopics(spec, ctx)),
+        };
       }
       break;
     case "topic_empty":
