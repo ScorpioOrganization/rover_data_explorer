@@ -1,0 +1,34 @@
+{
+  "datatree": {
+    "title": "Data",
+    "search": "Search topics and fields",
+    "searchPlaceholder": "Search topics, fields, types",
+    "builtin": "Built-in",
+    "time": "Time",
+    "noSession": "No session is open.",
+    "noMatch": "Nothing matches the search.",
+    "onChange": "on change",
+    "rate": "{{hz}} Hz",
+    "records": "{{count}} records",
+    "unknownType": "unknown type",
+    "enumBadge": "enum",
+    "enumTitle": "Values: {{labels}}",
+    "notes": {
+      "open": "Notes of {{entry}}",
+      "title": "Notes of {{entry}}",
+      "unknown": "Note without a description: {{code}}",
+      "unknownType": "The message type of this topic could not be found, so it has no fields beyond the first records."
+    },
+    "decidedBy": {
+      "data": "the data",
+      "semantics": "the field semantics",
+      "manifest": "the manifest"
+    },
+    "picker": {
+      "label": "Search fields",
+      "none": "No field matches.",
+      "list": "Fields",
+      "more": "{{count}} more fields. Narrow the search to see them."
+    }
+  }
+}
