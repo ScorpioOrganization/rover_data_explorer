@@ -1,0 +1,684 @@
+//! Time series: each series at its own times, min/max downsampling, gap breaks (M2.2).
+
+use std::fs::File;
+use std::sync::Arc;
+
+use arrow::array::{Array, ArrayRef, Int64Array};
+use arrow::record_batch::RecordBatch;
+use parquet::arrow::ArrowWriter;
+use parquet::arrow::arrow_reader::ParquetRecordBatchReaderBuilder;
+use rde_model::{Bin, Interval};
+use rde_query::test_support::*;
+use rde_query::{QueryError, SessionQuery, meta};
+
+/// Samples every `step_s` from `from_s` (inclusive) to `to_s` (exclusive).
+fn times(from_s: f64, to_s: f64, step_s: f64) -> Vec<i64> {
+    let n = ((to_s - from_s) / step_s).round() as usize;
+    (0..n).map(|i| at(from_s + i as f64 * step_s)).collect()
+}
+
+fn topic(
+    entry: &'static str,
+    interval_s: f64,
+    t_ns: Vec<i64>,
+    values: Vec<Option<f64>>,
+) -> TopicSpec {
+    let mut t = periodic(entry, interval_s);
+    t.t_ns = t_ns;
+    t.cols = vec![("data", Col::F64(values))];
+    t
+}
+
+/// vesc1_current every 0.5 s from 0 to 600 s at 5.0, one sample 42.0 at 300.0 s.
+fn spike_session() -> TestCache {
+    let t = times(0.0, 600.0, 0.5);
+    let v = t
+        .iter()
+        .map(|&t| Some(if t == at(300.0) { 42.0 } else { 5.0 }))
+        .collect();
+    build_session(600.0, vec![topic("vesc1_current", 0.5, t, v)], vec![])
+}
+
+fn query(tc: &TestCache) -> SessionQuery {
+    SessionQuery::open(&tc.cache).unwrap()
+}
+
+fn max_v_max(rows: &[SeriesRow]) -> f64 {
+    rows.iter().filter_map(|r| r.3).fold(f64::MIN, f64::max)
+}
+
+#[test]
+fn few_rows_come_back_raw() {
+    let t = times(0.0, 50.0, 1.0);
+    let v = (0..50).map(|i| Some(i as f64 * 0.5)).collect();
+    let tc = build_session(
+        600.0,
+        vec![topic("vesc1_current", 1.0, t.clone(), v)],
+        vec![],
+    );
+    let b = query(&tc)
+        .run(&ts_request(&["vesc1_current.data"], (0.0, 600.0), 100))
+        .unwrap();
+    let rows = series(&b, "vesc1_current.data");
+    assert_eq!(rows.len(), 50);
+    for (i, r) in rows.iter().enumerate() {
+        assert_eq!(r.0, t[i]);
+        assert_eq!(r.1, Some(i as f64 * 0.5));
+        assert_eq!(r.1, r.2);
+        assert_eq!(r.1, r.3);
+    }
+    assert_eq!(meta(&b, meta::DOWNSAMPLED), "false");
+    assert_eq!(meta(&b, meta::BUCKET_NS), "0");
+}
+
+#[test]
+fn single_sample_spike_is_in_v_max_of_its_bucket() {
+    let tc = spike_session();
+    let b = query(&tc)
+        .run(&ts_request(&["vesc1_current.data"], (0.0, 600.0), 100))
+        .unwrap();
+    let rows = series(&b, "vesc1_current.data");
+    assert_eq!(meta(&b, meta::DOWNSAMPLED), "true");
+    assert!(rows.len() <= 200);
+    let w: i64 = meta(&b, meta::BUCKET_NS).parse().unwrap();
+    assert_eq!(w, 6_000_000_000);
+    let bucket = |t: i64| (t - at(0.0)) / w;
+    assert!(
+        rows.iter()
+            .any(|r| bucket(r.0) == bucket(at(300.0)) && r.3 == Some(42.0))
+    );
+    assert_eq!(max_v_max(&rows), 42.0);
+}
+
+#[test]
+fn spike_survives_every_zoom() {
+    let tc = spike_session();
+    let q = query(&tc);
+    for window in [(0.0, 600.0), (250.0, 350.0), (299.0, 301.0)] {
+        let b = q
+            .run(&ts_request(&["vesc1_current.data"], window, 100))
+            .unwrap();
+        let rows = series(&b, "vesc1_current.data");
+        assert!(rows.iter().any(|r| r.3 == Some(42.0)), "window {window:?}");
+        assert!(
+            rows.iter()
+                .all(|r| r.0 >= at(window.0) && r.0 < at(window.1))
+        );
+    }
+}
+
+#[test]
+fn downsampled_buckets_keep_first_and_last() {
+    // 1 s samples valued 0..999; width 10 -> budget 20, 10 buckets of 100 s.
+    let t = times(0.0, 1000.0, 1.0);
+    let v = (0..1000).map(|i| Some(f64::from(i))).collect();
+    let tc = build_session(1000.0, vec![topic("vesc1_current", 1.0, t, v)], vec![]);
+    let b = query(&tc)
+        .run(&ts_request(&["vesc1_current.data"], (0.0, 1000.0), 10))
+        .unwrap();
+    assert_eq!(meta(&b, meta::BUCKET_NS), "100000000000");
+    let rows = series(&b, "vesc1_current.data");
+    assert_eq!(rows.len(), 20);
+    for k in 0..10 {
+        let lo = 100.0 * k as f64;
+        assert_eq!(rows[2 * k], (at(lo), Some(lo), Some(lo), Some(lo + 99.0)));
+        assert_eq!(
+            rows[2 * k + 1],
+            (at(lo + 99.0), Some(lo + 99.0), Some(lo), Some(lo + 99.0))
+        );
+    }
+}
+
+#[test]
+fn nan_values_do_not_poison_bucket_min_max() {
+    let t = times(0.0, 600.0, 0.5);
+    let v = t
+        .iter()
+        .enumerate()
+        .map(|(i, &t)| {
+            Some(if i % 10 == 5 {
+                f64::NAN
+            } else if t == at(300.0) {
+                42.0
+            } else {
+                5.0
+            })
+        })
+        .collect();
+    let tc = build_session(600.0, vec![topic("vesc1_current", 0.5, t, v)], vec![]);
+    let q = query(&tc);
+    for (window, width) in [((0.0, 600.0), 100), ((290.0, 310.0), 1000)] {
+        let b = q
+            .run(&ts_request(&["vesc1_current.data"], window, width))
+            .unwrap();
+        let rows = series(&b, "vesc1_current.data");
+        for r in &rows {
+            assert!(r.1.is_none_or(f64::is_finite), "{r:?}");
+            assert!(r.2.is_none_or(f64::is_finite), "{r:?}");
+            assert!(r.3.is_none_or(f64::is_finite), "{r:?}");
+        }
+        assert_eq!(max_v_max(&rows), 42.0);
+    }
+}
+
+#[test]
+fn window_without_samples_returns_zero_rows() {
+    let t = times(0.0, 50.0, 1.0);
+    let v = vec![Some(30.0); 50];
+    let tc = build_session(600.0, vec![topic("vesc1_temperature", 1.0, t, v)], vec![]);
+    let b = query(&tc)
+        .run(&ts_request(
+            &["vesc1_temperature.data"],
+            (200.0, 300.0),
+            100,
+        ))
+        .unwrap();
+    assert_eq!(b.num_rows(), 0);
+    assert_eq!(meta(&b, meta::ROWS_IN_WINDOW), "0");
+    assert_eq!(meta(&b, meta::ROWS_AFTER_CONDITIONS), "0");
+}
+
+#[test]
+fn gap_longer_than_hold_inserts_null_break() {
+    let mut t = times(0.0, 11.0, 1.0);
+    t.extend(times(100.0, 111.0, 1.0));
+    let v = vec![Some(1.0); t.len()];
+    let tc = build_session(600.0, vec![topic("vesc1_current", 1.0, t, v)], vec![]);
+    let b = query(&tc)
+        .run(&ts_request(&["vesc1_current.data"], (0.0, 120.0), 1000))
+        .unwrap();
+    let rows = series(&b, "vesc1_current.data");
+    assert_eq!(rows.len(), 23);
+    let nulls: Vec<_> = rows.iter().filter(|r| r.1.is_none()).collect();
+    assert_eq!(nulls.len(), 1);
+    assert_eq!(nulls[0], &(at(12.5), None, None, None));
+    assert_eq!(rows[11].0, at(12.5));
+}
+
+#[test]
+fn on_change_topic_gets_no_gap_break() {
+    let mut t = on_change("autonomy_manager_state");
+    t.t_ns = vec![at(10.0), at(180.0)];
+    t.cols = vec![(
+        "state",
+        Col::Enum(
+            vec![Some(1), Some(2)],
+            vec![(1, "EXECUTE"), (2, "HALT"), (4, "FINISH")],
+        ),
+    )];
+    let tc = build_session(600.0, vec![t], vec![]);
+    let b = query(&tc)
+        .run(&ts_request(
+            &["autonomy_manager_state.state"],
+            (0.0, 600.0),
+            1000,
+        ))
+        .unwrap();
+    let rows = series(&b, "autonomy_manager_state.state");
+    assert_eq!(
+        rows,
+        vec![
+            (at(10.0), Some(1.0), Some(1.0), Some(1.0)),
+            (at(180.0), Some(2.0), Some(2.0), Some(2.0)),
+        ]
+    );
+}
+
+#[test]
+fn keep_set_removes_rows_and_breaks_line() {
+    let t = times(0.0, 11.0, 1.0);
+    let v = (0..11).map(|i| Some(f64::from(i))).collect();
+    let tc = build_session(600.0, vec![topic("vesc1_current", 1.0, t, v)], vec![]);
+    let q = query(&tc);
+    let req = ts_request(&["vesc1_current.data"], (0.0, 20.0), 1000);
+    let keep = [
+        Interval {
+            t0_ns: at(0.0),
+            t1_ns: at(5.0),
+        },
+        Interval {
+            t0_ns: at(8.0),
+            t1_ns: at(10.0),
+        },
+    ];
+    let b = timeseries_with_keep(&q, &req, &keep).unwrap();
+    let rows = series(&b, "vesc1_current.data");
+    assert!(
+        !rows
+            .iter()
+            .any(|r| r.0 >= at(5.0) && r.0 < at(8.0) && r.1.is_some())
+    );
+    let nulls: Vec<i64> = rows.iter().filter(|r| r.1.is_none()).map(|r| r.0).collect();
+    assert_eq!(nulls, vec![at(5.0)]);
+    let kept: Vec<i64> = rows.iter().filter(|r| r.1.is_some()).map(|r| r.0).collect();
+    assert_eq!(kept, [0.0, 1.0, 2.0, 3.0, 4.0, 8.0, 9.0].map(at).to_vec());
+    assert_eq!(meta(&b, meta::ROWS_AFTER_CONDITIONS), "7");
+    assert_eq!(meta(&b, meta::ROWS_IN_WINDOW), "11");
+}
+
+fn devices_status() -> TopicSpec {
+    let mut t = periodic("rover_can_driver_devices_status", 1.0);
+    t.t_ns = vec![at(0.0), at(1.0), at(2.0)];
+    t.cols = vec![("count", Col::I64(vec![Some(2), Some(2), Some(1)]))];
+    t.children = vec![ChildSpec {
+        field: "data",
+        parent_row: vec![0, 0, 1, 1, 2],
+        cols: vec![
+            (
+                "device_name",
+                Col::Text(vec![
+                    Some("right"),
+                    Some("left"),
+                    Some("right"),
+                    Some("left"),
+                    Some("left"),
+                ]),
+            ),
+            (
+                "restart_counter",
+                Col::I64(vec![Some(7), Some(0), Some(8), Some(1), Some(2)]),
+            ),
+        ],
+    }];
+    t
+}
+
+#[test]
+fn split_by_child_field_gives_one_series_per_value() {
+    let tc = build_session(600.0, vec![devices_status()], vec![]);
+    let mut req = ts_request(
+        &["rover_can_driver_devices_status.data[].restart_counter"],
+        (0.0, 600.0),
+        1000,
+    );
+    req.view.encodings.split = Some(enc("rover_can_driver_devices_status.data[].device_name"));
+    let b = query(&tc).run(&req).unwrap();
+    let name = "rover_can_driver_devices_status.data[].restart_counter";
+    let left: Vec<(i64, Option<f64>)> = series(&b, &format!("{name}|left"))
+        .into_iter()
+        .map(|r| (r.0, r.1))
+        .collect();
+    let right: Vec<(i64, Option<f64>)> = series(&b, &format!("{name}|right"))
+        .into_iter()
+        .map(|r| (r.0, r.1))
+        .collect();
+    assert_eq!(
+        left,
+        vec![
+            (at(0.0), Some(0.0)),
+            (at(1.0), Some(1.0)),
+            (at(2.0), Some(2.0))
+        ]
+    );
+    assert_eq!(right, vec![(at(0.0), Some(7.0)), (at(1.0), Some(8.0))]);
+    // Series order: split values sorted, so every "left" row comes before the "right" ones.
+    let names = col_str(&b, "series");
+    assert_eq!(names.len(), 5);
+    assert!(
+        names[..3]
+            .iter()
+            .all(|n| n.as_deref() == Some(&*format!("{name}|left")))
+    );
+    assert_eq!(meta(&b, meta::ROWS_IN_WINDOW), "5");
+}
+
+#[test]
+fn child_series_split_by_a_main_field_joins_the_main_table() {
+    let tc = build_session(600.0, vec![devices_status()], vec![]);
+    let name = "rover_can_driver_devices_status.data[].restart_counter";
+    let mut req = ts_request(&[name], (0.0, 600.0), 1000);
+    req.view.encodings.split = Some(enc("rover_can_driver_devices_status.count"));
+    let b = query(&tc).run(&req).unwrap();
+    assert_eq!(series(&b, &format!("{name}|2")).len(), 4);
+    assert_eq!(
+        series(&b, &format!("{name}|1")),
+        vec![(at(2.0), Some(2.0), Some(2.0), Some(2.0))]
+    );
+}
+
+#[test]
+fn split_by_main_field_of_the_same_topic_reads_one_query() {
+    let mut t = periodic("vesc1_current", 1.0);
+    t.t_ns = times(0.0, 4.0, 1.0);
+    t.cols = vec![
+        (
+            "data",
+            Col::F64(vec![Some(1.0), Some(2.0), Some(3.0), Some(4.0)]),
+        ),
+        (
+            "mode",
+            Col::Enum(
+                vec![Some(2), Some(2), Some(10), Some(2)],
+                vec![(2, "A"), (10, "B")],
+            ),
+        ),
+    ];
+    let tc = build_session(600.0, vec![t], vec![]);
+    let mut req = ts_request(&["vesc1_current.data"], (0.0, 600.0), 1000);
+    req.view.encodings.split = Some(enc("vesc1_current.mode"));
+    let b = query(&tc).run(&req).unwrap();
+    // Enums by their integer, sorted by value (2 before 10).
+    assert_eq!(series(&b, "vesc1_current.data|2").len(), 3);
+    assert_eq!(series(&b, "vesc1_current.data|10").len(), 1);
+    assert_eq!(
+        col_str(&b, "series")[0].as_deref(),
+        Some("vesc1_current.data|2")
+    );
+}
+
+#[test]
+fn split_by_another_topic_needs_alignment() {
+    let t = times(0.0, 4.0, 1.0);
+    let tc = build_session(
+        600.0,
+        vec![
+            topic("vesc1_current", 1.0, t.clone(), vec![Some(1.0); 4]),
+            topic("vesc1_temperature", 1.0, t, vec![Some(1.0); 4]),
+        ],
+        vec![],
+    );
+    let mut req = ts_request(&["vesc1_current.data"], (0.0, 600.0), 1000);
+    req.view.encodings.split = Some(enc("vesc1_temperature.data"));
+    let e = query(&tc).run(&req).unwrap_err();
+    assert!(
+        matches!(&e, QueryError::Unsupported(t) if t == "multi-topic alignment"),
+        "{e:?}"
+    );
+}
+
+#[test]
+fn list_element_uses_one_based_index() {
+    let mut t = periodic("machine_resources", 1.0);
+    t.t_ns = times(0.0, 3.0, 1.0);
+    t.cols = vec![(
+        "cpu_percent",
+        Col::F64List(vec![vec![10.0, 20.0], vec![11.0, 21.0], vec![12.0]]),
+    )];
+    let tc = build_session(600.0, vec![t], vec![]);
+    let q = query(&tc);
+    let b = q
+        .run(&ts_request(
+            &["machine_resources.cpu_percent[0]"],
+            (0.0, 600.0),
+            1000,
+        ))
+        .unwrap();
+    let v: Vec<Option<f64>> = series(&b, "machine_resources.cpu_percent[0]")
+        .into_iter()
+        .map(|r| r.1)
+        .collect();
+    assert_eq!(v, vec![Some(10.0), Some(11.0), Some(12.0)]);
+    let b = q
+        .run(&ts_request(
+            &["machine_resources.cpu_percent[1]"],
+            (0.0, 600.0),
+            1000,
+        ))
+        .unwrap();
+    let v: Vec<Option<f64>> = series(&b, "machine_resources.cpu_percent[1]")
+        .into_iter()
+        .map(|r| r.1)
+        .collect();
+    assert_eq!(v, vec![Some(20.0), Some(21.0), None]);
+    // A list without an index is no series.
+    let e = q
+        .run(&ts_request(
+            &["machine_resources.cpu_percent"],
+            (0.0, 600.0),
+            1000,
+        ))
+        .unwrap_err();
+    assert_eq!(e.code(), "invalid_request");
+}
+
+#[test]
+fn time_bins_aggregate_with_mean() {
+    let t = times(0.0, 60.0, 1.0);
+    let v = (0..60).map(|i| Some(f64::from(i))).collect();
+    let tc = build_session(600.0, vec![topic("vesc1_current", 1.0, t, v)], vec![]);
+    let mut req = ts_request(&["vesc1_current.data"], (0.0, 60.0), 1000);
+    let mut x = enc("@time");
+    x.bin = Some(Bin::TimeNs(10_000_000_000));
+    req.view.encodings.x = Some(x);
+    let q = query(&tc);
+    let b = q.run(&req).unwrap();
+    let rows = series(&b, "vesc1_current.data");
+    assert_eq!(rows.len(), 6);
+    assert_eq!(rows[0], (at(0.0), Some(4.5), Some(0.0), Some(9.0)));
+    assert_eq!(rows[5], (at(50.0), Some(54.5), Some(50.0), Some(59.0)));
+    assert_eq!(meta(&b, meta::DOWNSAMPLED), "false");
+    // Another aggregate of the Y encoding.
+    req.view.encodings.y[0].aggregate = Some(rde_model::Aggregate::Last);
+    let rows = series(&q.run(&req).unwrap(), "vesc1_current.data");
+    assert_eq!(rows[0].1, Some(9.0));
+}
+
+#[test]
+fn x_other_than_time_is_invalid() {
+    let tc = spike_session();
+    let mut req = ts_request(&["vesc1_current.data"], (0.0, 60.0), 1000);
+    req.view.encodings.x = Some(enc("vesc1_current.data"));
+    assert_eq!(query(&tc).run(&req).unwrap_err().code(), "invalid_request");
+}
+
+#[test]
+fn use_stamp_on_topic_without_stamp_is_an_error() {
+    let tc = spike_session();
+    let mut req = ts_request(&["vesc1_current.data"], (0.0, 60.0), 1000);
+    req.view.encodings.y[0].use_stamp = true;
+    let e = query(&tc).run(&req).unwrap_err();
+    assert!(
+        matches!(&e, QueryError::NoStamp(n) if n == "vesc1_current"),
+        "{e:?}"
+    );
+    assert_eq!(e.code(), "no_stamp");
+}
+
+/// Stamps 0.1 s before the receive times (the first one before the session start: windows
+/// start at -1 s).
+fn stamped_session() -> TestCache {
+    let mut t = topic(
+        "vesc1_current",
+        1.0,
+        times(0.0, 10.0, 1.0),
+        (0..10).map(|i| Some(f64::from(i))).collect(),
+    );
+    t.stamp_ns = Some(t.t_ns.iter().map(|t| t - 100_000_000).collect());
+    build_session(600.0, vec![t], vec![])
+}
+
+/// Sets `stamp_ns` of the given rows of a main table to null (as a message without a usable
+/// header stamp would leave it).
+fn null_stamps(cache: &rde_ingest::SessionCache, entry: &str, rows: &[usize]) {
+    let path = cache.table_path(entry);
+    let reader = ParquetRecordBatchReaderBuilder::try_new(File::open(&path).unwrap())
+        .unwrap()
+        .build()
+        .unwrap();
+    let batches: Vec<RecordBatch> = reader.map(Result::unwrap).collect();
+    let batch = arrow::compute::concat_batches(&batches[0].schema(), &batches).unwrap();
+    let i = batch.schema().index_of("stamp_ns").unwrap();
+    let old = batch
+        .column(i)
+        .as_any()
+        .downcast_ref::<Int64Array>()
+        .unwrap();
+    let new: Int64Array = (0..old.len())
+        .map(|r| (!rows.contains(&r) && old.is_valid(r)).then(|| old.value(r)))
+        .collect();
+    let mut columns: Vec<ArrayRef> = batch.columns().to_vec();
+    columns[i] = Arc::new(new);
+    let batch = RecordBatch::try_new(batch.schema(), columns).unwrap();
+    let mut writer =
+        ArrowWriter::try_new(File::create(&path).unwrap(), batch.schema(), None).unwrap();
+    writer.write(&batch).unwrap();
+    writer.close().unwrap();
+}
+
+#[test]
+fn use_stamp_reads_header_stamps() {
+    let tc = stamped_session();
+    let mut req = ts_request(&["vesc1_current.data"], (-1.0, 600.0), 1000);
+    req.view.encodings.y[0].use_stamp = true;
+    let q = query(&tc);
+    let rows = series(&q.run(&req).unwrap(), "vesc1_current.data");
+    assert_eq!(rows.len(), 10);
+    assert_eq!(rows[1].0, at(1.0) - 100_000_000);
+    // The @time X encoding switches every series to stamps.
+    let mut req = ts_request(&["vesc1_current.data"], (-1.0, 600.0), 1000);
+    let mut x = enc("@time");
+    x.use_stamp = true;
+    req.view.encodings.x = Some(x);
+    let rows = series(&q.run(&req).unwrap(), "vesc1_current.data");
+    assert_eq!(rows[1].0, at(1.0) - 100_000_000);
+}
+
+#[test]
+fn rows_with_null_stamp_are_left_out_and_counted() {
+    let tc = stamped_session();
+    null_stamps(&tc.cache, "vesc1_current", &[2, 5]);
+    let mut req = ts_request(&["vesc1_current.data"], (-1.0, 600.0), 1000);
+    req.view.encodings.y[0].use_stamp = true;
+    let b = query(&tc).run(&req).unwrap();
+    let rows = series(&b, "vesc1_current.data");
+    let values: Vec<Option<f64>> = rows.iter().map(|r| r.1).collect();
+    assert_eq!(
+        values,
+        [0.0, 1.0, 3.0, 4.0, 6.0, 7.0, 8.0, 9.0].map(Some).to_vec()
+    );
+    assert_eq!(
+        meta(&b, meta::NULL_STAMP_ROWS),
+        r#"{"vesc1_current.data":2}"#
+    );
+    assert_eq!(meta(&b, meta::ROWS_IN_WINDOW), "8");
+    // Receive times ignore stamps: nothing left out, nothing counted.
+    let b = query(&tc)
+        .run(&ts_request(&["vesc1_current.data"], (-1.0, 600.0), 1000))
+        .unwrap();
+    assert_eq!(b.num_rows(), 10);
+    assert_eq!(meta(&b, meta::NULL_STAMP_ROWS), "{}");
+}
+
+#[test]
+fn timeseries_metadata_is_set() {
+    let tc = spike_session();
+    let b = query(&tc)
+        .run(&ts_request(&["vesc1_current.data"], (0.0, 10.0), 1000))
+        .unwrap();
+    assert_eq!(meta(&b, meta::BASE_ENTRY), "");
+    assert_eq!(meta(&b, meta::KIND), "timeseries");
+    assert_eq!(meta(&b, meta::UNMATCHED_SERIES), "[]");
+    assert_eq!(meta(&b, meta::ROWS_IN_WINDOW), "20");
+    assert_eq!(meta(&b, meta::ROWS_AFTER_CONDITIONS), "20");
+    assert_eq!(meta(&b, meta::NULL_STAMP_ROWS), "{}");
+    let schema = b.schema();
+    let names: Vec<&str> = schema.fields().iter().map(|f| f.name().as_str()).collect();
+    assert_eq!(names, ["series", "t_ns", "v", "v_min", "v_max"]);
+}
+
+#[test]
+fn two_topics_keep_their_own_times() {
+    let current_t = times(0.0, 60.0, 0.5);
+    let voltage_t = times(0.0, 60.0, 2.0);
+    let tc = build_session(
+        600.0,
+        vec![
+            topic(
+                "vesc1_current",
+                0.5,
+                current_t.clone(),
+                vec![Some(1.0); 120],
+            ),
+            topic(
+                "battery_voltage",
+                2.0,
+                voltage_t.clone(),
+                vec![Some(24.0); 30],
+            ),
+        ],
+        vec![],
+    );
+    let b = query(&tc)
+        .run(&ts_request(
+            &["vesc1_current.data", "battery_voltage.data"],
+            (0.0, 60.0),
+            1000,
+        ))
+        .unwrap();
+    let current = series(&b, "vesc1_current.data");
+    let voltage = series(&b, "battery_voltage.data");
+    assert_eq!(current.iter().map(|r| r.0).collect::<Vec<_>>(), current_t);
+    assert_eq!(voltage.iter().map(|r| r.0).collect::<Vec<_>>(), voltage_t);
+    assert!(current.iter().chain(&voltage).all(|r| r.1.is_some()));
+    assert_eq!(meta(&b, meta::BASE_ENTRY), "");
+    assert_eq!(meta(&b, meta::ROWS_IN_WINDOW), "150");
+    // Y order: every current row comes first.
+    let names = col_str(&b, "series");
+    assert!(
+        names[..120]
+            .iter()
+            .all(|n| n.as_deref() == Some("vesc1_current.data"))
+    );
+}
+
+#[test]
+fn tooltip_fields_come_back_at_their_own_times() {
+    let mut state = on_change("autonomy_manager_state");
+    state.t_ns = vec![at(10.0), at(180.0)];
+    state.cols = vec![(
+        "state",
+        Col::Enum(vec![Some(1), Some(2)], vec![(1, "EXECUTE"), (2, "HALT")]),
+    )];
+    let t = times(0.0, 300.0, 0.5);
+    let n = t.len();
+    let tc = build_session(
+        600.0,
+        vec![topic("vesc1_current", 0.5, t, vec![Some(1.0); n]), state],
+        vec![],
+    );
+    let mut req = ts_request(&["vesc1_current.data"], (0.0, 600.0), 1000);
+    req.view.encodings.tooltip = vec![enc("autonomy_manager_state.state")];
+    let b = query(&tc).run(&req).unwrap();
+    let tip = series(&b, "tooltip:autonomy_manager_state.state");
+    assert_eq!(
+        tip.iter().map(|r| (r.0, r.1)).collect::<Vec<_>>(),
+        vec![(at(10.0), Some(1.0)), (at(180.0), Some(2.0))]
+    );
+    assert_eq!(series(&b, "vesc1_current.data").len(), n);
+    // Tooltip rows come after the Y rows and are not counted as Y rows.
+    let names = col_str(&b, "series");
+    assert_eq!(
+        names.last().unwrap().as_deref(),
+        Some("tooltip:autonomy_manager_state.state")
+    );
+    assert_eq!(meta(&b, meta::ROWS_IN_WINDOW), n.to_string());
+}
+
+#[test]
+fn fixture_session_opens_and_queries() {
+    let q = open_fixture("v3_basic");
+    let entry = q
+        .schema()
+        .topics
+        .iter()
+        .find(|t| {
+            t.count > 0
+                && t.fields
+                    .iter()
+                    .any(|f| f.ty == rde_model::ColumnType::Float)
+        })
+        .expect("a topic with a float field")
+        .clone();
+    let field = entry
+        .fields
+        .iter()
+        .find(|f| f.ty == rde_model::ColumnType::Float)
+        .unwrap()
+        .field
+        .clone();
+    let end_s = (q.schema().end_ns - start_ns(&q)) as f64 / 1e9 + 1.0;
+    let mut req = ts_request(&[&field], (0.0, 1.0), 1000);
+    req.window = win(&q, 0.0, end_s);
+    let b = q.run(&req).unwrap();
+    assert_eq!(meta(&b, meta::ROWS_IN_WINDOW), entry.count.to_string());
+}
