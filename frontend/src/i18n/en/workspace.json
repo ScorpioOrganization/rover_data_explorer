@@ -1,5 +1,13 @@
 {
   "workspace": {
-    "copySuffix": " (copy)"
+    "copySuffix": " (copy)",
+    "newView": {
+      "empty": "Empty view",
+      "guided": "Guided setup",
+      "template": "From template",
+      "later": "Arrives in v0.2",
+      "button": "New view"
+    },
+    "emptyHint": "No views yet. Add a view, or double click a field in the data tree."
   }
 }

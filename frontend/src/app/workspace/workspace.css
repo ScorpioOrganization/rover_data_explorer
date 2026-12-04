@@ -60,3 +60,21 @@
   color: var(--rde-text);
   background: var(--rde-bg);
 }
+
+/* dockview's dark theme with the colours of src/app/theme.css. */
+.rde-docking .dockview-theme-dark {
+  --dv-group-view-background-color: var(--rde-bg);
+  --dv-tabs-and-actions-container-background-color: var(--rde-panel);
+  --dv-activegroup-visiblepanel-tab-background-color: var(--rde-bg);
+  --dv-activegroup-hiddenpanel-tab-background-color: var(--rde-panel);
+  --dv-inactivegroup-visiblepanel-tab-background-color: var(--rde-bg);
+  --dv-inactivegroup-hiddenpanel-tab-background-color: var(--rde-panel);
+  --dv-tab-divider-color: var(--rde-border);
+  --dv-activegroup-visiblepanel-tab-color: var(--rde-text);
+  --dv-activegroup-hiddenpanel-tab-color: var(--rde-text);
+  --dv-inactivegroup-visiblepanel-tab-color: var(--rde-text);
+  --dv-inactivegroup-hiddenpanel-tab-color: var(--rde-text);
+  --dv-separator-border: var(--rde-border);
+  --dv-paneview-active-outline-color: var(--rde-accent);
+  --dv-active-sash-color: var(--rde-accent);
+}
