@@ -17,7 +17,8 @@ use crate::run::effective_window;
 use crate::session::{Ctx, literal};
 use crate::{QueryError, hold, intervals, meta};
 
-/// One output row of a series: time, value, bucket min and max (all null for a break).
+/// One output row of a series: time, value, bucket min and max (all null for a break). Samples
+/// without a value (null, nan, inf) give no row in any mode; only breaks have a null value.
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct Row {
     t: i64,
@@ -271,7 +272,11 @@ fn run_group(
                 .collect::<Result<Vec<_>, _>>()?;
             (rows, Mode::Binned { bin })
         } else if n <= budget {
-            let sql = format!("{with} SELECT t, v FROM kept WHERE {filter} ORDER BY t, k1, k2");
+            // Null values are left out (ruling R-M2-8): the row count stays at most `n`, and the
+            // hold rule below breaks the line, as in downsampled mode.
+            let sql = format!(
+                "{with} SELECT t, v FROM kept WHERE {filter} AND v IS NOT NULL ORDER BY t, k1, k2"
+            );
             let mut stmt = ctx.conn.prepare(&sql)?;
             let rows = stmt
                 .query_map([], |r| {
@@ -425,7 +430,16 @@ pub(crate) fn timeseries(
         let use_stamp = y.use_stamp || stamp_all;
         let binning = bin.map(|b| (b, y.aggregate.unwrap_or(Aggregate::Mean)));
         let group = match &split {
-            Some(sf) if sf.entry != rf.entry => matched_split_group(ctx, req, &rf, window)?,
+            Some(sf) if sf.entry != rf.entry => {
+                if use_stamp {
+                    // Never a silent fallback to t_ns (R-M2-3, R-M2-7); M2.3 lifts this.
+                    return Err(QueryError::Unsupported(format!(
+                        "{}: use_stamp with a split by a field of another topic ({})",
+                        rf.field, sf.field
+                    )));
+                }
+                matched_split_group(ctx, req, &rf, window)?
+            }
             other => direct_group(
                 rf.field.clone(),
                 &rf,

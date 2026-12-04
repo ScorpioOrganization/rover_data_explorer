@@ -419,7 +419,8 @@ fn list_element_uses_one_based_index() {
         .into_iter()
         .map(|r| r.1)
         .collect();
-    assert_eq!(v, vec![Some(20.0), Some(21.0), None]);
+    // The third list has no second element: no value, no row (R-M2-8).
+    assert_eq!(v, vec![Some(20.0), Some(21.0)]);
     // A list without an index is no series.
     let e = q
         .run(&ts_request(
@@ -681,4 +682,70 @@ fn fixture_session_opens_and_queries() {
     req.window = win(&q, 0.0, end_s);
     let b = q.run(&req).unwrap();
     assert_eq!(meta(&b, meta::ROWS_IN_WINDOW), entry.count.to_string());
+}
+
+#[test]
+fn long_null_run_returns_no_null_rows_beyond_the_break() {
+    // 1 s samples for 10 000 s, a value only in the first and last 50 s: 100 values, so the
+    // series is raw (budget 200), and the 9 900 null samples between must not come back.
+    let t = times(0.0, 10_000.0, 1.0);
+    let v = (0..10_000)
+        .map(|i| (!(50..9_950).contains(&i)).then_some(1.0))
+        .collect();
+    let tc = build_session(10_000.0, vec![topic("vesc1_current", 1.0, t, v)], vec![]);
+    let b = query(&tc)
+        .run(&ts_request(&["vesc1_current.data"], (0.0, 10_000.0), 100))
+        .unwrap();
+    assert_eq!(meta(&b, meta::DOWNSAMPLED), "false");
+    let rows = series(&b, "vesc1_current.data");
+    assert!(rows.len() <= 200, "{} rows", rows.len());
+    let nulls: Vec<i64> = rows.iter().filter(|r| r.1.is_none()).map(|r| r.0).collect();
+    // The hold rule breaks the line once, 2.5 s after the last value before the null run.
+    assert_eq!(nulls, vec![at(49.0) + 2_500_000_000]);
+    assert_eq!(rows.len(), 101);
+}
+
+#[test]
+fn use_stamp_with_split_by_another_topic_is_unsupported() {
+    let tc = build_session(
+        600.0,
+        vec![
+            {
+                let mut t = topic(
+                    "vesc1_current",
+                    1.0,
+                    times(0.0, 4.0, 1.0),
+                    vec![Some(1.0); 4],
+                );
+                t.stamp_ns = Some(t.t_ns.clone());
+                t
+            },
+            topic(
+                "vesc1_temperature",
+                1.0,
+                times(0.0, 4.0, 1.0),
+                vec![Some(1.0); 4],
+            ),
+        ],
+        vec![],
+    );
+    let q = query(&tc);
+    let mut req = ts_request(&["vesc1_current.data"], (0.0, 600.0), 1000);
+    req.view.encodings.split = Some(enc("vesc1_temperature.data"));
+    req.view.encodings.y[0].use_stamp = true;
+    let e = q.run(&req).unwrap_err();
+    assert!(
+        matches!(&e, QueryError::Unsupported(t) if t.contains("vesc1_current.data") && t.contains("use_stamp")),
+        "{e:?}"
+    );
+    // The same through the @time X encoding.
+    req.view.encodings.y[0].use_stamp = false;
+    let mut x = enc("@time");
+    x.use_stamp = true;
+    req.view.encodings.x = Some(x);
+    let e = q.run(&req).unwrap_err();
+    assert!(
+        matches!(&e, QueryError::Unsupported(t) if t.contains("vesc1_current.data") && t.contains("use_stamp")),
+        "{e:?}"
+    );
 }
