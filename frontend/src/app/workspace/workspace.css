@@ -1,0 +1,62 @@
+/* The docking area and the view frames. Colours come from src/app/theme.css only. */
+.rde-docking {
+  position: relative;
+  height: 100%;
+  width: 100%;
+}
+
+.rde-view-frame {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: var(--rde-bg);
+  color: var(--rde-text);
+}
+
+.rde-view-header {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.15rem 0.4rem;
+  border-bottom: 1px solid var(--rde-border);
+  font-size: 0.85rem;
+}
+
+.rde-view-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: text;
+}
+
+.rde-view-title-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.rde-view-pinned {
+  display: inline-flex;
+  color: var(--rde-accent);
+}
+
+.rde-view-body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.rde-empty-hint {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.8rem;
+  text-align: center;
+  color: var(--rde-text);
+  background: var(--rde-bg);
+}

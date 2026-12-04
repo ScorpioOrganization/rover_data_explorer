@@ -6,6 +6,18 @@
       "csv": "CSV data",
       "json": "JSON data",
       "failed": "The export did not work. Try again, or choose another format."
-    }
+    },
+    "menu": {
+      "open": "View menu",
+      "duplicate": "Duplicate",
+      "export": "Export",
+      "pin": "Pin time window",
+      "unpin": "Unpin time window",
+      "reset": "Reset",
+      "close": "Close"
+    },
+    "pinned": "Pinned time window",
+    "rename": "View title",
+    "unknownKind": "Views of kind {{kind}} are not available in this version."
   }
 }
