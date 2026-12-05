@@ -19,12 +19,20 @@ use crate::{QueryError, hold, intervals, meta};
 
 /// One output row of a series: time, value, bucket min and max (all null for a break). Samples
 /// without a value (null, nan, inf) give no row in any mode; only breaks have a null value.
+///
+/// `t` is the plotted time (the stamp with `use_stamp`). The keep set is in receive time
+/// (ruling R-M2-15), so a row also carries the receive times of the samples it stands for:
+/// `rt0` of the first and `rt1` of the last one (equal for a raw row), and `lat`, the latency
+/// `rt1 - t` that moves a receive time to the plotted clock (0 without `use_stamp`).
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct Row {
     t: i64,
     v: Option<f64>,
     lo: Option<f64>,
     hi: Option<f64>,
+    rt0: i64,
+    rt1: i64,
+    lat: i64,
 }
 
 impl Row {
@@ -34,6 +42,22 @@ impl Row {
             v: None,
             lo: None,
             hi: None,
+            rt0: t,
+            rt1: t,
+            lat: 0,
+        }
+    }
+
+    /// A row of one sample received at `rt` and plotted at `t`.
+    fn sample(t: i64, rt: i64, v: Option<f64>, lo: Option<f64>, hi: Option<f64>) -> Self {
+        Row {
+            t,
+            v,
+            lo,
+            hi,
+            rt0: rt,
+            rt1: rt,
+            lat: rt - t,
         }
     }
 }
@@ -53,8 +77,9 @@ enum Mode {
 struct Group {
     /// Name of the series without split (`<field>` or `tooltip:<field>`).
     name: String,
-    /// `SELECT t, k1, k2, v, sk, s FROM ...` with the time, two order keys, the value as a
-    /// finite DOUBLE or null, the split sort key and the split text.
+    /// `SELECT t, rt, k1, k2, v, sk, s FROM ...` with the plotted time, the receive time (the
+    /// keep set is in receive time), two order keys, the value as a finite DOUBLE or null, the
+    /// split sort key and the split text.
     src_sql: String,
     /// Count of the rows of the window whose time is a null stamp (use_stamp only).
     null_stamp_sql: Option<String>,
@@ -144,7 +169,7 @@ fn direct_group(
         None => ("0".to_string(), "CAST(NULL AS VARCHAR)".to_string()),
     };
     let src_sql = format!(
-        "SELECT {t} AS t, {k1} AS k1, {k2} AS k2, {v} AS v, {sk} AS sk, {s} AS s FROM {}",
+        "SELECT {t} AS t, {BASE}.\"t_ns\" AS rt, {k1} AS k1, {k2} AS k2, {v} AS v, {sk} AS sk, {s} AS s FROM {}",
         source.from_sql
     );
     let null_stamp_sql = use_stamp.then(|| null_stamp_sql(&source, &t, window));
@@ -191,7 +216,7 @@ fn matched_split_group(
         .ok_or_else(|| QueryError::InvalidRequest("a frame without columns".into()))?;
     let v = value_sql(&format!("f.\"{}\"", column.name), rf.ty, &rf.field)?;
     let src_sql = format!(
-        "SELECT f.\"t_ns\" AS t, 0 AS k1, 0 AS k2, {v} AS v, f.\"split\" AS sk, \
+        "SELECT f.\"t_ns\" AS t, f.\"rt_ns\" AS rt, 0 AS k1, 0 AS k2, {v} AS v, f.\"split\" AS sk, \
          CAST(f.\"split\" AS VARCHAR) AS s FROM ({}) AS f",
         frame.sql
     );
@@ -227,7 +252,7 @@ fn run_group(
 ) -> Result<GroupOut, QueryError> {
     let keep_join = match keep {
         Some(list) => format!(
-            "JOIN {} AS kk ON win.t >= kk.t0 AND win.t < kk.t1",
+            "JOIN {} AS kk ON win.rt >= kk.t0 AND win.rt < kk.t1",
             intervals_sql(list)
         ),
         None => String::new(),
@@ -279,8 +304,8 @@ fn run_group(
         let (rows, mode) = if let Some((bin, aggregate)) = bin {
             let origin = ctx.schema.start_ns;
             let sql = format!(
-                "{with} SELECT bkt, {}, min(v), max(v) FROM (SELECT v, struct_pack(t := t, a := k1, b := k2) AS o, \
-                 {} AS bkt FROM kept WHERE {filter} AND v IS NOT NULL) GROUP BY bkt ORDER BY bkt",
+                "{with} SELECT bkt, {}, min(v), max(v), min(rt), max(rt), max(rt - t) \
+                 FROM (SELECT v, rt, t, struct_pack(t := t, a := k1, b := k2) AS o, {} AS bkt FROM kept WHERE {filter} AND v IS NOT NULL) GROUP BY bkt ORDER BY bkt",
                 aggregate_sql(aggregate),
                 floor_div_sql(&format!("t - ({origin})"), bin)
             );
@@ -293,6 +318,10 @@ fn run_group(
                         v: r.get(1)?,
                         lo: r.get(2)?,
                         hi: r.get(3)?,
+                        rt0: r.get(4)?,
+                        rt1: r.get(5)?,
+                        // The largest latency of the bin: the keep end moved to the stamp clock.
+                        lat: r.get(6)?,
                     })
                 })?
                 .collect::<Result<Vec<_>, _>>()?;
@@ -301,18 +330,13 @@ fn run_group(
             // Null values are left out (ruling R-M2-8): the row count stays at most `n`, and the
             // hold rule below breaks the line, as in downsampled mode.
             let sql = format!(
-                "{with} SELECT t, v FROM kept WHERE {filter} AND v IS NOT NULL ORDER BY t, k1, k2"
+                "{with} SELECT t, rt, v FROM kept WHERE {filter} AND v IS NOT NULL ORDER BY t, k1, k2"
             );
             let mut stmt = ctx.conn.prepare(&sql)?;
             let rows = stmt
                 .query_map([], |r| {
-                    let v: Option<f64> = r.get(1)?;
-                    Ok(Row {
-                        t: r.get(0)?,
-                        v,
-                        lo: v,
-                        hi: v,
-                    })
+                    let v: Option<f64> = r.get(2)?;
+                    Ok(Row::sample(r.get(0)?, r.get(1)?, v, v, v))
                 })?
                 .collect::<Result<Vec<_>, _>>()?;
             (rows, Mode::Raw)
@@ -322,8 +346,9 @@ fn run_group(
             let width = width.max(1);
             bucket_ns = Some(width);
             let sql = format!(
-                "{with} SELECT arg_min(t, o), arg_min(v, o), arg_max(t, o), arg_max(v, o), min(v), max(v) \
-                 FROM (SELECT t, v, struct_pack(t := t, a := k1, b := k2) AS o, (t - ({})) // {width} AS bkt \
+                "{with} SELECT arg_min(t, o), arg_min(v, o), arg_max(t, o), arg_max(v, o), min(v), max(v), \
+                 arg_min(rt, o), arg_max(rt, o) \
+                 FROM (SELECT t, rt, v, struct_pack(t := t, a := k1, b := k2) AS o, (t - ({})) // {width} AS bkt \
                  FROM kept WHERE {filter} AND v IS NOT NULL) GROUP BY bkt ORDER BY bkt",
                 window.t0_ns
             );
@@ -337,24 +362,16 @@ fn run_group(
                         r.get::<_, Option<f64>>(3)?,
                         r.get::<_, Option<f64>>(4)?,
                         r.get::<_, Option<f64>>(5)?,
+                        r.get::<_, i64>(6)?,
+                        r.get::<_, i64>(7)?,
                     ))
                 })?
                 .collect::<Result<Vec<_>, _>>()?;
             let mut rows = Vec::with_capacity(buckets.len() * 2);
-            for (tf, vf, tl, vl, lo, hi) in buckets {
-                rows.push(Row {
-                    t: tf,
-                    v: vf,
-                    lo,
-                    hi,
-                });
+            for (tf, vf, tl, vl, lo, hi, rtf, rtl) in buckets {
+                rows.push(Row::sample(tf, rtf, vf, lo, hi));
                 if tl != tf {
-                    rows.push(Row {
-                        t: tl,
-                        v: vl,
-                        lo,
-                        hi,
-                    });
+                    rows.push(Row::sample(tl, rtl, vl, lo, hi));
                 }
             }
             (
@@ -377,8 +394,10 @@ fn run_group(
     })
 }
 
-/// Inserts a null row between two rows where the line must break: at the end of a keep
-/// interval between them, or, for a periodic topic (`hold` set), where the hold of the earlier
+/// Inserts a null row between two rows where the line must break: where the receive times of the
+/// two rows are in different keep intervals (a keep gap lies between them), at the end of the
+/// earlier row's keep interval moved to the plotted clock by that row's latency (`Row::lat`, 0
+/// without `use_stamp`) and kept inside the two rows' times; or, for a periodic topic (`hold` set), where the hold of the earlier
 /// row ends before the next (raw: `t + hold`; downsampled: only between buckets; binned: when
 /// the bins are more than a bin and the hold apart, at the end of the earlier bin). With both,
 /// the earlier position wins.
@@ -386,12 +405,14 @@ fn with_breaks(rows: Vec<Row>, mode: Mode, hold: Option<i64>, keep_ends: &[i64])
     let mut out = Vec::with_capacity(rows.len());
     for (i, row) in rows.iter().enumerate() {
         if i > 0 {
-            let p = rows[i - 1].t;
+            let prev = &rows[i - 1];
+            let p = prev.t;
             let q = row.t;
-            let keep_end = keep_ends
-                .get(keep_ends.partition_point(|&e| e <= p))
-                .copied()
-                .filter(|&e| e < q);
+            let end_of = |rt: i64| keep_ends.partition_point(|&e| e <= rt);
+            let keep_end = Some(end_of(prev.rt1))
+                .filter(|&k| k != end_of(row.rt0))
+                .and_then(|k| keep_ends.get(k))
+                .map(|&e| (e - prev.lat).clamp(p, p.max(q)));
             let gap = hold.and_then(|h| match mode {
                 Mode::Raw => (q - p > h).then_some(p + h),
                 Mode::Downsampled { t0, width } => {
