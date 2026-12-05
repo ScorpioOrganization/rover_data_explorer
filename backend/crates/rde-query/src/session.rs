@@ -18,7 +18,8 @@ pub struct QueryOptions {
     /// Most rows of one time series before it is downsampled (Config
     /// `query_max_points_per_series`, default 5000, profile small 2000).
     pub max_points_per_series: u32,
-    /// Most rows of a Table result (Config `query_max_table_rows`, default 100 000).
+    /// Most rows of a Table result and most markers of one Events marker lane (Config
+    /// `query_max_table_rows`, default 100 000).
     pub max_table_rows: u32,
     /// DuckDB worker threads; 0 = min(available cores, 4).
     pub duckdb_threads: usize,
@@ -131,6 +132,37 @@ fn view_sql(
     Ok(format!("CREATE VIEW {} AS {body}", ident(table)))
 }
 
+/// The schema of the views that are no topic tables. The topic views live in `main` and are
+/// named by entry (file stems, any name), so a view in this schema cannot collide with them.
+const INTERNAL_SCHEMA: &str = "rde";
+
+/// The view over `events.parquet` (M1.11), qualified: `"rde"."events"`.
+pub(crate) fn events_view() -> String {
+    format!("{}.{}", ident(INTERNAL_SCHEMA), ident("events"))
+}
+
+/// `CREATE VIEW` of `events.parquet`, or a typed empty view when the file is missing.
+fn events_view_sql(path: &Path) -> Result<String, QueryError> {
+    let body = if path.is_file() {
+        format!(
+            "SELECT \"entry\", \"kind\", \"field\", \"t0_ns\", \"t1_ns\", \"label\", \"value\" \
+             FROM read_parquet({})",
+            literal(&path_text(path)?)
+        )
+    } else {
+        "SELECT CAST(NULL AS VARCHAR) AS \"entry\", CAST(NULL AS VARCHAR) AS \"kind\", \
+         CAST(NULL AS VARCHAR) AS \"field\", CAST(NULL AS BIGINT) AS \"t0_ns\", \
+         CAST(NULL AS BIGINT) AS \"t1_ns\", CAST(NULL AS VARCHAR) AS \"label\", \
+         CAST(NULL AS BIGINT) AS \"value\" WHERE false"
+            .to_string()
+    };
+    Ok(format!(
+        "CREATE SCHEMA {}; CREATE VIEW {} AS {body}",
+        ident(INTERNAL_SCHEMA),
+        events_view()
+    ))
+}
+
 const MAIN_LEAD: [(&str, &str); 3] = [
     ("row", "UBIGINT"),
     ("t_ns", "BIGINT"),
@@ -156,7 +188,8 @@ impl SessionQuery {
 
     /// Opens an in memory DuckDB with `opts`, its temp and home directories below the cache root
     /// (`<cache_dir>/tmp/duckdb`, `<cache_dir>/tmp/duckdb-home`, so DuckDB never writes to the
-    /// working dir or `HOME`), reads `schema.json` and creates one view per table.
+    /// working dir or `HOME`), reads `schema.json` and creates one view per table plus the view
+    /// `"rde"."events"` over `events.parquet`.
     pub fn open_with(cache: &SessionCache, opts: QueryOptions) -> Result<Self, QueryError> {
         let root = cache_root(cache)?;
         let temp = root.join("tmp").join("duckdb");
@@ -182,7 +215,7 @@ impl SessionQuery {
         let schema: SessionSchema = serde_json::from_str(&text)
             .map_err(|e| QueryError::Schema(format!("schema.json: {e}")))?;
 
-        let mut sql = Vec::new();
+        let mut sql = vec![events_view_sql(&cache.events_path())?];
         for topic in &schema.topics {
             sql.push(view_sql(
                 &topic.entry,
@@ -204,9 +237,7 @@ impl SessionQuery {
                 )?);
             }
         }
-        if !sql.is_empty() {
-            conn.execute_batch(&format!("{};", sql.join(";\n")))?;
-        }
+        conn.execute_batch(&format!("{};", sql.join(";\n")))?;
         Ok(Self { conn, schema, opts })
     }
 

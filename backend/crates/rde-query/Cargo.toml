@@ -7,9 +7,9 @@ publish.workspace = true
 
 [features]
 # rde_query::test_support: hand made session caches and query helpers for the tests of this crate,
-# of rde-server (M2.7) and of M3. parquet writes the hand made tables, rde-formats and rde-schema
-# serve open_fixture.
-test-support = ["dep:tempfile", "dep:parquet", "dep:rde-formats", "dep:rde-schema"]
+# of rde-server (M2.7) and of M3. parquet writes the hand made tables, rde-formats serves
+# open_fixture.
+test-support = ["dep:tempfile", "dep:parquet", "dep:rde-formats"]
 
 [dependencies]
 arrow.workspace = true
@@ -18,8 +18,10 @@ parquet = { workspace = true, optional = true }
 rde-formats = { path = "../rde-formats", optional = true }
 rde-ingest = { path = "../rde-ingest" }
 rde-model = { path = "../rde-model" }
-rde-schema = { path = "../rde-schema", optional = true }
-serde_json.workspace = true
+# Role of a field (Events lanes); also the semantics registry of test_support::open_fixture.
+rde-schema = { path = "../rde-schema" }
+# preserve_order: the objects of record_tree keep the FieldInfo order of their fields.
+serde_json = { workspace = true, features = ["preserve_order"] }
 tempfile = { workspace = true, optional = true }
 thiserror.workspace = true
 
