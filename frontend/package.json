@@ -15,6 +15,7 @@
   "dependencies": {
     "@tanstack/react-query": "5.108.4",
     "apache-arrow": "21.2.0",
+    "dockview-react": "8.11.0",
     "echarts": "6.1.0",
     "i18next": "27.2.10",
     "lucide-react": "1.86.0",

@@ -1,0 +1,16 @@
+{
+  "empty": {
+    "noFields": "Drag fields from the data tree onto X, Y, Color",
+    "topicMissing": "This session has no topic {{entries}}.",
+    "removeMissing": "Remove its fields",
+    "topicEmpty": "{{entries}} has no records in this session.",
+    "noData": "No data in this time window.",
+    "showWholeSession": "Show the whole session",
+    "allExcluded": "The conditions exclude all data in this time window.",
+    "ignoreConditions": "Ignore the workspace conditions for this view",
+    "toleranceTooSmall": "No sample of {{series}} lies within the alignment tolerance.",
+    "useDefaultTolerance": "Use the default tolerance",
+    "matchNearest": "Match the nearest sample",
+    "retry": "Retry"
+  }
+}

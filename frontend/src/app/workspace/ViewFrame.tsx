@@ -1,0 +1,200 @@
+import { useLayoutEffect, useRef, useState, type DragEvent } from "react";
+import { useTranslation } from "react-i18next";
+import { hasFieldDrag, readFieldDrag } from "../../datatree/drag";
+import type { ResultMeta } from "../../data/resultMeta";
+import { ViewSizeContext, useViewData } from "../../data/useViewData";
+import { parseFieldRef } from "../../model/fieldRef";
+import type { ViewSpec } from "../../model/generated/ViewSpec";
+import { addFieldToSpec } from "../../model/viewSpec";
+import { getViewType } from "../../views/registry";
+import { DEFAULT_VIEW_WIDTH, reportViewWidth } from "../../views/viewHandles";
+import { useSessionStore } from "../stores/sessionStore";
+import { useWorkspaceStore } from "../stores/workspaceStore";
+import { useEscapeLayer } from "../ui/escapeStack";
+import { HelpPopover } from "../ui/HelpPopover";
+import { Icon } from "../ui/icons";
+import { TextInput } from "../ui/TextInput";
+import { ViewMenu } from "./ViewMenu";
+import "./workspace.css";
+
+/** Height of the view body before it is measured. */
+const DEFAULT_VIEW_HEIGHT = 400;
+
+/** The title a view shows: its own, else its Y fields joined by ", ", else its type's label. */
+export function useViewTitle(spec: ViewSpec | undefined): string {
+  const { t } = useTranslation();
+  if (!spec) return "";
+  if (spec.title.trim() !== "") return spec.title;
+  const y = spec.encodings.y.map((e) => e.field);
+  if (y.length > 0) return y.join(", ");
+  const type = getViewType(spec.kind);
+  return type ? t(type.label) : spec.kind;
+}
+
+/** A view in the docking area: header (title, pin, help, menu) and the body with the renderer. */
+export function ViewFrame(p: { viewId: string }) {
+  const spec = useWorkspaceStore((s) => s.views[p.viewId]);
+  return spec ? <Frame spec={spec} /> : null;
+}
+
+/** A valid field of a drag, else null. */
+function droppedField(e: DragEvent): string | null {
+  const field = readFieldDrag(e);
+  if (field === null) return null;
+  try {
+    parseFieldRef(field);
+    return field;
+  } catch {
+    return null;
+  }
+}
+
+function Frame({ spec }: { spec: ViewSpec }) {
+  const { t } = useTranslation();
+  const id = spec.id;
+  const type = getViewType(spec.kind);
+  const ctx = useSessionStore((s) => s.ctx);
+  const body = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState({ width: DEFAULT_VIEW_WIDTH, height: DEFAULT_VIEW_HEIGHT });
+  const [meta, setMeta] = useState<ResultMeta | null>(null);
+  const store = useWorkspaceStore.getState;
+
+  // The body size, for the renderer and for exports; a hidden (0 size) body keeps the last size.
+  useLayoutEffect(() => {
+    const el = body.current;
+    if (!el) return;
+    const measure = () => {
+      const width = el.clientWidth;
+      const height = el.clientHeight;
+      if (width <= 0 || height <= 0) return;
+      setSize((s) => (s.width === width && s.height === height ? s : { width, height }));
+      reportViewWidth(id, width);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [id]);
+
+  const onChange = (next: ViewSpec) => store().updateView(id, () => next);
+
+  return (
+    <div
+      className="rde-view-frame"
+      onClick={(e) => {
+        // A click of a menu item bubbles here (React events follow the component tree): the
+        // item chose the selection itself (Duplicate selects the copy, Close removes the view).
+        if (e.target instanceof Element && e.target.closest("[role=menu]")) return;
+        if (id in store().views) store().selectView(id);
+      }}
+    >
+      <div className="rde-view-header">
+        <Title spec={spec} />
+        {spec.time.scope === "pinned" && (
+          <span className="rde-view-pinned">
+            <Icon name="pin" size={14} label={t("views.pinned")} />
+          </span>
+        )}
+        {type && <HelpPopover topic={type.help} />}
+        <ViewMenu spec={spec} type={type} ctx={ctx} />
+      </div>
+      <div
+        ref={body}
+        className="rde-view-body"
+        data-testid={`view-${id}`}
+        data-kind={spec.kind}
+        data-rows-in-window={meta ? meta.rowsInWindow : undefined}
+        data-rows-after-conditions={meta ? meta.rowsAfterConditions : undefined}
+        onDragOver={(e) => {
+          if (!hasFieldDrag(e)) return;
+          e.preventDefault();
+          e.dataTransfer.dropEffect = "copy";
+        }}
+        onDrop={(e) => {
+          const field = droppedField(e);
+          if (field === null) return;
+          e.preventDefault();
+          store().updateView(id, (s) => addFieldToSpec(s, field));
+          store().selectView(id);
+        }}
+      >
+        <ViewSizeContext.Provider value={size}>
+          {!type && (
+            <div className="rde-empty-state">{t("views.unknownKind", { kind: spec.kind })}</div>
+          )}
+          {type && ctx && (
+            <>
+              <RowCounts spec={spec} onMeta={setMeta} />
+              <type.Renderer
+                spec={spec}
+                ctx={ctx}
+                width={size.width}
+                height={size.height}
+                onChange={onChange}
+              />
+            </>
+          )}
+        </ViewSizeContext.Provider>
+      </div>
+    </div>
+  );
+}
+
+// Reads the row counts of the view's result for the data-rows-* attributes of the body. It uses
+// the same query (same key) as the renderer, so react-query sends one request for both.
+function RowCounts(p: { spec: ViewSpec; onMeta(m: ResultMeta | null): void }) {
+  const { meta } = useViewData(p.spec);
+  const { onMeta } = p;
+  useLayoutEffect(() => onMeta(meta), [meta, onMeta]);
+  return null;
+}
+
+/** The title; double click edits it, Enter or leaving the field keeps it, Escape cancels. */
+function Title({ spec }: { spec: ViewSpec }) {
+  const { t } = useTranslation();
+  const title = useViewTitle(spec);
+  const [draft, setDraft] = useState<string | null>(null);
+  // Set by Escape: a blur while the field goes away must not keep the draft.
+  const cancelled = useRef(false);
+  const editing = draft !== null;
+  useEscapeLayer(editing, () => {
+    cancelled.current = true;
+    setDraft(null);
+  });
+
+  const commit = () => {
+    if (draft === null || cancelled.current) return;
+    const next = draft.trim();
+    useWorkspaceStore.getState().updateView(spec.id, (s) => ({ ...s, title: next }));
+    setDraft(null);
+  };
+
+  if (editing) {
+    return (
+      <TextInput
+        className="rde-view-title-input"
+        label={t("views.rename")}
+        value={draft}
+        placeholder={title}
+        autoFocus
+        onChange={setDraft}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") commit();
+        }}
+      />
+    );
+  }
+  return (
+    <span
+      className="rde-view-title"
+      title={title}
+      onDoubleClick={() => {
+        cancelled.current = false;
+        setDraft(spec.title);
+      }}
+    >
+      {title}
+    </span>
+  );
+}

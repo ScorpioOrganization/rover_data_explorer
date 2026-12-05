@@ -57,6 +57,7 @@ are the day the pin was chosen (newest stable release at that time).
 | zustand (UI stores) | 5.1.0 | `frontend/package.json`, `frontend/pnpm-lock.yaml` | npm integrity `sha512-ciJZlP48M1PTQbVQq81CGVFxHTLpZNrFjKqwjtCU34AWuXTZT/jrF3p9+fI84Cf1eSCMLapxqBy/SNTfwOBuqA==` | 2026-12-04 |
 | @tanstack/react-query (server data cache of the views) | 5.108.4 (with `@tanstack/query-core` 5.108.4) | `frontend/package.json`, `frontend/pnpm-lock.yaml` | npm integrity `sha512-GlTa94kfEKTVsbzXe58rFA3GZ0ZE7N1aFtbZAfOS3XxMv8YNn4C+8rsz40LorHLazdm5PsqCroWaYAR+ZkMXMQ==` | 2026-12-04 |
 | apache-arrow (decodes the Arrow IPC query results) | 21.2.0 | `frontend/package.json`, `frontend/pnpm-lock.yaml` | npm integrity `sha512-Hxe6Agq26gQOM954qpzYSllJBPJl+e16U5CkfuMUhLrNba+5nKkttIVlflaovN6oaTratqMGAO8H5u/aNhmHWQ==` | 2026-12-04 |
+| dockview-react (docking layout of the views; with `dockview` and `dockview-core` 8.11.0) | 8.11.0 (the `dockview` package itself no longer has the React component) | `frontend/package.json`, `frontend/pnpm-lock.yaml` | npm integrity `sha512-Jk97iGpcpl1qoUExi58kHRiYHEAjhddpRQB9cjmHE6hN+lnHiMHd7OCM9fCalZktLI8HqkOyGHRffjiEJLbpZA==` | 2026-12-04 |
 
 ## Release image
 
