@@ -23,7 +23,8 @@
   color: var(--rde-error);
 }
 
-.rde-session-table [data-tone="warn"] {
+.rde-session-table [data-tone="warn"],
+.rde-session-warning-toggle {
   color: var(--rde-warn);
 }
 

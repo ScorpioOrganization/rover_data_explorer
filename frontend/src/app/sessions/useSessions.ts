@@ -47,7 +47,9 @@ export function useSessions(): {
   error: ApiError | null;
 } {
   const client = useQueryClient();
-  const query = useQuery({ queryKey: SESSIONS_QUERY_KEY, queryFn: listSessions });
+  // stale at once (not Infinity like session data): the list changes on the server, and a picker
+  // shown again loads it again (events of the time it was hidden did not refresh it)
+  const query = useQuery({ queryKey: SESSIONS_QUERY_KEY, queryFn: listSessions, staleTime: 0 });
 
   useEffect(
     () =>

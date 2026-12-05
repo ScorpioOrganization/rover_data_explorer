@@ -1,15 +1,16 @@
 // Format badges, warning codes and text helpers of a session row.
+import { i18nKey } from "../../i18n/keys";
 import type { SessionSummary } from "../../model/generated/SessionSummary";
 
 /** Every badge key sessionBadges can return (each has a text in sessions.json). */
 export const BADGE_KEYS = [
-  "sessions.badge.folder",
-  "sessions.badge.tarxz",
-  "sessions.badge.zst",
-  "sessions.badge.v1",
-  "sessions.badge.v2",
-  "sessions.badge.v3",
-  "sessions.badge.v4",
+  i18nKey.t("sessions.badge.folder"),
+  i18nKey.t("sessions.badge.tarxz"),
+  i18nKey.t("sessions.badge.zst"),
+  i18nKey.t("sessions.badge.v1"),
+  i18nKey.t("sessions.badge.v2"),
+  i18nKey.t("sessions.badge.v3"),
+  i18nKey.t("sessions.badge.v4"),
 ] as const;
 
 /** Warning codes of docs/api.md "Session warnings"; each has sessions.warning.<code>. */

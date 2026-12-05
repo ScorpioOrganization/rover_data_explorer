@@ -11,7 +11,7 @@ import { useSessionStore } from "../stores/sessionStore";
 import { SessionPicker } from "./SessionPicker";
 import { useIngestFeed } from "./useSessions";
 
-const t = (key: string, opts?: Record<string, unknown>) => i18n.t(key, opts);
+const t = (key: string, opts: Record<string, unknown> = {}) => i18n.t(key, opts);
 const initialSession = useSessionStore.getState();
 
 beforeEach(() => {
@@ -104,15 +104,21 @@ describe("SessionPicker", () => {
     expect(within(b).getByText(t("sessions.badge.tarxz"))).toBeInTheDocument();
     expect(within(b).getByText(t("sessions.voxels.unknown"))).toBeInTheDocument();
     expect(within(b).getByRole("button", { name: t("sessions.action.open") })).toBeInTheDocument();
-    expect(within(b).getByRole("button", { name: t("sessions.action.ingest") })).toBeInTheDocument();
+    expect(
+      within(b).getByRole("button", { name: t("sessions.action.ingest") }),
+    ).toBeInTheDocument();
     expect(within(b).queryByRole("button", { name: t("sessions.action.remove") })).toBeNull();
 
     const c = await row("other");
     expect(within(c).getByText(t("sessions.status.failed"))).toBeInTheDocument();
     expect(within(c).getByText("header cut")).toBeInTheDocument();
     expect(within(c).queryByRole("button", { name: t("sessions.action.open") })).toBeNull();
-    expect(within(c).getByRole("button", { name: t("sessions.action.ingest") })).toBeInTheDocument();
-    expect(within(c).getByRole("button", { name: t("sessions.action.remove") })).toBeInTheDocument();
+    expect(
+      within(c).getByRole("button", { name: t("sessions.action.ingest") }),
+    ).toBeInTheDocument();
+    expect(
+      within(c).getByRole("button", { name: t("sessions.action.remove") }),
+    ).toBeInTheDocument();
 
     const d = await row("older");
     expect(within(d).getByText(t("sessions.status.stale"))).toBeInTheDocument();
@@ -296,5 +302,19 @@ describe("SessionPicker", () => {
       expect(within(a).getByText(t("sessions.status.ingested"))).toBeInTheDocument(),
     );
     expect(within(a).queryByRole("progressbar")).toBeNull();
+  });
+
+  it("loads the list again when the picker is shown again", async () => {
+    const { calls } = serve([[summary({ key: "a-1", name: "drive_a" })]]);
+    const client = createQueryClient();
+    const first = render(
+      <QueryClientProvider client={client}>
+        <SessionPicker onOpen={vi.fn()} />
+      </QueryClientProvider>,
+    );
+    await row("drive_a");
+    first.unmount();
+    renderPicker(vi.fn(), client);
+    await waitFor(() => expect(count(calls, "GET", "/api/v1/sessions")).toBe(2));
   });
 });

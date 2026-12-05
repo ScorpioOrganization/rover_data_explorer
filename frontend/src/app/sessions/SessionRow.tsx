@@ -101,7 +101,8 @@ export function SessionRow(p: {
   const canOpen = status.type === "ingested" || status.type === "not_ingested";
   const canIngest =
     status.type === "not_ingested" || status.type === "stale" || status.type === "failed";
-  const canRemove = status.type === "ingested" || status.type === "stale" || status.type === "failed";
+  const canRemove =
+    status.type === "ingested" || status.type === "stale" || status.type === "failed";
   const none = t("sessions.none");
   const start = formatStartLocal(s.start_local);
   const voxels =
@@ -141,7 +142,7 @@ export function SessionRow(p: {
                 variant="ghost"
                 aria-expanded={p.expanded}
                 onClick={p.onToggleWarnings}
-                data-tone="warn"
+                className="rde-session-warning-toggle"
               >
                 {t("sessions.warnings", { count: s.warnings.length })}
               </Button>

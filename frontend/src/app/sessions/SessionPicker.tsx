@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { getHealth, removeFromCache, startIngest } from "../../data/api";
 import { subscribeIngest } from "../../data/events";
+import { i18nKey } from "../../i18n/keys";
 import type { SessionSummary } from "../../model/generated/SessionSummary";
 import { useSessionStore } from "../stores/sessionStore";
 import { Button, Dialog, errorText, TextInput, useToast } from "../ui";
@@ -11,15 +12,15 @@ import "./sessions.css";
 import { fetchSessions, refreshSessions, useSessions } from "./useSessions";
 
 const COLUMNS = [
-  "sessions.column.name",
-  "sessions.column.start",
-  "sessions.column.duration",
-  "sessions.column.size",
-  "sessions.column.format",
-  "sessions.column.topics",
-  "sessions.column.voxels",
-  "sessions.column.status",
-  "sessions.column.actions",
+  i18nKey.t("sessions.column.name"),
+  i18nKey.t("sessions.column.start"),
+  i18nKey.t("sessions.column.duration"),
+  i18nKey.t("sessions.column.size"),
+  i18nKey.t("sessions.column.format"),
+  i18nKey.t("sessions.column.topics"),
+  i18nKey.t("sessions.column.voxels"),
+  i18nKey.t("sessions.column.status"),
+  i18nKey.t("sessions.column.actions"),
 ] as const;
 
 function asCode(e: unknown): { code: string } {
@@ -135,7 +136,9 @@ export function SessionPicker(p: { onOpen(key: string): void }) {
     <main className="rde-session-picker">
       <div className="rde-session-toolbar">
         {health.data && (
-          <span className="rde-mono">{t("sessions.dataFolder", { path: health.data.data_dir })}</span>
+          <span className="rde-mono">
+            {t("sessions.dataFolder", { path: health.data.data_dir })}
+          </span>
         )}
         <TextInput
           type="search"
