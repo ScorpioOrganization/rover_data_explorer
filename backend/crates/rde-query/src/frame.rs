@@ -144,7 +144,9 @@ pub(crate) fn intervals_sql(list: &[Interval]) -> String {
     format!("(SELECT * FROM (VALUES {}) AS k(t0, t1))", rows.join(", "))
 }
 
-/// Whether the view's X is `@time` with `use_stamp` (then every topic runs on stamps).
+/// Whether the view's X is `@time` with `use_stamp`. A time series then reads every Y and
+/// tooltip series on its stamps; a frame (`build_frame`) switches only its base topic, see
+/// `stamp_entries`.
 pub(crate) fn x_uses_stamp(spec: &ViewSpec) -> bool {
     spec.encodings
         .x
