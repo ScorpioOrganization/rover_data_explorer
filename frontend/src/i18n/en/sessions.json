@@ -1,0 +1,72 @@
+{
+  "sessions": {
+    "dataFolder": "Data folder: {{path}}",
+    "search": "Search sessions",
+    "loading": "Loading sessions...",
+    "empty": "There are no sessions in the data folder.",
+    "noMatch": "No session matches the search.",
+    "column": {
+      "name": "Name",
+      "start": "Start",
+      "duration": "Duration",
+      "size": "Size",
+      "format": "Format",
+      "topics": "Topics",
+      "voxels": "Voxel data",
+      "status": "Cache",
+      "actions": "Actions"
+    },
+    "sizeMiB": "{{size}} MiB",
+    "none": "-",
+    "voxels": {
+      "yes": "yes",
+      "no": "no",
+      "unknown": "unknown"
+    },
+    "status": {
+      "not_ingested": "Not ingested",
+      "ingesting": "Ingesting",
+      "ingested": "Ingested",
+      "stale": "Out of date, ingest again",
+      "failed": "Ingest failed"
+    },
+    "progress": "Ingest progress",
+    "percent": "{{percent}} %",
+    "openPending": "Opens when the ingest is done",
+    "action": {
+      "open": "Open",
+      "ingest": "Ingest",
+      "remove": "Remove from cache"
+    },
+    "remove": {
+      "title": "Remove from cache",
+      "body": "The cache of {{name}} is deleted, and with it every saved workspace of this session. The recording itself stays in the data folder.",
+      "confirm": "Remove",
+      "cancel": "Cancel"
+    },
+    "warnings": "Warnings: {{count}}",
+    "warningUnknown": "Warning {{code}}: {{count}}",
+    "badge": {
+      "folder": "folder",
+      "tarxz": ".tar.xz",
+      "zst": "contains .zst",
+      "v1": "format v1",
+      "v2": "format v2",
+      "v3": "format v3",
+      "v4": "format v4"
+    },
+    "warning": {
+      "leftover_directory": "A directory {{detail}} lies next to the archive of the same name.",
+      "cut_tail": "Files whose last record is cut off: {{count}}",
+      "truncated_stream": "Compressed files that end early: {{count}}",
+      "used_backup": "Files read from their backup copy: {{count}}",
+      "plain_and_zst": "Files present both plain and as .zst: {{count}}",
+      "bad_record": "Records that could not be read and were skipped: {{count}}",
+      "unreadable_entry": "Files that could not be read at all: {{count}}",
+      "old_format": "Topics in the old format v1 (no type names): {{count}}",
+      "unresolved_type": "The message type of topic {{detail}} is unknown.",
+      "clock_backwards": "Times that go backwards: {{count}}",
+      "voxel_history_break": "Breaks in the voxel map history: {{count}}"
+    }
+  }
+}

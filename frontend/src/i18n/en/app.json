@@ -1,0 +1,42 @@
+{
+  "app": {
+    "sessions": "Sessions",
+    "newView": "New view",
+    "export": "Export",
+    "templates": {
+      "menu": "Templates",
+      "later": "Templates arrive in v0.2"
+    },
+    "help": {
+      "menu": "Help",
+      "shortcuts": "Keyboard shortcuts",
+      "about": "About RDE",
+      "aboutText": "Rover Data Explorer shows the recordings of the rover: topics and fields over time, tables, events and states.",
+      "shortcut": "Shortcut",
+      "action": "Action"
+    },
+    "key": {
+      "mod": "Ctrl",
+      "modMac": "Cmd",
+      "space": "Space",
+      "arrowLeft": "Left arrow",
+      "arrowRight": "Right arrow",
+      "escape": "Esc"
+    },
+    "session": {
+      "change": "Choose another session"
+    },
+    "workspace": {
+      "opening": "Opening the session...",
+      "failed": "The session could not be opened: {{error}}"
+    },
+    "column": {
+      "hideTree": "Hide the data tree",
+      "showTree": "Show the data tree",
+      "hideInspector": "Hide the inspector",
+      "showInspector": "Show the inspector",
+      "resizeTree": "Resize the data tree",
+      "resizeInspector": "Resize the inspector"
+    }
+  }
+}

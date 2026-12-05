@@ -1,0 +1,300 @@
+import { QueryClientProvider } from "@tanstack/react-query";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createQueryClient } from "../../data/queryClient";
+import i18n from "../../i18n";
+import type { SessionSummary } from "../../model/generated/SessionSummary";
+import { FakeSocket, sendIngestEvent } from "../../test/fakeSocket";
+import { mockFetch, type FetchCall } from "../../test/fetchMock";
+import { summary } from "../../test/fixtures/sessions";
+import { useSessionStore } from "../stores/sessionStore";
+import { SessionPicker } from "./SessionPicker";
+import { useIngestFeed } from "./useSessions";
+
+const t = (key: string, opts?: Record<string, unknown>) => i18n.t(key, opts);
+const initialSession = useSessionStore.getState();
+
+beforeEach(() => {
+  useSessionStore.setState(initialSession, true);
+  FakeSocket.install();
+});
+
+/** Mocks health and the session list; `lists` are answered in turn, the last one repeats. */
+function serve(lists: SessionSummary[][], extra: Record<string, (c: FetchCall) => Response> = {}) {
+  let n = 0;
+  return mockFetch({
+    "GET /api/v1/health": () =>
+      Response.json({ status: "ok", version: "0.2.0", data_dir: "/data/rover" }),
+    "GET /api/v1/sessions": () => {
+      const list = lists[Math.min(n, lists.length - 1)] ?? [];
+      n += 1;
+      return Response.json(list);
+    },
+    ...extra,
+  });
+}
+
+function Feed() {
+  useIngestFeed();
+  return null;
+}
+
+function renderPicker(onOpen = vi.fn(), client = createQueryClient()) {
+  render(
+    <QueryClientProvider client={client}>
+      <Feed />
+      <SessionPicker onOpen={onOpen} />
+    </QueryClientProvider>,
+  );
+  return { onOpen, client };
+}
+
+/** The table row of the session named `name`. */
+async function row(name: string): Promise<HTMLElement> {
+  const cell = await screen.findByText(name);
+  const tr = cell.closest("tr");
+  if (!tr) throw new Error(`no row for ${name}`);
+  return tr;
+}
+
+const count = (calls: FetchCall[], method: string, path: string) =>
+  calls.filter((c) => c.method === method && c.path === path).length;
+
+describe("SessionPicker", () => {
+  it("lists sessions with status and filters by search", async () => {
+    serve([
+      [
+        summary({ key: "a-1", name: "drive_a", relative_path: "drive_a" }),
+        summary({
+          key: "b-1",
+          name: "Drive_B",
+          relative_path: "Drive_B.tar.xz",
+          kind: "tar_xz",
+          status: { type: "not_ingested" },
+          duration_s: null,
+          topic_count: null,
+          has_voxels: null,
+          formats: [],
+          contains_zst: null,
+        }),
+        summary({
+          key: "c-1",
+          name: "other",
+          relative_path: "other",
+          status: { type: "failed", reason: "header cut" },
+        }),
+        summary({ key: "d-1", name: "older", relative_path: "older", status: { type: "stale" } }),
+      ],
+    ]);
+    renderPicker();
+
+    expect(await screen.findByText("/data/rover", { exact: false })).toBeInTheDocument();
+    const a = await row("drive_a");
+    expect(within(a).getByText(t("sessions.status.ingested"))).toBeInTheDocument();
+    expect(within(a).getByText("5.3 MiB")).toBeInTheDocument();
+    expect(within(a).getByText("4:12")).toBeInTheDocument();
+    expect(within(a).getByText(t("sessions.badge.folder"))).toBeInTheDocument();
+    expect(within(a).getByText(t("sessions.badge.v3"))).toBeInTheDocument();
+    expect(within(a).getByText(t("sessions.voxels.yes"))).toBeInTheDocument();
+    expect(within(a).getByRole("button", { name: t("sessions.action.open") })).toBeInTheDocument();
+    expect(within(a).queryByRole("button", { name: t("sessions.action.ingest") })).toBeNull();
+
+    const b = await row("Drive_B");
+    expect(within(b).getByText(t("sessions.status.not_ingested"))).toBeInTheDocument();
+    expect(within(b).getByText(t("sessions.badge.tarxz"))).toBeInTheDocument();
+    expect(within(b).getByText(t("sessions.voxels.unknown"))).toBeInTheDocument();
+    expect(within(b).getByRole("button", { name: t("sessions.action.open") })).toBeInTheDocument();
+    expect(within(b).getByRole("button", { name: t("sessions.action.ingest") })).toBeInTheDocument();
+    expect(within(b).queryByRole("button", { name: t("sessions.action.remove") })).toBeNull();
+
+    const c = await row("other");
+    expect(within(c).getByText(t("sessions.status.failed"))).toBeInTheDocument();
+    expect(within(c).getByText("header cut")).toBeInTheDocument();
+    expect(within(c).queryByRole("button", { name: t("sessions.action.open") })).toBeNull();
+    expect(within(c).getByRole("button", { name: t("sessions.action.ingest") })).toBeInTheDocument();
+    expect(within(c).getByRole("button", { name: t("sessions.action.remove") })).toBeInTheDocument();
+
+    const d = await row("older");
+    expect(within(d).getByText(t("sessions.status.stale"))).toBeInTheDocument();
+
+    fireEvent.change(screen.getByRole("searchbox", { name: t("sessions.search") }), {
+      target: { value: "DRIVE" },
+    });
+    expect(screen.getByText("drive_a")).toBeInTheDocument();
+    expect(screen.getByText("Drive_B")).toBeInTheDocument();
+    expect(screen.queryByText("other")).toBeNull();
+    expect(screen.queryByText("older")).toBeNull();
+  });
+
+  it("says the server is unreachable when the list cannot be loaded", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => Promise.reject(new TypeError("network down"))),
+    );
+    const client = createQueryClient();
+    client.setDefaultOptions({ queries: { ...client.getDefaultOptions().queries, retry: false } });
+    renderPicker(vi.fn(), client);
+    expect(await screen.findByText(t("app.serverUnreachable"))).toBeInTheDocument();
+  });
+
+  it("shows ingest progress from events", async () => {
+    serve([[summary({ key: "a-1", name: "drive_a", status: { type: "ingesting", progress: 0 } })]]);
+    renderPicker();
+    const a = await row("drive_a");
+    expect(within(a).getByRole("progressbar")).toHaveAttribute("aria-valuenow", "0");
+    sendIngestEvent("a-1", { type: "progress", fraction: 0.4 });
+    expect(within(a).getByRole("progressbar")).toHaveAttribute("aria-valuenow", "40");
+  });
+
+  it("archive ingest starts at 0 percent", async () => {
+    serve([
+      [
+        summary({
+          key: "b-1",
+          name: "drive_b",
+          kind: "tar_xz",
+          contains_zst: null,
+          status: { type: "not_ingested" },
+        }),
+      ],
+    ]);
+    renderPicker();
+    const b = await row("drive_b");
+    expect(within(b).queryByRole("progressbar")).toBeNull();
+    sendIngestEvent("b-1", { type: "started", entries: 0 });
+    const bar = within(b).getByRole("progressbar");
+    expect(bar).toHaveAttribute("aria-valuenow", "0");
+    expect(b.textContent).not.toMatch(/NaN/);
+  });
+
+  it("Open on a not ingested session ingests, then opens", async () => {
+    const notIngested = summary({ key: "a-1", name: "drive_a", status: { type: "not_ingested" } });
+    const { calls } = serve([[notIngested], [{ ...notIngested, status: { type: "ingested" } }]], {
+      "POST /api/v1/sessions/a-1/ingest": () => new Response(null, { status: 202 }),
+    });
+    const { onOpen } = renderPicker();
+    const a = await row("drive_a");
+    fireEvent.click(within(a).getByRole("button", { name: t("sessions.action.open") }));
+    await waitFor(() => expect(count(calls, "POST", "/api/v1/sessions/a-1/ingest")).toBe(1));
+    expect(onOpen).not.toHaveBeenCalled();
+
+    sendIngestEvent("a-1", { type: "started", entries: 3 });
+    sendIngestEvent("a-1", { type: "progress", fraction: 0.5 });
+    expect(onOpen).not.toHaveBeenCalled();
+    sendIngestEvent("a-1", { type: "finished", ok: true });
+    await waitFor(() => expect(onOpen).toHaveBeenCalledExactlyOnceWith("a-1"));
+  });
+
+  it("stays on the picker when the key changed during the ingest", async () => {
+    const notIngested = summary({ key: "a-1", name: "drive_a", status: { type: "not_ingested" } });
+    const changed = { ...notIngested, key: "a-2", status: { type: "ingested" as const } };
+    const { calls } = serve([[notIngested], [changed]], {
+      "POST /api/v1/sessions/a-1/ingest": () => new Response(null, { status: 202 }),
+    });
+    const { onOpen } = renderPicker();
+    const a = await row("drive_a");
+    fireEvent.click(within(a).getByRole("button", { name: t("sessions.action.open") }));
+    await waitFor(() => expect(count(calls, "POST", "/api/v1/sessions/a-1/ingest")).toBe(1));
+    sendIngestEvent("a-1", { type: "finished", ok: true });
+    // the new row (another key) shows up as ingested, the picker does not open anything
+    await waitFor(async () => {
+      const r = await row("drive_a");
+      expect(within(r).getByText(t("sessions.status.ingested"))).toBeInTheDocument();
+    });
+    expect(onOpen).not.toHaveBeenCalled();
+  });
+
+  it("stays on the picker when the ingest fails", async () => {
+    const notIngested = summary({ key: "a-1", name: "drive_a", status: { type: "not_ingested" } });
+    const failed = { ...notIngested, status: { type: "failed" as const, reason: "header cut" } };
+    const { calls } = serve([[notIngested], [failed]], {
+      "POST /api/v1/sessions/a-1/ingest": () => new Response(null, { status: 202 }),
+    });
+    const { onOpen } = renderPicker();
+    const a = await row("drive_a");
+    fireEvent.click(within(a).getByRole("button", { name: t("sessions.action.open") }));
+    await waitFor(() => expect(count(calls, "POST", "/api/v1/sessions/a-1/ingest")).toBe(1));
+    sendIngestEvent("a-1", { type: "finished", ok: false });
+    await waitFor(() =>
+      expect(within(a).getByText(t("sessions.status.failed"))).toBeInTheDocument(),
+    );
+    expect(onOpen).not.toHaveBeenCalled();
+  });
+
+  it("asks before removing from cache and calls the endpoint", async () => {
+    const { calls } = serve([[summary({ key: "a-1", name: "drive_a" })]], {
+      "DELETE /api/v1/sessions/a-1/cache": () => new Response(null, { status: 204 }),
+    });
+    renderPicker();
+    const a = await row("drive_a");
+    fireEvent.click(within(a).getByRole("button", { name: t("sessions.action.remove") }));
+    const dialog = screen.getByRole("dialog");
+    expect(dialog).toHaveTextContent(t("sessions.remove.body", { name: "drive_a" }));
+    // cancel first: nothing is deleted
+    fireEvent.click(within(dialog).getByRole("button", { name: t("sessions.remove.cancel") }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(count(calls, "DELETE", "/api/v1/sessions/a-1/cache")).toBe(0);
+
+    fireEvent.click(within(a).getByRole("button", { name: t("sessions.action.remove") }));
+    fireEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", {
+        name: t("sessions.remove.confirm"),
+      }),
+    );
+    await waitFor(() => expect(count(calls, "DELETE", "/api/v1/sessions/a-1/cache")).toBe(1));
+    await waitFor(() => expect(count(calls, "GET", "/api/v1/sessions")).toBe(2));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("expands warnings", async () => {
+    serve([
+      [
+        summary({
+          key: "a-1",
+          name: "drive_a",
+          warnings: [
+            { code: "cut_tail", count: 2, detail: "" },
+            { code: "leftover_directory", count: 1, detail: "drive_a" },
+          ],
+        }),
+      ],
+    ]);
+    renderPicker();
+    const a = await row("drive_a");
+    const text = t("sessions.warning.cut_tail", { count: 2, detail: "" });
+    expect(text).toMatch(/2/);
+    expect(screen.queryByText(text)).toBeNull();
+    const toggle = within(a).getByRole("button", { name: t("sessions.warnings", { count: 2 }) });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByText(text)).toBeInTheDocument();
+    fireEvent.click(toggle);
+    expect(screen.queryByText(text)).toBeNull();
+  });
+
+  it("refreshes the list after the event socket reconnects", async () => {
+    const ingesting = summary({
+      key: "a-1",
+      name: "drive_a",
+      status: { type: "ingesting", progress: 0.2 },
+    });
+    const { calls } = serve([[ingesting], [{ ...ingesting, status: { type: "ingested" } }]]);
+    renderPicker();
+    const a = await row("drive_a");
+    act(() => FakeSocket.last().open());
+    sendIngestEvent("a-1", { type: "progress", fraction: 0.5 });
+    expect(within(a).getByRole("progressbar")).toHaveAttribute("aria-valuenow", "50");
+
+    // the finished event is lost while the socket is down
+    act(() => FakeSocket.last().drop());
+    await waitFor(() => expect(FakeSocket.instances).toHaveLength(2), { timeout: 3000 });
+    expect(count(calls, "GET", "/api/v1/sessions")).toBe(1);
+    act(() => FakeSocket.last().open());
+    await waitFor(() => expect(count(calls, "GET", "/api/v1/sessions")).toBe(2));
+    await waitFor(() =>
+      expect(within(a).getByText(t("sessions.status.ingested"))).toBeInTheDocument(),
+    );
+    expect(within(a).queryByRole("progressbar")).toBeNull();
+  });
+});

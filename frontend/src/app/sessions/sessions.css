@@ -1,0 +1,90 @@
+/* Session picker. Colours come from the variables of src/app/theme.css only. */
+.rde-session-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1rem;
+  overflow: auto;
+}
+
+.rde-session-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.rde-session-toolbar .rde-input {
+  min-width: 16rem;
+}
+
+.rde-session-message[data-tone="error"],
+.rde-session-table [data-tone="error"] {
+  color: var(--rde-error);
+}
+
+.rde-session-table [data-tone="warn"] {
+  color: var(--rde-warn);
+}
+
+.rde-session-table {
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+
+.rde-session-table th,
+.rde-session-table td {
+  padding: 0.35rem 0.6rem;
+  text-align: left;
+  vertical-align: middle;
+  border-bottom: 1px solid var(--rde-border);
+}
+
+.rde-session-table th {
+  font-weight: 600;
+  background: var(--rde-panel);
+}
+
+.rde-session-warnings ul {
+  margin: 0;
+  padding-left: 1.5rem;
+  color: var(--rde-warn);
+}
+
+.rde-badges,
+.rde-session-actions,
+.rde-session-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+}
+
+.rde-badge {
+  padding: 0 0.4rem;
+  border: 1px solid var(--rde-border);
+  border-radius: 999px;
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+.rde-progress {
+  display: inline-block;
+  width: 6rem;
+  height: 0.5rem;
+  background: var(--rde-bg);
+  border: 1px solid var(--rde-border);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.rde-progress-bar {
+  display: block;
+  height: 100%;
+  background: var(--rde-accent);
+}
+
+.rde-session-hint {
+  font-size: 0.75rem;
+  opacity: 0.8;
+}
