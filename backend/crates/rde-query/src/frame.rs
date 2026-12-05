@@ -11,7 +11,9 @@ use crate::session::{Ctx, ident};
 #[derive(Debug, Clone)]
 #[allow(dead_code)] // fields read by test_support, align (M2.3) and export (M2.6)
 pub(crate) struct Frame {
-    /// `SELECT t_ns, "c0", "c1", ... [, split] ... ORDER BY t_ns`; the split column is `"split"`.
+    /// `SELECT t_ns, rt_ns, "c0", "c1", ... [, split] ... ORDER BY t_ns`; the split column is
+    /// `"split"`. `t_ns` is the time of the base rows (the header stamp on a stamped topic),
+    /// `rt_ns` their receive time, which conditions and the keep set use.
     pub sql: String,
     pub base_entry: String,
     pub columns: Vec<FrameColumn>,
@@ -237,7 +239,10 @@ pub(crate) fn build_frame(
     let use_stamp = !stamp_entries(spec, &all, entry).is_empty();
     let source = Source::of(&all, use_stamp)?;
     let t = source.time(all[0], use_stamp)?;
-    let mut select = vec![format!("{t} AS \"t_ns\"")];
+    let mut select = vec![
+        format!("{t} AS \"t_ns\""),
+        format!("{BASE}.\"t_ns\" AS \"rt_ns\""),
+    ];
     let columns: Vec<FrameColumn> = resolved
         .iter()
         .enumerate()

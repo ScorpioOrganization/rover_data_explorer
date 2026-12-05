@@ -53,7 +53,12 @@ pub(crate) fn run(ctx: &Ctx, req: &QueryRequest) -> Result<RecordBatch, QueryErr
     let keep = if conds.is_empty() {
         None
     } else {
-        conditions::keep_intervals(ctx, &conds, window)?
+        // A time series on stamps needs the keep set over a window widened by the stamp latency.
+        let keep_window = match req.view.kind {
+            ViewKind::TimeSeries => timeseries::keep_window(ctx, req)?,
+            _ => window,
+        };
+        conditions::keep_intervals(ctx, &conds, keep_window)?
     };
     let keep = keep.as_deref();
     match req.view.kind {
