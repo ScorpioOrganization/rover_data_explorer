@@ -199,7 +199,9 @@ fn columns_sql(fields: &[&FieldInfo]) -> String {
 /// One record of `entry` rebuilt into its value tree: the main row's recorded (not derived)
 /// fields in `FieldInfo` order nested by their dotted path, child tables as arrays of objects
 /// ordered by `idx` (second level ones inside the elements of their parent array), lists as
-/// arrays, enums as integers, non finite floats as strings. Null cells are left out.
+/// arrays, enums as integers, non finite floats as strings. Null cells are left out. An array
+/// follows the fields of its object, in `children` order: schema.json does not record where a
+/// message array sits among its siblings.
 pub(crate) fn record_tree(ctx: &Ctx, entry: &str, row: u64) -> Result<RecordTree, QueryError> {
     let topic = topic(ctx, entry)?;
     let main_fields = recorded(&topic.fields);

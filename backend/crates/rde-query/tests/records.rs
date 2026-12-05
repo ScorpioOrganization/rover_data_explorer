@@ -165,6 +165,37 @@ fn record_tree_includes_child_rows_in_index_order() {
     assert_eq!(tree.stamp_ns, None);
 }
 
+/// The keys of a JSON object in their serialized order.
+fn keys(v: &serde_json::Value) -> Vec<String> {
+    v.as_object().unwrap().keys().cloned().collect()
+}
+
+#[test]
+fn record_tree_keeps_field_info_order_next_to_arrays() {
+    let mut t = periodic("o", 1.0);
+    t.t_ns = vec![at(0.0)];
+    // FieldInfo order is not alphabetical: b, a.y, a.x.
+    t.cols = vec![
+        ("b", Col::I64(vec![Some(1)])),
+        ("a.y", Col::I64(vec![Some(2)])),
+        ("a.x", Col::I64(vec![Some(3)])),
+    ];
+    t.children = vec![ChildSpec {
+        field: "list",
+        parent_row: vec![0],
+        cols: vec![("v", Col::I64(vec![Some(4)]))],
+    }];
+    let tc = build_session(600.0, vec![t], vec![]);
+    let q = SessionQuery::open(&tc.cache).unwrap();
+    let tree = q.record_tree("o", 0).unwrap();
+    // schema.json does not say where an array sits among the fields of its object, so the
+    // array follows them.
+    assert_eq!(keys(&tree.value), vec!["b", "a", "list"]);
+    assert_eq!(keys(&tree.value["a"]), vec!["y", "x"]);
+    let text = serde_json::to_string(&tree.value).unwrap();
+    assert_eq!(text, r#"{"b":1,"a":{"y":2,"x":3},"list":[{"v":4}]}"#);
+}
+
 #[test]
 fn record_tree_writes_non_finite_as_strings() {
     let tc = build_session(600.0, vec![robot_pose()], vec![]);
