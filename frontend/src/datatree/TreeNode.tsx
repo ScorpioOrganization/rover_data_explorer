@@ -1,0 +1,138 @@
+import { memo, type KeyboardEvent } from "react";
+import { useTranslation } from "react-i18next";
+import { Icon } from "../app/ui";
+import { topicRateLabel, type TreeNodeData } from "./buildTree";
+import { setFieldDrag } from "./drag";
+import { TopicNotes } from "./TopicNotes";
+
+export interface TreeNodeProps {
+  node: TreeNodeData;
+  depth: number;
+  /** Ids of the open branches. */
+  open: ReadonlySet<string>;
+  toggle(id: string): void;
+  /** Double click or Enter on a field or Time. */
+  onAdd(field: string): void;
+}
+
+function FieldBadges(p: { info: Extract<TreeNodeData, { kind: "field" }>["info"] }) {
+  const { t } = useTranslation();
+  const { unit, enum_labels: labels } = p.info;
+  return (
+    <>
+      {unit !== null && unit !== "" && <span className="rde-badge rde-badge-unit">{unit}</span>}
+      {labels !== null && (
+        <span
+          className="rde-badge rde-badge-enum"
+          title={t("datatree.enumTitle", {
+            labels: labels.map(([n, name]) => `${n} ${name}`).join(", "),
+          })}
+        >
+          {t("datatree.enumBadge")}
+        </span>
+      )}
+    </>
+  );
+}
+
+function TreeNodeView(p: TreeNodeProps) {
+  const { t } = useTranslation();
+  const { node, depth } = p;
+  const branch = "children" in node;
+  const isOpen = branch && p.open.has(node.id);
+  const leaf = node.kind === "field" || node.kind === "time";
+  const field = node.kind === "field" || node.kind === "time" ? node.field : null;
+
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.target !== e.currentTarget) return;
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      if (field !== null) p.onAdd(field);
+      else p.toggle(node.id);
+    } else if (branch && e.key === "ArrowRight" && !isOpen) {
+      p.toggle(node.id);
+    } else if (branch && e.key === "ArrowLeft" && isOpen) {
+      p.toggle(node.id);
+    }
+  };
+
+  let label;
+  switch (node.kind) {
+    case "builtin":
+      label = <span className="rde-tree-label">{t("datatree.builtin")}</span>;
+      break;
+    case "time":
+      label = (
+        <>
+          <Icon name="time" size={14} />
+          <span className="rde-tree-label">{t("datatree.time")}</span>
+        </>
+      );
+      break;
+    case "topic":
+      label = (
+        <>
+          <span className="rde-tree-label rde-mono">{node.topic.entry}</span>
+          <span className="rde-tree-type">
+            {node.topic.short_type ?? t("datatree.unknownType")}
+          </span>
+          <span className="rde-tree-meta">
+            {t("datatree.records", { count: node.topic.count })}
+          </span>
+          <span className="rde-tree-meta">{topicRateLabel(node.topic)}</span>
+          <TopicNotes topic={node.topic} />
+        </>
+      );
+      break;
+    case "group":
+    case "child":
+      label = <span className="rde-tree-label rde-mono">{node.label}</span>;
+      break;
+    case "field":
+      label = (
+        <>
+          <span className="rde-tree-label rde-mono">{node.label}</span>
+          <FieldBadges info={node.info} />
+        </>
+      );
+      break;
+  }
+
+  return (
+    <div role="none">
+      <div
+        role="treeitem"
+        aria-level={depth + 1}
+        aria-expanded={branch ? isOpen : undefined}
+        tabIndex={0}
+        className="rde-tree-row"
+        data-kind={node.kind}
+        data-field={field ?? undefined}
+        style={{ paddingLeft: `${0.25 + depth * 0.9}rem` }}
+        draggable={leaf}
+        onDragStart={field !== null ? (e) => setFieldDrag(e, field) : undefined}
+        onClick={branch ? () => p.toggle(node.id) : undefined}
+        onDoubleClick={field !== null ? () => p.onAdd(field) : undefined}
+        onKeyDown={onKeyDown}
+      >
+        {branch ? (
+          <span className="rde-tree-chevron" data-open={isOpen ? "true" : "false"}>
+            <Icon name="chevron-down" size={14} />
+          </span>
+        ) : (
+          <span className="rde-tree-chevron" />
+        )}
+        {label}
+      </div>
+      {branch && isOpen && (
+        <div role="group">
+          {node.children.map((c) => (
+            <TreeNode key={c.id} {...p} node={c} depth={depth + 1} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export const TreeNode = memo(TreeNodeView);

@@ -1,0 +1,39 @@
+// Renderers that can draw their view as an image register a handle here, so exporters (the
+// inspector, the header Export menu) can reach the live chart by view id.
+import { useEffect } from "react";
+
+export interface ViewHandle {
+  toPng(): Promise<Blob>;
+  toSvg(): Promise<Blob>;
+}
+
+const handles = new Map<string, ViewHandle>();
+const widths = new Map<string, number>();
+
+/** Registers `h` for the view while the calling component is mounted; null registers nothing. */
+export function useRegisterViewHandle(viewId: string, h: ViewHandle | null): void {
+  useEffect(() => {
+    if (!h) return;
+    handles.set(viewId, h);
+    return () => {
+      if (handles.get(viewId) === h) handles.delete(viewId);
+    };
+  }, [viewId, h]);
+}
+
+export function getViewHandle(viewId: string): ViewHandle | undefined {
+  return handles.get(viewId);
+}
+
+/** Width of the view used when the view is not shown. */
+export const DEFAULT_VIEW_WIDTH = 800;
+
+/** The view frame reports the width of its body (CSS pixels) for the exports. */
+export function reportViewWidth(viewId: string, width: number): void {
+  widths.set(viewId, width);
+}
+
+/** The last width reported for the view, else DEFAULT_VIEW_WIDTH. */
+export function viewWidth(viewId: string): number {
+  return widths.get(viewId) ?? DEFAULT_VIEW_WIDTH;
+}
