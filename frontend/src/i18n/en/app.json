@@ -28,7 +28,7 @@
     },
     "workspace": {
       "opening": "Opening the session...",
-      "failed": "The session could not be opened: {{error}}"
+      "failed": "The session could not be opened."
     },
     "column": {
       "hideTree": "Hide the data tree",

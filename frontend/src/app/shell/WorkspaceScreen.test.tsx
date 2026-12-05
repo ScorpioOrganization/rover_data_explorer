@@ -1,5 +1,5 @@
 import { QueryClientProvider } from "@tanstack/react-query";
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useEffect } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createQueryClient } from "../../data/queryClient";
@@ -7,7 +7,7 @@ import i18n from "../../i18n";
 import { FakeSocket, sendIngestEvent } from "../../test/fakeSocket";
 import { apiErrorResponse, mockFetch } from "../../test/fetchMock";
 import { at, S0, SESSION_S, testSchema } from "../../test/fixtures/schema";
-import { registerSessionEffect } from "../regions";
+import { registerRegion, registerSessionEffect } from "../regions";
 import { useSessionStore } from "../stores/sessionStore";
 import { useTimeStore } from "../stores/timeStore";
 import { useWorkspaceStore } from "../stores/workspaceStore";
@@ -124,5 +124,40 @@ describe("WorkspaceScreen", () => {
     expect(mounts).toBe(0);
     act(() => screen.getByRole("button", { name: i18n.t("app.sessions") }).click());
     expect(onNavigate).toHaveBeenCalledWith({ screen: "sessions" });
+  });
+
+  it("renders the regions and hides, shows and resizes the side columns", async () => {
+    serveSchema();
+    registerRegion("datatree", () => <p>tree region</p>);
+    registerRegion("docking", () => <p>docking region</p>);
+    registerRegion("inspector", () => <p>inspector region</p>);
+    registerRegion("conditionbar", () => <p>condition region</p>);
+    registerRegion("timeline", () => <p>timeline region</p>);
+    renderScreen();
+    for (const name of ["tree", "docking", "inspector", "condition", "timeline"]) {
+      expect(await screen.findByText(`${name} region`)).toBeInTheDocument();
+    }
+
+    const t = (key: string) => i18n.t(key);
+    fireEvent.click(screen.getByRole("button", { name: t("app.column.hideTree") }));
+    expect(screen.queryByText("tree region")).toBeNull();
+    expect(screen.queryByRole("separator", { name: t("app.column.resizeTree") })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: t("app.column.showTree") }));
+    expect(screen.getByText("tree region")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: t("app.column.hideInspector") }));
+    expect(screen.queryByText("inspector region")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: t("app.column.showInspector") }));
+    expect(screen.getByText("inspector region")).toBeInTheDocument();
+
+    // keyboard resize: Right widens the data tree, Left widens the inspector
+    const tree = screen.getByRole("separator", { name: t("app.column.resizeTree") });
+    const before = Number(tree.getAttribute("aria-valuenow"));
+    fireEvent.keyDown(tree, { key: "ArrowRight" });
+    expect(Number(tree.getAttribute("aria-valuenow"))).toBeGreaterThan(before);
+    const inspector = screen.getByRole("separator", { name: t("app.column.resizeInspector") });
+    const wide = Number(inspector.getAttribute("aria-valuenow"));
+    fireEvent.keyDown(inspector, { key: "ArrowLeft" });
+    expect(Number(inspector.getAttribute("aria-valuenow"))).toBeGreaterThan(wide);
   });
 });

@@ -21,7 +21,5 @@ export function parseRoute(hash: string): Route {
 
 /** The location hash of a route. */
 export function routeHash(r: Route): string {
-  return r.screen === "workspace"
-    ? `${SESSION_PREFIX}${encodeURIComponent(r.key)}`
-    : "#/sessions";
+  return r.screen === "workspace" ? `${SESSION_PREFIX}${encodeURIComponent(r.key)}` : "#/sessions";
 }

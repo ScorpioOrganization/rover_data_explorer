@@ -13,7 +13,7 @@ import { SHORTCUTS } from "../keyboard";
 import { Header } from "./Header";
 import "./register";
 
-const t = (key: string, opts?: Record<string, unknown>) => i18n.t(key, opts);
+const t = (key: string, opts: Record<string, unknown> = {}) => i18n.t(key, opts);
 const KEY = testSchema.session_key;
 const initialSession = useSessionStore.getState();
 
@@ -22,7 +22,9 @@ beforeEach(() => {
   mockFetch({
     "GET /api/v1/health": () => Response.json({ status: "ok", version: "0.2.0", data_dir: "/d" }),
     "GET /api/v1/sessions": () =>
-      Response.json([summary({ key: KEY, name: "drive_header", start_local: "2026-11-29T10:00:00" })]),
+      Response.json([
+        summary({ key: KEY, name: "drive_header", start_local: "2026-11-29T10:00:00" }),
+      ]),
   });
 });
 
@@ -93,6 +95,8 @@ describe("Header", () => {
     fireEvent.click(screen.getByRole("button", { name: t("app.help.menu") }));
     fireEvent.click(screen.getByRole("menuitem", { name: t("app.help.about") }));
     const dialog = screen.getByRole("dialog", { name: t("app.help.about") });
-    expect(await within(dialog).findByText(t("app.serverVersion", { version: "0.2.0" }))).toBeInTheDocument();
+    expect(
+      await within(dialog).findByText(t("app.serverVersion", { version: "0.2.0" })),
+    ).toBeInTheDocument();
   });
 });
