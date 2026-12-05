@@ -29,6 +29,7 @@ are the day the pin was chosen (newest stable release at that time).
 | ROS image for vendored messages and type checks | `ros:humble-ros-core` (ROS Humble, std_msgs 4.9.2) | `tools/sync_schemas.sh` (`ROS_IMAGE`), recorded in `schemas/msgs/SOURCES.md` | `sha256:1f9ff77348bbd0a2c06c1ee222b71e2e6dbf54b73cff63387a7bd4467a23a354` (multi arch index) | 2026-11-30 |
 | `yq` image (reads the rover software's recorder config) | `mikefarah/yq:4`, yq v4.54.3 | `tools/sync_schemas.sh` (`YQ_IMAGE`) | `sha256:7834187596ad56fd5a81436114e0b0b9dd54c91bb43946d1f7145b2be5f9c3d2` (multi arch index) | 2026-11-30 |
 | `serde_yaml_ng`, `thiserror`, `tempfile` (first use in rde-schema) | versions of `backend/Cargo.toml` | `backend/Cargo.toml`, `backend/Cargo.lock` | in `Cargo.lock` | 2026-11-30 |
+| `serde_json` feature `preserve_order` (rde-query: `record_tree` objects keep the field order; brings `indexmap` and `foldhash` 0.2.0 into `serde_json`) | 1.0.154 | `backend/crates/rde-query/Cargo.toml`, `backend/Cargo.lock` | in `Cargo.lock` | 2026-12-05 |
 
 ## Frontend (Node packages)
 
