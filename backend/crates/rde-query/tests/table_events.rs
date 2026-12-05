@@ -428,6 +428,156 @@ fn state_band_breaks_at_a_silence_in_the_middle() {
 }
 
 #[test]
+fn state_band_ends_at_a_null_sample_as_the_condition_does() {
+    let mut t = on_change("autonomy_manager_state");
+    t.t_ns = [10.0, 30.0, 50.0, 70.0, 100.0]
+        .iter()
+        .map(|s| at(*s))
+        .collect();
+    t.cols = vec![(
+        "state",
+        Col::Enum(
+            vec![Some(1), Some(1), None, Some(1), Some(2)],
+            STATE_LABELS.to_vec(),
+        ),
+    )];
+    let tc = build_session(600.0, vec![t], vec![]);
+    let q = SessionQuery::open(&tc.cache).unwrap();
+    let lane = "autonomy_manager_state.state";
+    let b = q
+        .run(&request(ViewKind::Events, &[lane], (0.0, 600.0)))
+        .unwrap();
+    // The null sample at 50 s has no value: no band from 50 to 70 s.
+    assert_eq!(
+        events_of(&b),
+        vec![
+            ev(lane, at(10.0), at(50.0), "EXECUTE", Some(1)),
+            ev(lane, at(70.0), at(100.0), "EXECUTE", Some(1)),
+            ev(lane, at(100.0), at(600.0), "HALT", Some(2)),
+        ]
+    );
+    // `state == EXECUTE` (M2.4) holds over the same intervals.
+    let cond = Condition {
+        id: "c1".to_string(),
+        expr: CondExpr::Compare {
+            field: lane.to_string(),
+            op: CondOp::Eq,
+            value: json!("EXECUTE"),
+        },
+        min_duration_s: None,
+        mode: CondMode::Highlight,
+        enabled: true,
+    };
+    let whole = Interval {
+        t0_ns: at(0.0),
+        t1_ns: at(600.0),
+    };
+    let result = q.conditions(&[cond], whole).unwrap();
+    let execute: Vec<(i64, i64)> = events_of(&b)
+        .into_iter()
+        .filter(|e| e.3 == "EXECUTE")
+        .map(|e| (e.1, e.2))
+        .collect();
+    let held: Vec<(i64, i64)> = result
+        .iter()
+        .find(|r| r.id == "c1")
+        .unwrap()
+        .intervals
+        .iter()
+        .map(|i| (i.t0_ns, i.t1_ns))
+        .collect();
+    assert_eq!(execute, held);
+    // A window starting inside the gap: the sample before the window does not reach into it.
+    let b = q
+        .run(&request(ViewKind::Events, &[lane], (55.0, 200.0)))
+        .unwrap();
+    assert_eq!(
+        events_of(&b),
+        vec![
+            ev(lane, at(70.0), at(100.0), "EXECUTE", Some(1)),
+            ev(lane, at(100.0), at(200.0), "HALT", Some(2)),
+        ]
+    );
+}
+
+#[test]
+fn float_state_band_ends_at_a_nan_sample() {
+    let mut t = on_change("mode");
+    t.t_ns = vec![at(0.0), at(10.0), at(20.0)];
+    t.cols = vec![("level", Col::F64(vec![Some(1.5), Some(f64::NAN), Some(1.5)]))];
+    let tc = build_session(30.0, vec![t], vec![]);
+    set_role(&tc, "mode.level", Role::State);
+    let q = SessionQuery::open(&tc.cache).unwrap();
+    let b = q
+        .run(&request(ViewKind::Events, &["mode.level"], (0.0, 30.0)))
+        .unwrap();
+    assert_eq!(
+        events_of(&b),
+        vec![
+            ev("mode.level", at(0.0), at(10.0), "1.5", None),
+            ev("mode.level", at(20.0), at(30.0), "1.5", None),
+        ]
+    );
+}
+
+#[test]
+fn counter_markers_skip_null_samples() {
+    let mut t = on_change("errors");
+    t.t_ns = vec![at(0.0), at(5.0), at(15.0), at(20.0)];
+    t.cols = vec![(
+        "errors_counter",
+        Col::I64(vec![Some(5), None, Some(7), Some(7)]),
+    )];
+    let tc = build_session(60.0, vec![t], vec![]);
+    set_role(&tc, "errors.errors_counter", Role::Counter);
+    let q = SessionQuery::open(&tc.cache).unwrap();
+    let lane = "errors.errors_counter";
+    let b = q
+        .run(&request(ViewKind::Events, &[lane], (0.0, 60.0)))
+        .unwrap();
+    assert_eq!(
+        events_of(&b),
+        vec![ev(lane, at(15.0), at(15.0), "+2", Some(7))]
+    );
+    // The baseline is the last sample with a value, also when a null lies between it and the
+    // window.
+    let b = q
+        .run(&request(ViewKind::Events, &[lane], (10.0, 30.0)))
+        .unwrap();
+    assert_eq!(
+        events_of(&b),
+        vec![ev(lane, at(15.0), at(15.0), "+2", Some(7))]
+    );
+}
+
+#[test]
+fn change_markers_are_capped_per_lane_and_say_so() {
+    let mut t = on_change("limits");
+    t.t_ns = (0..10).map(|i| at(i as f64)).collect();
+    t.cols = vec![("gear", Col::I64((0..10).map(Some).collect()))];
+    let tc = build_session(60.0, vec![t], vec![]);
+    let opts = QueryOptions {
+        max_table_rows: 3,
+        ..QueryOptions::default()
+    };
+    let q = SessionQuery::open_with(&tc.cache, opts).unwrap();
+    let req = request(ViewKind::Events, &["limits.gear"], (0.0, 60.0));
+    let b = q.run(&req).unwrap();
+    assert_eq!(
+        col_i64(&b, "t0_ns"),
+        vec![Some(at(1.0)), Some(at(2.0)), Some(at(3.0))]
+    );
+    assert_eq!(meta(&b, meta::TRUNCATED), "true");
+    assert_eq!(meta(&b, meta::TOTAL_ROWS), "9");
+    // Under the cap nothing is cut.
+    let q = SessionQuery::open(&tc.cache).unwrap();
+    let b = q.run(&req).unwrap();
+    assert_eq!(b.num_rows(), 9);
+    assert_eq!(meta(&b, meta::TRUNCATED), "false");
+    assert_eq!(meta(&b, meta::TOTAL_ROWS), "9");
+}
+
+#[test]
 fn text_bands_are_valued_by_sorted_index() {
     let mut t = on_change("mission");
     t.t_ns = vec![at(0.0), at(10.0), at(20.0)];
@@ -588,5 +738,9 @@ fn tables_and_events_of_an_ingested_session() {
             "{}",
             topic.entry
         );
+        // A topic with samples gives at least one band or marker.
+        if topic.count > 0 && !fields.is_empty() {
+            assert!(b.num_rows() > 0, "no events of {}", topic.entry);
+        }
     }
 }

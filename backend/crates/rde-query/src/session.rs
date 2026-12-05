@@ -18,7 +18,8 @@ pub struct QueryOptions {
     /// Most rows of one time series before it is downsampled (Config
     /// `query_max_points_per_series`, default 5000, profile small 2000).
     pub max_points_per_series: u32,
-    /// Most rows of a Table result (Config `query_max_table_rows`, default 100 000).
+    /// Most rows of a Table result and most markers of one Events marker lane (Config
+    /// `query_max_table_rows`, default 100 000).
     pub max_table_rows: u32,
     /// DuckDB worker threads; 0 = min(available cores, 4).
     pub duckdb_threads: usize,

@@ -15,7 +15,7 @@ use crate::fields::{ResolvedField, resolve};
 use crate::run::effective_window;
 use crate::session::{Ctx, ident};
 use crate::table::result_metadata;
-use crate::{hold, intervals};
+use crate::{hold, intervals, meta};
 
 /// What a lane shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -94,15 +94,17 @@ fn lane_kind(rf: &ResolvedField) -> Result<LaneKind, QueryError> {
     }
 }
 
-/// The non null, finite samples of a field from the last one before the window to the first
-/// one at or after its end, ordered by receive time and file order. A Counter value is an
-/// integer (floats truncated, as the events.parquet extractor of M1.11 reads them).
+/// The samples of a field from the last one with a value before the window to the first one at
+/// or after its end, ordered by receive time and file order. A sample without a value (null, a
+/// non finite float, a Counter value that is no integer) stays in the list as None: it ends the
+/// validity of the sample before it. A Counter value is an integer (floats truncated, as the
+/// events.parquet extractor of M1.11 reads them).
 fn samples(
     ctx: &Ctx,
     rf: &ResolvedField,
     kind: LaneKind,
     window: Interval,
-) -> Result<(Vec<i64>, Vec<Key>), QueryError> {
+) -> Result<(Vec<i64>, Vec<Option<Key>>), QueryError> {
     let col = format!("m.{}", rf.column_sql);
     let value = match (kind, rf.ty) {
         (LaneKind::Counter, ColumnType::Float) => format!("TRY_CAST(trunc({col}) AS BIGINT)"),
@@ -110,18 +112,11 @@ fn samples(
         (_, ColumnType::Bool) => format!("CAST({col} AS BIGINT)"),
         _ => col.clone(),
     };
-    let finite = if rf.ty == ColumnType::Float {
-        format!(" AND isfinite({col})")
-    } else {
-        String::new()
-    };
     let sql = format!(
-        "WITH s AS (SELECT m.\"t_ns\" AS t, m.\"row\" AS r, {value} AS v FROM {} AS m \
-         WHERE {col} IS NOT NULL{finite}), \
-         s2 AS (SELECT * FROM s WHERE v IS NOT NULL) \
-         SELECT t, v FROM s2 \
-         WHERE t >= coalesce((SELECT max(t) FROM s2 WHERE t < {w0}), {w0}) \
-         AND t <= coalesce((SELECT min(t) FROM s2 WHERE t >= {w1}), {w1}) \
+        "WITH s AS (SELECT m.\"t_ns\" AS t, m.\"row\" AS r, {value} AS v FROM {} AS m) \
+         SELECT t, v FROM s \
+         WHERE t >= coalesce((SELECT max(t) FROM s WHERE t < {w0} AND v IS NOT NULL), {w0}) \
+         AND t <= coalesce((SELECT min(t) FROM s WHERE t >= {w1}), {w1}) \
          ORDER BY t, r",
         ident(&rf.entry),
         w0 = window.t0_ns,
@@ -132,11 +127,8 @@ fn samples(
     let mut keys = Vec::new();
     let mut rows = stmt.query([])?;
     while let Some(row) = rows.next()? {
-        let t: i64 = row.get(0)?;
-        if let Some(k) = Key::of(row.get(1)?) {
-            times.push(t);
-            keys.push(k);
-        }
+        times.push(row.get::<_, i64>(0)?);
+        keys.push(Key::of(row.get(1)?));
     }
     Ok((times, keys))
 }
@@ -185,12 +177,13 @@ fn band_label(rf: &ResolvedField, key: &Key, texts: &[String]) -> (String, Optio
 }
 
 /// Bands of a state lane: one per run of equal values whose samples hold without a break, from
-/// the run's first sample to the end of its last sample (`hold::sample_ends`), cut to `keep`.
+/// the run's first sample to the end of its last sample (`hold::sample_ends`), cut to `keep`. A
+/// sample without a value ends the run and starts none.
 fn bands(
     ctx: &Ctx,
     rf: &ResolvedField,
     times: &[i64],
-    keys: &[Key],
+    keys: &[Option<Key>],
     keep: &[Interval],
 ) -> Result<Vec<EventOut>, QueryError> {
     let texts = if rf.ty == ColumnType::Text {
@@ -199,22 +192,24 @@ fn bands(
         Vec::new()
     };
     let ends = hold::sample_ends(times, &rf.timing, hold::session_end_ns(ctx.schema));
-    // Runs as (first sample index, end).
-    let mut runs: Vec<(usize, i64)> = Vec::new();
-    for i in 0..times.len() {
+    // Runs as (value, start, end); `open` while the last sample had a value.
+    let mut runs: Vec<(&Key, i64, i64)> = Vec::new();
+    let mut open = false;
+    for ((&t, &end), key) in times.iter().zip(&ends).zip(keys) {
+        let Some(key) = key else {
+            open = false;
+            continue;
+        };
         match runs.last_mut() {
-            Some((first, end)) if keys[*first] == keys[i] && *end >= times[i] => *end = ends[i],
-            _ => runs.push((i, ends[i])),
+            Some((k, _, e)) if open && *k == key && *e >= t => *e = end,
+            _ => runs.push((key, t, end)),
         }
+        open = true;
     }
     let mut out = Vec::new();
-    for (first, end) in runs {
-        let (label, value) = band_label(rf, &keys[first], &texts);
-        let piece = Interval {
-            t0_ns: times[first],
-            t1_ns: end,
-        };
-        for part in intervals::intersect(&[piece], keep) {
+    for (key, t0_ns, t1_ns) in runs {
+        let (label, value) = band_label(rf, key, &texts);
+        for part in intervals::intersect(&[Interval { t0_ns, t1_ns }], keep) {
             out.push(EventOut {
                 t0: part.t0_ns,
                 t1: part.t1_ns,
@@ -226,13 +221,22 @@ fn bands(
     Ok(out)
 }
 
-/// Markers of a counter or change lane at every change after the first sample (the baseline),
-/// kept when their time is in `keep`.
-fn markers(kind: LaneKind, times: &[i64], keys: &[Key], keep: &[Interval]) -> Vec<EventOut> {
+/// Markers of a counter or change lane at every change against the last sample with a value
+/// (the first one is the baseline; samples without a value are skipped), kept when their time
+/// is in `keep`.
+fn markers(
+    kind: LaneKind,
+    times: &[i64],
+    keys: &[Option<Key>],
+    keep: &[Interval],
+) -> Vec<EventOut> {
     let mut out = Vec::new();
-    for i in 1..times.len() {
-        let (prev, key) = (&keys[i - 1], &keys[i]);
-        let t = times[i];
+    let mut last: Option<&Key> = None;
+    for (&t, key) in times.iter().zip(keys) {
+        let Some(key) = key else { continue };
+        let Some(prev) = last.replace(key) else {
+            continue;
+        };
         if prev == key || !keep.iter().any(|k| t >= k.t0_ns && t < k.t1_ns) {
             continue;
         }
@@ -259,7 +263,9 @@ fn markers(kind: LaneKind, times: &[i64], keys: &[Key], keep: &[Interval]) -> Ve
 }
 
 /// The Events of `req` with the keep set `keep` (None: no Only/Exclude condition): columns
-/// `lane, t0_ns, t1_ns, label, value`, lanes in Y order, rows by time within a lane.
+/// `lane, t0_ns, t1_ns, label, value`, lanes in Y order, rows by time within a lane. A marker
+/// lane keeps its first `opts.max_table_rows` markers; `rde.truncated` says whether a lane was
+/// cut and `rde.total_rows` counts the rows before the cut.
 pub(crate) fn events(
     ctx: &Ctx,
     req: &QueryRequest,
@@ -277,6 +283,9 @@ pub(crate) fn events(
     let mut value = Int64Builder::new();
     let mut rows_in_window = 0u64;
     let mut rows_after_conditions = 0u64;
+    let cap = usize::try_from(ctx.opts.max_table_rows).unwrap_or(usize::MAX);
+    let mut total = 0u64;
+    let mut truncated = false;
     let mut seen: Vec<&str> = Vec::new();
     for y in &req.view.encodings.y {
         if y.field == FieldRef::TIME || seen.contains(&y.field.as_str()) {
@@ -299,10 +308,15 @@ pub(crate) fn events(
             .iter()
             .filter(|&&t| keep.iter().any(|k| t >= k.t0_ns && t < k.t1_ns))
             .count() as u64;
-        let out = match kind {
+        let mut out = match kind {
             LaneKind::State => bands(ctx, &rf, &times, &keys, &keep)?,
             LaneKind::Counter | LaneKind::Change => markers(kind, &times, &keys, &keep),
         };
+        total += out.len() as u64;
+        if kind != LaneKind::State && out.len() > cap {
+            out.truncate(cap);
+            truncated = true;
+        }
         for e in out {
             lane.append_value(&rf.field);
             t0.append_value(e.t0);
@@ -317,7 +331,16 @@ pub(crate) fn events(
         t1,
         label,
         value,
-        result_metadata("events", "", rows_in_window, rows_after_conditions, &[]),
+        result_metadata(
+            "events",
+            "",
+            rows_in_window,
+            rows_after_conditions,
+            &[
+                (meta::TRUNCATED, truncated.to_string()),
+                (meta::TOTAL_ROWS, total.to_string()),
+            ],
+        ),
     )
 }
 
