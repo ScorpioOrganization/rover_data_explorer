@@ -7,7 +7,7 @@ use arrow::array::{Array, ArrayRef, Int64Array};
 use arrow::record_batch::RecordBatch;
 use parquet::arrow::ArrowWriter;
 use parquet::arrow::arrow_reader::ParquetRecordBatchReaderBuilder;
-use rde_model::{Bin, Interval};
+use rde_model::{Bin, CondExpr, CondMode, CondOp, Condition, Interval};
 use rde_query::test_support::*;
 use rde_query::{QueryError, SessionQuery, meta};
 
@@ -853,6 +853,8 @@ fn use_stamp_keep_set_with_split_of_another_topic_matches_on_receive_time() {
     assert_eq!(one.len(), 20);
     assert_eq!((one[0].0, one[0].1), (at(19.75), Some(20.0)));
     assert_eq!((one[19].0, one[19].1), (at(29.25), Some(29.5)));
+    // Stamp 29.75 s is inside [20, 30) but its receive time (30.0 s) is not: left out.
+    assert!(!one.iter().any(|r| r.0 == at(29.75)));
     assert_eq!(meta(&b, meta::ROWS_AFTER_CONDITIONS), "20");
 }
 
@@ -878,6 +880,81 @@ fn use_stamp_downsampled_keep_set_matches_on_receive_time() {
             (at(3.0) - d, None),
             (at(5.0) - d, Some(5.0)),
             (at(7.0) - d, Some(7.0)),
+        ]
+    );
+}
+
+/// Only `vesc1_current.data >= 0`: true from the first sample on (held after the last one).
+fn always_true() -> Condition {
+    Condition {
+        id: "c1".to_string(),
+        expr: CondExpr::Compare {
+            field: "vesc1_current.data".to_string(),
+            op: CondOp::Ge,
+            value: serde_json::json!(0),
+        },
+        min_duration_s: None,
+        mode: CondMode::Only,
+        enabled: true,
+    }
+}
+
+#[test]
+fn use_stamp_condition_true_everywhere_keeps_every_row_of_the_window() {
+    // Stamps 0.1 s before receive. The window ends at 4.95 s: row 5 (stamp 4.9 s, receive
+    // 5.0 s) is in the window, though its receive time is after the window end.
+    let tc = stamped_session();
+    let q = query(&tc);
+    let mut req = ts_request(&["vesc1_current.data"], (-1.0, 4.95), 1000);
+    req.view.encodings.y[0].use_stamp = true;
+    req.conditions = vec![always_true()];
+    let b = q.run(&req).unwrap();
+    assert_eq!(series(&b, "vesc1_current.data").len(), 6);
+    assert_eq!(meta(&b, meta::ROWS_IN_WINDOW), "6");
+    assert_eq!(meta(&b, meta::ROWS_AFTER_CONDITIONS), "6");
+    // The window start: row 0 (stamp -0.1 s, receive 0.0 s) with a window starting at 0.0 s is
+    // out by its stamp; row 1 (stamp 0.9 s) is the first. Same rule, conditions or not.
+    let mut req = ts_request(&["vesc1_current.data"], (0.0, 4.95), 1000);
+    req.view.encodings.y[0].use_stamp = true;
+    req.conditions = vec![always_true()];
+    let b = q.run(&req).unwrap();
+    assert_eq!(meta(&b, meta::ROWS_IN_WINDOW), "5");
+    assert_eq!(meta(&b, meta::ROWS_AFTER_CONDITIONS), "5");
+}
+
+#[test]
+fn binned_keep_gap_inside_one_bin_breaks_the_line_without_stamps() {
+    // 1 Hz samples, 4 s bins, keep [0, 1.5) s and [2.5, 8) s: the gap is inside the bin [0, 4)
+    // s, whose samples 0, 1 and 3 are kept; the line breaks at the keep end, 1.5 s.
+    let t = times(0.0, 10.0, 1.0);
+    let v = (0..10).map(|i| Some(f64::from(i))).collect();
+    let tc = build_session(600.0, vec![topic("vesc1_current", 1.0, t, v)], vec![]);
+    let q = query(&tc);
+    let mut req = ts_request(&["vesc1_current.data"], (0.0, 20.0), 1000);
+    let mut x = enc("@time");
+    x.bin = Some(Bin::TimeNs(4_000_000_000));
+    req.view.encodings.x = Some(x);
+    let keep = [
+        Interval {
+            t0_ns: at(0.0),
+            t1_ns: at(1.5),
+        },
+        Interval {
+            t0_ns: at(2.5),
+            t1_ns: at(8.0),
+        },
+    ];
+    let b = timeseries_with_keep(&q, &req, &keep).unwrap();
+    let got: Vec<(i64, Option<f64>)> = series(&b, "vesc1_current.data")
+        .iter()
+        .map(|r| (r.0, r.1))
+        .collect();
+    assert_eq!(
+        got,
+        vec![
+            (at(0.0), Some((0.0 + 1.0 + 3.0) / 3.0)),
+            (at(1.5), None),
+            (at(4.0), Some(5.5)),
         ]
     );
 }

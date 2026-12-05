@@ -169,7 +169,8 @@ fn direct_group(
         None => ("0".to_string(), "CAST(NULL AS VARCHAR)".to_string()),
     };
     let src_sql = format!(
-        "SELECT {t} AS t, {BASE}.\"t_ns\" AS rt, {k1} AS k1, {k2} AS k2, {v} AS v, {sk} AS sk, {s} AS s FROM {}",
+        "SELECT {t} AS t, {BASE}.\"t_ns\" AS rt, {k1} AS k1, {k2} AS k2, {v} AS v, \
+         {sk} AS sk, {s} AS s FROM {}",
         source.from_sql
     );
     let null_stamp_sql = use_stamp.then(|| null_stamp_sql(&source, &t, window));
@@ -397,10 +398,12 @@ fn run_group(
 /// Inserts a null row between two rows where the line must break: where the receive times of the
 /// two rows are in different keep intervals (a keep gap lies between them), at the end of the
 /// earlier row's keep interval moved to the plotted clock by that row's latency (`Row::lat`, 0
-/// without `use_stamp`) and kept inside the two rows' times; or, for a periodic topic (`hold` set), where the hold of the earlier
-/// row ends before the next (raw: `t + hold`; downsampled: only between buckets; binned: when
-/// the bins are more than a bin and the hold apart, at the end of the earlier bin). With both,
-/// the earlier position wins.
+/// without `use_stamp`) and kept inside the two rows' times. Binned rows stand for many receive
+/// times, so there a break is the first keep end, moved by the latency, between the two bins'
+/// start times (the keep end alone without `use_stamp`). Or, for a periodic topic (`hold` set),
+/// where the hold of the earlier row ends before the next (raw: `t + hold`; downsampled: only
+/// between buckets; binned: when the bins are more than a bin and the hold apart, at the end of
+/// the earlier bin). With both, the earlier position wins.
 fn with_breaks(rows: Vec<Row>, mode: Mode, hold: Option<i64>, keep_ends: &[i64]) -> Vec<Row> {
     let mut out = Vec::with_capacity(rows.len());
     for (i, row) in rows.iter().enumerate() {
@@ -408,11 +411,21 @@ fn with_breaks(rows: Vec<Row>, mode: Mode, hold: Option<i64>, keep_ends: &[i64])
             let prev = &rows[i - 1];
             let p = prev.t;
             let q = row.t;
-            let end_of = |rt: i64| keep_ends.partition_point(|&e| e <= rt);
-            let keep_end = Some(end_of(prev.rt1))
-                .filter(|&k| k != end_of(row.rt0))
-                .and_then(|k| keep_ends.get(k))
-                .map(|&e| (e - prev.lat).clamp(p, p.max(q)));
+            let keep_end = if matches!(mode, Mode::Binned { .. }) {
+                // A bin has no single receive time: the first keep end after the earlier bin,
+                // moved to the plotted clock, that is before the next bin.
+                let moved = |e: i64| e - prev.lat;
+                keep_ends
+                    .get(keep_ends.partition_point(|&e| moved(e) <= p))
+                    .map(|&e| moved(e))
+                    .filter(|&e| e < q)
+            } else {
+                let end_of = |rt: i64| keep_ends.partition_point(|&e| e <= rt);
+                Some(end_of(prev.rt1))
+                    .filter(|&k| k != end_of(row.rt0))
+                    .and_then(|k| keep_ends.get(k))
+                    .map(|&e| (e - prev.lat).clamp(p, p.max(q)))
+            };
             let gap = hold.and_then(|h| match mode {
                 Mode::Raw => (q - p > h).then_some(p + h),
                 Mode::Downsampled { t0, width } => {
@@ -436,6 +449,38 @@ fn y_field(enc: &Encoding) -> Result<&str, QueryError> {
         ));
     }
     Ok(&enc.field)
+}
+
+/// The window to evaluate the keep set over for `req` (ruling R-M2-15): the effective window,
+/// widened on both sides by the largest `|t_ns - stamp_ns|` of the rows of the series that run
+/// on stamps (as far as their stamp is in the window). Rows are windowed on the plotted time
+/// (the stamp) but the keep set is in receive time, so a row near a window edge can have its
+/// receive time outside the window and would lose its keep interval. Without `use_stamp` the
+/// window itself.
+pub(crate) fn keep_window(ctx: &Ctx, req: &QueryRequest) -> Result<Interval, QueryError> {
+    let window = effective_window(req)?;
+    let enc = &req.view.encodings;
+    let stamp_all = x_uses_stamp(&req.view);
+    let mut margin = 0i64;
+    for y in enc.y.iter().chain(&enc.tooltip) {
+        if !(y.use_stamp || stamp_all) {
+            continue;
+        }
+        let rf = resolve(ctx, y_field(y)?)?;
+        let source = Source::of(&[&rf], true)?;
+        let t = source.time(&rf, true)?;
+        let sql = format!(
+            "SELECT coalesce(max(abs({BASE}.\"t_ns\" - {t})), 0) FROM {} \
+             WHERE {t} >= {} AND {t} < {}",
+            source.from_sql, window.t0_ns, window.t1_ns
+        );
+        let m: i64 = ctx.conn.query_row(&sql, [], |r| r.get(0))?;
+        margin = margin.max(m);
+    }
+    Ok(Interval {
+        t0_ns: window.t0_ns.saturating_sub(margin),
+        t1_ns: window.t1_ns.saturating_add(margin),
+    })
 }
 
 /// The time series of `req` with the keep set `keep` (None: no Only/Exclude condition).
@@ -465,8 +510,9 @@ pub(crate) fn timeseries(
         }
     }
     let stamp_all = x_uses_stamp(&req.view);
-    let keep: Option<Vec<Interval>> =
-        keep.map(|k| intervals::clip(&intervals::normalize(k.to_vec()), window));
+    // Not clipped to the window: rows are windowed on the plotted time, the keep set is in receive
+    // time (see `keep_window`).
+    let keep: Option<Vec<Interval>> = keep.map(|k| intervals::normalize(k.to_vec()));
 
     let split = match &enc.split {
         Some(s) if s.field != FieldRef::TIME => Some(resolve(ctx, &s.field)?),
