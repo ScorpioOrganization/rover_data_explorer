@@ -1,8 +1,8 @@
 //! Raw records of a topic and the value tree of one record (M2.5).
 
 use rde_model::Interval;
-use rde_query::{SessionQuery, meta};
 use rde_query::test_support::*;
+use rde_query::{SessionQuery, meta};
 use serde_json::json;
 
 fn window(t0_s: f64, t1_s: f64) -> Interval {
@@ -102,9 +102,7 @@ fn records_metadata_counts_the_rows_of_the_window() {
     assert_eq!(b.num_rows(), 4);
     assert_eq!(meta(&b, meta::ROWS_IN_WINDOW), "10");
     assert_eq!(meta(&b, meta::ROWS_AFTER_CONDITIONS), "10");
-    let b = q
-        .records("vesc1_current", window(2.0, 7.0), 2, 0)
-        .unwrap();
+    let b = q.records("vesc1_current", window(2.0, 7.0), 2, 0).unwrap();
     assert_eq!(meta(&b, meta::ROWS_IN_WINDOW), "5");
 }
 

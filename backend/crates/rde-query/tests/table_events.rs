@@ -504,7 +504,10 @@ fn state_band_ends_at_a_null_sample_as_the_condition_does() {
 fn float_state_band_ends_at_a_nan_sample() {
     let mut t = on_change("mode");
     t.t_ns = vec![at(0.0), at(10.0), at(20.0)];
-    t.cols = vec![("level", Col::F64(vec![Some(1.5), Some(f64::NAN), Some(1.5)]))];
+    t.cols = vec![(
+        "level",
+        Col::F64(vec![Some(1.5), Some(f64::NAN), Some(1.5)]),
+    )];
     let tc = build_session(30.0, vec![t], vec![]);
     set_role(&tc, "mode.level", Role::State);
     let q = SessionQuery::open(&tc.cache).unwrap();

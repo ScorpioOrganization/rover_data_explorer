@@ -316,7 +316,15 @@ fn entries_named_like_the_events_view_open() {
             periodic_topic("@events", 1.0, 0.0, 10.0),
             periodic_topic("rde", 1.0, 0.0, 5.0),
         ],
-        vec![row("m", "counter", Some("m.n"), 300.0, 300.0, "+1", Some(1))],
+        vec![row(
+            "m",
+            "counter",
+            Some("m.n"),
+            300.0,
+            300.0,
+            "+1",
+            Some(1),
+        )],
     );
     let q = SessionQuery::open(&tc.cache).unwrap();
     let b = q.records("@events", window(0.0, 600.0), 100, 0).unwrap();
