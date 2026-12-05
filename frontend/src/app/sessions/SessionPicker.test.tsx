@@ -126,8 +126,13 @@ describe("SessionPicker", () => {
     expect(within(b).queryByRole("button", { name: t("sessions.action.remove") })).toBeNull();
 
     const c = await row("other");
-    expect(within(c).getByText(t("sessions.status.failed"))).toBeInTheDocument();
-    expect(within(c).getByText("header cut")).toBeInTheDocument();
+    // the translated status is the message; the raw backend reason is only a muted diagnostic
+    const failed = within(c).getByText(t("sessions.status.failed"));
+    expect(failed).not.toHaveClass("rde-session-diagnostic");
+    const reason = within(c).getByText("header cut");
+    expect(reason.tagName).toBe("SMALL");
+    expect(reason).toHaveClass("rde-session-diagnostic");
+    expect(reason).toHaveAttribute("title", "header cut");
     expect(within(c).queryByRole("button", { name: t("sessions.action.open") })).toBeNull();
     expect(
       within(c).getByRole("button", { name: t("sessions.action.ingest") }),
@@ -240,7 +245,16 @@ describe("SessionPicker", () => {
     await waitFor(() =>
       expect(within(a).getByText(t("sessions.status.failed"))).toBeInTheDocument(),
     );
+    expect(within(a).getByText("header cut")).toHaveClass("rde-session-diagnostic");
     expect(onOpen).not.toHaveBeenCalled();
+  });
+
+  it("shows the failed status line without a reason", async () => {
+    serve([[summary({ key: "a-1", name: "drive_a", status: { type: "failed", reason: "" } })]]);
+    renderPicker();
+    const a = await row("drive_a");
+    expect(within(a).getByText(t("sessions.status.failed"))).toBeInTheDocument();
+    expect(a.querySelector(".rde-session-diagnostic")).toBeNull();
   });
 
   it("asks before removing from cache and calls the endpoint", async () => {

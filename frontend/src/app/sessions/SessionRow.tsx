@@ -73,10 +73,16 @@ function StatusCell(p: { status: RowStatus; pending: boolean }) {
     case "stale":
       return <span data-tone="warn">{t("sessions.status.stale")}</span>;
     case "failed":
+      // The translated status is the message. The reason is raw backend text (CacheStatus::Failed
+      // has no code yet, ruling R-M2-13), so it is only a muted diagnostic line below it.
       return (
-        <span className="rde-session-status" data-tone="error">
+        <span className="rde-session-status rde-session-failed" data-tone="error">
           <span>{t("sessions.status.failed")}</span>
-          <span className="rde-mono">{s.reason}</span>
+          {s.reason && (
+            <small className="rde-session-diagnostic rde-mono" title={s.reason}>
+              {s.reason}
+            </small>
+          )}
         </span>
       );
   }
