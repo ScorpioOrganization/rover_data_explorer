@@ -1,0 +1,98 @@
+import { QueryClientProvider } from "@tanstack/react-query";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createQueryClient } from "../../data/queryClient";
+import i18n from "../../i18n";
+import { mockFetch } from "../../test/fetchMock";
+import { testSchema } from "../../test/fixtures/schema";
+import { summary } from "../../test/fixtures/sessions";
+import { makeSchemaContext } from "../../model/schemaContext";
+import { registerMenuItem } from "../menus";
+import { useSessionStore } from "../stores/sessionStore";
+import { SHORTCUTS } from "../keyboard";
+import { Header } from "./Header";
+import "./register";
+
+const t = (key: string, opts?: Record<string, unknown>) => i18n.t(key, opts);
+const KEY = testSchema.session_key;
+const initialSession = useSessionStore.getState();
+
+beforeEach(() => {
+  useSessionStore.setState(initialSession, true);
+  mockFetch({
+    "GET /api/v1/health": () => Response.json({ status: "ok", version: "0.2.0", data_dir: "/d" }),
+    "GET /api/v1/sessions": () =>
+      Response.json([summary({ key: KEY, name: "drive_header", start_local: "2026-11-29T10:00:00" })]),
+  });
+});
+
+function renderHeader(onNavigate = vi.fn(), workspace = true) {
+  render(
+    <QueryClientProvider client={createQueryClient()}>
+      <Header
+        route={workspace ? { screen: "workspace", key: KEY } : { screen: "sessions" }}
+        onNavigate={onNavigate}
+      />
+    </QueryClientProvider>,
+  );
+  return onNavigate;
+}
+
+describe("Header", () => {
+  it("shows the app name and the open session, whose chip opens the picker", async () => {
+    useSessionStore.setState({ key: KEY, schema: testSchema, ctx: makeSchemaContext(testSchema) });
+    const onNavigate = renderHeader();
+    expect(screen.getByRole("heading", { name: t("app.title") })).toBeInTheDocument();
+    const chip = await screen.findByRole("button", { name: /drive_header/ });
+    expect(chip).toHaveTextContent("2026-11-29 10:00:00");
+    fireEvent.click(chip);
+    expect(onNavigate).toHaveBeenCalledWith({ screen: "sessions" });
+    fireEvent.click(screen.getByRole("button", { name: t("app.sessions") }));
+    expect(onNavigate).toHaveBeenCalledTimes(2);
+  });
+
+  it("New view main part runs the first newView item", () => {
+    const first = vi.fn();
+    const second = vi.fn();
+    act(() => {
+      registerMenuItem("newView", { id: "second", label: "app.title", order: 20, run: second });
+      registerMenuItem("newView", { id: "first", label: "app.title", order: 10, run: first });
+    });
+    renderHeader();
+    fireEvent.click(screen.getByRole("button", { name: t("app.newView") }));
+    expect(first).toHaveBeenCalledTimes(1);
+    expect(second).not.toHaveBeenCalled();
+  });
+
+  it("hides the workspace actions on the session picker", () => {
+    renderHeader(vi.fn(), false);
+    expect(screen.queryByRole("button", { name: t("app.newView") })).toBeNull();
+    expect(screen.queryByRole("button", { name: t("app.export") })).toBeNull();
+    expect(screen.getByRole("button", { name: t("app.help.menu") })).toBeInTheDocument();
+  });
+
+  it("Templates shows the later hint when no item is registered", () => {
+    renderHeader();
+    fireEvent.click(screen.getByRole("button", { name: t("app.templates.menu") }));
+    const item = within(screen.getByRole("menu")).getByRole("menuitem", {
+      name: t("app.templates.later"),
+    });
+    expect(item).toHaveAttribute("aria-disabled", "true");
+  });
+
+  it("Help lists keyboard shortcuts", () => {
+    renderHeader();
+    fireEvent.click(screen.getByRole("button", { name: t("app.help.menu") }));
+    fireEvent.click(screen.getByRole("menuitem", { name: t("app.help.shortcuts") }));
+    const dialog = screen.getByRole("dialog", { name: t("app.help.shortcuts") });
+    for (const s of SHORTCUTS) expect(dialog).toHaveTextContent(t(s.label));
+  });
+
+  it("About shows the server version", async () => {
+    renderHeader();
+    fireEvent.click(screen.getByRole("button", { name: t("app.help.menu") }));
+    fireEvent.click(screen.getByRole("menuitem", { name: t("app.help.about") }));
+    const dialog = screen.getByRole("dialog", { name: t("app.help.about") });
+    expect(await within(dialog).findByText(t("app.serverVersion", { version: "0.2.0" }))).toBeInTheDocument();
+  });
+});
