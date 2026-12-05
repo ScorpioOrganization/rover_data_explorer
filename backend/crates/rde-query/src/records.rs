@@ -7,7 +7,7 @@ use serde_json::{Map, Value as Json};
 
 use crate::QueryError;
 use crate::session::{Ctx, ident, is_second_level};
-use crate::table::{output_column_sql, query_batch, result_metadata};
+use crate::table::{count, output_column_sql, query_batch, result_metadata};
 
 /// Most rows of one page of [`records`].
 pub(crate) const MAX_RECORDS_LIMIT: u32 = 10_000;
@@ -22,7 +22,7 @@ fn topic<'a>(ctx: &'a Ctx, entry: &str) -> Result<&'a TopicInfo, QueryError> {
 
 /// Main table rows of `entry` (`row, t_ns, stamp_ns`, then every column; nan and inf as null)
 /// with `t_ns` in the window, ordered by `t_ns, row`, `limit` rows (at most 10 000) after
-/// `offset`.
+/// `offset`. `rde.rows_in_window` counts every row of the window, not only the page.
 pub(crate) fn records(
     ctx: &Ctx,
     entry: &str,
@@ -47,19 +47,19 @@ pub(crate) fn records(
                 .map(|f| output_column_sql(&ident(&f.column), f.ty, &f.column)),
         )
         .collect();
-    let sql = format!(
-        "SELECT {} FROM {} WHERE \"t_ns\" >= {} AND \"t_ns\" < {} ORDER BY \"t_ns\", \"row\" \
-         LIMIT {limit} OFFSET {offset}",
-        select.join(", "),
+    let from = format!(
+        "FROM {} WHERE \"t_ns\" >= {} AND \"t_ns\" < {}",
         ident(entry),
         window.t0_ns,
         window.t1_ns
     );
-    let batch = query_batch(ctx, &sql, Default::default())?;
-    let n = batch.num_rows() as u64;
-    let metadata = result_metadata("records", entry, n, n, &[]);
-    let schema = std::sync::Arc::new(batch.schema().as_ref().clone().with_metadata(metadata));
-    Ok(batch.with_schema(schema)?)
+    let in_window = count(ctx, &format!("SELECT count(*) {from}"))?;
+    let sql = format!(
+        "SELECT {} {from} ORDER BY \"t_ns\", \"row\" LIMIT {limit} OFFSET {offset}",
+        select.join(", ")
+    );
+    let metadata = result_metadata("records", entry, in_window, in_window, &[]);
+    query_batch(ctx, &sql, metadata)
 }
 
 /// A cell as JSON: None for null, non finite floats as `"nan"`, `"inf"`, `"-inf"`, lists as
