@@ -1,6 +1,6 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createQueryClient } from "../../data/queryClient";
 import i18n from "../../i18n";
 import { mockFetch } from "../../test/fetchMock";
@@ -26,6 +26,13 @@ beforeEach(() => {
         summary({ key: KEY, name: "drive_header", start_local: "2026-11-29T10:00:00" }),
       ]),
   });
+});
+
+/** Removes the menu items a test registered, so they do not leak into later tests. */
+let unregister: (() => void)[] = [];
+afterEach(() => {
+  for (const u of unregister) u();
+  unregister = [];
 });
 
 function renderHeader(onNavigate = vi.fn(), workspace = true) {
@@ -57,13 +64,21 @@ describe("Header", () => {
     const first = vi.fn();
     const second = vi.fn();
     act(() => {
-      registerMenuItem("newView", { id: "second", label: "app.title", order: 20, run: second });
-      registerMenuItem("newView", { id: "first", label: "app.title", order: 10, run: first });
+      unregister.push(
+        registerMenuItem("newView", { id: "second", label: "app.title", order: 20, run: second }),
+        registerMenuItem("newView", { id: "first", label: "app.title", order: 10, run: first }),
+      );
     });
     renderHeader();
     fireEvent.click(screen.getByRole("button", { name: t("app.newView") }));
     expect(first).toHaveBeenCalledTimes(1);
     expect(second).not.toHaveBeenCalled();
+  });
+
+  it("registers no newView item of an earlier test", () => {
+    renderHeader();
+    fireEvent.click(screen.getByRole("button", { name: t("ui.more") }));
+    expect(screen.queryByRole("menuitem")).toBeNull();
   });
 
   it("hides the workspace actions on the session picker", () => {
