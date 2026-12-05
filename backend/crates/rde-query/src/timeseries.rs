@@ -111,6 +111,14 @@ fn floor_div_sql(x: &str, n: i64) -> String {
     format!("(({x}) - ((({x}) % {n}) + {n}) % {n}) // {n}")
 }
 
+/// Count of the rows of `source` received in the window whose stamp time `t` is null.
+fn null_stamp_sql(source: &Source, t: &str, window: Interval) -> String {
+    format!(
+        "SELECT count(*) FROM {} WHERE {BASE}.\"t_ns\" >= {} AND {BASE}.\"t_ns\" < {} AND {t} IS NULL",
+        source.from_sql, window.t0_ns, window.t1_ns
+    )
+}
+
 /// A group read directly from the tables of its topic; `split` is of the same topic.
 fn direct_group(
     name: String,
@@ -139,12 +147,7 @@ fn direct_group(
         "SELECT {t} AS t, {k1} AS k1, {k2} AS k2, {v} AS v, {sk} AS sk, {s} AS s FROM {}",
         source.from_sql
     );
-    let null_stamp_sql = use_stamp.then(|| {
-        format!(
-            "SELECT count(*) FROM {} WHERE {BASE}.\"t_ns\" >= {} AND {BASE}.\"t_ns\" < {} AND {t} IS NULL",
-            source.from_sql, window.t0_ns, window.t1_ns
-        )
-    });
+    let null_stamp_sql = use_stamp.then(|| null_stamp_sql(&source, &t, window));
     Ok(Group {
         name,
         src_sql,
@@ -194,11 +197,7 @@ fn matched_split_group(
     );
     let null_stamp_sql = if use_stamp {
         let source = Source::of(&[rf], true)?;
-        let t = source.time(rf, true)?;
-        Some(format!(
-            "SELECT count(*) FROM {} WHERE {BASE}.\"t_ns\" >= {} AND {BASE}.\"t_ns\" < {} AND {t} IS NULL",
-            source.from_sql, window.t0_ns, window.t1_ns
-        ))
+        Some(null_stamp_sql(&source, &source.time(rf, true)?, window))
     } else {
         None
     };
@@ -453,12 +452,17 @@ pub(crate) fn timeseries(
         _ => None,
     };
     let mut groups = Vec::new();
+    // A split of another topic on its stamps (split encoding use_stamp) in some Y group.
+    let mut split_on_stamps = None;
     for y in &enc.y {
         let rf = resolve(ctx, y_field(y)?)?;
         let use_stamp = y.use_stamp || stamp_all;
         let binning = bin.map(|b| (b, y.aggregate.unwrap_or(Aggregate::Mean)));
         let group = match &split {
             Some(sf) if sf.entry != rf.entry => {
+                if enc.split.as_ref().is_some_and(|s| s.use_stamp) {
+                    split_on_stamps = Some(sf);
+                }
                 matched_split_group(ctx, req, y, &rf, use_stamp, window)?
             }
             other => direct_group(
@@ -492,6 +496,18 @@ pub(crate) fn timeseries(
     let mut rows_after_conditions = 0;
     let mut null_stamps: BTreeMap<String, u64> = BTreeMap::new();
     let mut unmatched: Vec<String> = Vec::new();
+    // Rows of the split topic left out by a null stamp are counted once under the split field
+    // (R-M2-3), not per Y group.
+    if let Some(sf) = split_on_stamps {
+        let source = Source::of(&[sf], true)?;
+        let n = count(
+            ctx,
+            &null_stamp_sql(&source, &source.time(sf, true)?, window),
+        )?;
+        if n > 0 {
+            null_stamps.insert(sf.field.clone(), n);
+        }
+    }
     let mut bucket_ns = None;
     let mut names = StringBuilder::new();
     let mut t_ns = Int64Builder::new();

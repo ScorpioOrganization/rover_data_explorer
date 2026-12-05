@@ -732,3 +732,34 @@ fn use_stamp_with_split_by_another_topic_matches_on_stamps() {
         );
     }
 }
+
+#[test]
+fn split_topic_rows_with_null_stamp_are_counted() {
+    // The state gets stamps 0.5 s before receive (9.5 s, 59.5 s); the HALT row has none.
+    let t = times(0.0, 100.0, 0.5);
+    let v = t.iter().map(|&t| Some((t - S0) as f64 / 1e9)).collect();
+    let current = topic("vesc1_current", 0.5, t, v);
+    let mut state = on_change("autonomy_manager_state");
+    state.t_ns = vec![at(10.0), at(60.0)];
+    state.stamp_ns = Some(vec![at(9.5), at(59.5)]);
+    state.cols = vec![(
+        "state",
+        Col::Enum(vec![Some(1), Some(2)], vec![(1, "EXECUTE"), (2, "HALT")]),
+    )];
+    let tc = build_session(600.0, vec![current, state], vec![]);
+    null_stamps(&tc.cache, "autonomy_manager_state", &[1]);
+    let mut req = ts_request(&["vesc1_current.data"], (0.0, 100.0), 1000);
+    let mut split = enc("autonomy_manager_state.state");
+    split.use_stamp = true;
+    req.view.encodings.split = Some(split);
+    let b = query(&tc).run(&req).unwrap();
+    // The state runs on its stamps: EXECUTE from 9.5 s; the HALT row is left out.
+    let one = series(&b, "vesc1_current.data|1");
+    assert_eq!(one.first().unwrap().0, at(9.5));
+    assert_eq!(one.last().unwrap().0, at(99.5));
+    assert!(series(&b, "vesc1_current.data|2").is_empty());
+    assert_eq!(
+        meta(&b, meta::NULL_STAMP_ROWS),
+        r#"{"autonomy_manager_state.state":1}"#
+    );
+}
