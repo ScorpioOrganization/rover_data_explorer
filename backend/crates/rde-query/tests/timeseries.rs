@@ -367,26 +367,6 @@ fn split_by_main_field_of_the_same_topic_reads_one_query() {
 }
 
 #[test]
-fn split_by_another_topic_needs_alignment() {
-    let t = times(0.0, 4.0, 1.0);
-    let tc = build_session(
-        600.0,
-        vec![
-            topic("vesc1_current", 1.0, t.clone(), vec![Some(1.0); 4]),
-            topic("vesc1_temperature", 1.0, t, vec![Some(1.0); 4]),
-        ],
-        vec![],
-    );
-    let mut req = ts_request(&["vesc1_current.data"], (0.0, 600.0), 1000);
-    req.view.encodings.split = Some(enc("vesc1_temperature.data"));
-    let e = query(&tc).run(&req).unwrap_err();
-    assert!(
-        matches!(&e, QueryError::Unsupported(t) if t == "multi-topic alignment"),
-        "{e:?}"
-    );
-}
-
-#[test]
 fn list_element_uses_one_based_index() {
     let mut t = periodic("machine_resources", 1.0);
     t.t_ns = times(0.0, 3.0, 1.0);
@@ -705,47 +685,81 @@ fn long_null_run_returns_no_null_rows_beyond_the_break() {
     assert_eq!(rows.len(), 101);
 }
 
+/// vesc1_current every 0.5 s from 0 to 100 s, value = receive time in s, stamps 0.25 s before;
+/// autonomy_manager_state on change: 1 at 10 s, 2 at 60 s (receive time, no stamps).
+fn stamped_split_session() -> TestCache {
+    let t = times(0.0, 100.0, 0.5);
+    let v = t.iter().map(|&t| Some((t - S0) as f64 / 1e9)).collect();
+    let mut current = topic("vesc1_current", 0.5, t, v);
+    current.stamp_ns = Some(current.t_ns.iter().map(|t| t - 250_000_000).collect());
+    let mut state = on_change("autonomy_manager_state");
+    state.t_ns = vec![at(10.0), at(60.0)];
+    state.cols = vec![(
+        "state",
+        Col::Enum(vec![Some(1), Some(2)], vec![(1, "EXECUTE"), (2, "HALT")]),
+    )];
+    build_session(600.0, vec![current, state], vec![])
+}
+
 #[test]
-fn use_stamp_with_split_by_another_topic_is_unsupported() {
-    let tc = build_session(
-        600.0,
-        vec![
-            {
-                let mut t = topic(
-                    "vesc1_current",
-                    1.0,
-                    times(0.0, 4.0, 1.0),
-                    vec![Some(1.0); 4],
-                );
-                t.stamp_ns = Some(t.t_ns.clone());
-                t
-            },
-            topic(
-                "vesc1_temperature",
-                1.0,
-                times(0.0, 4.0, 1.0),
-                vec![Some(1.0); 4],
-            ),
-        ],
-        vec![],
-    );
+fn use_stamp_with_split_by_another_topic_matches_on_stamps() {
+    let tc = stamped_split_session();
+    // Row 30 (receive 15.0 s, stamp 14.75 s) has no stamp: left out and counted.
+    null_stamps(&tc.cache, "vesc1_current", &[30]);
     let q = query(&tc);
-    let mut req = ts_request(&["vesc1_current.data"], (0.0, 600.0), 1000);
-    req.view.encodings.split = Some(enc("vesc1_temperature.data"));
+    let mut req = ts_request(&["vesc1_current.data"], (0.0, 100.0), 1000);
+    req.view.encodings.split = Some(enc("autonomy_manager_state.state"));
     req.view.encodings.y[0].use_stamp = true;
-    let e = q.run(&req).unwrap_err();
-    assert!(
-        matches!(&e, QueryError::Unsupported(t) if t.contains("vesc1_current.data") && t.contains("use_stamp")),
-        "{e:?}"
-    );
-    // The same through the @time X encoding.
-    req.view.encodings.y[0].use_stamp = false;
     let mut x = enc("@time");
     x.use_stamp = true;
-    req.view.encodings.x = Some(x);
-    let e = q.run(&req).unwrap_err();
-    assert!(
-        matches!(&e, QueryError::Unsupported(t) if t.contains("vesc1_current.data") && t.contains("use_stamp")),
-        "{e:?}"
+    let mut via_x = req.clone();
+    via_x.view.encodings.y[0].use_stamp = false;
+    via_x.view.encodings.x = Some(x);
+    for req in [req, via_x] {
+        let b = q.run(&req).unwrap();
+        // Series rows at stamp times; the state (receive time) is matched by those times.
+        let one = series(&b, "vesc1_current.data|1");
+        assert_eq!(one.len(), 99);
+        assert_eq!((one[0].0, one[0].1), (at(10.25), Some(10.5)));
+        assert_eq!(one.last().unwrap().0, at(59.75));
+        assert!(!one.iter().any(|r| r.0 == at(14.75)));
+        let two = series(&b, "vesc1_current.data|2");
+        assert_eq!(two.len(), 79);
+        assert_eq!((two[0].0, two[0].1), (at(60.25), Some(60.5)));
+        assert_eq!(
+            meta(&b, meta::NULL_STAMP_ROWS),
+            r#"{"vesc1_current.data":1}"#
+        );
+    }
+}
+
+#[test]
+fn split_topic_rows_with_null_stamp_are_counted() {
+    // The state gets stamps 0.5 s before receive (9.5 s, 59.5 s); the HALT row has none.
+    let t = times(0.0, 100.0, 0.5);
+    let v = t.iter().map(|&t| Some((t - S0) as f64 / 1e9)).collect();
+    let current = topic("vesc1_current", 0.5, t, v);
+    let mut state = on_change("autonomy_manager_state");
+    state.t_ns = vec![at(10.0), at(60.0)];
+    state.stamp_ns = Some(vec![at(9.5), at(59.5)]);
+    state.cols = vec![(
+        "state",
+        Col::Enum(vec![Some(1), Some(2)], vec![(1, "EXECUTE"), (2, "HALT")]),
+    )];
+    let tc = build_session(600.0, vec![current, state], vec![]);
+    null_stamps(&tc.cache, "autonomy_manager_state", &[1]);
+    let mut req = ts_request(&["vesc1_current.data"], (0.0, 100.0), 1000);
+    let mut split = enc("autonomy_manager_state.state");
+    split.use_stamp = true;
+    req.view.encodings.split = Some(split);
+    let b = query(&tc).run(&req).unwrap();
+    // The state runs on its stamps: EXECUTE from 9.5 s; the HALT row is left out.
+    let one = series(&b, "vesc1_current.data|1");
+    assert_eq!(one.first().unwrap().0, at(9.5));
+    assert_eq!(one.last().unwrap().0, at(99.5));
+    assert!(series(&b, "vesc1_current.data|2").is_empty());
+    assert_eq!(
+        meta(&b, meta::NULL_STAMP_ROWS),
+        r#"{"autonomy_manager_state.state":1}"#
     );
 }
