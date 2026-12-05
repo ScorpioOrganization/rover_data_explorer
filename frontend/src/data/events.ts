@@ -1,6 +1,7 @@
 // The events WebSocket (/api/v1/events): one shared socket for every subscriber, opened by the
 // first subscribe and closed after the last unsubscribe. A dropped socket reconnects after 1 s,
-// then 2 s, then every 5 s; a successful open starts over at 1 s.
+// then 2 s, then every 5 s; a successful open starts over at 1 s. Events sent while the socket is
+// down are lost, so subscribeReconnect tells the UI when to reload what events would have updated.
 import type { EventMessage } from "../model/generated/EventMessage";
 import type { IngestEvent } from "../model/generated/IngestEvent";
 
@@ -13,6 +14,9 @@ const subscribers = new Map<string, Set<Callback>>();
 let socket: WebSocket | null = null;
 let retry: ReturnType<typeof setTimeout> | null = null;
 let attempt = 0;
+/** A socket dropped since the last successful open: the next open is a reconnect. */
+let dropped = false;
+const reconnectListeners = new Set<() => void>();
 
 function subscriberCount(): number {
   let n = 0;
@@ -60,12 +64,22 @@ function connect(): void {
   socket = ws;
   ws.onopen = () => {
     attempt = 0;
+    if (!dropped) return;
+    dropped = false;
+    for (const cb of [...reconnectListeners]) {
+      try {
+        cb();
+      } catch (e) {
+        console.error("reconnect subscriber failed", e);
+      }
+    }
   };
   ws.onmessage = (e) => deliver(e.data);
   ws.onclose = () => {
     if (socket !== ws) return;
     socket = null;
     if (subscriberCount() === 0) return;
+    dropped = true;
     const delay = BACKOFF_MS[Math.min(attempt, BACKOFF_MS.length - 1)];
     attempt += 1;
     retry = setTimeout(() => {
@@ -79,6 +93,7 @@ function disconnect(): void {
   if (retry !== null) clearTimeout(retry);
   retry = null;
   attempt = 0;
+  dropped = false;
   const ws = socket;
   socket = null;
   if (ws) {
@@ -110,5 +125,18 @@ export function subscribeIngest(key: string | "*", cb: Callback): () => void {
     set.delete(entry);
     if (set.size === 0) subscribers.delete(key);
     if (subscriberCount() === 0) disconnect();
+  };
+}
+
+/**
+ * Calls `cb` each time the socket opens again after it dropped (not on the first open); events of
+ * the time in between are lost. Does not open or keep the socket by itself. Returns the
+ * unsubscribe function.
+ */
+export function subscribeReconnect(cb: () => void): () => void {
+  const entry = () => cb();
+  reconnectListeners.add(entry);
+  return () => {
+    reconnectListeners.delete(entry);
   };
 }
