@@ -158,6 +158,7 @@ pub(crate) fn aligned_frame(
     let [k1, k2] = source.order_keys();
     let mut base_select = vec![
         format!("{t} AS \"t_ns\""),
+        format!("{BASE}.\"t_ns\" AS \"rt_ns\""),
         format!("{k1} AS \"k1\""),
         format!("{k2} AS \"k2\""),
     ];
@@ -240,7 +241,10 @@ pub(crate) fn aligned_frame(
         }
     }
 
-    let mut select = vec![format!("{BT}.\"t_ns\" AS \"t_ns\"")];
+    let mut select = vec![
+        format!("{BT}.\"t_ns\" AS \"t_ns\""),
+        format!("{BT}.\"rt_ns\" AS \"rt_ns\""),
+    ];
     for (i, expr) in out.iter().enumerate() {
         let alias = if i < fields.len() {
             ident(&format!("c{i}"))
