@@ -144,7 +144,9 @@ pub(crate) fn intervals_sql(list: &[Interval]) -> String {
     format!("(SELECT * FROM (VALUES {}) AS k(t0, t1))", rows.join(", "))
 }
 
-/// Whether the view's X is `@time` with `use_stamp` (then every topic runs on stamps).
+/// Whether the view's X is `@time` with `use_stamp`. A time series then reads every Y and
+/// tooltip series on its stamps; a frame (`build_frame`) switches only its base topic, see
+/// `stamp_entries`.
 pub(crate) fn x_uses_stamp(spec: &ViewSpec) -> bool {
     spec.encodings
         .x
@@ -152,10 +154,42 @@ pub(crate) fn x_uses_stamp(spec: &ViewSpec) -> bool {
         .is_some_and(|x| x.field == FieldRef::TIME && x.use_stamp)
 }
 
+/// The topics of `fields` that run on stamps: those with an encoding (X, Y, color, size, split,
+/// tooltip) of one of their fields with `use_stamp`, and `base` when the X is `@time` with
+/// `use_stamp`.
+fn stamp_entries(spec: &ViewSpec, fields: &[&ResolvedField], base: &str) -> Vec<String> {
+    let e = &spec.encodings;
+    let mut out: Vec<String> = Vec::new();
+    let mut add = |entry: &str| {
+        if !out.iter().any(|o| o == entry) {
+            out.push(entry.to_string());
+        }
+    };
+    if x_uses_stamp(spec) {
+        add(base);
+    }
+    for enc in
+        e.x.iter()
+            .chain(&e.y)
+            .chain(&e.color)
+            .chain(&e.size)
+            .chain(&e.split)
+            .chain(&e.tooltip)
+            .filter(|enc| enc.use_stamp)
+    {
+        if let Some(f) = fields.iter().find(|f| f.field == enc.field) {
+            add(&f.entry);
+        }
+    }
+    out
+}
+
 /// One row per base sample in the window with a column per field (`@time` is skipped) and the
 /// view's split field as `"split"`. Fields of one topic are read from its tables; fields of
 /// several topics, or a base other than their topic, go through `align::aligned_frame` with
-/// base `spec.align.base`, else `spec.default_base_entry(schema)`.
+/// base `spec.align.base`, else `spec.default_base_entry(schema)`. A topic's time is its
+/// `stamp_ns` when an encoding of one of its fields has `use_stamp`, and the base topic's also
+/// when the X is `@time` with `use_stamp`.
 pub(crate) fn build_frame(
     ctx: &Ctx,
     spec: &ViewSpec,
@@ -188,11 +222,19 @@ pub(crate) fn build_frame(
             .map(str::to_string)
             .or_else(|| spec.default_base_entry(ctx.schema))
             .ok_or_else(|| QueryError::InvalidRequest("no base topic".into()))?;
-        let fields: Vec<ResolvedField> = all.into_iter().cloned().collect();
-        return align::aligned_frame(ctx, &base, &fields, spec.align.as_ref(), window);
+        let stamps = stamp_entries(spec, &all, &base);
+        return align::aligned_frame(
+            ctx,
+            &base,
+            &resolved,
+            split.as_ref(),
+            spec.align.as_ref(),
+            window,
+            &stamps,
+        );
     }
 
-    let use_stamp = x_uses_stamp(spec);
+    let use_stamp = !stamp_entries(spec, &all, entry).is_empty();
     let source = Source::of(&all, use_stamp)?;
     let t = source.time(all[0], use_stamp)?;
     let mut select = vec![format!("{t} AS \"t_ns\"")];

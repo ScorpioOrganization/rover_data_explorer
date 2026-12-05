@@ -67,6 +67,8 @@ struct Group {
 /// Output of one group.
 struct GroupOut {
     rows_in_window: u64,
+    /// The window had rows but none of them got a matched split value.
+    unmatched: bool,
     rows_after_conditions: u64,
     null_stamp_rows: u64,
     /// Width of the buckets when some series of the group was downsampled.
@@ -109,6 +111,14 @@ fn floor_div_sql(x: &str, n: i64) -> String {
     format!("(({x}) - ((({x}) % {n}) + {n}) % {n}) // {n}")
 }
 
+/// Count of the rows of `source` received in the window whose stamp time `t` is null.
+fn null_stamp_sql(source: &Source, t: &str, window: Interval) -> String {
+    format!(
+        "SELECT count(*) FROM {} WHERE {BASE}.\"t_ns\" >= {} AND {BASE}.\"t_ns\" < {} AND {t} IS NULL",
+        source.from_sql, window.t0_ns, window.t1_ns
+    )
+}
+
 /// A group read directly from the tables of its topic; `split` is of the same topic.
 fn direct_group(
     name: String,
@@ -137,12 +147,7 @@ fn direct_group(
         "SELECT {t} AS t, {k1} AS k1, {k2} AS k2, {v} AS v, {sk} AS sk, {s} AS s FROM {}",
         source.from_sql
     );
-    let null_stamp_sql = use_stamp.then(|| {
-        format!(
-            "SELECT count(*) FROM {} WHERE {BASE}.\"t_ns\" >= {} AND {BASE}.\"t_ns\" < {} AND {t} IS NULL",
-            source.from_sql, window.t0_ns, window.t1_ns
-        )
-    });
+    let null_stamp_sql = use_stamp.then(|| null_stamp_sql(&source, &t, window));
     Ok(Group {
         name,
         src_sql,
@@ -154,14 +159,23 @@ fn direct_group(
 }
 
 /// A Y group split by a field of another topic: the split is matched onto the series' own
-/// times through the frame of `align::aligned_frame` (base = the series' topic).
+/// times through the frame of `align::aligned_frame` (base = the series' topic, on its stamps
+/// with `use_stamp`; the split topic on its stamps with the split encoding's `use_stamp`).
 fn matched_split_group(
     ctx: &Ctx,
     req: &QueryRequest,
+    y: &Encoding,
     rf: &ResolvedField,
+    use_stamp: bool,
     window: Interval,
 ) -> Result<Group, QueryError> {
     let mut spec = req.view.clone();
+    // The frame of this Y alone: other encodings must not switch its topic to stamps.
+    spec.encodings.y = vec![Encoding {
+        use_stamp,
+        ..y.clone()
+    }];
+    spec.encodings.tooltip.clear();
     spec.align = Some(Align {
         base: rf.entry.clone(),
         method: spec
@@ -181,10 +195,16 @@ fn matched_split_group(
          CAST(f.\"split\" AS VARCHAR) AS s FROM ({}) AS f",
         frame.sql
     );
+    let null_stamp_sql = if use_stamp {
+        let source = Source::of(&[rf], true)?;
+        Some(null_stamp_sql(&source, &source.time(rf, true)?, window))
+    } else {
+        None
+    };
     Ok(Group {
         name: rf.field.clone(),
         src_sql,
-        null_stamp_sql: None,
+        null_stamp_sql,
         drop_null_split: true,
         hold_ns: hold::hold_ns(&rf.timing),
         is_y: true,
@@ -224,6 +244,12 @@ fn run_group(
         Some(sql) => count(ctx, sql)?,
         None => 0,
     };
+    let unmatched = group.drop_null_split
+        && rows_in_window > 0
+        && count(
+            ctx,
+            &format!("{with} SELECT count(*) FROM win WHERE s IS NOT NULL"),
+        )? == 0;
 
     let null_split = if group.drop_null_split {
         "WHERE s IS NOT NULL"
@@ -343,6 +369,7 @@ fn run_group(
     }
     Ok(GroupOut {
         rows_in_window,
+        unmatched,
         rows_after_conditions,
         null_stamp_rows,
         bucket_ns,
@@ -425,20 +452,18 @@ pub(crate) fn timeseries(
         _ => None,
     };
     let mut groups = Vec::new();
+    // A split of another topic on its stamps (split encoding use_stamp) in some Y group.
+    let mut split_on_stamps = None;
     for y in &enc.y {
         let rf = resolve(ctx, y_field(y)?)?;
         let use_stamp = y.use_stamp || stamp_all;
         let binning = bin.map(|b| (b, y.aggregate.unwrap_or(Aggregate::Mean)));
         let group = match &split {
             Some(sf) if sf.entry != rf.entry => {
-                if use_stamp {
-                    // Never a silent fallback to t_ns (R-M2-3, R-M2-7); M2.3 lifts this.
-                    return Err(QueryError::Unsupported(format!(
-                        "{}: use_stamp with a split by a field of another topic ({})",
-                        rf.field, sf.field
-                    )));
+                if enc.split.as_ref().is_some_and(|s| s.use_stamp) {
+                    split_on_stamps = Some(sf);
                 }
-                matched_split_group(ctx, req, &rf, window)?
+                matched_split_group(ctx, req, y, &rf, use_stamp, window)?
             }
             other => direct_group(
                 rf.field.clone(),
@@ -470,6 +495,19 @@ pub(crate) fn timeseries(
     let mut rows_in_window = 0;
     let mut rows_after_conditions = 0;
     let mut null_stamps: BTreeMap<String, u64> = BTreeMap::new();
+    let mut unmatched: Vec<String> = Vec::new();
+    // Rows of the split topic left out by a null stamp are counted once under the split field
+    // (R-M2-3), not per Y group.
+    if let Some(sf) = split_on_stamps {
+        let source = Source::of(&[sf], true)?;
+        let n = count(
+            ctx,
+            &null_stamp_sql(&source, &source.time(sf, true)?, window),
+        )?;
+        if n > 0 {
+            null_stamps.insert(sf.field.clone(), n);
+        }
+    }
     let mut bucket_ns = None;
     let mut names = StringBuilder::new();
     let mut t_ns = Int64Builder::new();
@@ -481,6 +519,9 @@ pub(crate) fn timeseries(
         if group.is_y {
             rows_in_window += out.rows_in_window;
             rows_after_conditions += out.rows_after_conditions;
+        }
+        if out.unmatched {
+            unmatched.push(group.name.clone());
         }
         if out.null_stamp_rows > 0 {
             *null_stamps.entry(group.name.clone()).or_default() += out.null_stamp_rows;
@@ -506,7 +547,10 @@ pub(crate) fn timeseries(
             meta::ROWS_AFTER_CONDITIONS,
             rows_after_conditions.to_string(),
         ),
-        (meta::UNMATCHED_SERIES, "[]".to_string()),
+        (
+            meta::UNMATCHED_SERIES,
+            serde_json::to_string(&unmatched).unwrap_or_else(|_| "[]".to_string()),
+        ),
         (meta::BUCKET_NS, bucket_ns.unwrap_or(0).to_string()),
         (
             meta::NULL_STAMP_ROWS,

@@ -26,6 +26,28 @@ describe("menus", () => {
     expect(screen.getByTestId("labels")).toHaveTextContent("late");
   });
 
+  it("returns a remove function that takes out only its own registration", () => {
+    render(<Labels menu="newView" />);
+    let removeX = noop;
+    let removeY = noop;
+    act(() => {
+      removeX = registerMenuItem("newView", { id: "x", label: "x", order: 1, run: noop });
+      removeY = registerMenuItem("newView", { id: "y", label: "y", order: 2, run: noop });
+    });
+    expect(screen.getByTestId("labels")).toHaveTextContent("x,y");
+    act(() => removeX());
+    expect(screen.getByTestId("labels")).toHaveTextContent("y");
+    // a later item with the same id replaced the first one: the old remove leaves it alone
+    let removeY2 = noop;
+    act(() => {
+      removeY2 = registerMenuItem("newView", { id: "y", label: "y2", order: 2, run: noop });
+      removeY();
+    });
+    expect(screen.getByTestId("labels")).toHaveTextContent("y2");
+    act(() => removeY2());
+    expect(screen.getByTestId("labels")).toHaveTextContent("");
+  });
+
   it("hands out a copy, so a caller that sorts it cannot change the store", () => {
     registerMenuItem("help", { id: "h1", label: "first", order: 1, run: noop });
     registerMenuItem("help", { id: "h2", label: "second", order: 2, run: noop });

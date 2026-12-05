@@ -1,0 +1,316 @@
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { Region } from "../app/regions";
+import { useSessionStore } from "../app/stores/sessionStore";
+import { useWorkspaceStore } from "../app/stores/workspaceStore";
+import i18n from "../i18n";
+import type { SessionSchema } from "../model/generated/SessionSchema";
+import type { TopicNote } from "../model/generated/TopicNote";
+import { makeSchemaContext } from "../model/schemaContext";
+import { specFieldRefs } from "../model/viewSpec";
+import { testSchema } from "../test/fixtures/schema";
+import { DataTree } from "./DataTree";
+import { FIELD_MIME, hasFieldDrag, readFieldDrag, setFieldDrag } from "./drag";
+import "./register";
+
+const initialSession = useSessionStore.getState();
+const initialWs = useWorkspaceStore.getState();
+
+function openSession(schema: SessionSchema) {
+  useSessionStore.setState({ key: schema.session_key, schema, ctx: makeSchemaContext(schema) });
+}
+
+function withNotes(entry: string, notes: TopicNote[], extra = {}): SessionSchema {
+  return {
+    ...testSchema,
+    topics: testSchema.topics.map((t) => (t.entry === entry ? { ...t, notes, ...extra } : t)),
+  };
+}
+
+beforeEach(() => {
+  useSessionStore.setState(initialSession, true);
+  useWorkspaceStore.setState(initialWs, true);
+  openSession(testSchema);
+});
+
+const row = (name: RegExp | string) => screen.getByRole("treeitem", { name });
+const expand = (name: RegExp | string) => fireEvent.click(row(name));
+
+describe("DataTree", () => {
+  it("is the datatree region", () => {
+    render(<Region id="datatree" />);
+    expect(screen.getByRole("tree")).toBeInTheDocument();
+  });
+
+  it("says when no session is open", () => {
+    useSessionStore.setState({ key: null, schema: null, ctx: null });
+    render(<DataTree />);
+    expect(screen.getByText(i18n.t("datatree.noSession"))).toBeInTheDocument();
+  });
+
+  it("has a help popover for panel.datatree in the title bar", () => {
+    render(<DataTree />);
+    fireEvent.click(screen.getByRole("button", { name: i18n.t("ui.help.open") }));
+    expect(screen.getByText(i18n.t("help.panel_datatree.title"))).toBeInTheDocument();
+  });
+
+  it("shows rate or on change", () => {
+    render(<DataTree />);
+    expect(row(/vesc1_current/)).toHaveTextContent("2.0 Hz");
+    expect(row(/autonomy_manager_state/)).toHaveTextContent("on change");
+  });
+
+  it("shows entry, short type, record count and unknown type", () => {
+    const schema = withNotes("vesc1_current", [], { full_type: null, short_type: null });
+    openSession(schema);
+    render(<DataTree />);
+    expect(row(/robot_pose/)).toHaveTextContent("PoseStamped");
+    expect(row(/robot_pose/)).toHaveTextContent("6000 records");
+    expect(row(/vesc1_current/)).toHaveTextContent(i18n.t("datatree.unknownType"));
+    expect(row(/path_planner_cancel_path/)).toHaveTextContent("0 records");
+    expect(row(/autonomy_manager_state/)).toHaveTextContent("5 records");
+  });
+
+  it("uses the singular for one record", () => {
+    openSession({
+      ...testSchema,
+      topics: testSchema.topics.map((t) => (t.entry === "vesc1_current" ? { ...t, count: 1 } : t)),
+    });
+    render(<DataTree />);
+    expect(row(/vesc1_current/)).toHaveTextContent(/1 record(?!s)/);
+  });
+
+  it("shows unit and enum badges", () => {
+    render(<DataTree />);
+    expand(/vesc1_current/);
+    expect(row(/^data/)).toHaveTextContent("A");
+    expect(within(row(/^data/)).getByText("A")).toHaveClass("rde-badge-unit");
+    expand(/autonomy_manager_state/);
+    const badge = within(row(/^state/)).getByText(i18n.t("datatree.enumBadge"));
+    expect(badge.title).toContain("2 HALT");
+    expect(badge.title).toContain("0 IDLE");
+  });
+
+  it("opens topics, groups and child tables", () => {
+    render(<DataTree />);
+    expand(/robot_pose/);
+    expand(/^pose/);
+    expand(/^position/);
+    expect(row(/^x/)).toBeInTheDocument();
+    expand(/rover_can_driver_devices_status/);
+    expand(/data\[\]/);
+    expect(row(/^device_name/)).toBeInTheDocument();
+    fireEvent.click(row(/^position/));
+    expect(screen.queryByRole("treeitem", { name: /^x/ })).toBeNull();
+  });
+
+  it("filters while typing and opens the matches", () => {
+    render(<DataTree />);
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "restart" } });
+    expect(row(/^restart_counter/)).toBeInTheDocument();
+    expect(screen.queryByRole("treeitem", { name: /vesc1_current/ })).toBeNull();
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "zzz" } });
+    expect(screen.getByText(i18n.t("datatree.noMatch"))).toBeInTheDocument();
+  });
+
+  it("Ctrl+K focuses the search and Escape clears it", () => {
+    render(<DataTree />);
+    const box = screen.getByRole("searchbox");
+    expect(box).not.toHaveFocus();
+    fireEvent.keyDown(document.body, { key: "k", ctrlKey: true });
+    expect(box).toHaveFocus();
+    fireEvent.change(box, { target: { value: "pose" } });
+    fireEvent.keyDown(box, { key: "Escape" });
+    expect(box).toHaveValue("");
+    // from inside the field too
+    fireEvent.keyDown(box, { key: "k", ctrlKey: true });
+    expect(box).toHaveFocus();
+  });
+
+  it("drag sets the rde field MIME type", () => {
+    render(<DataTree />);
+    expand(/vesc1_current/);
+    const data: Record<string, string> = {};
+    const dataTransfer = {
+      setData: (k: string, v: string) => (data[k] = v),
+      getData: (k: string) => data[k] ?? "",
+      effectAllowed: "",
+    };
+    fireEvent.dragStart(row(/^data/), { dataTransfer });
+    expect(data["application/x-rde-field"]).toBe('{"field":"vesc1_current.data"}');
+    expect(FIELD_MIME).toBe("application/x-rde-field");
+    expect(dataTransfer.effectAllowed).toBe("copy");
+  });
+
+  it("drags Time", () => {
+    render(<DataTree />);
+    const setData = vi.fn();
+    fireEvent.dragStart(row(/^Time/), { dataTransfer: { setData } });
+    expect(setData).toHaveBeenCalledWith(FIELD_MIME, '{"field":"@time"}');
+  });
+
+  it("double click adds to the selected view", () => {
+    render(<DataTree />);
+    expand(/vesc1_current/);
+    fireEvent.doubleClick(row(/^data/));
+    const views = Object.values(useWorkspaceStore.getState().views);
+    expect(views).toHaveLength(1);
+    expect(specFieldRefs(views[0]!)).toContain("vesc1_current.data");
+  });
+
+  it("Enter adds the focused field", () => {
+    render(<DataTree />);
+    expand(/vesc1_current/);
+    fireEvent.keyDown(row(/^data/), { key: "Enter" });
+    const views = Object.values(useWorkspaceStore.getState().views);
+    expect(specFieldRefs(views[0]!)).toContain("vesc1_current.data");
+  });
+});
+
+describe("drag helpers", () => {
+  it("hasFieldDrag looks at the types of the drag", () => {
+    const e = (types: string[]) => ({ dataTransfer: { types } }) as unknown as React.DragEvent;
+    expect(hasFieldDrag(e([FIELD_MIME, "text/plain"]))).toBe(true);
+    expect(hasFieldDrag(e(["Files"]))).toBe(false);
+    expect(hasFieldDrag(e([]))).toBe(false);
+  });
+  const make = (raw: string) =>
+    ({ dataTransfer: { getData: () => raw, setData: vi.fn() } }) as unknown as React.DragEvent;
+  it("reads what it wrote", () => {
+    const store: Record<string, string> = {};
+    const e = {
+      dataTransfer: { setData: (k: string, v: string) => (store[k] = v), effectAllowed: "" },
+    } as unknown as React.DragEvent;
+    setFieldDrag(e, "a.b");
+    expect(readFieldDrag(make(store[FIELD_MIME]!))).toBe("a.b");
+  });
+  it("ignores other drags", () => {
+    expect(readFieldDrag(make(""))).toBeNull();
+    expect(readFieldDrag(make("nonsense"))).toBeNull();
+    expect(readFieldDrag(make('{"x":1}'))).toBeNull();
+  });
+});
+
+describe("topic notes", () => {
+  const periodic: TopicNote = {
+    code: "timing_periodic",
+    params: { median_interval_s: 0.5, hold_s: 1.25, decided_by: "data" },
+  };
+
+  const openNotes = (entry: string) =>
+    fireEvent.click(screen.getByRole("button", { name: i18n.t("datatree.notes.open", { entry }) }));
+
+  it("lists timing class and hold", () => {
+    openSession(withNotes("vesc1_current", [periodic]));
+    render(<DataTree />);
+    openNotes("vesc1_current");
+    const dialog = screen.getByRole("dialog");
+    expect(dialog).toHaveTextContent(/periodic/i);
+    expect(dialog).toHaveTextContent("0.5 s");
+    expect(dialog).toHaveTextContent("1.25 s");
+    expect(dialog).toHaveTextContent("the data");
+  });
+
+  it("keeps the topic open state when the popover is clicked", () => {
+    openSession(withNotes("vesc1_current", [periodic]));
+    render(<DataTree />);
+    expand(/vesc1_current/);
+    expect(row(/vesc1_current/)).toHaveAttribute("aria-expanded", "true");
+    openNotes("vesc1_current");
+    const dialog = screen.getByRole("dialog");
+    fireEvent.click(dialog);
+    fireEvent.click(within(dialog).getByRole("heading"));
+    fireEvent.click(within(dialog).getAllByRole("listitem")[0]!);
+    fireEvent.doubleClick(dialog);
+    expect(row(/vesc1_current/)).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("shows every note with its params", () => {
+    openSession(
+      withNotes("vesc1_current", [
+        periodic,
+        { code: "extra_fields", params: { paths: ["a.b", "c"], path_count: 2, count: 7 } },
+        { code: "late_field_not_stored", params: { path: "x.y", count: 3, infer_rows: 100 } },
+      ]),
+    );
+    render(<DataTree />);
+    openNotes("vesc1_current");
+    const items = within(screen.getByRole("dialog")).getAllByRole("listitem");
+    expect(items).toHaveLength(3);
+    expect(items[1]).toHaveTextContent("7 messages");
+    expect(items[1]).toHaveTextContent("a.b, c");
+    expect(items[2]).toHaveTextContent("x.y");
+    expect(items[2]).toHaveTextContent("3 messages");
+    expect(items[2]).toHaveTextContent("100");
+  });
+
+  it("uses the singular for one message in a note", () => {
+    openSession(withNotes("vesc1_current", [{ code: "value_did_not_fit", params: { count: 1 } }]));
+    render(<DataTree />);
+    openNotes("vesc1_current");
+    expect(screen.getByRole("dialog")).toHaveTextContent(/1 message(?!s)/);
+  });
+
+  it("translates every note code", () => {
+    const codes = [
+      "receive_time_resolution",
+      "type_by_field_set",
+      "type_inferred",
+      "recorder_deserialization_failed",
+      "value_did_not_fit",
+      "late_field_not_stored",
+      "extra_fields",
+      "timing_periodic",
+      "timing_on_change",
+      "stamp_other_clock",
+    ];
+    for (const code of codes) {
+      expect(i18n.exists(`topics.note.${code}`, { count: 2 }), code).toBe(true);
+    }
+    openSession(
+      withNotes(
+        "vesc1_current",
+        codes.map((code) => ({ code, params: {} })),
+      ),
+    );
+    render(<DataTree />);
+    openNotes("vesc1_current");
+    expect(screen.getByRole("dialog").textContent).not.toContain("topics.note");
+    expect(screen.getByRole("dialog").textContent).not.toContain("datatree.notes.unknown");
+  });
+
+  it("shows an unknown code without a catalog entry as such", () => {
+    openSession(withNotes("vesc1_current", [{ code: "from_the_future", params: {} }]));
+    render(<DataTree />);
+    openNotes("vesc1_current");
+    expect(screen.getByRole("dialog")).toHaveTextContent("from_the_future");
+  });
+
+  it("has the notes icon on every topic, warn colour only for notable notes", () => {
+    openSession(
+      withNotes("vesc1_current", [
+        { code: "receive_time_resolution", params: { resolution_ms: 100 } },
+        periodic,
+      ]),
+    );
+    const { rerender } = render(<DataTree />);
+    const button = (entry: string) =>
+      screen.getByRole("button", { name: i18n.t("datatree.notes.open", { entry }) });
+    expect(button("vesc1_current")).not.toHaveAttribute("data-warn");
+    expect(button("robot_pose")).not.toHaveAttribute("data-warn");
+
+    act(() =>
+      openSession(
+        withNotes("vesc1_current", [{ code: "value_did_not_fit", params: { count: 2 } }]),
+      ),
+    );
+    rerender(<DataTree />);
+    expect(button("vesc1_current")).toHaveAttribute("data-warn", "true");
+
+    act(() => openSession(withNotes("vesc1_current", [], { full_type: null })));
+    rerender(<DataTree />);
+    expect(button("vesc1_current")).toHaveAttribute("data-warn", "true");
+    fireEvent.click(button("vesc1_current"));
+    expect(screen.getByRole("dialog")).toHaveTextContent(i18n.t("datatree.notes.unknownType"));
+  });
+});

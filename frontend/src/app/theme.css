@@ -49,12 +49,3 @@ body {
   font-size: 1.1rem;
   color: var(--rde-accent);
 }
-
-.rde-server-version {
-  font-family: var(--rde-font-mono);
-  font-size: 0.85rem;
-}
-
-.rde-server-version[data-error="true"] {
-  color: var(--rde-error);
-}

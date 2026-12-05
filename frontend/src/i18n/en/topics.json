@@ -1,0 +1,23 @@
+{
+  "topics": {
+    "note": {
+      "receive_time_resolution": "Receive times of this topic have a resolution of {{resolution_ms}} ms.",
+      "type_by_field_set": "The type {{full_type}} was found by the set of fields in the recording.",
+      "type_inferred": "No known message type fits. The columns come from the first records.",
+      "recorder_deserialization_failed_one": "The recorder could not read {{count}} message (it wrote \"Deserialization failed!\"). It has no values.",
+      "recorder_deserialization_failed_other": "The recorder could not read {{count}} messages (it wrote \"Deserialization failed!\"). They have no values.",
+      "value_did_not_fit_one": "{{count}} message had a value that did not fit the columns. That value is missing.",
+      "value_did_not_fit_other": "{{count}} messages had a value that did not fit the columns. Those values are missing.",
+      "late_field_not_stored_one": "The field {{path}} first appeared after the columns were fixed (the first {{infer_rows}} messages), so its value in {{count}} message is not stored.",
+      "late_field_not_stored_other": "The field {{path}} first appeared after the columns were fixed (the first {{infer_rows}} messages), so its values in {{count}} messages are not stored.",
+      "extra_fields_one": "{{count}} message had {{path_count}} fields the message type does not have, so their values are not stored: {{paths}}.",
+      "extra_fields_other": "{{count}} messages had {{path_count}} fields the message type does not have, so their values are not stored: {{paths}}.",
+      "timing_periodic": "Periodic: a message about every {{median_interval_s}} s. A sample holds for {{hold_s}} s, then the topic counts as silent (decided by {{decided_by}}).",
+      "timing_on_change": "Changes on events: a sample holds until the next one (decided by {{decided_by}}).",
+      "stamp_other_clock": "The header stamps differ from the receive times by about {{median_offset_s}} s, so they come from another clock (a simulation, for example).",
+      "derived_column_exists": "The derived field {{name}} was not added because the column {{column}} already exists.",
+      "recorder_filter_period": "The recorder kept at most one message per {{filter_period_s}} s.",
+      "manifest_type_differs": "The manifest names the type {{manifest_type}}, the type used is {{resolved_type}}."
+    }
+  }
+}

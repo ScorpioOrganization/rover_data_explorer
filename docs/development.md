@@ -219,7 +219,7 @@ checkout (gitignored); the pnpm store is a named volume.
 | `./dev pnpm lint` | ESLint (flat config `frontend/eslint.config.js`) |
 | `./dev pnpm typecheck` | `tsc --noEmit` |
 | `./dev pnpm format:check` | Prettier check (`frontend/.prettierrc.json`); `./dev pnpm prettier --write .` fixes |
-| `./dev pnpm test` | Vitest (`vitest run`, jsdom, setup in `frontend/src/test/setup.ts`); one file: `./dev pnpm vitest run src/app/AppShell.test.tsx` |
+| `./dev pnpm test` | Vitest (`vitest run`, jsdom, setup in `frontend/src/test/setup.ts`); one file: `./dev pnpm vitest run src/app/shell/route.test.ts` |
 
 ### Setting
 
