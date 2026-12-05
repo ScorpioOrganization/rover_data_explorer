@@ -40,7 +40,10 @@ function asApiError(e: unknown): ApiError | null {
   return new ApiError(0, "unknown", e instanceof Error ? e.message : String(e));
 }
 
-/** The session list; refetched on every IngestEvent Finished and after a socket reconnect. */
+/**
+ * The session list; refetched on every IngestEvent Finished, and after a socket reconnect by
+ * useIngestFeed.
+ */
 export function useSessions(): {
   sessions: SessionSummary[];
   loading: boolean;
@@ -59,16 +62,6 @@ export function useSessions(): {
     [client],
   );
 
-  useEffect(
-    () =>
-      subscribeReconnect(() => {
-        fetchSessions(client).then(settleLostIngests, () => {
-          // the list shows the error itself
-        });
-      }),
-    [client],
-  );
-
   return {
     sessions: query.data ?? [],
     loading: query.isPending,
@@ -76,10 +69,24 @@ export function useSessions(): {
   };
 }
 
-/** Feeds every ingest event of the socket into the session store; mounted once by the shell. */
+/**
+ * Feeds every ingest event of the socket into the session store; mounted once by the shell, so it
+ * runs on the picker and the workspace alike. After a socket reconnect it loads the session list
+ * again and ends the progress of ingests whose `finished` event was lost.
+ */
 export function useIngestFeed(): void {
+  const client = useQueryClient();
   useEffect(
     () => subscribeIngest("*", (e, key) => useSessionStore.getState().onIngestEvent(key, e)),
     [],
+  );
+  useEffect(
+    () =>
+      subscribeReconnect(() => {
+        fetchSessions(client).then(settleLostIngests, () => {
+          // the picker shows the error of the list itself
+        });
+      }),
+    [client],
   );
 }

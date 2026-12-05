@@ -60,6 +60,22 @@ async function row(name: string): Promise<HTMLElement> {
 const count = (calls: FetchCall[], method: string, path: string) =>
   calls.filter((c) => c.method === method && c.path === path).length;
 
+/**
+ * Drops the events socket and runs its 1 s retry timer on fake timers: a new socket is created,
+ * not open yet. Real timers are back afterwards for waitFor and react-query.
+ */
+function dropAndRetry(): void {
+  const before = FakeSocket.instances.length;
+  vi.useFakeTimers();
+  try {
+    act(() => FakeSocket.last().drop());
+    act(() => vi.advanceTimersByTime(1000));
+  } finally {
+    vi.useRealTimers();
+  }
+  expect(FakeSocket.instances).toHaveLength(before + 1);
+}
+
 describe("SessionPicker", () => {
   it("lists sessions with status and filters by search", async () => {
     serve([
@@ -293,8 +309,7 @@ describe("SessionPicker", () => {
     expect(within(a).getByRole("progressbar")).toHaveAttribute("aria-valuenow", "50");
 
     // the finished event is lost while the socket is down
-    act(() => FakeSocket.last().drop());
-    await waitFor(() => expect(FakeSocket.instances).toHaveLength(2), { timeout: 3000 });
+    dropAndRetry();
     expect(count(calls, "GET", "/api/v1/sessions")).toBe(1);
     act(() => FakeSocket.last().open());
     await waitFor(() => expect(count(calls, "GET", "/api/v1/sessions")).toBe(2));
@@ -302,6 +317,48 @@ describe("SessionPicker", () => {
       expect(within(a).getByText(t("sessions.status.ingested"))).toBeInTheDocument(),
     );
     expect(within(a).queryByRole("progressbar")).toBeNull();
+  });
+
+  it("settles an ingest whose finished was lost while the workspace was shown", async () => {
+    const ingesting = summary({
+      key: "a-1",
+      name: "drive_a",
+      status: { type: "ingesting", progress: 0.2 },
+    });
+    const { calls } = serve([[ingesting], [{ ...ingesting, status: { type: "ingested" } }]]);
+    const client = createQueryClient();
+    const screens = (picker: boolean) => (
+      <QueryClientProvider client={client}>
+        <Feed />
+        {picker && <SessionPicker onOpen={vi.fn()} />}
+      </QueryClientProvider>
+    );
+    const view = render(screens(true));
+    const a = await row("drive_a");
+    act(() => FakeSocket.last().open());
+    sendIngestEvent("a-1", { type: "progress", fraction: 0.5 });
+    expect(within(a).getByRole("progressbar")).toHaveAttribute("aria-valuenow", "50");
+
+    // the workspace is shown (picker unmounted); the finished event is lost while the socket is down
+    view.rerender(screens(false));
+    dropAndRetry();
+    act(() => FakeSocket.last().open());
+    await waitFor(() => expect(count(calls, "GET", "/api/v1/sessions")).toBe(2));
+    await waitFor(() => expect(useSessionStore.getState().ingest["a-1"]?.finished).toBe(true));
+
+    // back to the picker: the row is ingested with its actions, no frozen progress bar
+    view.rerender(screens(true));
+    const back = await row("drive_a");
+    await waitFor(() =>
+      expect(within(back).getByText(t("sessions.status.ingested"))).toBeInTheDocument(),
+    );
+    expect(within(back).queryByRole("progressbar")).toBeNull();
+    expect(
+      within(back).getByRole("button", { name: t("sessions.action.open") }),
+    ).toBeInTheDocument();
+    expect(
+      within(back).getByRole("button", { name: t("sessions.action.remove") }),
+    ).toBeInTheDocument();
   });
 
   it("loads the list again when the picker is shown again", async () => {
