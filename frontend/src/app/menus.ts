@@ -19,13 +19,32 @@ function subscribe(l: () => void) {
   return () => listeners.delete(l);
 }
 
-/** Adds an item to a header menu; an item with the same id replaces the earlier one. */
-export function registerMenuItem(menu: HeaderMenuId, item: HeaderMenuItem): void {
-  const items = [...(menus[menu] ?? EMPTY).filter((i) => i.id !== item.id), item].sort(
-    (a, b) => a.order - b.order,
-  );
+function setItems(menu: HeaderMenuId, items: readonly HeaderMenuItem[]): void {
   menus = { ...menus, [menu]: items };
   for (const l of listeners) l();
+}
+
+/**
+ * Adds an item to a header menu; an item with the same id replaces the earlier one. Returns a
+ * function that removes this registration again (tests); it does nothing once a later item with
+ * the same id replaced it.
+ */
+export function registerMenuItem(menu: HeaderMenuId, item: HeaderMenuItem): () => void {
+  const entry = { ...item };
+  setItems(
+    menu,
+    [...(menus[menu] ?? EMPTY).filter((i) => i.id !== item.id), entry].sort(
+      (a, b) => a.order - b.order,
+    ),
+  );
+  return () => {
+    const items = menus[menu] ?? EMPTY;
+    if (!items.includes(entry)) return;
+    setItems(
+      menu,
+      items.filter((i) => i !== entry),
+    );
+  };
 }
 
 /**

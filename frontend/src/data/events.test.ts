@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { EventMessage } from "../model/generated/EventMessage";
-import { subscribeIngest } from "./events";
+import { subscribeIngest, subscribeReconnect } from "./events";
 
 // Stand-in for the browser WebSocket: tests open, feed and drop it by hand.
 class FakeSocket {
@@ -81,6 +81,27 @@ describe("events", () => {
     last().drop();
     vi.advanceTimersByTime(1000);
     expect(sockets()).toHaveLength(6);
+  });
+
+  it("tells reconnect subscribers when a dropped socket opens again", () => {
+    const reconnected = vi.fn();
+    unsubs.push(subscribeIngest("*", () => {}));
+    const off = subscribeReconnect(reconnected);
+    last().open();
+    expect(reconnected).not.toHaveBeenCalled();
+    last().drop();
+    vi.advanceTimersByTime(1000);
+    expect(reconnected).not.toHaveBeenCalled();
+    // a failed attempt, then a successful one: one call
+    last().drop();
+    vi.advanceTimersByTime(2000);
+    last().open();
+    expect(reconnected).toHaveBeenCalledTimes(1);
+    off();
+    last().drop();
+    vi.advanceTimersByTime(1000);
+    last().open();
+    expect(reconnected).toHaveBeenCalledTimes(1);
   });
 
   it("closes the socket and stops reconnecting after the last unsubscribe", () => {
