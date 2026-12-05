@@ -48,8 +48,8 @@ pub(crate) fn run(ctx: &Ctx, req: &QueryRequest) -> Result<RecordBatch, QueryErr
     align::check_tolerance(req.view.align.as_ref())?;
     let window = effective_window(req)?;
     let conds = effective_conditions(req);
-    // keep_intervals is called for any effective condition, so a condition is never ignored
-    // silently (the M2.4 stub refuses every one).
+    // keep_intervals evaluates every effective Only/Exclude condition, so a bad one is an error,
+    // never ignored silently.
     let keep = if conds.is_empty() {
         None
     } else {
