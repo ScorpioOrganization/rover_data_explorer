@@ -225,7 +225,7 @@ fn bad_requests_are_typed_errors() {
 }
 
 #[test]
-fn later_kinds_and_conditions_are_unsupported() {
+fn later_kinds_are_unsupported_and_conditions_apply() {
     let tc = build_session(600.0, vec![vesc1_current(3)], vec![]);
     let q = SessionQuery::open(&tc.cache).unwrap();
     let mut req = ts_request(&["vesc1_current.data"], (0.0, 600.0), 1000);
@@ -247,12 +247,10 @@ fn later_kinds_and_conditions_are_unsupported() {
         mode: rde_model::CondMode::Only,
         enabled: true,
     }];
-    // No condition is ever ignored silently: the M2.4 stub refuses.
-    let e = q.run(&req).unwrap_err();
-    assert!(
-        matches!(&e, QueryError::Unsupported(t) if t == "conditions"),
-        "{e:?}"
-    );
+    // An enabled condition is applied (M2.4): only the sample at 2 s has data > 1.
+    let b = q.run(&req).unwrap();
+    assert_eq!(meta(&b, meta::ROWS_IN_WINDOW), "3");
+    assert_eq!(meta(&b, meta::ROWS_AFTER_CONDITIONS), "1");
     // A disabled condition is not an effective condition.
     req.conditions[0].enabled = false;
     assert_eq!(q.run(&req).unwrap().num_rows(), 3);

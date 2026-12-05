@@ -19,7 +19,6 @@ pub(crate) struct ResolvedField {
     /// The type of the value `column_sql` gives (the element type for a list element).
     pub ty: ColumnType,
     /// The schema entry of the column (of the whole list for a list element).
-    #[allow(dead_code)] // read by conditions (M2.4), events and table (M2.5)
     pub info: FieldInfo,
     pub timing: TopicTiming,
     pub has_stamp: bool,
