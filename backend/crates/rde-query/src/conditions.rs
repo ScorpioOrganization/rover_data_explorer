@@ -123,7 +123,7 @@ fn targets(rf: &ResolvedField, op: CondOp, v: &Value) -> Result<Vec<Scalar>, Que
         return items.iter().map(|item| target(rf, item)).collect();
     }
     if rf.ty == ColumnType::Bool && !matches!(op, CondOp::Eq | CondOp::Ne) {
-        return Err(bad_value(&rf.field, "a bool field takes only == and !="));
+        return Err(bad_value(&rf.field, "a bool field takes only ==, != and in"));
     }
     Ok(vec![target(rf, v)?])
 }
