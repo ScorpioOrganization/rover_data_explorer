@@ -154,7 +154,22 @@ describe("exporters", () => {
     );
     expect(downloads).toEqual([]);
     // an image without a handle (the renderer cannot draw one) also says so
+    vi.spyOn(console, "error").mockImplementation(() => {});
     await runExporter(id, "png");
     expect(document.querySelectorAll(".rde-toast")).toHaveLength(2);
+  });
+
+  it("a failure that is not an API error is also logged", async () => {
+    mockFetch({ [EXPORT]: () => apiErrorResponse(500, "internal") });
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    const id = addView(addFieldToSpec(emptyViewSpec(), "vesc1_current.data"));
+    // an API error is the server's: a toast is enough
+    await runExporter(id, "csv");
+    expect(logged).not.toHaveBeenCalled();
+    // a view without an image handle is a bug: keep its stack
+    await runExporter(id, "png");
+    expect(document.querySelectorAll(".rde-toast")).toHaveLength(2);
+    expect(logged).toHaveBeenCalledTimes(1);
+    expect(logged.mock.calls[0]?.[0]).toBeInstanceOf(Error);
   });
 });

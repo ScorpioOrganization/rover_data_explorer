@@ -82,7 +82,8 @@ function exportContext(viewId: string): ExportContext<ViewSpec> | null {
 
 /**
  * Runs an exporter of the view's type with the view as it is now (its window and the enabled
- * workspace conditions). A failure shows an error toast; the promise does not reject.
+ * workspace conditions). A failure shows an error toast (one that is not an ApiError is also
+ * logged with console.error); the promise does not reject.
  */
 export async function runExporter(
   viewId: string,
@@ -94,7 +95,12 @@ export async function runExporter(
     if (!c || !exporter) throw new Error(`no ${exporterId} export for view ${viewId}`);
     await exporter.run(c);
   } catch (e) {
-    const text = e instanceof ApiError ? errorText(e) : i18n.t("views.export.failed");
-    showToast(text, "error");
+    if (e instanceof ApiError) {
+      showToast(errorText(e), "error");
+    } else {
+      // not the server's answer but a fault here (no handle, a renderer bug): keep the stack
+      console.error(e);
+      showToast(i18n.t("views.export.failed"), "error");
+    }
   }
 }
