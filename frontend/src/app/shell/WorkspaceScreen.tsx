@@ -13,13 +13,7 @@ import type { Route } from "./route";
 import { SideColumn } from "./SideColumn";
 import "./shell.css";
 
-type Phase =
-  { key: string; type: "ready" } | { key: string; type: "failed"; error: { code: string } };
-
-function asCode(e: unknown): { code: string } {
-  const code = (e as { code?: unknown } | null)?.code;
-  return { code: typeof code === "string" ? code : "unknown" };
-}
+type Phase = { key: string; type: "ready" } | { key: string; type: "failed"; error: unknown };
 
 /**
  * Opens `sessionKey` (schema, then `useTimeStore.init([start_ns, end_ns + 1))`) and shows its
@@ -45,7 +39,7 @@ export function WorkspaceScreen(p: { sessionKey: string; onNavigate(r: Route): v
           setPhase({ key, type: "ready" });
         },
         (e: unknown) => {
-          if (!cancelled) setPhase({ key, type: "failed", error: asCode(e) });
+          if (!cancelled) setPhase({ key, type: "failed", error: e });
         },
       );
     return () => {

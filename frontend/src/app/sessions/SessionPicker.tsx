@@ -23,11 +23,6 @@ const COLUMNS = [
   i18nKey.t("sessions.column.actions"),
 ] as const;
 
-function asCode(e: unknown): { code: string } {
-  const code = (e as { code?: unknown } | null)?.code;
-  return { code: typeof code === "string" ? code : "unknown" };
-}
-
 /**
  * The session picker: the data folder, a search box and one row per session of the server with
  * its cache status and actions. `onOpen` is called with the key of an ingested session to open.
@@ -76,7 +71,7 @@ export function SessionPicker(p: { onOpen(key: string): void }) {
       void refreshSessions(client);
       return true;
     } catch (e) {
-      toast.show(errorText(asCode(e)), "error");
+      toast.show(errorText(e), "error");
       return false;
     }
   };
@@ -125,7 +120,7 @@ export function SessionPicker(p: { onOpen(key: string): void }) {
       await removeFromCache(s.key);
       if (useSessionStore.getState().key === s.key) useSessionStore.getState().close();
     } catch (e) {
-      toast.show(errorText(asCode(e)), "error");
+      toast.show(errorText(e), "error");
     }
     void refreshSessions(client);
   };
