@@ -306,3 +306,23 @@ fn timeline_events_without_file_is_empty() {
     assert_eq!(b.num_rows(), 0);
     assert_eq!(names(&b), vec!["lane", "t0_ns", "t1_ns", "label", "value"]);
 }
+
+#[test]
+fn entries_named_like_the_events_view_open() {
+    // Entry names are file stems: a stray `@events.yaml` or `rde.yaml` is an entry too.
+    let tc = build_session(
+        600.0,
+        vec![
+            periodic_topic("@events", 1.0, 0.0, 10.0),
+            periodic_topic("rde", 1.0, 0.0, 5.0),
+        ],
+        vec![row("m", "counter", Some("m.n"), 300.0, 300.0, "+1", Some(1))],
+    );
+    let q = SessionQuery::open(&tc.cache).unwrap();
+    let b = q.records("@events", window(0.0, 600.0), 100, 0).unwrap();
+    assert_eq!(b.num_rows(), 10);
+    let b = q.records("rde", window(0.0, 600.0), 100, 0).unwrap();
+    assert_eq!(b.num_rows(), 5);
+    let b = q.timeline_events(window(0.0, 600.0)).unwrap();
+    assert_eq!(col_str(&b, "lane"), vec![Some("counter:m.n".to_string())]);
+}

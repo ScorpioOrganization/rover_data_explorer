@@ -132,8 +132,14 @@ fn view_sql(
     Ok(format!("CREATE VIEW {} AS {body}", ident(table)))
 }
 
-/// The view over `events.parquet` (M1.11). No entry name starts with `@`.
-pub(crate) const EVENTS_VIEW: &str = "@events";
+/// The schema of the views that are no topic tables. The topic views live in `main` and are
+/// named by entry (file stems, any name), so a view in this schema cannot collide with them.
+const INTERNAL_SCHEMA: &str = "rde";
+
+/// The view over `events.parquet` (M1.11), qualified: `"rde"."events"`.
+pub(crate) fn events_view() -> String {
+    format!("{}.{}", ident(INTERNAL_SCHEMA), ident("events"))
+}
 
 /// `CREATE VIEW` of `events.parquet`, or a typed empty view when the file is missing.
 fn events_view_sql(path: &Path) -> Result<String, QueryError> {
@@ -150,7 +156,11 @@ fn events_view_sql(path: &Path) -> Result<String, QueryError> {
          CAST(NULL AS BIGINT) AS \"value\" WHERE false"
             .to_string()
     };
-    Ok(format!("CREATE VIEW {} AS {body}", ident(EVENTS_VIEW)))
+    Ok(format!(
+        "CREATE SCHEMA {}; CREATE VIEW {} AS {body}",
+        ident(INTERNAL_SCHEMA),
+        events_view()
+    ))
 }
 
 const MAIN_LEAD: [(&str, &str); 3] = [
@@ -179,7 +189,7 @@ impl SessionQuery {
     /// Opens an in memory DuckDB with `opts`, its temp and home directories below the cache root
     /// (`<cache_dir>/tmp/duckdb`, `<cache_dir>/tmp/duckdb-home`, so DuckDB never writes to the
     /// working dir or `HOME`), reads `schema.json` and creates one view per table plus the view
-    /// `"@events"` over `events.parquet`.
+    /// `"rde"."events"` over `events.parquet`.
     pub fn open_with(cache: &SessionCache, opts: QueryOptions) -> Result<Self, QueryError> {
         let root = cache_root(cache)?;
         let temp = root.join("tmp").join("duckdb");

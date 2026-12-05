@@ -6,7 +6,7 @@ use rde_model::Interval;
 
 use crate::QueryError;
 use crate::events::events_batch;
-use crate::session::{Ctx, EVENTS_VIEW, ident};
+use crate::session::{Ctx, events_view};
 use crate::table::result_metadata;
 
 /// Rows of `events.parquet` that overlap the window (`t1_ns > t0` and `t0_ns < t1`; markers
@@ -22,7 +22,7 @@ pub(crate) fn timeline_events(ctx: &Ctx, window: Interval) -> Result<RecordBatch
          WHERE (\"t1_ns\" > {w0} AND \"t0_ns\" < {w1}) \
          OR (\"t0_ns\" = \"t1_ns\" AND \"t0_ns\" >= {w0} AND \"t0_ns\" < {w1}) \
          ORDER BY \"t0_ns\", \"t1_ns\", 1",
-        ident(EVENTS_VIEW)
+        events_view()
     );
     let mut stmt = ctx.conn.prepare(&sql)?;
     let mut lane = StringBuilder::new();
