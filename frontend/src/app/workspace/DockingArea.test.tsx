@@ -1,5 +1,14 @@
 import { QueryClientProvider } from "@tanstack/react-query";
-import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+import type { DockviewApi } from "dockview-react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createQueryClient } from "../../data/queryClient";
 import type { ViewSpec } from "../../model/generated/ViewSpec";
@@ -61,12 +70,38 @@ function view(title: string): ViewSpec {
   return { ...emptyViewSpec(), title };
 }
 
-function show() {
+function show(onReady?: (api: DockviewApi) => void) {
   return render(
     <QueryClientProvider client={createQueryClient()}>
-      <DockingArea />
+      <DockingArea onReady={onReady} />
     </QueryClientProvider>,
   );
+}
+
+/** Lets pending layout events run. */
+const settle = () => act(() => new Promise((r) => setTimeout(r, 20)));
+
+/** Shows the docking area with views A and B side by side, saved; returns the api and the ids. */
+async function savedAB() {
+  let dock: DockviewApi | null = null;
+  show((api) => {
+    dock = api;
+  });
+  await waitFor(() => expect(dock).not.toBeNull());
+  const api = dock as unknown as DockviewApi;
+  act(() => api.layout(1000, 500));
+  let a = "";
+  let b = "";
+  act(() => {
+    a = ws().addView(view("A"));
+  });
+  act(() => {
+    b = ws().addView(view("B"));
+  });
+  await layoutWith(2);
+  await settle();
+  act(() => ws().markSaved());
+  return { api, a, b };
 }
 
 /** The ids of the view bodies in document order. */
@@ -163,6 +198,53 @@ describe("DockingArea", () => {
     // loading a layout is not a change of the workspace
     await act(() => new Promise((r) => setTimeout(r, 20)));
     expect(ws().dirty).toBe(false);
+  });
+
+  it("activating another view does not mark the workspace changed", async () => {
+    const { a } = await savedAB();
+    fireEvent.pointerDown(tab("A"));
+    fireEvent.click(tab("A"));
+    await waitFor(() => expect(ws().selectedViewId).toBe(a));
+    await settle();
+    expect(ws().dirty).toBe(false);
+  });
+
+  it("a resize of the area does not mark the workspace changed", async () => {
+    const { api, a } = await savedAB();
+    // dockview reports no layout change for a resize alone; the next one (here an activation)
+    // serializes the new pixel sizes, which are the same proportions
+    act(() => api.layout(2000, 1000));
+    fireEvent.pointerDown(tab("A"));
+    fireEvent.click(tab("A"));
+    await waitFor(() => expect(ws().selectedViewId).toBe(a));
+    await settle();
+    expect(api.toJSON().grid.width).toBe(2000);
+    expect(ws().dirty).toBe(false);
+  });
+
+  it("moving a panel marks the workspace changed and keeps the views", async () => {
+    const { api, a, b } = await savedAB();
+    const target = api.getPanel(a)?.group;
+    expect(target).toBeDefined();
+    act(() => api.getPanel(b)?.api.moveTo({ group: target!, position: "center" }));
+    await waitFor(() => expect(ws().dirty).toBe(true));
+    expect(api.groups).toHaveLength(1);
+    expect(Object.keys(ws().views).sort()).toEqual([a, b].sort());
+    const layout = ws().layout as { panels: Record<string, unknown> };
+    expect(Object.keys(layout.panels).sort()).toEqual([a, b].sort());
+  });
+
+  it("selects the view of the active panel after a load", async () => {
+    const { a, b } = await savedAB();
+    // B is the active panel: after the load B is selected, not the first view A
+    expect(ws().selectedViewId).toBe(b);
+    const saved: Workspace = ws().toWorkspace(KEY);
+    cleanup();
+    useWorkspaceStore.setState(initial.workspace, true);
+    show();
+    act(() => ws().load(saved));
+    await waitFor(() => expect(shownViews()).toEqual([a, b]));
+    expect(ws().selectedViewId).toBe(b);
   });
 
   it("shows the empty hint without views", async () => {
