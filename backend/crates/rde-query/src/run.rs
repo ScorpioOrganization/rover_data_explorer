@@ -4,7 +4,7 @@ use arrow::record_batch::RecordBatch;
 use rde_model::{Condition, Interval, QueryRequest, TimeScope, ViewKind};
 
 use crate::session::Ctx;
-use crate::{QueryError, conditions, events, table, timeseries};
+use crate::{QueryError, align, conditions, events, table, timeseries};
 
 /// The workspace conditions of the request (unless the view ignores them) and the view's own
 /// filters, enabled ones only.
@@ -45,6 +45,7 @@ fn kind_name(kind: ViewKind) -> String {
 
 pub(crate) fn run(ctx: &Ctx, req: &QueryRequest) -> Result<RecordBatch, QueryError> {
     req.validate()?;
+    align::check_tolerance(req.view.align.as_ref())?;
     let window = effective_window(req)?;
     let conds = effective_conditions(req);
     // keep_intervals is called for any effective condition, so a condition is never ignored

@@ -4,7 +4,10 @@
 //! values; a field of another topic gets the value of a sample of its topic picked by the align
 //! method within the tolerance, else null (never a sample from outside the tolerance). DuckDB
 //! `ASOF LEFT JOIN`s find the previous (`>=`) and the next (`<=`) sample, a `CASE` on the
-//! distance nulls what is outside the tolerance.
+//! distance nulls what is outside the tolerance. The split field is categorical: it always
+//! aligns with `previous`, whatever the method (ruling R-M2-14), so it never gets a value no
+//! sample had. With a bounded tolerance a matched topic is read only from `t0 - tol` (and up to
+//! `t1 + tol` when the next sample is needed); with an unbounded one it is read whole.
 
 use rde_model::{Align, AlignMethod, ColumnType, Interval, TopicInfo};
 
@@ -20,6 +23,16 @@ pub(crate) fn tolerance_ns(align: Option<&Align>, matched: &ResolvedField) -> Op
     match align.and_then(|a| a.tolerance_s) {
         Some(s) => Some((s * 1e9).round() as i64),
         None => hold::hold_ns(&matched.timing),
+    }
+}
+
+/// `InvalidRequest` when `align.tolerance_s` is negative or NaN.
+pub(crate) fn check_tolerance(align: Option<&Align>) -> Result<(), QueryError> {
+    match align.and_then(|a| a.tolerance_s) {
+        Some(s) if s.is_nan() || s < 0.0 => Err(QueryError::InvalidRequest(format!(
+            "align tolerance_s {s}: a tolerance is a number >= 0"
+        ))),
+        _ => Ok(()),
     }
 }
 
@@ -100,7 +113,9 @@ fn matched_value(
 /// Frame at the base topic's times; fields of other topics matched by method within tolerance.
 /// `split` (the view's split field) becomes the `"split"` column; `stamp_entries` are the topics
 /// whose time is `stamp_ns` instead of `t_ns` (rows with a null stamp are left out). Fields of
-/// child tables are allowed only of the base topic.
+/// child tables are allowed only of the base topic. The split of another topic is matched with
+/// `previous` whatever `align.method` (R-M2-14). `InvalidRequest` for a negative or NaN
+/// `align.tolerance_s`.
 pub(crate) fn aligned_frame(
     ctx: &Ctx,
     base: &str,
@@ -111,6 +126,7 @@ pub(crate) fn aligned_frame(
     stamp_entries: &[String],
 ) -> Result<Frame, QueryError> {
     window.check()?;
+    check_tolerance(align)?;
     let base_topic = topic(ctx, base)?;
     let all: Vec<&ResolvedField> = fields.iter().chain(split).collect();
     if all.iter().any(|f| f.entry != base && f.child) {
@@ -146,8 +162,9 @@ pub(crate) fn aligned_frame(
         format!("{k2} AS \"k2\""),
     ];
 
-    // Matched topics in the order of their first field, each with its value columns.
-    let mut matched: Vec<(&str, Vec<String>)> = Vec::new();
+    // Matched topics in the order of their first field, each with its value columns and the
+    // largest tolerance of its fields (None: unbounded).
+    let mut matched: Vec<(&str, Vec<String>, Option<i64>)> = Vec::new();
     // Output expression of each field, the split last.
     let mut out: Vec<String> = Vec::new();
     for (i, f) in all.iter().enumerate() {
@@ -157,23 +174,24 @@ pub(crate) fn aligned_frame(
             out.push(format!("{BT}.{name}"));
             continue;
         }
-        let j = match matched.iter().position(|(e, _)| *e == f.entry) {
+        let tol = tolerance_ns(align, f);
+        let j = match matched.iter().position(|(e, _, _)| *e == f.entry) {
             Some(j) => j,
             None => {
-                matched.push((&f.entry, Vec::new()));
+                matched.push((&f.entry, Vec::new(), tol));
                 matched.len() - 1
             }
         };
-        matched[j]
-            .1
-            .push(format!("{BASE}.{} AS {name}", f.column_sql));
-        out.push(matched_value(
-            j,
-            &name,
-            f.ty,
-            method,
-            tolerance_ns(align, f),
-        ));
+        let m = &mut matched[j];
+        m.1.push(format!("{BASE}.{} AS {name}", f.column_sql));
+        m.2 = m.2.zip(tol).map(|(a, b)| a.max(b));
+        // The split (last) is categorical: previous whatever the method (R-M2-14).
+        let method = if i < fields.len() {
+            method
+        } else {
+            AlignMethod::Previous
+        };
+        out.push(matched_value(j, &name, f.ty, method, tol));
     }
 
     let mut with = vec![format!(
@@ -185,14 +203,29 @@ pub(crate) fn aligned_frame(
     )];
     let mut joins = String::new();
     let needs_next = matches!(method, AlignMethod::Nearest | AlignMethod::Linear);
-    for (j, (entry, columns)) in matched.iter().enumerate() {
+    for (j, (entry, columns, tol)) in matched.iter().enumerate() {
         let tm = format!(
             "{BASE}.{}",
             ident(time_name(topic(ctx, entry)?, stamped(entry))?)
         );
+        // Samples farther than the tolerance from the window can never match: a bounded
+        // tolerance reads from t0 - tol, and up to t1 + tol when the next sample is needed.
+        let mut bound = String::new();
+        if let Some(tol) = tol {
+            bound.push_str(&format!(
+                " AND {tm} >= {}",
+                window.t0_ns.saturating_sub(*tol)
+            ));
+            if needs_next {
+                bound.push_str(&format!(
+                    " AND {tm} <= {}",
+                    window.t1_ns.saturating_add(*tol)
+                ));
+            }
+        }
         // One sample per time: of duplicates the later row wins (as in sample and hold).
         with.push(format!(
-            "m{j} AS (SELECT {tm} AS \"t\", {} FROM {} AS {BASE} WHERE {tm} IS NOT NULL \
+            "m{j} AS (SELECT {tm} AS \"t\", {} FROM {} AS {BASE} WHERE {tm} IS NOT NULL{bound} \
              QUALIFY row_number() OVER (PARTITION BY {tm} ORDER BY {BASE}.\"row\" DESC) = 1)",
             columns.join(", "),
             ident(entry)

@@ -425,3 +425,154 @@ fn split_tolerance_applies_to_the_split_topic() {
         .collect();
     assert_eq!(t, vec![at(10.0), at(10.5), at(11.0)]);
 }
+
+/// rover_gear.data: periodic 10 s (hold 25 s), Int values 1 at 10 s and 2 at 20 s.
+fn gear() -> TopicSpec {
+    let mut t = periodic("rover_gear", 10.0);
+    t.t_ns = vec![at(10.0), at(20.0)];
+    t.cols = vec![("data", Col::I64(vec![Some(1), Some(2)]))];
+    t
+}
+
+#[test]
+fn split_of_another_topic_is_categorical_under_linear() {
+    // R-M2-14: a split field always aligns with previous, whatever the method.
+    let tc = session(vec![current(), gear()]);
+    let mut req = ts_request(&[CURRENT], (0.0, 100.0), 1000);
+    req.view.encodings.split = Some(enc("rover_gear.data"));
+    for method in [AlignMethod::Linear, AlignMethod::Nearest] {
+        req.view.align = Some(Align {
+            base: "vesc1_current".to_string(),
+            method,
+            tolerance_s: None,
+        });
+        let b = query(&tc).run(&req).unwrap();
+        assert_eq!(
+            series_names(&b),
+            ["vesc1_current.data|1", "vesc1_current.data|2"],
+            "{method:?}"
+        );
+        // Previous: 1 from 10.0 to 19.5 s, 2 from 20.0 s for the hold (25 s).
+        let one: Vec<i64> = rows(&b, "vesc1_current.data|1")
+            .iter()
+            .map(|r| r.0)
+            .collect();
+        assert_eq!(one, times(10.0, 20.0, 0.5), "{method:?}");
+        let two = rows(&b, "vesc1_current.data|2");
+        assert_eq!(two.first().unwrap().0, at(20.0), "{method:?}");
+        assert_eq!(two.last().unwrap().0, at(45.0), "{method:?}");
+    }
+}
+
+#[test]
+fn negative_or_nan_tolerance_is_invalid() {
+    let tc = session(vec![current(), temperature_six()]);
+    for tolerance_s in [-1.0, f64::NAN] {
+        let mut req = ts_request(&[CURRENT], (0.0, 100.0), 1000);
+        req.view.encodings.split = Some(enc(TEMP));
+        req.view.align = Some(Align {
+            base: "vesc1_current".to_string(),
+            method: AlignMethod::Previous,
+            tolerance_s: Some(tolerance_s),
+        });
+        let e = query(&tc).run(&req).unwrap_err();
+        assert!(
+            matches!(&e, QueryError::InvalidRequest(t) if t.contains("tolerance_s")),
+            "{tolerance_s}: {e:?}"
+        );
+    }
+}
+
+#[test]
+fn samples_outside_the_window_within_tolerance_still_match() {
+    // Window 20..30 s; temperature only at 19.0 s and 31.0 s, both outside the window.
+    let tc = session(vec![
+        current(),
+        temperature(&[(0.0, 30.0), (19.0, 31.0), (31.0, 32.0), (40.0, 33.0)]),
+    ]);
+    let b = frame(
+        &query(&tc),
+        &on_current(AlignMethod::Nearest, Some(2.0)),
+        (20.0, 30.0),
+    );
+    assert_eq!(b.num_rows(), 20);
+    // 1.0 s back to 19.0 s, 1.5 s ahead to 31.0 s.
+    assert_eq!(value_at(&b, TEMP, at(20.0)), Some(31.0));
+    assert_eq!(value_at(&b, TEMP, at(29.5)), Some(32.0));
+    assert_eq!(value_at(&b, TEMP, at(25.0)), None);
+    let b = frame(
+        &query(&tc),
+        &on_current(AlignMethod::Previous, Some(2.0)),
+        (20.0, 30.0),
+    );
+    assert_eq!(value_at(&b, TEMP, at(21.0)), Some(31.0));
+    assert_eq!(value_at(&b, TEMP, at(21.5)), None);
+    let b = frame(
+        &query(&tc),
+        &on_current(AlignMethod::Linear, Some(12.0)),
+        (20.0, 30.0),
+    );
+    // 19.0 s (31) and 31.0 s (32), both outside the window.
+    assert_eq!(value_at(&b, TEMP, at(25.0)), Some(31.5));
+}
+
+#[test]
+fn duplicate_times_in_a_matched_topic_take_the_later_row() {
+    let tc = session(vec![
+        current(),
+        temperature(&[(10.0, 30.0), (10.0, 31.0), (20.0, 40.0)]),
+    ]);
+    for method in [
+        AlignMethod::Previous,
+        AlignMethod::Nearest,
+        AlignMethod::Linear,
+    ] {
+        let b = frame(&query(&tc), &on_current(method, None), (0.0, 100.0));
+        assert_eq!(value_at(&b, TEMP, at(10.0)), Some(31.0), "{method:?}");
+    }
+    let b = frame(
+        &query(&tc),
+        &on_current(AlignMethod::Previous, None),
+        (0.0, 100.0),
+    );
+    assert_eq!(value_at(&b, TEMP, at(12.0)), Some(31.0));
+    let b = frame(
+        &query(&tc),
+        &on_current(AlignMethod::Linear, None),
+        (0.0, 100.0),
+    );
+    // Between 31 at 10 s (not 30) and 40 at 20 s.
+    assert_eq!(value_at(&b, TEMP, at(15.0)), Some(35.5));
+}
+
+/// battery_target.data on change (unbounded default tolerance) with Float values.
+fn target(samples: &[(f64, f64)]) -> TopicSpec {
+    let mut t = on_change("battery_target");
+    t.t_ns = samples.iter().map(|s| at(s.0)).collect();
+    t.cols = vec![(
+        "data",
+        Col::F64(samples.iter().map(|s| Some(s.1)).collect()),
+    )];
+    t
+}
+
+const TARGET: &str = "battery_target.data";
+
+#[test]
+fn nearest_and_linear_with_unbounded_tolerance() {
+    let tc = session(vec![current(), target(&[(10.0, 1.0), (60.0, 6.0)])]);
+    let view = |method| spec(&[CURRENT, TARGET], Some(("vesc1_current", method, None)));
+    let b = frame(&query(&tc), &view(AlignMethod::Nearest), (0.0, 100.0));
+    // 10 s ahead and 39.5 s back: any distance matches.
+    assert_eq!(value_at(&b, TARGET, at(0.0)), Some(1.0));
+    assert_eq!(value_at(&b, TARGET, at(34.5)), Some(1.0));
+    // Tie at 35 s: the earlier sample.
+    assert_eq!(value_at(&b, TARGET, at(35.0)), Some(1.0));
+    assert_eq!(value_at(&b, TARGET, at(35.5)), Some(6.0));
+    assert_eq!(value_at(&b, TARGET, at(99.5)), Some(6.0));
+    let b = frame(&query(&tc), &view(AlignMethod::Linear), (0.0, 100.0));
+    // 50 s between the samples, still interpolated; one side missing gives null.
+    assert_eq!(value_at(&b, TARGET, at(35.0)), Some(3.5));
+    assert_eq!(value_at(&b, TARGET, at(5.0)), None);
+    assert_eq!(value_at(&b, TARGET, at(99.5)), None);
+}
