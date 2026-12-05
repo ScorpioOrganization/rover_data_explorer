@@ -11,8 +11,8 @@ import { IconButton } from "../ui/IconButton";
 import { Menu, type MenuItem } from "../ui/Menu";
 
 /**
- * The menu of a view frame: Duplicate, Export (a second menu with the exporters of the type),
- * Pin time window or Unpin, Reset (to the type's defaults), Close.
+ * The menu of a view frame: Duplicate (selects the copy), Export (a second menu with the
+ * exporters of the type), Pin time window or Unpin, Reset (to the type's defaults), Close.
  */
 export function ViewMenu(p: {
   spec: ViewSpec;
@@ -33,7 +33,7 @@ export function ViewMenu(p: {
     {
       id: "duplicate",
       label: i18nKey.t("views.menu.duplicate"),
-      run: () => store().duplicateView(id),
+      run: () => store().selectView(store().duplicateView(id)),
     },
     {
       id: "export",

@@ -85,6 +85,9 @@ describe("ViewFrame", () => {
 
     menuItem("Duplicate");
     expect(Object.keys(ws().views)).toHaveLength(2);
+    // the copy is the selected view, the menu click does not select the original again
+    const copy = Object.keys(ws().views).find((v) => v !== id);
+    expect(ws().selectedViewId).toBe(copy);
 
     menuItem("Pin time window");
     expect(ws().views[id]?.time).toEqual({ scope: "pinned", t0_ns: at(100), t1_ns: at(200) });

@@ -81,8 +81,10 @@ function Frame({ spec }: { spec: ViewSpec }) {
   return (
     <div
       className="rde-view-frame"
-      onClick={() => {
-        // a click of the menu's Close bubbles here after the view is gone
+      onClick={(e) => {
+        // A click of a menu item bubbles here (React events follow the component tree): the
+        // item chose the selection itself (Duplicate selects the copy, Close removes the view).
+        if (e.target instanceof Element && e.target.closest("[role=menu]")) return;
         if (id in store().views) store().selectView(id);
       }}
     >
