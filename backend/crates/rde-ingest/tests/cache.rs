@@ -174,11 +174,27 @@ fn status_transitions() {
     assert_eq!(cache.status(&layout, "/data/layout"), CacheStatus::Stale);
 
     let failed = SessionKey::new("bad", &"f".repeat(64));
-    cache.write_failed(&failed, "boom").unwrap();
+    cache.write_failed(&failed, "ingest_io", "boom").unwrap();
     assert_eq!(
         cache.status(&failed, "/data/bad"),
         CacheStatus::Failed {
+            code: "ingest_io".to_string(),
             reason: "boom".to_string()
+        }
+    );
+    // A record without a code (written before codes existed) reads as `internal`.
+    std::fs::write(
+        tmp.path()
+            .join("sessions")
+            .join(format!("{}.failed.json", failed.0)),
+        br#"{"reason": "old"}"#,
+    )
+    .unwrap();
+    assert_eq!(
+        cache.status(&failed, "/data/bad"),
+        CacheStatus::Failed {
+            code: "internal".to_string(),
+            reason: "old".to_string()
         }
     );
 

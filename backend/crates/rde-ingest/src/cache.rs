@@ -423,10 +423,16 @@ impl CacheDir {
         Ok(false)
     }
 
-    /// Records that the ingest of `key` failed: `<root>/sessions/<key>.failed.json`.
-    pub fn write_failed(&self, key: &SessionKey, reason: &str) -> Result<(), IngestError> {
+    /// Records that the ingest of `key` failed: `<root>/sessions/<key>.failed.json` with the
+    /// error code (`IngestError::code`) and the error text.
+    pub fn write_failed(
+        &self,
+        key: &SessionKey,
+        code: &str,
+        reason: &str,
+    ) -> Result<(), IngestError> {
         fs::create_dir_all(self.sessions_dir())?;
-        let json = serde_json::json!({ "reason": reason });
+        let json = serde_json::json!({ "code": code, "reason": reason });
         fs::write(
             self.failed_path(key),
             serde_json::to_vec_pretty(&json).unwrap_or_default(),

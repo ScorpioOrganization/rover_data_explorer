@@ -36,10 +36,17 @@ impl SessionKey {
 #[ts(export)]
 pub enum CacheStatus {
     NotIngested,
-    Ingesting { progress: f32 },
+    Ingesting {
+        progress: f32,
+    },
     Ingested,
     Stale,
-    Failed { reason: String },
+    /// The last ingest failed. `code` is a stable error code (`errors.<code>` in the UI, see
+    /// `IngestError::code`); `reason` is the error text, for logs and diagnostics only.
+    Failed {
+        code: String,
+        reason: String,
+    },
 }
 
 /// Progress message of a running ingest.

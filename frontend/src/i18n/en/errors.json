@@ -19,6 +19,11 @@
     "no_stamp": "This topic has no header stamp. Use the receive time instead.",
     "unsupported": "This combination of fields and settings is not supported yet.",
     "invalid_request": "The settings of this view are not complete or do not fit together.",
+    "ingest_corrupt": "A file of this session is damaged or in an unknown format.",
+    "ingest_io": "The session files could not be read, or the cache could not be written. Check the disk and try again.",
+    "ingest_schema": "The message definitions of the server could not be read. Its log has the details.",
+    "ingest_write": "The converted data could not be written to the cache. Check the free disk space and try again.",
+    "ingest_cancelled": "The ingest was stopped before it finished. Ingest the session again.",
     "network": "The server does not answer. Check that it is running, then try again.",
     "unknown": "Something went wrong. Try again."
   }

@@ -18,7 +18,7 @@ JSON or raw bytes, so no RDE code is needed to read a cache.
     voxels/<entry>/updates.bin payloads of a voxel stream entry, as recorded
     workspaces/                saved workspaces (written by the server)
   <key>.tmp-<pid>-<n>/         an ingest in progress, or an old cache being removed
-  <key>.failed.json            {"reason": "..."} of the last failed ingest of <key>
+  <key>.failed.json            {"code": "...", "reason": "..."} of the last failed ingest of <key>
 ```
 
 `<key>` is the session name with every character outside `[A-Za-z0-9_-]` replaced by `_`, then
@@ -31,7 +31,9 @@ ingest.
 An ingest writes into a staging dir `<key>.tmp-<pid>-<n>/` and renames it to `<key>/` at the end,
 so a reader never sees a half written cache. A staging dir holds a locked `.lock` file while its
 ingest runs; the server removes the unlocked `.tmp-` dirs (left by a killed ingest) at startup.
-A failed ingest leaves no `<key>/` and no `.tmp-` dir, only `<key>.failed.json`; the next
+A failed ingest leaves no `<key>/` and no `.tmp-` dir, only `<key>.failed.json` (`code`: the
+error code the UI translates, see "Ingest failure codes" in [api.md](api.md); `reason`: the error
+text; a file without `code`, written before codes existed, reads as `internal`); the next
 successful ingest of the key removes it. Ingesting a session again replaces `<key>/` as a whole.
 A successful ingest also removes the caches of earlier versions of the same session: the other
 keys of the same name whose `meta.json` has the same `source_path` (a session still being

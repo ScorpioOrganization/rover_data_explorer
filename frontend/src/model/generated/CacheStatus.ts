@@ -3,4 +3,4 @@
 /**
  * Where the cache of a session stands.
  */
-export type CacheStatus = { "type": "not_ingested" } | { "type": "ingesting", progress: number, } | { "type": "ingested" } | { "type": "stale" } | { "type": "failed", reason: string, };
+export type CacheStatus = { "type": "not_ingested" } | { "type": "ingesting", progress: number, } | { "type": "ingested" } | { "type": "stale" } | { "type": "failed", code: string, reason: string, };

@@ -97,7 +97,7 @@ describe("SessionPicker", () => {
           key: "c-1",
           name: "other",
           relative_path: "other",
-          status: { type: "failed", reason: "header cut" },
+          status: { type: "failed", code: "ingest_corrupt", reason: "header cut" },
         }),
         summary({ key: "d-1", name: "older", relative_path: "older", status: { type: "stale" } }),
       ],
@@ -129,6 +129,8 @@ describe("SessionPicker", () => {
     // the translated status is the message; the raw backend reason is only a muted diagnostic
     const failed = within(c).getByText(t("sessions.status.failed"));
     expect(failed).not.toHaveClass("rde-session-diagnostic");
+    const message = within(c).getByText(t("errors.ingest_corrupt"));
+    expect(message).not.toHaveClass("rde-session-diagnostic");
     const reason = within(c).getByText("header cut");
     expect(reason.tagName).toBe("SMALL");
     expect(reason).toHaveClass("rde-session-diagnostic");
@@ -233,7 +235,10 @@ describe("SessionPicker", () => {
 
   it("stays on the picker when the ingest fails", async () => {
     const notIngested = summary({ key: "a-1", name: "drive_a", status: { type: "not_ingested" } });
-    const failed = { ...notIngested, status: { type: "failed" as const, reason: "header cut" } };
+    const failed = {
+      ...notIngested,
+      status: { type: "failed" as const, code: "ingest_io", reason: "header cut" },
+    };
     const { calls } = serve([[notIngested], [failed]], {
       "POST /api/v1/sessions/a-1/ingest": () => new Response(null, { status: 202 }),
     });
@@ -245,15 +250,26 @@ describe("SessionPicker", () => {
     await waitFor(() =>
       expect(within(a).getByText(t("sessions.status.failed"))).toBeInTheDocument(),
     );
+    expect(within(a).getByText(t("errors.ingest_io"))).toBeInTheDocument();
     expect(within(a).getByText("header cut")).toHaveClass("rde-session-diagnostic");
     expect(onOpen).not.toHaveBeenCalled();
   });
 
   it("shows the failed status line without a reason", async () => {
-    serve([[summary({ key: "a-1", name: "drive_a", status: { type: "failed", reason: "" } })]]);
+    serve([
+      [
+        summary({
+          key: "a-1",
+          name: "drive_a",
+          status: { type: "failed", code: "no_such_code", reason: "" },
+        }),
+      ],
+    ]);
     renderPicker();
     const a = await row("drive_a");
     expect(within(a).getByText(t("sessions.status.failed"))).toBeInTheDocument();
+    // an unknown code shows the generic error text
+    expect(within(a).getByText(t("errors.unknown"))).toBeInTheDocument();
     expect(a.querySelector(".rde-session-diagnostic")).toBeNull();
   });
 

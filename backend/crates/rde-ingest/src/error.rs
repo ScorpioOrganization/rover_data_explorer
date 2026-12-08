@@ -18,3 +18,27 @@ pub enum IngestError {
     #[error("internal error: {0}")]
     Internal(String),
 }
+
+impl IngestError {
+    /// The stable code of the error, stored in `<key>.failed.json` and shown by the UI as
+    /// `errors.<code>`: `session_not_found` (the source is gone), `ingest_corrupt` (an entry or
+    /// archive the readers cannot repair, an unknown record format), `ingest_io` (reading the
+    /// source or writing the cache failed), `ingest_schema` (the message definitions), `ingest_write`
+    /// (a table could not be written), `ingest_cancelled`, else `internal`.
+    pub fn code(&self) -> &'static str {
+        use rde_formats::FormatError;
+        match self {
+            IngestError::Format(FormatError::NotASession(_)) => "session_not_found",
+            IngestError::Format(
+                FormatError::UnknownFormat { .. } | FormatError::Corrupt { .. },
+            ) => "ingest_corrupt",
+            IngestError::Io(_)
+            | IngestError::Format(FormatError::Io(_))
+            | IngestError::Schema(rde_schema::SchemaError::Io(_)) => "ingest_io",
+            IngestError::Schema(_) => "ingest_schema",
+            IngestError::Parquet(_) => "ingest_write",
+            IngestError::Cancelled => "ingest_cancelled",
+            IngestError::Internal(_) => "internal",
+        }
+    }
+}

@@ -77,6 +77,12 @@ const API_ERROR_CODES = [
   "no_stamp",
   "unsupported",
   "invalid_request",
+  // CacheStatus::Failed codes of an ingest (IngestError::code)
+  "ingest_corrupt",
+  "ingest_io",
+  "ingest_schema",
+  "ingest_write",
+  "ingest_cancelled",
   // set by the API client (src/data/api.ts) when the server cannot be reached
   "network",
 ];
