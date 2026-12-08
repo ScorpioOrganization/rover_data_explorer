@@ -6,19 +6,22 @@ mod error;
 pub mod host_guard;
 pub mod ingest_queue;
 pub mod principal;
+pub mod queries;
 pub mod sessions_index;
 pub mod state;
 mod static_files;
 
-use axum::extract::Request;
+use axum::extract::{Request, State};
 use axum::http::Method;
 use axum::routing::{any, get};
 use axum::{Json, Router, middleware};
 use serde::Serialize;
 
+pub use api::workspaces::valid_workspace_name;
 pub use error::ApiError;
 pub use ingest_queue::IngestQueue;
 pub use principal::Principal;
+pub use queries::{QueryPool, SessionQueries};
 pub use sessions_index::SessionIndex;
 pub use state::AppState;
 
@@ -27,12 +30,15 @@ pub use state::AppState;
 pub struct Health {
     pub status: &'static str,
     pub version: &'static str,
+    /// The data dir of the config, shown by the session picker.
+    pub data_dir: String,
 }
 
-async fn health(_principal: Principal) -> Json<Health> {
+async fn health(_principal: Principal, State(state): State<AppState>) -> Json<Health> {
     Json(Health {
         status: "ok",
         version: env!("CARGO_PKG_VERSION"),
+        data_dir: state.config.data_dir.display().to_string(),
     })
 }
 

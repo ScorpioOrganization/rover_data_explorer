@@ -4,6 +4,7 @@ import type { SessionWarning } from "../../model/generated/SessionWarning";
 import { formatDuration } from "../../model/time";
 import type { IngestProgress } from "../stores/sessionStore";
 import { Button } from "../ui";
+import { errorText } from "../ui/errorText";
 import { formatMiB, formatStartLocal, sessionBadges } from "./badges";
 
 /** What the cache column shows: the server status, or the live progress of a running ingest. */
@@ -12,7 +13,7 @@ export type RowStatus =
   | { type: "ingesting"; progress: number }
   | { type: "ingested" }
   | { type: "stale" }
-  | { type: "failed"; reason: string };
+  | { type: "failed"; code: string; reason: string };
 
 /**
  * The status of a row: a job the events show running wins (its progress is the byte fraction
@@ -73,11 +74,12 @@ function StatusCell(p: { status: RowStatus; pending: boolean }) {
     case "stale":
       return <span data-tone="warn">{t("sessions.status.stale")}</span>;
     case "failed":
-      // The translated status is the message. The reason is raw backend text (CacheStatus::Failed
-      // has no code yet, ruling R-M2-13), so it is only a muted diagnostic line below it.
+      // The translated status and the text of the error code (errors.<code>, ruling R-M2-13) are
+      // the message. The reason is raw backend text, only a muted diagnostic line below them.
       return (
         <span className="rde-session-status rde-session-failed" data-tone="error">
           <span>{t("sessions.status.failed")}</span>
+          <span className="rde-session-error">{errorText(s)}</span>
           {s.reason && (
             <small className="rde-session-diagnostic rde-mono" title={s.reason}>
               {s.reason}

@@ -7,7 +7,7 @@ use axum::Json;
 use axum::extract::rejection::PathRejection;
 use axum::extract::{self, State};
 use axum::http::StatusCode;
-use rde_formats::{ReadReport, SourceKind, SourceWarning, pick_notes};
+use rde_formats::{ReadReport, SessionCandidate, SourceKind, SourceWarning, pick_notes};
 use rde_ingest::{CacheStatus, IngestReport, SessionKey, entry_warnings};
 use rde_model::{SessionSchema, SessionSummary, SessionWarning};
 use rde_schema::{ResolvedBy, Role};
@@ -193,23 +193,30 @@ pub async fn list(
 }
 
 /// The key of the path; a path that cannot be decoded is `400 bad_request`.
-fn key_of(path: Result<extract::Path<String>, PathRejection>) -> Result<SessionKey, ApiError> {
+pub(super) fn key_of(
+    path: Result<extract::Path<String>, PathRejection>,
+) -> Result<SessionKey, ApiError> {
     path.map(|extract::Path(key)| SessionKey(key))
         .map_err(|e| ApiError::bad_request(e.body_text()))
 }
 
-/// Checks that `key` is a session (rebuilding the index once on a miss); returns the path of its
-/// source as `meta.json` records it.
-async fn lookup(state: &AppState, key: &SessionKey) -> Result<String, ApiError> {
+/// The session of `key` (rebuilding the index once on a miss), `404 session_not_found` when
+/// there is none.
+pub(super) async fn lookup_candidate(
+    state: &AppState,
+    key: &SessionKey,
+) -> Result<SessionCandidate, ApiError> {
     let state = state.clone();
     let key = key.clone();
-    blocking(move || {
-        state
-            .sessions
-            .lookup(&state.config.data_dir, &key)
-            .map(|candidate| rde_ingest::source_path_text(&candidate.info.path))
-    })
-    .await
+    blocking(move || state.sessions.lookup(&state.config.data_dir, &key)).await
+}
+
+/// Checks that `key` is a session (rebuilding the index once on a miss); returns the path of its
+/// source as `meta.json` records it.
+pub(super) async fn lookup(state: &AppState, key: &SessionKey) -> Result<String, ApiError> {
+    lookup_candidate(state, key)
+        .await
+        .map(|candidate| rde_ingest::source_path_text(&candidate.info.path))
 }
 
 /// `POST /api/v1/sessions/{key}/ingest`: queues the ingest, `202` with an empty body.
@@ -241,9 +248,16 @@ where
             CacheStatus::Stale => return Err(ApiError::stale(&key.0)),
             _ => return Err(ApiError::not_ingested(&key.0)),
         }
-        read_json(&file(&state.cache.session(&key)))
-            .map(Json)
-            .map_err(ApiError::internal)
+        let path = file(&state.cache.session(&key));
+        read_json(&path).map(Json).map_err(|e| {
+            if path.exists() {
+                ApiError::internal(e)
+            } else {
+                // The status was read a moment ago; a commit (between its two renames) or a
+                // removal took the dir away since.
+                ApiError::not_ingested(&key.0)
+            }
+        })
     })
     .await
 }

@@ -18,8 +18,11 @@ fn cache_status_json() {
         json!({"type": "not_ingested"})
     );
     assert_eq!(
-        js(&CacheStatus::Failed { reason: "x".into() }),
-        json!({"type": "failed", "reason": "x"})
+        js(&CacheStatus::Failed {
+            code: "internal".into(),
+            reason: "x".into()
+        }),
+        json!({"type": "failed", "code": "internal", "reason": "x"})
     );
     let back: CacheStatus = serde_json::from_value(json!({"type": "stale"})).unwrap();
     assert_eq!(back, CacheStatus::Stale);

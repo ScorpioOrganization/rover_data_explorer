@@ -30,6 +30,7 @@ are the day the pin was chosen (newest stable release at that time).
 | `yq` image (reads the rover software's recorder config) | `mikefarah/yq:4`, yq v4.54.3 | `tools/sync_schemas.sh` (`YQ_IMAGE`) | `sha256:7834187596ad56fd5a81436114e0b0b9dd54c91bb43946d1f7145b2be5f9c3d2` (multi arch index) | 2026-11-30 |
 | `serde_yaml_ng`, `thiserror`, `tempfile` (first use in rde-schema) | versions of `backend/Cargo.toml` | `backend/Cargo.toml`, `backend/Cargo.lock` | in `Cargo.lock` | 2026-11-30 |
 | `serde_json` feature `preserve_order` (rde-query: `record_tree` objects keep the field order; brings `indexmap` and `foldhash` 0.2.0 into `serde_json`) | 1.0.154 | `backend/crates/rde-query/Cargo.toml`, `backend/Cargo.lock` | in `Cargo.lock` | 2026-12-05 |
+| `tokio-util` feature `io` (rde-server: `ReaderStream` of the export download; the version and feature `tower-http`'s `fs` already pulled in, no new crate in `Cargo.lock`) | 0.7.20 | `backend/Cargo.toml`, `backend/crates/rde-server/Cargo.toml`, `backend/Cargo.lock` | in `Cargo.lock` | 2026-12-08 |
 
 ## Frontend (Node packages)
 

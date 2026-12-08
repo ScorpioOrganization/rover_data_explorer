@@ -239,8 +239,70 @@ fn missing_explicit_config_is_an_error() {
 
 #[test]
 fn other_rde_variables_ignored() {
-    let c = load_file("", &[("RDE_TEMPLATES_DIR", "/x"), ("RDE_PORT", "9000")]).unwrap();
+    let c = load_file("", &[("RDE_UID", "1000"), ("RDE_PORT", "9000")]).unwrap();
     assert_eq!(c, Config::defaults(Profile::Default));
+}
+
+#[test]
+fn m2_query_keys_follow_profile() {
+    let d = Config::defaults(Profile::Default);
+    assert_eq!(d.query_max_table_rows, 100_000);
+    assert_eq!(d.query_duckdb_threads, 0);
+    assert_eq!(d.query_duckdb_memory_limit_mib, 2048);
+    assert_eq!(d.query_pool_size, 4);
+    let s = Config::defaults(Profile::Small);
+    assert_eq!(s.query_max_table_rows, 20_000);
+    assert_eq!(s.query_duckdb_threads, 2);
+    assert_eq!(s.query_duckdb_memory_limit_mib, 768);
+    assert_eq!(s.query_pool_size, 2);
+    for c in [&d, &s] {
+        assert_eq!(c.templates_dir, PathBuf::from("/usr/share/rde/templates"));
+    }
+
+    let c = load_file("", &[("RDE_QUERY__POOL_SIZE", "3")]).unwrap();
+    assert_eq!(c.query_pool_size, 3);
+    let c = load_file(
+        "templates_dir = \"/t\"\n[query]\nmax_table_rows = 5\nduckdb_threads = 3\nduckdb_memory_limit_mib = 64\n",
+        &[
+            ("RDE_QUERY__MAX_TABLE_ROWS", "7"),
+            ("RDE_QUERY__DUCKDB_MEMORY_LIMIT_MIB", "100"),
+        ],
+    )
+    .unwrap();
+    assert_eq!(c.templates_dir, PathBuf::from("/t"));
+    assert_eq!(c.query_max_table_rows, 7);
+    assert_eq!(c.query_duckdb_threads, 3);
+    assert_eq!(c.query_duckdb_memory_limit_mib, 100);
+    let c = load_file(
+        "",
+        &[
+            ("RDE_TEMPLATES_DIR", "/work/templates"),
+            ("RDE_QUERY__DUCKDB_THREADS", "1"),
+        ],
+    )
+    .unwrap();
+    assert_eq!(c.templates_dir, PathBuf::from("/work/templates"));
+    assert_eq!(c.query_duckdb_threads, 1);
+
+    for (toml, key) in [
+        ("[query]\npool_size = 0\n", "query.pool_size"),
+        ("[query]\nmax_table_rows = 0\n", "query.max_table_rows"),
+        (
+            "[query]\nduckdb_memory_limit_mib = 63\n",
+            "query.duckdb_memory_limit_mib",
+        ),
+    ] {
+        let err = load_file(toml, &[]).unwrap_err();
+        assert!(
+            matches!(err, ConfigError::Invalid { key: ref k, .. } if k == key),
+            "{toml}: {err:?}"
+        );
+    }
+    let err = load_file("", &[("RDE_QUERY__POOL_SIZE", "0")]).unwrap_err();
+    assert!(
+        matches!(err, ConfigError::Invalid { ref key, .. } if key == "query.pool_size"),
+        "{err:?}"
+    );
 }
 
 #[test]

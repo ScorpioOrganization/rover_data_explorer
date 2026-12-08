@@ -253,7 +253,7 @@ pub fn ingest(
             Ok(report)
         }
         Err(error) => {
-            if let Err(e) = cache.write_failed(&key, &error.to_string()) {
+            if let Err(e) = cache.write_failed(&key, error.code(), &error.to_string()) {
                 tracing::warn!("cannot record the failed ingest of {}: {e}", key.0);
             }
             progress.event(&key, IngestEvent::Finished { ok: false });

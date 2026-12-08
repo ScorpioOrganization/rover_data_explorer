@@ -77,6 +77,79 @@ impl ApiError {
     pub fn internal(message: impl Into<String>) -> Self {
         Self::new(StatusCode::INTERNAL_SERVER_ERROR, "internal", message)
     }
+
+    /// 409 `ingesting`: an ingest of the session is queued or running.
+    pub fn ingesting(key: &str) -> Self {
+        Self::new(
+            StatusCode::CONFLICT,
+            "ingesting",
+            format!("session {key} is being ingested"),
+        )
+    }
+
+    /// 404 `workspace_not_found`: the session has no saved workspace of this name.
+    pub fn workspace_not_found(name: &str) -> Self {
+        Self::new(
+            StatusCode::NOT_FOUND,
+            "workspace_not_found",
+            format!("no saved workspace {name:?}"),
+        )
+    }
+
+    /// 400 `bad_workspace_name`: a workspace name outside `[A-Za-z0-9_-]{1,64}`.
+    pub fn bad_workspace_name(name: &str) -> Self {
+        Self::new(
+            StatusCode::BAD_REQUEST,
+            "bad_workspace_name",
+            format!("bad workspace name {name:?}: use 1 to 64 of A-Z, a-z, 0-9, _ and -"),
+        )
+    }
+
+    /// 400 `unsupported_version`: a workspace or view of a version this build does not read.
+    pub fn unsupported_version(message: impl Into<String>) -> Self {
+        Self::new(StatusCode::BAD_REQUEST, "unsupported_version", message)
+    }
+
+    /// 400 `invalid_request`: a body or parameter that cannot be read, or values that do not fit
+    /// together (an empty interval, a missing parameter).
+    pub fn invalid_request(message: impl Into<String>) -> Self {
+        Self::new(StatusCode::BAD_REQUEST, "invalid_request", message)
+    }
+
+    /// 500 `internal` with a generic message; `detail` goes to the log only.
+    pub fn internal_logged(detail: &str) -> Self {
+        tracing::error!("internal error: {detail}");
+        Self::internal("internal error, the server log has the details")
+    }
+}
+
+/// A query error: its code (`QueryError::code`) with the status of that code. `internal` is
+/// logged and answered with a generic message.
+impl From<rde_query::QueryError> for ApiError {
+    fn from(e: rde_query::QueryError) -> Self {
+        let code = e.code();
+        let status = match code {
+            "internal" => return Self::internal_logged(&e.to_string()),
+            "session_not_found" | "workspace_not_found" => StatusCode::NOT_FOUND,
+            "not_ingested" | "ingesting" => StatusCode::CONFLICT,
+            // unknown_entry, unknown_field, unknown_enum_label, bad_value, no_stamp, unsupported,
+            // invalid_request and any code a later variant adds.
+            _ => StatusCode::BAD_REQUEST,
+        };
+        Self::new(status, code, e.to_string())
+    }
+}
+
+/// A model error of a request body: `unsupported_version`, else `invalid_request`.
+impl From<rde_model::ModelError> for ApiError {
+    fn from(e: rde_model::ModelError) -> Self {
+        match e {
+            rde_model::ModelError::UnsupportedVersion { .. } => {
+                Self::unsupported_version(e.to_string())
+            }
+            _ => Self::invalid_request(e.to_string()),
+        }
+    }
 }
 
 impl std::fmt::Display for ApiError {

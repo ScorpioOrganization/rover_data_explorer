@@ -10,16 +10,25 @@ name = "rde-server"
 path = "src/main.rs"
 
 [dependencies]
+# Arrow IPC stream answers of the query endpoints (M2.7).
+arrow.workspace = true
 axum.workspace = true
 duckdb.workspace = true
 rde-formats = { path = "../rde-formats" }
 rde-ingest = { path = "../rde-ingest" }
 rde-model = { path = "../rde-model" }
+# The query connections of the sessions (M2.7).
+rde-query = { path = "../rde-query" }
 rde-schema = { path = "../rde-schema" }
 serde.workspace = true
 serde_json.workspace = true
+# Saved workspaces are written to a temp file and renamed; exports are written to an unnamed temp
+# file in <cache_dir>/tmp/ before the answer starts (M2.7).
+tempfile.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
+# ReaderStream: the export file is streamed into the answer body (M2.7).
+tokio-util.workspace = true
 toml.workspace = true
 tower-http.workspace = true
 tracing.workspace = true
@@ -28,7 +37,10 @@ tracing-subscriber.workspace = true
 [dev-dependencies]
 futures-util.workspace = true
 http-body-util.workspace = true
-tempfile.workspace = true
+# Source sessions of the API tests (served_session in tests/common).
+rde-fixtures = { path = "../rde-fixtures" }
+# Hand made session caches of the API tests (rde_query::test_support).
+rde-query = { path = "../rde-query", features = ["test-support"] }
 tokio-tungstenite.workspace = true
 tower.workspace = true
 

@@ -95,6 +95,7 @@ is the environment variable of a key in "`rde.toml`" (the table there lists all 
 | `RDE_STATIC_DIR` | Folder with the built web UI. | `/usr/share/rde/web` |
 | `RDE_SCHEMAS_DIR` | Folder with the message definitions. | not set in the image; the server default is `/usr/share/rde/schemas` |
 | `RDE_SAMPLE_DIR` | Folder with the sample session. | not set in the image; the server default is `/usr/share/rde/sample` |
+| `RDE_TEMPLATES_DIR` | Folder with the workspace templates. | not set in the image; the server default is `/usr/share/rde/templates` |
 | `RUST_LOG` | Log filter, for example `debug` or `rde_server=debug`. | `info` |
 
 The image also contains `/usr/share/rde/schemas` (message definitions), `/usr/share/rde/templates`
@@ -130,6 +131,11 @@ under `[query]` or `[timing]` (the section line is commented out too).
 | `ingest_memory_budget_mib` | `RDE_INGEST_MEMORY_BUDGET_MIB` | `4096` | `1024` | Memory budget of the conversion of a session, in MiB. At least 64. |
 | `ingest_threads` | `RDE_INGEST_THREADS` | `0` | `2` | Threads used by one conversion; 0 means all cores. |
 | `query.max_points_per_series` | `RDE_QUERY__MAX_POINTS_PER_SERIES` | `5000` | `2000` | Most points one series returns for a plot; more are downsampled. |
+| `query.max_table_rows` | `RDE_QUERY__MAX_TABLE_ROWS` | `100000` | `20000` | Most rows a table view receives (and most markers of one Events marker lane); more are cut and the view says "truncated". At least 1. |
+| `query.duckdb_threads` | `RDE_QUERY__DUCKDB_THREADS` | `0` | `2` | Threads of the query engine (DuckDB) per open session; 0 means the number of cores, at most 4. |
+| `query.duckdb_memory_limit_mib` | `RDE_QUERY__DUCKDB_MEMORY_LIMIT_MIB` | `2048` | `768` | Memory limit of the query engine per open session, in MiB; above it the engine spills to `<cache_dir>/tmp/duckdb`. At least 64. |
+| `query.pool_size` | `RDE_QUERY__POOL_SIZE` | `4` | `2` | How many queries of one session run at the same time (query connections per open session); the others wait. At least 1. |
+| `templates_dir` | `RDE_TEMPLATES_DIR` | `"/usr/share/rde/templates"` | same | Folder with the workspace templates (`*.json`) that `GET /api/v1/templates` returns, sorted by file name. Read on every request; a file that is not a valid workspace is left out with a log warning, a missing folder means no templates. `./run.sh dev` sets `RDE_TEMPLATES_DIR=/work/templates` (the working tree). |
 | `timing.periodic_hold_factor` | `RDE_TIMING__PERIODIC_HOLD_FACTOR` | `2.5` | same | A periodic topic holds its last value for this many times its median interval. Above 1. |
 | `timing.on_change_cv` | `RDE_TIMING__ON_CHANGE_CV` | `1.0` | same | A topic whose coefficient of variation of the intervals is above this is "on change". Above 0. |
 | `timing.outlier_factor` | `RDE_TIMING__OUTLIER_FACTOR` | `10.0` | same | Intervals longer than this many times the median are left out of that coefficient of variation. Above 1. |
@@ -151,6 +157,10 @@ file; keys set in the file or the environment override the profile's values.
 | `max_parallel_ingests` | 2 | 1 | How many sessions are converted at the same time. |
 | `ingest_threads` | 0 | 2 | Threads used by one conversion; 0 means all cores. |
 | `query.max_points_per_series` | 5000 | 2000 | Most points one series returns for a plot; more are downsampled. |
+| `query.max_table_rows` | 100000 | 20000 | Most rows a table view receives. |
+| `query.duckdb_threads` | 0 | 2 | Query engine threads per open session; 0 means the number of cores, at most 4. |
+| `query.duckdb_memory_limit_mib` | 2048 | 768 | Query engine memory limit per open session, in MiB. |
+| `query.pool_size` | 4 | 2 | Queries of one session that run at the same time. |
 
 ## Compose settings (`docker/compose.yml`)
 

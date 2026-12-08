@@ -1747,13 +1747,16 @@ dependencies = [
 name = "rde-server"
 version = "0.1.0"
 dependencies = [
+ "arrow",
  "axum",
  "duckdb",
  "futures-util",
  "http-body-util",
+ "rde-fixtures",
  "rde-formats",
  "rde-ingest",
  "rde-model",
+ "rde-query",
  "rde-schema",
  "serde",
  "serde_json",
@@ -1761,6 +1764,7 @@ dependencies = [
  "thiserror",
  "tokio",
  "tokio-tungstenite 0.30.0",
+ "tokio-util",
  "toml",
  "tower",
  "tower-http",

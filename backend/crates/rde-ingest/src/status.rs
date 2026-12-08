@@ -10,6 +10,10 @@ use crate::key::{SessionKey, has_name, sanitized_name};
 /// Text of `Failed` when the failure record cannot be read.
 const UNREADABLE_FAILURE: &str = "unreadable failure record";
 
+/// Code of `Failed` when the failure record has none (written before codes existed) or cannot
+/// be read.
+const UNKNOWN_FAILURE_CODE: &str = "internal";
+
 /// The two version numbers of a `meta.json`, `None` when it is unreadable or lacks them. The
 /// rest of the file is not parsed: a cache of an older layout is stale, not an error.
 fn versions(text: &str) -> Option<(u64, u64)> {
@@ -51,11 +55,15 @@ impl CacheDir {
             };
         }
         if let Ok(text) = fs::read_to_string(self.failed_path(key)) {
-            let reason = serde_json::from_str::<serde_json::Value>(&text)
-                .ok()
-                .and_then(|json| json.get("reason")?.as_str().map(str::to_owned))
-                .unwrap_or_else(|| UNREADABLE_FAILURE.to_string());
-            return CacheStatus::Failed { reason };
+            let json = serde_json::from_str::<serde_json::Value>(&text).ok();
+            let field = |name: &str| {
+                json.as_ref()
+                    .and_then(|json| json.get(name)?.as_str().map(str::to_owned))
+            };
+            return CacheStatus::Failed {
+                code: field("code").unwrap_or_else(|| UNKNOWN_FAILURE_CODE.to_string()),
+                reason: field("reason").unwrap_or_else(|| UNREADABLE_FAILURE.to_string()),
+            };
         }
         if !self.siblings(key, source_path).is_empty() {
             return CacheStatus::Stale;

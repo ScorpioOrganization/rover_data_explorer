@@ -174,11 +174,27 @@ fn status_transitions() {
     assert_eq!(cache.status(&layout, "/data/layout"), CacheStatus::Stale);
 
     let failed = SessionKey::new("bad", &"f".repeat(64));
-    cache.write_failed(&failed, "boom").unwrap();
+    cache.write_failed(&failed, "ingest_io", "boom").unwrap();
     assert_eq!(
         cache.status(&failed, "/data/bad"),
         CacheStatus::Failed {
+            code: "ingest_io".to_string(),
             reason: "boom".to_string()
+        }
+    );
+    // A record without a code (written before codes existed) reads as `internal`.
+    std::fs::write(
+        tmp.path()
+            .join("sessions")
+            .join(format!("{}.failed.json", failed.0)),
+        br#"{"reason": "old"}"#,
+    )
+    .unwrap();
+    assert_eq!(
+        cache.status(&failed, "/data/bad"),
+        CacheStatus::Failed {
+            code: "internal".to_string(),
+            reason: "old".to_string()
         }
     );
 
@@ -555,4 +571,34 @@ fn meta_json_fields() {
     assert_eq!(json["source_kind"], "dir");
     let back: Meta = serde_json::from_value(json).unwrap();
     assert_eq!(back, meta("name", INGEST_VERSION));
+}
+
+#[test]
+fn same_key_commit_keeps_saved_workspaces() {
+    let tmp = tempfile::tempdir().unwrap();
+    let cache = CacheDir::new(tmp.path().to_path_buf());
+    let key = SessionKey::new("name", &"a".repeat(64));
+    commit_meta(&cache, &key, &meta("name", INGEST_VERSION));
+    let workspaces = cache.session(&key).workspaces_dir();
+    fs::create_dir_all(&workspaces).unwrap();
+    fs::write(workspaces.join("default.json"), b"{\"saved\": 1}").unwrap();
+    fs::write(workspaces.join("other.json"), b"{\"saved\": 2}").unwrap();
+
+    // The same key ingested again: the new cache replaces the old one, the workspaces stay.
+    commit_meta(&cache, &key, &meta("name", INGEST_VERSION));
+    assert_eq!(
+        fs::read(workspaces.join("default.json")).unwrap(),
+        b"{\"saved\": 1}"
+    );
+    assert_eq!(
+        fs::read(workspaces.join("other.json")).unwrap(),
+        b"{\"saved\": 2}"
+    );
+    // No leftover of the old cache.
+    let mut names: Vec<String> = fs::read_dir(tmp.path().join("sessions"))
+        .unwrap()
+        .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    names.sort();
+    assert_eq!(names, std::slice::from_ref(&key.0));
 }

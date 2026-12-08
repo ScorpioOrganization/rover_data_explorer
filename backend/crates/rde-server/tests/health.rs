@@ -85,12 +85,14 @@ fn with_static(dir: &tempfile::TempDir) -> TestState {
 
 #[tokio::test]
 async fn health_returns_ok_and_version() {
-    let response = get(api_only(), "/api/v1/health").await;
+    let state = api_only();
+    let data_dir = state.state.config.data_dir.to_str().unwrap().to_owned();
+    let response = get(state, "/api/v1/health").await;
     assert_eq!(response.status(), StatusCode::OK);
     let json: serde_json::Value = serde_json::from_slice(&body_bytes(response).await).unwrap();
     assert_eq!(
         json,
-        serde_json::json!({"status": "ok", "version": env!("CARGO_PKG_VERSION")})
+        serde_json::json!({"status": "ok", "version": env!("CARGO_PKG_VERSION"), "data_dir": data_dir})
     );
 }
 

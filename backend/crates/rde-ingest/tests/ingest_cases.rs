@@ -671,12 +671,20 @@ fn ingest_failure_leaves_no_partial_cache() {
     let tmp = tempfile::tempdir().unwrap();
     let cache = CacheDir::new(tmp.path().join("cache"));
     let result = ingest(&source, &cache, &options(2), &NoProgress);
-    assert!(result.is_err());
+    let error = result.unwrap_err();
     let key = SessionKey::new(
         &source.info().name,
         &rde_ingest::fingerprint(&source).unwrap(),
     );
     assert!(!cache.session(&key).dir.exists());
+    // The failure record carries the code of the error and its text.
+    assert_eq!(
+        cache.status(&key, ""),
+        rde_ingest::CacheStatus::Failed {
+            code: error.code().to_string(),
+            reason: error.to_string(),
+        }
+    );
     let names = session_dir_names(&cache);
     assert!(
         names.contains(&format!("{}.failed.json", key.0)),
