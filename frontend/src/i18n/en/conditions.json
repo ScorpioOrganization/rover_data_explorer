@@ -1,0 +1,62 @@
+{
+  "conditions": {
+    "title": "Conditions",
+    "add": "+ Condition",
+    "addTitle": "New condition",
+    "editTitle": "Edit condition",
+    "none": "No conditions. Add one to highlight, keep or exclude times.",
+    "time": "Time",
+    "unitSeconds": "s",
+    "edit": "Edit {{text}}",
+    "enabled": "On",
+    "count_one": "{{count}} interval, {{length}}",
+    "count_other": "{{count}} intervals, {{length}}",
+    "countTitle": "Matched time over the whole session",
+    "op": {
+      "eq": "==",
+      "ne": "!=",
+      "lt": "<",
+      "le": "<=",
+      "gt": ">",
+      "ge": ">=",
+      "in": "in",
+      "changed": "changed"
+    },
+    "mode": {
+      "label": "Mode",
+      "highlight": "Highlight",
+      "only": "Only these times",
+      "exclude": "Exclude these times"
+    },
+    "describe": {
+      "compare": "{{field}} {{op}} {{value}}",
+      "changed": "{{field}} changed (marks {{seconds}} s)",
+      "minDuration": "{{text}} for at least {{seconds}} s",
+      "inArea": "{{x}}, {{y}} inside x {{x0}} to {{x1}}, y {{y0}} to {{y1}}",
+      "null": "nothing"
+    },
+    "form": {
+      "field": "Field",
+      "noField": "No field chosen",
+      "operator": "Operator",
+      "value": "Value",
+      "values": "Values",
+      "textValues": "Values, one per line",
+      "mark": "Seconds to mark after each change",
+      "timeHint": "Seconds since the session start",
+      "minDuration": "Minimum duration in seconds",
+      "minDurationHint": "Optional. Shorter matches are dropped.",
+      "mode": "Mode",
+      "true": "true",
+      "false": "false",
+      "add": "Add",
+      "save": "Save",
+      "cancel": "Cancel",
+      "needField": "Choose a field.",
+      "needLabel": "Choose at least one value.",
+      "notNumber": "Enter a number.",
+      "notPositive": "Enter a number of seconds above 0.",
+      "notNonNegative": "Enter a number of seconds, 0 or more."
+    }
+  }
+}
