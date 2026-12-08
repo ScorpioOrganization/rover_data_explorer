@@ -76,32 +76,38 @@ export function AvailabilityLane(p: LaneProps) {
   // ["view", key, ...]: a finished re-ingest of the session loads it again (WorkspaceScreen)
   const query = useQuery({
     queryKey: ["view", key, "@availability", entries, session, bins],
-    queryFn: ({ signal }) =>
-      getAvailability(key as string, entries, session as Interval, bins, signal),
+    // the bin count travels with the answer: a previous answer kept while the next loads
+    // (keepPreviousData) is drawn with its own bins
+    queryFn: async ({ signal }) => ({
+      bins,
+      table: await getAvailability(key as string, entries, session as Interval, bins, signal),
+    }),
     enabled,
     placeholderData: keepPreviousData,
   });
-  const table = enabled ? (query.data ?? null) : null;
+  const answer = enabled ? (query.data ?? null) : null;
   const error = enabled ? asApiError(query.error) : null;
 
-  // covered share per entry and bin, over the bins of the answer
+  // covered share per entry and bin, over the bins requested (a bin missing from the answer is
+  // a gap)
   const rows = useMemo(() => {
     const out = new Map<string, Float64Array>();
-    if (!table) return { bins: 0, out };
+    if (!answer) return { bins: 0, out };
+    const { table, bins: n } = answer;
     const entryCol = table.getChild("entry");
     const bin = numberColumn(table, "bin");
     const covered = numberColumn(table, "covered");
-    let n = 0;
-    for (let i = 0; i < bin.length; i++) n = Math.max(n, (bin[i] as number) + 1);
     for (let i = 0; i < table.numRows; i++) {
+      const b = bin[i] as number;
+      if (!(b >= 0 && b < n)) continue;
       const entry = String(entryCol?.get(i) ?? "");
       let list = out.get(entry);
       if (!list) out.set(entry, (list = new Float64Array(n)));
       const c = covered[i] as number;
-      list[bin[i] as number] = Number.isNaN(c) ? 0 : c;
+      list[b] = Number.isNaN(c) ? 0 : c;
     }
     return { bins: n, out };
-  }, [table]);
+  }, [answer]);
 
   if (!session) return null;
   const binNs = rows.bins > 0 ? (session.t1_ns - session.t0_ns) / rows.bins : 0;

@@ -23,23 +23,32 @@ interface Drag {
   moved: boolean;
 }
 
-/** What a press at px does with the window [x0, x1]. */
-function kindAt(px: number, x0: number, x1: number): DragKind {
+/**
+ * What a press at px does with the window [x0, x1]. Inside a window of the whole session (`full`,
+ * the state after init and after a reset) a press draws a new window, as moving it could not
+ * change anything; its edges still resize.
+ */
+function kindAt(px: number, x0: number, x1: number, full: boolean): DragKind {
   const nearLeft = Math.abs(px - x0) <= EDGE_PX;
   const nearRight = Math.abs(px - x1) <= EDGE_PX;
   // both edges near (a narrow window): the closer one
   if (nearLeft && nearRight) return Math.abs(px - x0) < Math.abs(px - x1) ? "left" : "right";
   if (nearLeft) return "left";
   if (nearRight) return "right";
-  return px > x0 && px < x1 ? "move" : "new";
+  return px > x0 && px < x1 && !full ? "move" : "new";
 }
 
-/** The window a drag from d.startX to px gives (not yet clamped by the store). */
+/**
+ * The window a drag from d.startX to px gives. Times are clamped to the axis first, so an edge
+ * dragged past the session end or start stops there and the other edge stays (the store would
+ * otherwise shift an over-long window back inside, keeping its width).
+ */
 function dragged(d: Drag, px: number, s: TimeScale): Interval {
-  const t = s.t(px);
+  const clamp = (ns: number) => Math.min(Math.max(ns, s.t0), s.t1);
+  const t = clamp(s.t(px));
   const w = d.window;
   if (d.kind === "new" || !w) {
-    const a = s.t(d.startX);
+    const a = clamp(s.t(d.startX));
     return { t0_ns: Math.min(a, t), t1_ns: Math.max(a, t) };
   }
   if (d.kind === "left") return { t0_ns: Math.min(t, w.t1_ns), t1_ns: Math.max(t, w.t1_ns) };
@@ -73,7 +82,8 @@ export function Brush(p: { scale: TimeScale; height: number }) {
     const left = e.currentTarget.getBoundingClientRect().left;
     const px = e.clientX - left;
     const w = useTimeStore.getState().window;
-    const kind = w ? kindAt(px, scale.x(w.t0_ns), scale.x(w.t1_ns)) : "new";
+    const full = w !== null && w.t0_ns <= scale.t0 && w.t1_ns >= scale.t1;
+    const kind = w ? kindAt(px, scale.x(w.t0_ns), scale.x(w.t1_ns), full) : "new";
     drag.current = { kind, startX: px, left, window: w, moved: false };
 
     const onMove = (ev: PointerEvent) => {
@@ -133,7 +143,11 @@ export function Brush(p: { scale: TimeScale; height: number }) {
         height={p.height}
         aria-label={t("timeline.window")}
         onPointerDown={onPointerDown}
-        onDoubleClick={() => useTimeStore.getState().resetWindow()}
+        onDoubleClick={(e) => {
+          // the timeline around the brush resets on a double click too: once per double click
+          e.stopPropagation();
+          useTimeStore.getState().resetWindow();
+        }}
       />
     </g>
   );

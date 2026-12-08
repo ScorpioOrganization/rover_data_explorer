@@ -55,31 +55,55 @@ describe("usePlayback", () => {
     st().init(session, null, at(100));
     renderHook(() => usePlayback());
     act(() => st().play());
-    frame(0);
-    frame(1000);
+    for (let ms = 0; ms <= 1000; ms += 250) frame(ms);
     expectNear(st().playheadNs, at(101));
     act(() => {
       st().setSpeed(2);
       st().setPlayhead(at(300));
     });
-    frame(2000);
+    for (let ms = 1250; ms <= 2000; ms += 250) frame(ms);
     expectNear(st().playheadNs, at(302));
+  });
+
+  it("caps a long gap between frames (hidden tab) at 250 ms", () => {
+    st().init(session, null, at(100));
+    st().setSpeed(60);
+    renderHook(() => usePlayback());
+    act(() => st().play());
+    frame(0);
+    frame(60_000);
+    expectNear(st().playheadNs, at(115));
+  });
+
+  it("restarts from the window start when played at the session end", () => {
+    st().init(session, { t0_ns: at(500), t1_ns: at(600) }, at(600));
+    renderHook(() => usePlayback());
+    act(() => st().play());
+    expect(st().playing).toBe(true);
+    expectNear(st().playheadNs, at(500));
+    frame(0);
+    frame(250);
+    expectNear(st().playheadNs, at(500.25));
+    expect(st().playing).toBe(true);
   });
 
   it("pages the window when the playhead leaves it", () => {
     st().init(session, { t0_ns: at(100), t1_ns: at(110) }, at(109));
     renderHook(() => usePlayback());
     act(() => st().play());
-    frame(0);
-    frame(2000);
+    for (let ms = 0; ms <= 2000; ms += 250) frame(ms);
     expectNear(st().playheadNs, at(111));
     expectNear(st().window?.t0_ns, at(110));
     expectNear(st().window?.t1_ns, at(120));
-    // a jump past several widths pages until the playhead is inside
-    act(() => st().setSpeed(30));
-    frame(3000);
-    expectNear(st().playheadNs, at(141));
-    expectNear(st().window?.t0_ns, at(140));
+    // a jump past several widths pages until the playhead is inside: 60x for 250 ms is 15 s
+    act(() => {
+      st().setSpeed(60);
+      st().setWindow({ t0_ns: at(111), t1_ns: at(112) });
+    });
+    frame(2250);
+    expectNear(st().playheadNs, at(126));
+    expectNear(st().window?.t0_ns, at(125));
+    expectNear(st().window?.t1_ns, at(126));
   });
 
   it("pauses at the session end", () => {

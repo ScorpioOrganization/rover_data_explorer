@@ -48,6 +48,20 @@ function writeMode(mode: AxisMode): void {
   }
 }
 
+/**
+ * Widgets that use Space and the arrow keys themselves (data tree, field picker, menus, sliders,
+ * resize handles): a key there is not a timeline shortcut.
+ */
+const OWN_KEYS_SELECTOR =
+  "[role=tree], [role=treeitem], [role=listbox], [role=option], [role=menu], [role=menuitem], " +
+  "[role=slider], [role=separator]";
+
+/** Whether a key event belongs to the focused widget, not to the timeline shortcuts. */
+function handledElsewhere(e: KeyboardEvent): boolean {
+  if (e.defaultPrevented) return true;
+  return e.target instanceof Element && e.target.closest(OWN_KEYS_SELECTOR) !== null;
+}
+
 /** The width of an element in px, followed with a ResizeObserver where there is one. */
 function useWidth<T extends HTMLElement>(): [React.RefObject<T | null>, number] {
   const ref = useRef<T>(null);
@@ -74,7 +88,8 @@ export function Timeline() {
   const win = useTimeStore((s) => s.window);
   const utc = useTimeStore((s) => s.utc);
   const all = useTimelineLanes();
-  // visible() and height of the lanes read these: render again when they change
+  // visible() and height of the lanes read these: render again when they change (see
+  // TimelineLaneDef.visible; a lane that reads another store needs a line here)
   useWorkspaceStore((s) => s.views);
   useWorkspaceStore((s) => s.conditions);
   useSessionStore((s) => s.ctx);
@@ -86,14 +101,17 @@ export function Timeline() {
 
   const time = useTimeStore.getState;
   useShortcut("Space", (e) => {
+    if (handledElsewhere(e)) return;
     e.preventDefault(); // no page scroll
     time().togglePlay();
   });
   useShortcut("ArrowLeft", (e) => {
+    if (handledElsewhere(e)) return;
     e.preventDefault();
     time().step(-1);
   });
   useShortcut("ArrowRight", (e) => {
+    if (handledElsewhere(e)) return;
     e.preventDefault();
     time().step(1);
   });

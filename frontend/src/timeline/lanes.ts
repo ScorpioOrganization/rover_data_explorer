@@ -15,9 +15,19 @@ export interface TimelineLaneDef {
   order: number;
   /** i18n key of the name shown next to the lane. */
   label: string;
-  /** Height in px; may be a getter (rows that depend on the workspace). */
+  /**
+   * Height in px; may be a getter (rows that depend on the workspace). Read on every render of
+   * the timeline, like visible().
+   */
   height: number;
-  /** Whether the lane is shown now; read on every render of the timeline. */
+  /**
+   * Whether the lane is shown now. Called (with the height getter) while the timeline renders, so
+   * it reads stores with getState(). It is up to date only when the timeline re-renders on a
+   * change of what it reads: Timeline.tsx subscribes to the workspace views and conditions, the
+   * session context, useEventLanes (the lanes of GET timeline-events, for example
+   * voxel_validity:<entry>), and the time store's session and window. A lane that depends on any
+   * other state must add a subscription there.
+   */
   visible(): boolean;
   /** Draws the lane as SVG elements, at y 0 to `height` of its own group. */
   Component: FC<LaneProps>;

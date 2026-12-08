@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import { useTimeStore } from "../app/stores/timeStore";
 import { S0, at } from "../test/fixtures/schema";
@@ -58,6 +58,31 @@ describe("Brush", () => {
     expectWindow(100, 260);
     drag(el, 100, 40);
     expectWindow(40, 260);
+  });
+
+  it("drag past the session end or start keeps the other edge", () => {
+    const el = renderBrush();
+    drag(el, 200, 650);
+    expectWindow(100, 600);
+    drag(el, 100, -50);
+    expectWindow(0, 600);
+    // a new window drawn past the end ends at the end
+    act(() => useTimeStore.getState().setWindow({ t0_ns: at(100), t1_ns: at(200) }));
+    drag(el, 400, 700);
+    expectWindow(400, 600);
+    drag(el, 300, -20);
+    expectWindow(0, 300);
+  });
+
+  it("draws a new window inside a window of the whole session", () => {
+    act(() => useTimeStore.getState().resetWindow());
+    const el = renderBrush();
+    drag(el, 100, 150, 200);
+    expectWindow(100, 200);
+    // the edges of the whole session still resize
+    act(() => useTimeStore.getState().resetWindow());
+    drag(el, 598, 500);
+    expectWindow(0, 500);
   });
 
   it("drag outside draws a new window", () => {

@@ -175,6 +175,28 @@ describe("Timeline", () => {
     expect(half?.getAttribute("fill-opacity")).toBe("0.5");
   });
 
+  it("places bins by the requested bin count", async () => {
+    view("vesc1_current.data");
+    // an answer without the last 250 of 500 bins: the first 250 still span half the axis
+    mockFetch({
+      [`GET ${BASE}/availability`]: () =>
+        arrowResponse(
+          arrowTable({
+            entry: utf8(Array.from({ length: 250 }, () => "vesc1_current")),
+            bin: u32(Array.from({ length: 250 }, (_, i) => i)),
+            count: u64(Array.from({ length: 250 }, () => 1)),
+            covered: f64(Array.from({ length: 250 }, () => 1)),
+          }),
+        ),
+      [`GET ${BASE}/timeline-events`]: () => arrowResponse(eventsTable([])),
+    });
+    renderTimeline();
+    const row = await screen.findByTestId("availability-row-vesc1_current");
+    await waitFor(() => expect(row.querySelector('rect[data-bins="0-249"]')).not.toBeNull());
+    const run = row.querySelector('rect[data-bins="0-249"]');
+    expect(Number(run?.getAttribute("width"))).toBeCloseTo(500, 3);
+  });
+
   it("draws autonomy state bands and error and warning markers", async () => {
     routes({ events: STATE_ROWS });
     renderTimeline();
@@ -252,6 +274,49 @@ describe("Timeline", () => {
     expect(Math.abs((useTimeStore.getState().playheadNs ?? 0) - at(6))).toBeLessThanOrEqual(1000);
     fireEvent.keyDown(document.body, { key: "ArrowLeft" });
     expect(Math.abs((useTimeStore.getState().playheadNs ?? 0) - S0)).toBeLessThanOrEqual(1000);
+  });
+
+  it("leaves Space and arrows to a focused tree, list or menu and to handled keys", async () => {
+    routes();
+    render(
+      <QueryClientProvider client={createQueryClient()}>
+        <div role="tree">
+          <div role="treeitem" tabIndex={0} aria-selected="false" data-testid="item" />
+        </div>
+        <ul role="listbox">
+          <li role="option" tabIndex={0} aria-selected="false" data-testid="option" />
+        </ul>
+        <div role="menu">
+          <div role="menuitem" tabIndex={0} data-testid="menuitem" />
+        </div>
+        <div tabIndex={0} data-testid="handled" onKeyDown={(e) => e.preventDefault()} />
+        <Timeline />
+      </QueryClientProvider>,
+    );
+    await screen.findByTestId("timeline-axis");
+    for (const id of ["item", "option", "menuitem", "handled"]) {
+      const el = screen.getByTestId(id);
+      el.focus();
+      fireEvent.keyDown(el, { key: " ", code: "Space" });
+      fireEvent.keyDown(el, { key: "ArrowRight" });
+      fireEvent.keyDown(el, { key: "ArrowLeft" });
+      expect(useTimeStore.getState().playing, id).toBe(false);
+      expect(useTimeStore.getState().playheadNs, id).toBeNull();
+    }
+  });
+
+  it("resets the window once per double click", async () => {
+    routes();
+    renderTimeline();
+    act(() => useTimeStore.getState().setWindow({ t0_ns: at(100), t1_ns: at(200) }));
+    let resets = 0;
+    const unsubscribe = useTimeStore.subscribe((s, prev) => {
+      if (s.window !== prev.window) resets += 1;
+    });
+    fireEvent.doubleClick(await screen.findByTestId("timeline-brush"));
+    unsubscribe();
+    expect(resets).toBe(1);
+    expect(useTimeStore.getState().window).toEqual({ t0_ns: S0, t1_ns: at(600) });
   });
 
   it("keeps the axis mode and sets UTC from the bar", async () => {
