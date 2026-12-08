@@ -3,145 +3,55 @@ import { useTranslation } from "react-i18next";
 import { useSessionStore } from "../app/stores/sessionStore";
 import { Button, Select, TextInput, type SelectOption } from "../app/ui";
 import { FieldPicker } from "../datatree/FieldPicker";
-import type { CondExpr } from "../model/generated/CondExpr";
 import type { CondMode } from "../model/generated/CondMode";
 import type { CondOp } from "../model/generated/CondOp";
 import type { Condition } from "../model/generated/Condition";
 import type { FieldInfo } from "../model/generated/FieldInfo";
-import { i18nKey } from "../i18n/keys";
 import { isTime } from "../model/fieldRef";
-import { MODE_KEYS, OP_KEYS } from "./describe";
-import { enumLabels, operatorsFor } from "./operators";
+import type { SchemaContext } from "../model/schemaContext";
+import { MODE_KEYS, MODES, OP_KEYS } from "./describe";
+import {
+  buildCondition,
+  fieldInfoOf,
+  freshValues,
+  initialDraft,
+  problemError,
+  type Draft,
+  type DraftError,
+} from "./draft";
+import { conditionProblem, enumLabels, operatorsFor } from "./operators";
 import "./conditions.css";
 
-/** The modes in the order the selects list them. */
-export const MODES: readonly CondMode[] = ["highlight", "only", "exclude"];
-
-/** Seconds a `changed` condition marks after each change unless the user says otherwise. */
-const DEFAULT_MARK_S = 1;
-
-/** The inputs of the form, as typed. */
-interface Draft {
-  field: string | null;
-  op: CondOp;
-  /** Enum ==, != and bool: the chosen label or "true" / "false". */
-  choice: string;
-  /** Enum in: the checked labels. */
-  labels: string[];
-  /** Number, Time and text ==, !=: the typed value. */
-  text: string;
-  /** Text in: one value per line. */
-  lines: string;
-  /** changed: seconds to mark. */
-  mark: string;
-  minDuration: string;
-  mode: CondMode;
-}
-
-type Scalar = number | string | boolean | null;
-type CompareValue = Extract<CondExpr, { type: "compare" }>["value"];
-
-function fieldInfo(
-  field: string | null,
-  lookup: (ref: string) => FieldInfo | undefined,
-): FieldInfo | null | undefined {
-  if (field === null) return undefined;
-  return isTime(field) ? null : lookup(field);
-}
-
-/** The label of an enum value given as a label or a number. */
-function labelOf(v: Scalar, info: FieldInfo | null | undefined): string {
-  if (typeof v === "number") return info?.enum_labels?.find(([n]) => n === v)?.[1] ?? String(v);
-  return v === null ? "" : String(v);
-}
-
-/** Inputs that hold nothing yet for a field of `info`. */
-function freshValues(info: FieldInfo | null | undefined) {
+/** Accessibility attributes of an input that `error` may belong to. */
+function invalidProps(
+  error: DraftError | null,
+  target: DraftError["target"],
+  errorId: string,
+  describedBy?: string,
+) {
+  const invalid = error !== null && error.target === target;
+  const ids = [describedBy, invalid ? errorId : undefined].filter(Boolean).join(" ");
   return {
-    choice: info?.ty === "bool" ? "true" : (enumLabels(info)[0] ?? ""),
-    labels: [],
-    text: "",
-    lines: "",
+    "aria-invalid": invalid ? true : undefined,
+    "aria-describedby": ids === "" ? undefined : ids,
   };
 }
 
-function initialDraft(
+/** The error an edited condition has in this session already, shown when the form opens. */
+function initialError(
   initial: Partial<Condition> | undefined,
-  lookup: (ref: string) => FieldInfo | undefined,
-): Draft {
-  const expr = initial?.expr?.type === "compare" ? initial.expr : undefined;
-  const field = expr?.field ?? null;
-  const info = fieldInfo(field, lookup);
-  const ops = info === undefined ? [] : operatorsFor(info);
-  const op = expr?.op ?? ops[0] ?? "==";
-  const draft: Draft = {
-    field,
-    op,
-    ...freshValues(info),
-    mark: String(DEFAULT_MARK_S),
-    minDuration:
-      initial?.min_duration_s === null || initial?.min_duration_s === undefined
-        ? ""
-        : String(initial.min_duration_s),
-    mode: initial?.mode ?? "highlight",
+  ctx: SchemaContext | null,
+): DraftError | null {
+  if (!ctx || initial?.expr?.type !== "compare") return null;
+  const c: Condition = {
+    id: "",
+    expr: initial.expr,
+    min_duration_s: initial.min_duration_s ?? null,
+    mode: "highlight",
+    enabled: true,
   };
-  if (!expr) return draft;
-  const value = expr.value;
-  if (op === "changed") {
-    if (typeof value === "number") draft.mark = String(value);
-  } else if (Array.isArray(value)) {
-    const items = value.map((v) => labelOf(v, info));
-    if (info?.ty === "enum") draft.labels = items;
-    else draft.lines = items.join("\n");
-  } else if (info?.ty === "enum" || info?.ty === "bool") {
-    if (value !== null) draft.choice = labelOf(value, info);
-  } else if (value !== null) {
-    draft.text = String(value);
-  }
-  return draft;
-}
-
-/** A finite number from typed text, else null. */
-function parseNumber(s: string): number | null {
-  if (s.trim() === "") return null;
-  const n = Number(s.trim());
-  return Number.isFinite(n) ? n : null;
-}
-
-/** The value of the expression, or the catalog key of what is wrong. */
-function buildValue(d: Draft, info: FieldInfo | null): { value: CompareValue } | { error: string } {
-  if (d.op === "changed") {
-    if (d.mark.trim() === "") return { value: null };
-    const s = parseNumber(d.mark);
-    return s !== null && s > 0 ? { value: s } : { error: i18nKey.t("conditions.form.notPositive") };
-  }
-  if (info === null || info.ty === "float" || info.ty === "int" || info.ty === "uint") {
-    const n = parseNumber(d.text);
-    return n === null ? { error: i18nKey.t("conditions.form.notNumber") } : { value: n };
-  }
-  if (info.ty === "bool") return { value: d.choice === "true" };
-  if (info.ty === "enum") {
-    if (d.op === "in") {
-      // in the order of the enum, the labels the field does not know last
-      const known = enumLabels(info);
-      const labels = [
-        ...known.filter((l) => d.labels.includes(l)),
-        ...d.labels.filter((l) => !known.includes(l)),
-      ];
-      return labels.length > 0
-        ? { value: labels }
-        : { error: i18nKey.t("conditions.form.needLabel") };
-    }
-    return d.choice !== ""
-      ? { value: d.choice }
-      : { error: i18nKey.t("conditions.form.needLabel") };
-  }
-  // text
-  if (d.op === "in") {
-    const lines = d.lines.split("\n").filter((l) => l !== "");
-    return lines.length > 0 ? { value: lines } : { error: i18nKey.t("conditions.form.needLabel") };
-  }
-  return { value: d.text };
+  const code = conditionProblem(c, ctx);
+  return code === null ? null : problemError(code);
 }
 
 /**
@@ -158,16 +68,17 @@ export function ConditionForm(p: {
   const ctx = useSessionStore((s) => s.ctx);
   const lookup = useCallback((ref: string) => ctx?.field(ref), [ctx]);
   const [draft, setDraft] = useState<Draft>(() => initialDraft(p.initial, lookup));
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<DraftError | null>(() => initialError(p.initial, ctx));
   const valuesId = useId();
   const minHintId = useId();
+  const errorId = useId();
 
-  const info = fieldInfo(draft.field, lookup);
+  const info = fieldInfoOf(draft.field, lookup);
   const ops = info === undefined ? [] : operatorsFor(info);
   const update = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }));
 
   const pickField = (field: string) => {
-    const next = fieldInfo(field, lookup);
+    const next = fieldInfoOf(field, lookup);
     const nextOps = next === undefined ? [] : operatorsFor(next);
     setDraft((d) => ({
       ...d,
@@ -185,31 +96,16 @@ export function ConditionForm(p: {
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (draft.field === null || info === undefined) {
-      setError(i18nKey.t("conditions.form.needField"));
-      return;
-    }
-    const built = buildValue(draft, info);
-    if ("error" in built) {
-      setError(built.error);
-      return;
-    }
-    let minDuration: number | null = null;
-    if (draft.minDuration.trim() !== "") {
-      minDuration = parseNumber(draft.minDuration);
-      if (minDuration === null || minDuration < 0) {
-        setError(i18nKey.t("conditions.form.notNonNegative"));
-        return;
-      }
-    }
-    setError(null);
-    p.onSubmit({
+    const result = buildCondition(draft, ctx, {
       id: p.initial?.id ?? crypto.randomUUID(),
-      expr: { type: "compare", field: draft.field, op: draft.op, value: built.value },
-      min_duration_s: minDuration,
-      mode: draft.mode,
       enabled: p.initial?.enabled ?? true,
     });
+    if ("error" in result) {
+      setError(result.error);
+      return;
+    }
+    setError(null);
+    p.onSubmit(result.condition);
   };
 
   const opOptions: SelectOption<CondOp>[] = ops.map((op) => ({
@@ -245,7 +141,13 @@ export function ConditionForm(p: {
               onChange={(op) => update({ op })}
             />
           </div>
-          <ValueInput draft={draft} info={info} update={update} valuesId={valuesId} />
+          <ValueInput
+            draft={draft}
+            info={info}
+            update={update}
+            valuesId={valuesId}
+            a11y={invalidProps(error, "value", errorId)}
+          />
         </>
       )}
       <div className="rde-cond-form-row">
@@ -255,8 +157,8 @@ export function ConditionForm(p: {
           inputMode="decimal"
           value={draft.minDuration}
           onChange={(minDuration) => update({ minDuration })}
-          aria-describedby={minHintId}
           className="rde-cond-number"
+          {...invalidProps(error, "minDuration", errorId, minHintId)}
         />
         <span id={minHintId} className="rde-cond-muted">
           {t("conditions.form.minDurationHint")}
@@ -272,8 +174,8 @@ export function ConditionForm(p: {
         />
       </div>
       {error !== null && (
-        <p role="alert" className="rde-cond-form-error">
-          {t(error)}
+        <p id={errorId} role="alert" className="rde-cond-form-error">
+          {t(error.key)}
         </p>
       )}
       <div className="rde-cond-form-actions">
@@ -292,9 +194,11 @@ function ValueInput(p: {
   info: FieldInfo | null;
   update(patch: Partial<Draft>): void;
   valuesId: string;
+  /** aria-invalid and aria-describedby of the value input. */
+  a11y: ReturnType<typeof invalidProps>;
 }) {
   const { t } = useTranslation();
-  const { draft, info, update } = p;
+  const { draft, info, update, a11y } = p;
 
   if (draft.op === "changed") {
     return (
@@ -306,6 +210,7 @@ function ValueInput(p: {
           value={draft.mark}
           onChange={(mark) => update({ mark })}
           className="rde-cond-number"
+          {...a11y}
         />
         <span className="rde-cond-unit">{t("conditions.unitSeconds")}</span>
       </div>
@@ -321,7 +226,7 @@ function ValueInput(p: {
           labels: on ? [...draft.labels, label] : draft.labels.filter((l) => l !== label),
         });
       return (
-        <fieldset className="rde-cond-form-labels" aria-labelledby={p.valuesId}>
+        <fieldset className="rde-cond-form-labels" aria-labelledby={p.valuesId} {...a11y}>
           <legend id={p.valuesId} className="rde-cond-form-label">
             {t("conditions.form.values")}
           </legend>
@@ -386,6 +291,7 @@ function ValueInput(p: {
             rows={3}
             value={draft.lines}
             onChange={(e) => update({ lines: e.target.value })}
+            {...a11y}
           />
         </div>
       );
@@ -398,6 +304,7 @@ function ValueInput(p: {
           mono
           value={draft.text}
           onChange={(text) => update({ text })}
+          {...a11y}
         />
       </div>
     );
@@ -415,6 +322,7 @@ function ValueInput(p: {
         value={draft.text}
         onChange={(text) => update({ text })}
         className="rde-cond-number"
+        {...a11y}
       />
       {unit !== null && unit !== "" && (
         <span className="rde-cond-unit" data-testid="condition-unit">

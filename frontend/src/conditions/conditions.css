@@ -13,7 +13,12 @@
 }
 
 .rde-condbar-list {
-  display: contents;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
   list-style: none;
 }
 

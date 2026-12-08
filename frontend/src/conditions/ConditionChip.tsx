@@ -6,8 +6,8 @@ import type { CondMode } from "../model/generated/CondMode";
 import type { Condition } from "../model/generated/Condition";
 import type { Interval } from "../model/generated/Interval";
 import { formatDuration } from "../model/time";
-import { ConditionForm, MODES } from "./ConditionForm";
-import { describeCondition, MODE_KEYS } from "./describe";
+import { ConditionForm } from "./ConditionForm";
+import { describeCondition, MODE_KEYS, MODES } from "./describe";
 import "./conditions.css";
 
 /**
@@ -73,7 +73,11 @@ export function ConditionChip(p: {
           {t("conditions.count", { count: p.intervals.length, length: formatDuration(totalNs) })}
         </span>
       )}
-      {hasError && <span className="rde-cond-error">{errorText(p.error)}</span>}
+      {hasError && (
+        <span role="status" className="rde-cond-error">
+          {errorText(p.error)}
+        </span>
+      )}
       <Switch
         checked={c.enabled}
         label={t("conditions.enabled")}

@@ -57,7 +57,7 @@ export function ConditionBar() {
     <div className="rde-condbar">
       <span className="rde-condbar-title">{t("conditions.title")}</span>
       <HelpPopover topic="panel.conditions" />
-      <ul className="rde-condbar-list" aria-label={t("conditions.title")}>
+      <ul role="list" className="rde-condbar-list" aria-label={t("conditions.title")}>
         {conditions.map((c) => (
           <li key={c.id}>
             <ConditionChip

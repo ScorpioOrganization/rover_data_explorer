@@ -171,4 +171,39 @@ describe("ConditionBar", () => {
     fireEvent.click(within(form).getByRole("button", { name: t("conditions.form.save") }));
     expect(useWorkspaceStore.getState().conditions).toEqual([halt("c1", "FINISH")]);
   });
+
+  it("shows a problem the schema shows also without a server error", async () => {
+    // c1 is disabled (not sent), c2 is evaluated fine by the server
+    useWorkspaceStore.setState({
+      conditions: [{ ...halt("c1", "STOP"), enabled: false }, halt("c2")],
+    });
+    const { calls } = mockFetch({ [CONDITIONS]: answer({ c2: [iv(10, 20)] }) });
+    renderBar();
+    expect(within(chip("c1")).getByRole("status")).toHaveTextContent(
+      t("errors.unknown_enum_label"),
+    );
+    await waitFor(() => expect(within(chip("c2")).getByText("1 interval, 0:10")).toBeVisible());
+    expect(within(chip("c2")).queryByRole("status")).toBeNull();
+    expect((calls[0]!.body as ConditionsRequest).conditions.map((c) => c.id)).toEqual(["c2"]);
+  });
+
+  it("does not flag an operator the server takes but the form does not offer", async () => {
+    const c: Condition = {
+      ...halt("c1"),
+      expr: { type: "compare", field: "@time", op: ">", value: 30 },
+    };
+    useWorkspaceStore.setState({ conditions: [c] });
+    mockFetch({ [CONDITIONS]: answer({ c1: [iv(30, 600)] }) });
+    renderBar();
+    await waitFor(() => expect(within(chip("c1")).getByText("1 interval, 9:30")).toBeVisible());
+    expect(within(chip("c1")).queryByRole("status")).toBeNull();
+  });
+
+  it("keeps the list semantics of the chips", () => {
+    useWorkspaceStore.setState({ conditions: [halt("c1"), halt("c2")] });
+    mockFetch({ [CONDITIONS]: answer({}) });
+    renderBar();
+    const list = screen.getByRole("list", { name: t("conditions.title") });
+    expect(within(list).getAllByRole("listitem")).toHaveLength(2);
+  });
 });

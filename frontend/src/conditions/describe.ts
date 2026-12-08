@@ -7,6 +7,7 @@ import type { Condition } from "../model/generated/Condition";
 import type { FieldInfo } from "../model/generated/FieldInfo";
 import { isTime } from "../model/fieldRef";
 import type { SchemaContext } from "../model/schemaContext";
+import { enumLabelOf } from "./operators";
 
 /** Catalog key of each operator. */
 export const OP_KEYS: Record<CondOp, string> = {
@@ -27,6 +28,9 @@ export const MODE_KEYS: Record<CondMode, string> = {
   exclude: i18nKey.t("conditions.mode.exclude"),
 };
 
+/** The modes in the order the selects list them. */
+export const MODES: readonly CondMode[] = ["highlight", "only", "exclude"];
+
 /** The text of an operator. */
 export function opText(op: CondOp): string {
   return i18n.t(OP_KEYS[op]);
@@ -39,10 +43,7 @@ function valueText(v: Scalar, info: FieldInfo | null | undefined, time: boolean)
   if (v === null) return i18n.t("conditions.describe.null");
   if (info?.ty === "enum") {
     if (typeof v === "string") return v;
-    if (typeof v === "number") {
-      const label = info.enum_labels?.find(([n]) => n === v)?.[1];
-      return label ?? String(v);
-    }
+    if (typeof v === "number") return enumLabelOf(info, v);
   }
   if (typeof v === "string") return `"${v}"`;
   if (typeof v === "number") {
