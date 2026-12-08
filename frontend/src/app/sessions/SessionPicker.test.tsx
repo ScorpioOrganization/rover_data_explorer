@@ -214,6 +214,94 @@ describe("SessionPicker", () => {
     await waitFor(() => expect(onOpen).toHaveBeenCalledExactlyOnceWith("a-1"));
   });
 
+  /**
+   * The browser smoke of 2026-12-08: the list fetch started after the POST is still running when
+   * `finished` arrives and answers with the status of before the commit ("ingesting 99 %"). The
+   * row and the open decision must use a list loaded after `finished`.
+   */
+  function serveSlowIngest(finalStatus: SessionSummary["status"]) {
+    const notIngested = summary({ key: "a-1", name: "drive_a", status: { type: "not_ingested" } });
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((r) => (release = r));
+    let n = 0;
+    const { calls } = mockFetch({
+      "GET /api/v1/health": () => Response.json({ status: "ok", version: "0.2.0", data_dir: "/d" }),
+      "GET /api/v1/sessions": async () => {
+        n += 1;
+        if (n === 1) return Response.json([notIngested]);
+        if (n === 2) {
+          // answered before the commit, delivered after `finished`
+          const snapshot = [{ ...notIngested, status: { type: "ingesting", progress: 0.99 } }];
+          await held;
+          return Response.json(snapshot);
+        }
+        return Response.json([{ ...notIngested, status: finalStatus }]);
+      },
+      "POST /api/v1/sessions/a-1/ingest": () => new Response(null, { status: 202 }),
+    });
+    return { calls, release };
+  }
+
+  /** The event sequence of one real ingest (smoke 2026-12-08), in its order. */
+  function sendRealIngest(ok: boolean) {
+    sendIngestEvent("a-1", { type: "started", entries: 3 });
+    sendIngestEvent("a-1", { type: "progress", fraction: 0.05 });
+    sendIngestEvent("a-1", { type: "progress", fraction: 0.99 });
+    for (const entry of ["errors_counter", "joint_states", "robot_pose"]) {
+      sendIngestEvent("a-1", { type: "entry_done", entry, records: 2 });
+    }
+    sendIngestEvent("a-1", { type: "progress", fraction: 1.0 });
+    sendIngestEvent("a-1", { type: "finished", ok });
+  }
+
+  it("turns the row ingested with its actions when the list fetch was older than finished", async () => {
+    const { calls, release } = serveSlowIngest({ type: "ingested" });
+    renderPicker();
+    const a = await row("drive_a");
+    fireEvent.click(within(a).getByRole("button", { name: t("sessions.action.ingest") }));
+    await waitFor(() => expect(count(calls, "GET", "/api/v1/sessions")).toBe(2));
+    sendRealIngest(true);
+    await act(async () => release());
+
+    await waitFor(() =>
+      expect(within(a).getByText(t("sessions.status.ingested"))).toBeInTheDocument(),
+    );
+    expect(within(a).queryByRole("progressbar")).toBeNull();
+    expect(within(a).getByRole("button", { name: t("sessions.action.open") })).toBeEnabled();
+    expect(within(a).getByRole("button", { name: t("sessions.action.remove") })).toBeEnabled();
+  });
+
+  it("Open opens the workspace after finished ok when the list fetch was older", async () => {
+    const { calls, release } = serveSlowIngest({ type: "ingested" });
+    const { onOpen } = renderPicker();
+    const a = await row("drive_a");
+    fireEvent.click(within(a).getByRole("button", { name: t("sessions.action.open") }));
+    await waitFor(() => expect(count(calls, "GET", "/api/v1/sessions")).toBe(2));
+    sendRealIngest(true);
+    await act(async () => release());
+    await waitFor(() => expect(onOpen).toHaveBeenCalledExactlyOnceWith("a-1"));
+  });
+
+  it("shows the failed state after finished not ok when the list fetch was older", async () => {
+    const { calls, release } = serveSlowIngest({
+      type: "failed",
+      code: "ingest_io",
+      reason: "header cut",
+    });
+    const { onOpen } = renderPicker();
+    const a = await row("drive_a");
+    fireEvent.click(within(a).getByRole("button", { name: t("sessions.action.open") }));
+    await waitFor(() => expect(count(calls, "GET", "/api/v1/sessions")).toBe(2));
+    sendRealIngest(false);
+    await act(async () => release());
+    await waitFor(() =>
+      expect(within(a).getByText(t("sessions.status.failed"))).toBeInTheDocument(),
+    );
+    expect(within(a).queryByRole("progressbar")).toBeNull();
+    expect(within(a).getByRole("button", { name: t("sessions.action.ingest") })).toBeEnabled();
+    expect(onOpen).not.toHaveBeenCalled();
+  });
+
   it("stays on the picker when the key changed during the ingest", async () => {
     const notIngested = summary({ key: "a-1", name: "drive_a", status: { type: "not_ingested" } });
     const changed = { ...notIngested, key: "a-2", status: { type: "ingested" as const } };
