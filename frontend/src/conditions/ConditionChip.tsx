@@ -1,0 +1,101 @@
+import { useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { useSessionStore } from "../app/stores/sessionStore";
+import { Chip, IconButton, Popover, Select, Switch, errorText, type SelectOption } from "../app/ui";
+import type { CondMode } from "../model/generated/CondMode";
+import type { Condition } from "../model/generated/Condition";
+import type { Interval } from "../model/generated/Interval";
+import { formatDuration } from "../model/time";
+import { ConditionForm, MODES } from "./ConditionForm";
+import { describeCondition, MODE_KEYS } from "./describe";
+import "./conditions.css";
+
+/**
+ * One condition of the condition bar: its text (click to edit), the mode, the number of matched
+ * intervals and their total length, an enable switch and an x. `intervals` is the matched time
+ * over the whole session (none while unknown); `error` is shown in the error colour as
+ * errorText(error).
+ */
+export function ConditionChip(p: {
+  condition: Condition;
+  intervals?: Interval[];
+  error?: unknown;
+  onChange(c: Condition): void;
+  onRemove(): void;
+}) {
+  const { t } = useTranslation();
+  const ctx = useSessionStore((s) => s.ctx);
+  const [editing, setEditing] = useState(false);
+  const anchor = useRef<HTMLDivElement>(null);
+  const c = p.condition;
+  const text = describeCondition(c, ctx);
+  const hasError = p.error !== undefined && p.error !== null;
+  // area conditions come from a map brush (M3.6); the form edits comparisons only
+  const editable = c.expr.type === "compare";
+
+  const modeOptions: SelectOption<CondMode>[] = MODES.map((m) => ({
+    value: m,
+    label: t(MODE_KEYS[m]),
+  }));
+  const totalNs = (p.intervals ?? []).reduce((sum, iv) => sum + (iv.t1_ns - iv.t0_ns), 0);
+
+  return (
+    <div
+      ref={anchor}
+      role="group"
+      aria-label={text}
+      className={[
+        "rde-cond",
+        c.enabled ? "" : "rde-cond-disabled",
+        hasError ? "rde-cond-has-error" : "",
+      ]
+        .filter(Boolean)
+        .join(" ")}
+      data-testid={`condition-${c.id}`}
+    >
+      <Chip
+        tone={hasError ? "error" : c.enabled ? "accent" : "default"}
+        onClick={editable ? () => setEditing(true) : undefined}
+        label={t("conditions.edit", { text })}
+        className="rde-cond-text"
+      >
+        <span className="rde-mono">{text}</span>
+      </Chip>
+      <Select
+        label={t("conditions.mode.label")}
+        value={c.mode}
+        options={modeOptions}
+        onChange={(mode) => p.onChange({ ...c, mode })}
+        className="rde-cond-mode"
+      />
+      {c.enabled && p.intervals !== undefined && !hasError && (
+        <span className="rde-cond-count" title={t("conditions.countTitle")}>
+          {t("conditions.count", { count: p.intervals.length, length: formatDuration(totalNs) })}
+        </span>
+      )}
+      {hasError && <span className="rde-cond-error">{errorText(p.error)}</span>}
+      <Switch
+        checked={c.enabled}
+        label={t("conditions.enabled")}
+        onChange={(enabled) => p.onChange({ ...c, enabled })}
+      />
+      <IconButton icon="close" size={12} label={t("ui.remove")} onClick={p.onRemove} />
+      <Popover
+        open={editing}
+        onClose={() => setEditing(false)}
+        anchorRef={anchor}
+        label={t("conditions.editTitle")}
+        className="rde-cond-popover"
+      >
+        <ConditionForm
+          initial={c}
+          onSubmit={(next) => {
+            p.onChange(next);
+            setEditing(false);
+          }}
+          onCancel={() => setEditing(false)}
+        />
+      </Popover>
+    </div>
+  );
+}
