@@ -1,0 +1,24 @@
+{
+  "timeline": {
+    "title": "Timeline",
+    "play": "Play",
+    "pause": "Pause",
+    "speed": "Playback speed",
+    "speedOption": "{{speed}}x",
+    "playhead": "Playhead time",
+    "noPlayhead": "No playhead",
+    "playheadHandle": "Playhead, drag to move it",
+    "window": "Time window: drag to move or resize, drag outside to draw a new one, double click to reset",
+    "sinceStart": "Since start",
+    "utc": "UTC",
+    "truncated": "Not every event is shown: {{shown}} of {{total}}",
+    "eventsFailed": "Events could not be loaded: {{reason}}",
+    "markerTitle": "{{field}} {{label}}",
+    "lane": {
+      "availability": "Data",
+      "autonomy": "Autonomy state",
+      "markers": "Errors and warnings",
+      "conditions": "Conditions"
+    }
+  }
+}

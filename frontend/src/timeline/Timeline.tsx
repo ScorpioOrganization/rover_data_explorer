@@ -1,0 +1,194 @@
+// The global timeline (region "timeline", docs/ui/README.md "Timeline"): play controls and axis
+// switches, the time axis over the whole session with the window brush and the playhead, and the
+// registered lanes below it.
+import { useLayoutEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { useShortcut } from "../app/keyboard";
+import { useSessionStore } from "../app/stores/sessionStore";
+import { useTimeStore } from "../app/stores/timeStore";
+import { useWorkspaceStore } from "../app/stores/workspaceStore";
+import { errorText, HelpPopover, Switch } from "../app/ui";
+import { Axis } from "./Axis";
+import { Brush } from "./Brush";
+import { useEventLanes, useTimelineEventsSync } from "./events";
+import { useTimelineLanes } from "./lanes";
+import { PlayControls } from "./PlayControls";
+import { Playhead } from "./Playhead";
+import { makeScale } from "./scale";
+import { usePlayback } from "./usePlayback";
+import "./timeline.css";
+
+/** Height of the axis row (brush and playhead handle) in px. */
+const AXIS_PX = 24;
+/** Space between lanes in px. */
+const LANE_GAP_PX = 3;
+/** Width of the plot in px while it cannot be measured (no layout yet, tests). */
+const DEFAULT_WIDTH_PX = 1000;
+/**
+ * localStorage key of the axis mode: "clock" (clock time, the default) or "relative" (time since
+ * the session start).
+ */
+const MODE_KEY = "rde.timeline.mode";
+
+type AxisMode = "clock" | "relative";
+
+function readMode(): AxisMode {
+  try {
+    return localStorage.getItem(MODE_KEY) === "relative" ? "relative" : "clock";
+  } catch {
+    return "clock"; // storage blocked: the default
+  }
+}
+
+function writeMode(mode: AxisMode): void {
+  try {
+    localStorage.setItem(MODE_KEY, mode);
+  } catch {
+    // storage blocked: the switch still works for this page
+  }
+}
+
+/** The width of an element in px, followed with a ResizeObserver where there is one. */
+function useWidth<T extends HTMLElement>(): [React.RefObject<T | null>, number] {
+  const ref = useRef<T>(null);
+  const [width, setWidth] = useState(DEFAULT_WIDTH_PX);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const measure = () => {
+      const w = el.clientWidth;
+      if (w > 0) setWidth(w);
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  return [ref, width];
+}
+
+export function Timeline() {
+  const { t } = useTranslation();
+  const session = useTimeStore((s) => s.session);
+  const win = useTimeStore((s) => s.window);
+  const utc = useTimeStore((s) => s.utc);
+  const all = useTimelineLanes();
+  // visible() and height of the lanes read these: render again when they change
+  useWorkspaceStore((s) => s.views);
+  useWorkspaceStore((s) => s.conditions);
+  useSessionStore((s) => s.ctx);
+  useEventLanes((s) => s.lanes);
+  const events = useTimelineEventsSync();
+  const [mode, setModeState] = useState<AxisMode>(readMode);
+  const [plotRef, width] = useWidth<HTMLDivElement>();
+  usePlayback();
+
+  const time = useTimeStore.getState;
+  useShortcut("Space", (e) => {
+    e.preventDefault(); // no page scroll
+    time().togglePlay();
+  });
+  useShortcut("ArrowLeft", (e) => {
+    e.preventDefault();
+    time().step(-1);
+  });
+  useShortcut("ArrowRight", (e) => {
+    e.preventDefault();
+    time().step(1);
+  });
+
+  if (!session) return null;
+  const setMode = (m: AxisMode) => {
+    setModeState(m);
+    writeMode(m);
+  };
+  const scale = makeScale(session, width);
+  const lanes = all.filter((l) => l.visible());
+  const tops: number[] = [];
+  let y = AXIS_PX + LANE_GAP_PX;
+  for (const l of lanes) {
+    tops.push(y);
+    y += l.height + LANE_GAP_PX;
+  }
+  const height = y;
+  const wx0 = win ? scale.x(win.t0_ns) : 0;
+  const wx1 = win ? scale.x(win.t1_ns) : width;
+
+  return (
+    <section className="rde-timeline" aria-label={t("timeline.title")}>
+      <div className="rde-timeline-bar">
+        <PlayControls mode={mode} />
+        <Switch
+          checked={mode === "relative"}
+          onChange={(on) => setMode(on ? "relative" : "clock")}
+          label={t("timeline.sinceStart")}
+        />
+        <Switch checked={utc} onChange={(on) => time().setUtc(on)} label={t("timeline.utc")} />
+        <HelpPopover topic="panel.timeline" />
+        {events.data?.truncated && (
+          <span className="rde-timeline-note" data-tone="warn">
+            {t("timeline.truncated", { shown: events.data.rows, total: events.data.totalRows })}
+          </span>
+        )}
+        {events.error && (
+          <span className="rde-timeline-note" data-tone="error" role="alert">
+            {t("timeline.eventsFailed", { reason: errorText(events.error) })}
+          </span>
+        )}
+      </div>
+      <div className="rde-timeline-body">
+        <div className="rde-timeline-labels" style={{ paddingTop: AXIS_PX + LANE_GAP_PX }}>
+          {lanes.map((l) => (
+            <div
+              key={l.id}
+              className="rde-timeline-label"
+              style={{ height: l.height, marginBottom: LANE_GAP_PX }}
+            >
+              {t(l.label)}
+            </div>
+          ))}
+        </div>
+        <div className="rde-timeline-plot" ref={plotRef}>
+          <svg
+            width={width}
+            height={height}
+            className="rde-timeline-svg"
+            onDoubleClick={() => time().resetWindow()}
+          >
+            <Axis
+              scale={scale}
+              axisHeight={AXIS_PX}
+              height={height}
+              mode={mode}
+              utc={utc}
+              startNs={session.t0_ns}
+            />
+            {lanes.map((l, i) => (
+              <g
+                key={l.id}
+                data-testid={`timeline-lane-${l.id}`}
+                transform={`translate(0, ${tops[i]})`}
+              >
+                <l.Component scale={scale} width={width} height={l.height} />
+              </g>
+            ))}
+            {win && (
+              <g className="rde-timeline-dim" pointerEvents="none">
+                <rect x={0} y={AXIS_PX} width={Math.max(0, wx0)} height={height - AXIS_PX} />
+                <rect
+                  x={wx1}
+                  y={AXIS_PX}
+                  width={Math.max(0, width - wx1)}
+                  height={height - AXIS_PX}
+                />
+              </g>
+            )}
+            <Brush scale={scale} height={AXIS_PX} />
+            <Playhead scale={scale} axisHeight={AXIS_PX} height={height} />
+          </svg>
+        </div>
+      </div>
+    </section>
+  );
+}

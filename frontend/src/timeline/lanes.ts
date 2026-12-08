@@ -1,0 +1,59 @@
+// Registry of the timeline lanes. A feature folder adds a lane from its register.ts (M2 lanes in
+// timeline/register.ts; order 50 is kept for the voxel lane of M6).
+import { useSyncExternalStore, type FC } from "react";
+import type { TimeScale } from "./scale";
+
+export interface LaneProps {
+  scale: TimeScale;
+  width: number;
+  height: number;
+}
+
+export interface TimelineLaneDef {
+  id: string;
+  /** Position from the top, lowest first; equal orders keep the registration order. */
+  order: number;
+  /** i18n key of the name shown next to the lane. */
+  label: string;
+  /** Height in px; may be a getter (rows that depend on the workspace). */
+  height: number;
+  /** Whether the lane is shown now; read on every render of the timeline. */
+  visible(): boolean;
+  /** Draws the lane as SVG elements, at y 0 to `height` of its own group. */
+  Component: FC<LaneProps>;
+}
+
+/** The state lane of the autonomy manager in GET timeline-events. */
+export const AUTONOMY_STATE_LANE = "state:autonomy_manager_state.state";
+
+let lanes: readonly TimelineLaneDef[] = [];
+const listeners = new Set<() => void>();
+
+function subscribe(l: () => void) {
+  listeners.add(l);
+  return () => listeners.delete(l);
+}
+
+/** Adds a lane; a lane with the same id replaces the earlier one (at the new order). */
+export function registerTimelineLane(l: TimelineLaneDef): void {
+  const rest = lanes.filter((x) => x.id !== l.id);
+  // stable sort: equal orders keep the registration order
+  lanes = [...rest, l].sort((a, b) => a.order - b.order);
+  for (const f of listeners) f();
+}
+
+/** The registered lanes by order (visible or not). */
+export function useTimelineLanes(): TimelineLaneDef[] {
+  return useSyncExternalStore(subscribe, () => lanes) as TimelineLaneDef[];
+}
+
+/**
+ * The marker colour of a timeline event lane: "error" for the counter of errors_counter, "warn"
+ * for warnings_counter, "other" for any other lane.
+ */
+export function markerKind(lane: string): "error" | "warn" | "other" {
+  const m = /^counter:([^.]+)(\.|$)/.exec(lane);
+  if (m?.[1] === "errors_counter") return "error";
+  if (m?.[1] === "warnings_counter") return "warn";
+  return "other";
+}
