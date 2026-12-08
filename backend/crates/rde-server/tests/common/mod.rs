@@ -7,8 +7,11 @@ use std::time::Duration;
 
 use axum::Router;
 use axum::body::Body;
-use axum::http::{Method, Request, StatusCode};
+use axum::http::{Method, Request, Response, StatusCode, header};
 use http_body_util::BodyExt;
+use rde_fixtures::{Compression, EntrySpec, FormatVersion, write_entry};
+use rde_ingest::SessionKey;
+use rde_query::test_support::{EventRow, S0, TopicSpec, build_session_in};
 use rde_server::config::{Config, Profile};
 use rde_server::{AppState, router};
 use serde_json::Value;
@@ -154,5 +157,148 @@ pub fn copy_tree(from: &Path, to: &Path) {
         } else {
             std::fs::copy(item.path(), &target).unwrap();
         }
+    }
+}
+
+/// Name of the session `served_session` writes.
+pub const SERVED_NAME: &str = "00000000000000000000_2026-11-29_10_00_00";
+
+/// A served session: its data and cache dirs (removed on drop), the state, the router and the
+/// key of the session.
+pub struct TestApp {
+    /// The data dir and the cache dir.
+    pub dirs: (tempfile::TempDir, tempfile::TempDir),
+    pub state: AppState,
+    pub app: Router,
+    pub key: String,
+}
+
+impl TestApp {
+    pub fn data_dir(&self) -> &Path {
+        self.dirs.0.path()
+    }
+
+    pub fn cache_dir(&self) -> &Path {
+        self.dirs.1.path()
+    }
+
+    /// `/api/v1/sessions/<key>/<rest>`.
+    pub fn path(&self, rest: &str) -> String {
+        format!("/api/v1/sessions/{}/{rest}", self.key)
+    }
+}
+
+/// A source session `<data>/SERVED_NAME/` with one header only `robot_pose.yaml` (v3, no
+/// records), its key from the real fingerprint, and a hand made cache of that key built from
+/// `topics` and `events` (`rde_query::test_support::build_session_in`). The session index is
+/// built, so `IngestQueue::submit` finds the key.
+pub fn served_session(end_s: f64, topics: Vec<TopicSpec>, events: Vec<EventRow>) -> TestApp {
+    served_session_with(end_s, topics, events, |_| {})
+}
+
+/// `served_session` with a change of the config before the state is built.
+pub fn served_session_with(
+    end_s: f64,
+    topics: Vec<TopicSpec>,
+    events: Vec<EventRow>,
+    change: impl FnOnce(&mut Config),
+) -> TestApp {
+    let data = tempfile::tempdir().unwrap();
+    let cache = tempfile::tempdir().unwrap();
+    let dir = data.path().join(SERVED_NAME);
+    let spec = EntrySpec {
+        name: "robot_pose".to_owned(),
+        version: FormatVersion::V3,
+        type_name: Some("geometry_msgs/PoseStamped".to_owned()),
+        start_ns: S0,
+        compression: Compression::Plain,
+        last_only: false,
+    };
+    write_entry(&dir, &spec, &[], true).unwrap();
+    let source = rde_formats::open_source(&dir).unwrap();
+    let key = SessionKey::new(
+        SERVED_NAME,
+        &rde_ingest::fingerprint(source.as_ref()).unwrap(),
+    );
+    build_session_in(cache.path(), &key, SERVED_NAME, end_s, topics, events);
+    let mut config = config(data.path(), cache.path());
+    change(&mut config);
+    let state = AppState::new(config).unwrap();
+    state.sessions.rebuild(data.path()).unwrap();
+    let app = router(state.clone());
+    TestApp {
+        dirs: (data, cache),
+        state,
+        app,
+        key: key.0,
+    }
+}
+
+/// Sends a request with an optional JSON body and returns the whole response.
+pub async fn request(
+    app: &Router,
+    method: Method,
+    path: &str,
+    body: Option<&Value>,
+) -> Response<Body> {
+    let builder = Request::builder().method(method).uri(path);
+    let request = match body {
+        Some(json) => builder
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(Body::from(serde_json::to_vec(json).unwrap()))
+            .unwrap(),
+        None => builder.body(Body::empty()).unwrap(),
+    };
+    app.clone().oneshot(request).await.unwrap()
+}
+
+/// The body of a response.
+pub async fn bytes_of(response: Response<Body>) -> Vec<u8> {
+    response
+        .into_body()
+        .collect()
+        .await
+        .unwrap()
+        .to_bytes()
+        .to_vec()
+}
+
+/// Sends a JSON body and returns the status and the answer as JSON (`Null` for an empty body).
+pub async fn send_json(
+    app: &Router,
+    method: Method,
+    path: &str,
+    body: &Value,
+) -> (StatusCode, Value) {
+    let response = request(app, method, path, Some(body)).await;
+    let status = response.status();
+    let bytes = bytes_of(response).await;
+    let json = if bytes.is_empty() {
+        Value::Null
+    } else {
+        serde_json::from_slice(&bytes)
+            .unwrap_or_else(|e| panic!("body of {path} is no JSON ({e}): {bytes:?}"))
+    };
+    (status, json)
+}
+
+/// The `error.code` of an error body.
+pub fn code(json: &Value) -> &str {
+    json["error"]["code"]
+        .as_str()
+        .unwrap_or_else(|| panic!("no error code in {json}"))
+}
+
+/// Polls the queue until no ingest of `key` is queued or running (10 s at most).
+pub async fn wait_idle(state: &AppState, key: &str) {
+    let key = SessionKey(key.to_owned());
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(10);
+    while state.queue.progress(&key).is_some() {
+        assert!(
+            tokio::time::Instant::now() < deadline,
+            "ingest of {} still running after 10 s",
+            key.0
+        );
+        tokio::time::sleep(Duration::from_millis(20)).await;
     }
 }

@@ -18,6 +18,9 @@ axum = { version = "0.8.9", features = ["ws"] }
 tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "signal", "net", "sync", "time", "fs"] }
 tower = { version = "0.5.3", features = ["util"] }
 tower-http = { version = "0.7.1", features = ["fs"] }
+# io: ReaderStream for the export download of rde-server (M2.7); the version and feature
+# tower-http's `fs` already pulls in, so Cargo.lock gains no crate.
+tokio-util = { version = "0.7.20", features = ["io"] }
 tokio-tungstenite = "0.30.0"
 # StreamExt and SinkExt of the WebSocket test client (rde-server dev dependency); the version
 # Cargo.lock already holds through axum.
