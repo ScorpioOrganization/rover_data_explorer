@@ -193,6 +193,16 @@ Source -> StreamDecoder -> RecordFormat -> flatten (rde-model + rde-schema) -> A
   time intervals.
   Views use intervals to highlight, keep only, or exclude data.
 - Results go out as Arrow IPC.
+- Data export (`SessionQuery::export`, CSV, JSON or Parquet): the view's data at full resolution,
+  no downsampling and no row cap, with the conditions applied as in the view. A time series is the
+  wide frame aligned on the default base topic (`t_ns`, `time_utc`, one column per Y field, then
+  the tooltip fields, then `split`); a table gives every row of its query; events give the Events
+  rows. Every enum column is followed by `<column>.label`. CSV: header line, `,`, `\n`, null as an
+  empty field, floats in shortest round trip form, `nan`, `inf`, `-inf`. JSON: one array of row
+  objects with the CSV header as keys, null as `null`, non finite floats as those strings.
+  Parquet: zstd. A file has no metadata channel, so rows of a series on header stamps whose stamp
+  is null are left out without a count (the view shows the count). File name:
+  `export_file_name`, `<session name>_<title or kind>.<ext>`.
 
 ### rde-server and API (v1)
 
