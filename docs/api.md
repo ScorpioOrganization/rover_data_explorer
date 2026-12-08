@@ -53,7 +53,7 @@ facts adds an optional `details` object next to `message`, present only where th
 | `method_not_allowed` | 405 | a known API path called with another method (`POST /api/v1/health`, `GET .../ingest`) |
 | `forbidden_host` | 403 | the `Host` header names a host outside the allowlist (see "Host allowlist") |
 | `internal` | 500 | anything else, for example a data directory that cannot be listed; the details are in the server log, the message is generic for query errors |
-| `ingesting` | 409 | an ingest of the session is queued or running (`DELETE .../cache`) |
+| `ingesting` | 409 | an ingest of the session is queued or running (`DELETE .../cache`, `PUT .../workspaces/{name}`) |
 | `workspace_not_found` | 404 | the session has no saved workspace of this name |
 | `bad_workspace_name` | 400 | a workspace name outside `[A-Za-z0-9_-]{1,64}` (also an empty one) |
 | `unsupported_version` | 400 | a workspace (or a view in it) of another `workspace_version` or `spec_version` |
@@ -88,7 +88,7 @@ Every path is below `/api/v1`. Bodies are JSON (`Content-Type: application/json`
 | `GET /sessions/{key}/timeline-events?t0&t1` | | `200` Arrow IPC stream | see "Query endpoints" |
 | `POST /sessions/{key}/export` | `ExportRequest` | `200` the file, as an attachment | see "Export" |
 | `GET /sessions/{key}/workspaces/{name}` | | `200 Workspace` | `session_not_found`, `not_ingested`, `stale`, `bad_workspace_name`, `workspace_not_found` |
-| `PUT /sessions/{key}/workspaces/{name}` | `Workspace` | `200 Workspace` (the saved one) | `session_not_found`, `not_ingested`, `stale`, `bad_workspace_name`, `unsupported_version`, `invalid_request` |
+| `PUT /sessions/{key}/workspaces/{name}` | `Workspace` | `200 Workspace` (the saved one) | `session_not_found`, `not_ingested`, `stale`, `ingesting`, `bad_workspace_name`, `unsupported_version`, `invalid_request` |
 | `GET /templates` | | `200 [Workspace]` | `internal` |
 | `GET /events` | WebSocket upgrade | one text message per `EventMessage` | `bad_request` |
 
@@ -233,14 +233,16 @@ its status, never a cut file after a `200`. The errors are those of `POST .../qu
 
 A saved workspace lives in the cache of its session, `<cache_dir>/sessions/<key>/workspaces/<name>.json`,
 so the session must be ingested (`409 not_ingested` or `409 stale` otherwise), and removing the
-cache removes it. `<name>` is 1 to 64 characters of `[A-Za-z0-9_-]` (`400 bad_workspace_name`,
+cache removes it. Ingesting the session again keeps its saved workspaces (they move into the new
+cache, see [cache.md](cache.md)). `<name>` is 1 to 64 characters of `[A-Za-z0-9_-]` (`400 bad_workspace_name`,
 checked before any file name is built); the autosave is `default`.
 
 - `GET .../workspaces/{name}`: the workspace, `404 workspace_not_found` when none is saved.
 - `PUT .../workspaces/{name}`: the body is a `Workspace` whose `name` is the one of the path
   (`400 invalid_request` otherwise); `workspace_version` and the `spec_version` of each view must
   be 1 (`400 unsupported_version`), the window and the pinned intervals of the views must not be
-  empty (`400 invalid_request`). Unknown fields are dropped. The server writes it to a temp file
+  empty (`400 invalid_request`). Unknown fields are dropped. While an ingest of the session is
+  queued or running the answer is `409 ingesting` (the ingest replaces the cache dir at its end). The server writes it to a temp file
   in the same folder and renames it, so a reader never sees half a file, and answers the saved
   workspace.
 - `GET /templates`: the `*.json` files of `templates_dir` (`docs/configuration.md`) that parse as

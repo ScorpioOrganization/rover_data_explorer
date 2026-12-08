@@ -34,7 +34,10 @@ ingest runs; the server removes the unlocked `.tmp-` dirs (left by a killed inge
 A failed ingest leaves no `<key>/` and no `.tmp-` dir, only `<key>.failed.json` (`code`: the
 error code the UI translates, see "Ingest failure codes" in [api.md](api.md); `reason`: the error
 text; a file without `code`, written before codes existed, reads as `internal`); the next
-successful ingest of the key removes it. Ingesting a session again replaces `<key>/` as a whole.
+successful ingest of the key removes it. Ingesting a session again replaces `<key>/` as a whole,
+except its saved workspaces: they move file by file into the new `<key>/workspaces/` (a name that
+is taken gets the hex part of the key); when one cannot move, the old cache is kept as
+`<key>.kept-<pid>-<n>/` and the log names it.
 A successful ingest also removes the caches of earlier versions of the same session: the other
 keys of the same name whose `meta.json` has the same `source_path` (a session still being
 recorded, or touched, gets a new key). Its saved workspaces move file by file into the new
