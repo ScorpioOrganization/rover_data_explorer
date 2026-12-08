@@ -9,9 +9,17 @@ import type { Interval } from "../../model/generated/Interval";
 import type { ViewSpec } from "../../model/generated/ViewSpec";
 import type { SchemaContext } from "../../model/schemaContext";
 import { formatTime } from "../../model/time";
-import { drawnSeries, isOnChange, orNull, seriesLabel, seriesOf, type Series } from "./series";
+import {
+  drawnSeries,
+  isOnChange,
+  orNull,
+  seriesColor,
+  seriesLabel,
+  seriesOf,
+  type Series,
+} from "./series";
 import { axisOf, showRange, type TimeSeriesStyle } from "./style";
-import { formatNumber } from "./tooltip";
+import { formatNumber } from "./format";
 
 /**
  * Margins of the plot area in CSS pixels; `rightAxis` replaces `right` with a second Y axis. The
@@ -84,7 +92,32 @@ export function plotArea(
   };
 }
 
-function yAxis(index: 0 | 1, fields: string[], a: BuildArgs): Record<string, unknown> {
+/** The playhead and the linked hover as mark lines of the overlay series. */
+export function overlayLines(
+  playheadNs: number | null,
+  hoverNs: number | null,
+  colors: BuildArgs["colors"],
+): unknown[] {
+  const lines: unknown[] = [];
+  if (playheadNs !== null) {
+    lines.push({
+      xAxis: playheadNs,
+      lineStyle: { color: colors.accent, width: 1.5, type: "solid" },
+    });
+  }
+  if (hoverNs !== null) {
+    lines.push({ xAxis: hoverNs, lineStyle: { color: colors.text, width: 1, type: "dashed" } });
+  }
+  return lines;
+}
+
+/** Axis `index` with the given Y fields; `grid` draws the horizontal grid lines of the plot. */
+function yAxis(
+  index: 0 | 1,
+  fields: string[],
+  a: BuildArgs,
+  grid: boolean,
+): Record<string, unknown> {
   const { style, ctx, colors } = a;
   const units = [...new Set(fields.map((f) => ctx.field(f)?.unit).filter((u) => !!u))];
   const label = style.yLabel?.[index] ?? (units.join(", ") || null);
@@ -107,7 +140,7 @@ function yAxis(index: 0 | 1, fields: string[], a: BuildArgs): Record<string, unk
       hideOverlap: true,
       formatter: (v: number) => (labels ? (labels.get(v) ?? "") : formatNumber(v)),
     },
-    splitLine: { show: index === 0, lineStyle: { color: colors.border, opacity: 0.5 } },
+    splitLine: { show: grid, lineStyle: { color: colors.border, opacity: 0.5 } },
   };
 }
 
@@ -122,11 +155,10 @@ export function buildTimeSeriesOption(a: BuildArgs): EChartsOption {
   const drawn = drawnSeries(seriesOf(table), spec);
   const band = meta.downsampled && showRange(style);
   const hidden = new Set(style.hidden ?? []);
-  const palette = colors.categorical.map((c, i) => c || `hsl(${i * 45}, 60%, 60%)`);
 
   const series: LineSeriesOption[] = [];
-  drawn.forEach((s, i) => {
-    const color = palette[i % palette.length] as string;
+  for (const s of drawn) {
+    const color = seriesColor(s, spec, colors);
     const yAxisIndex = axisOf(style, s.field);
     // sample and hold: the value stays until the next row
     const step: "end" | false = isOnChange(s.field, ctx) ? "end" : false;
@@ -140,6 +172,17 @@ export function buildTimeSeriesOption(a: BuildArgs): EChartsOption {
       symbol: "none",
       animation: false,
     };
+    // The line first: the legend draws its icon from the first series of a name.
+    series.push({
+      ...common,
+      id: `line:${s.name}`,
+      color,
+      z: 3,
+      lineStyle: { width: 1.5, color },
+      itemStyle: { color },
+      emphasis: { disabled: true },
+      data: lineData(s, s.v),
+    });
     if (band) {
       // Two stacked areas: a transparent one up to v_min, the band of v_max - v_min on top.
       const stack = `band:${s.name}`;
@@ -168,17 +211,7 @@ export function buildTimeSeriesOption(a: BuildArgs): EChartsOption {
         },
       );
     }
-    series.push({
-      ...common,
-      id: `line:${s.name}`,
-      color,
-      z: 3,
-      lineStyle: { width: 1.5, color },
-      itemStyle: { color },
-      emphasis: { disabled: true },
-      data: lineData(s, s.v),
-    });
-  });
+  }
 
   const areas: unknown[] = [];
   for (const h of clip(a.highlight ?? [], w)) {
@@ -195,16 +228,7 @@ export function buildTimeSeriesOption(a: BuildArgs): EChartsOption {
       ]);
     }
   }
-  const lines: unknown[] = [];
-  if (a.playheadNs !== null) {
-    lines.push({
-      xAxis: a.playheadNs,
-      lineStyle: { color: colors.accent, width: 1.5, type: "solid" },
-    });
-  }
-  if (a.hoverNs !== null) {
-    lines.push({ xAxis: a.hoverNs, lineStyle: { color: colors.text, width: 1, type: "dashed" } });
-  }
+  const lines = overlayLines(a.playheadNs, a.hoverNs, colors);
   series.push({
     type: "line",
     id: OVERLAY_ID,
@@ -225,6 +249,8 @@ export function buildTimeSeriesOption(a: BuildArgs): EChartsOption {
   const yFields: [string[], string[]] = [[], []];
   for (const y of spec.encodings.y) yFields[axisOf(style, y.field)].push(y.field);
   const twoAxes = yFields[1].length > 0;
+  // Every Y on the right: the left axis stays (the overlay uses it) but is not drawn.
+  const leftShown = yFields[0].length > 0 || !twoAxes;
 
   const fmt = spec.encodings.x?.time_format ?? "clock";
   // ECharts draws about 5 ticks: their step decides the digits of a clock label.
@@ -234,7 +260,6 @@ export function buildTimeSeriesOption(a: BuildArgs): EChartsOption {
 
   return {
     animation: false,
-    color: palette,
     grid: {
       left: GRID.left,
       right: twoAxes ? GRID.rightAxis : GRID.right,
@@ -278,7 +303,21 @@ export function buildTimeSeriesOption(a: BuildArgs): EChartsOption {
         },
       },
     },
-    yAxis: twoAxes ? [yAxis(0, yFields[0], a), yAxis(1, yFields[1], a)] : [yAxis(0, yFields[0], a)],
+    yAxis: [
+      leftShown ? yAxis(0, yFields[0], a, true) : { type: "value", show: false },
+      ...(twoAxes ? [yAxis(1, yFields[1], a, !leftShown)] : []),
+    ],
     series,
   } as EChartsOption;
+}
+
+/** `option` with `lines` as the mark lines of its overlay series (for exports of the base option). */
+export function withOverlayLines(option: EChartsOption, lines: unknown[]): EChartsOption {
+  const series = (option.series ?? []) as LineSeriesOption[];
+  return {
+    ...option,
+    series: series.map((s) =>
+      s.id === OVERLAY_ID ? { ...s, markLine: { ...s.markLine, data: lines as never } } : s,
+    ),
+  };
 }

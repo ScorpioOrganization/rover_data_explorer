@@ -13,6 +13,7 @@ import { addFieldToSpec, emptyViewSpec } from "../../model/viewSpec";
 import { arrowResponse, arrowTable, f64, i64, utf8 } from "../../test/arrow";
 import { mockFetch } from "../../test/fetchMock";
 import { S0, at, testSchema } from "../../test/fixtures/schema";
+import { getViewHandle } from "../viewHandles";
 import { GRID } from "./buildOption";
 import { TimeSeriesRenderer } from "./Renderer";
 
@@ -203,6 +204,81 @@ describe("Renderer", () => {
     fireEvent.doubleClick(plot, { clientX: xOf(at(130)), clientY: 200 });
     expect(useTimeStore.getState().window).toEqual(session);
     expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("playhead and linked hover changes do not rebuild the chart", async () => {
+    mockFetch({ [QUERY]: () => arrowResponse(result(currentRows, {})) });
+    const { container } = show(currentSpec());
+    await waitFor(() => expect(container.querySelector("[data-rows]")).not.toBeNull());
+    const chart = echarts.getInstanceByDom(screen.getByTestId("timeseries-chart"));
+    expect(chart).toBeDefined();
+    const setOption = vi.spyOn(chart as echarts.ECharts, "setOption");
+    const markLines = () => {
+      const series = (chart?.getOption().series ?? []) as {
+        id?: string;
+        markLine?: { data?: { xAxis?: number }[] };
+      }[];
+      return series.find((s) => s.id === "overlay")?.markLine?.data?.map((d) => d.xAxis);
+    };
+
+    act(() => useTimeStore.getState().setPlayhead(at(150)));
+    act(() => useTimeStore.getState().setHover(at(170)));
+    expect(markLines()).toEqual([at(150), at(170)]);
+    act(() => useTimeStore.getState().setHover(null));
+    expect(markLines()).toEqual([at(150)]);
+
+    expect(setOption).toHaveBeenCalled();
+    const rebuilt = setOption.mock.calls.filter(
+      (c) => (c[1] as { notMerge?: boolean } | undefined)?.notMerge === true,
+    );
+    expect(rebuilt).toEqual([]);
+  });
+
+  it("draws a playhead set before the chart exists", async () => {
+    mockFetch({ [QUERY]: () => arrowResponse(result(currentRows, {})) });
+    useTimeStore.getState().setPlayhead(at(140));
+    show(currentSpec());
+    const chart = echarts.getInstanceByDom(screen.getByTestId("timeseries-chart"));
+    await waitFor(() => {
+      const series = (chart?.getOption().series ?? []) as {
+        id?: string;
+        markLine?: { data?: { xAxis?: number }[] };
+      }[];
+      const overlay = series.find((s) => s.id === "overlay");
+      expect(overlay?.markLine?.data?.map((d) => d.xAxis)).toEqual([at(140)]);
+    });
+  });
+
+  it("the svg export draws the playhead", async () => {
+    mockFetch({ [QUERY]: () => arrowResponse(result(currentRows, {})) });
+    const spec = currentSpec();
+    const { container } = show(spec);
+    await waitFor(() => expect(container.querySelector("[data-rows]")).not.toBeNull());
+    const handle = getViewHandle(spec.id);
+    expect(handle).toBeDefined();
+    const without = await (await handle?.toSvg())?.text();
+    act(() => useTimeStore.getState().setPlayhead(at(150)));
+    const svg = await (await handle?.toSvg())?.text();
+    expect(svg?.startsWith("<svg")).toBe(true);
+    // one more path: the playhead line
+    const paths = (text: string | undefined) => (text?.match(/<path/g) ?? []).length;
+    expect(paths(svg)).toBe(paths(without) + 1);
+  });
+
+  it("double click on a pinned view shows the whole session in it", () => {
+    mockFetch({ [QUERY]: () => arrowResponse(result(currentRows, {})) });
+    const pinned: ViewSpec = {
+      ...currentSpec(),
+      time: { scope: "pinned", t0_ns: at(100), t1_ns: at(200) },
+    };
+    const { onChange } = show(pinned);
+    fireEvent.doubleClick(screen.getByTestId("timeseries-plot"), {
+      clientX: xOf(at(130)),
+      clientY: 200,
+    });
+    expect(onChange.mock.calls[0]?.[0].time).toEqual({ scope: "pinned", ...session });
+    // the global window stays
+    expect(useTimeStore.getState().window).toEqual({ t0_ns: at(100), t1_ns: at(200) });
   });
 
   it("drag on a pinned view changes its pinned interval", () => {

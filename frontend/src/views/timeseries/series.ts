@@ -117,3 +117,31 @@ export function seriesLabel(
 /** NaN (null in the result) as null. */
 export const orNull = (x: number | undefined): number | null =>
   x === undefined || Number.isNaN(x) ? null : x;
+
+/** A small stable number of a split value: the value itself when it is an integer, else a hash. */
+function splitNumber(split: string): number {
+  if (/^-?\d+$/.test(split)) return Math.abs(Number(split));
+  let h = 0;
+  for (let i = 0; i < split.length; i++) h = (h * 31 + split.charCodeAt(i)) >>> 0;
+  return h;
+}
+
+/**
+ * The colour of a drawn series, stable while the window and the result change: the theme colour
+ * `--rde-c<n>` of the series' Y shelf position, moved by its split value; the text colour when the
+ * theme has no categorical colours (no stylesheet).
+ */
+export function seriesColor(
+  s: { field: string; split: string | null },
+  spec: ViewSpec,
+  colors: { text: string; categorical: string[] },
+): string {
+  const y = Math.max(
+    0,
+    spec.encodings.y.findIndex((e) => e.field === s.field),
+  );
+  const n = colors.categorical.length;
+  if (n === 0) return colors.text;
+  const i = (y + (s.split === null ? 0 : splitNumber(s.split))) % n;
+  return colors.categorical[i] || colors.text;
+}

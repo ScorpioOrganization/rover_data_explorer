@@ -152,6 +152,9 @@ describe("buildOption", () => {
     ]);
     // the band toggles with its line in the legend: same name
     expect(lower?.name).toBe("vesc1_current.data");
+    // the legend takes the first series of a name: the line, so its icon has the stroke
+    const { series } = build(t, spec);
+    expect(series.find((s) => s.name === "vesc1_current.data")?.id).toBe("line:vesc1_current.data");
 
     const off = build(t, specOf(["vesc1_current.data"], { showRange: false }));
     expect(off.bands).toEqual([]);
@@ -198,6 +201,55 @@ describe("buildOption", () => {
     );
     const left = (labelled.option.yAxis as { name?: string; min?: unknown; max?: unknown }[])[0];
     expect(left).toMatchObject({ name: "Current", min: 0, max: 10 });
+  });
+
+  it("no empty left axis when every Y field is on the right", () => {
+    const t = table([{ series: "vesc1_current.data", s: 110, v: 1 }]);
+    const spec = specOf(["vesc1_current.data"], { axes: { "vesc1_current.data": 1 } });
+    const yAxes = build(t, spec).option.yAxis as {
+      show?: boolean;
+      splitLine?: { show?: boolean };
+    }[];
+    expect(yAxes).toHaveLength(2);
+    expect(yAxes[0]?.show).toBe(false);
+    expect(yAxes[1]?.show).not.toBe(false);
+    expect(yAxes[1]?.splitLine?.show).toBe(true);
+  });
+
+  it("series colours follow the Y shelf, not the series of the result", () => {
+    const spec = specOf(["vesc1_current.data", "vesc1_temperature.data"]);
+    const colorOf = (rows: Row[], name: string) =>
+      (build(table(rows), spec).lines.find((s) => s.name === name) as { color?: string })?.color;
+    const both = [
+      { series: "vesc1_current.data", s: 110, v: 1 },
+      { series: "vesc1_temperature.data", s: 110, v: 30 },
+    ];
+    expect(colorOf(both, "vesc1_temperature.data")).toBe("#c2");
+    // the first field has no rows in this window: the second keeps its colour
+    expect(colorOf(both.slice(1), "vesc1_temperature.data")).toBe("#c2");
+
+    // split series: the colour comes from the split value, so it stays when others come and go
+    const split = specOf(["rover_can_driver_devices_status.data[].restart_counter"]);
+    const name = (v: string) => `rover_can_driver_devices_status.data[].restart_counter|${v}`;
+    const splitColor = (values: string[], v: string) =>
+      (
+        build(table(values.map((x) => ({ series: name(x), s: 110, v: 1 }))), split).lines.find(
+          (s) => s.name === name(v),
+        ) as { color?: string }
+      )?.color;
+    expect(splitColor(["2", "3"], "3")).toBe(splitColor(["3"], "3"));
+    expect(splitColor(["2", "3"], "2")).not.toBe(splitColor(["2", "3"], "3"));
+    expect(splitColor(["wheel_fl", "wheel_fr"], "wheel_fr")).toBe(
+      splitColor(["wheel_fr"], "wheel_fr"),
+    );
+  });
+
+  it("missing theme colours fall back to theme tokens", () => {
+    const t = table([{ series: "vesc1_current.data", s: 110, v: 1 }]);
+    const { lines } = build(t, specOf(["vesc1_current.data"]), {
+      colors: { ...colors, categorical: ["", "", "", "", "", "", "", ""] },
+    });
+    expect((lines[0] as { color?: string }).color).toBe(colors.text);
   });
 
   it("hidden series are unselected in the legend", () => {

@@ -8,15 +8,28 @@ import { effectiveWindow, useViewData } from "../../data/useViewData";
 import type { Interval } from "../../model/generated/Interval";
 import type { ViewSpec } from "../../model/generated/ViewSpec";
 import { formatTime } from "../../model/time";
-import { chartToPng, optionToSvg, useECharts } from "../common/echarts";
+import {
+  chartToPng,
+  optionToSvg,
+  useECharts,
+  type ECharts,
+  type EChartsOption,
+} from "../common/echarts";
 import { emptyReason } from "../common/emptyReason";
 import { ViewEmptyState } from "../common/ViewEmptyState";
 import type { RendererProps } from "../types";
 import { useRegisterViewHandle, type ViewHandle } from "../viewHandles";
-import { buildTimeSeriesOption, plotArea } from "./buildOption";
-import { drawnSeries, parseSeriesName, seriesLabel, seriesOf } from "./series";
+import {
+  OVERLAY_ID,
+  buildTimeSeriesOption,
+  overlayLines,
+  plotArea,
+  withOverlayLines,
+} from "./buildOption";
+import { drawnSeries, parseSeriesName, seriesColor, seriesLabel, seriesOf } from "./series";
 import { readStyle } from "./style";
-import { formatNumber, formatValue, valuesAt } from "./tooltip";
+import { formatNumber, formatValue } from "./format";
+import { valuesAt } from "./tooltip";
 import "./timeseries.css";
 
 /** The option of a view without a result yet: no series. */
@@ -81,9 +94,12 @@ export function TimeSeriesRenderer({
   const colors = useMemo(() => themeColors(), []);
   const style = useMemo(() => readStyle(spec.style), [spec.style]);
   // The hover line is for the hover of other views; while the mouse is here the axis pointer
-  // shows it, and the option stays the same as the mouse moves.
+  // shows it.
   const linkedHover = pointer ? null : hoverNs;
 
+  // The chart is rebuilt (setOption notMerge) only when its data, spec, conditions or window
+  // change. The playhead and the linked hover change often (playback, the mouse over another
+  // view): their mark lines are merged into the overlay series instead (effect below).
   const option = useMemo(
     () =>
       buildTimeSeriesOption({
@@ -94,12 +110,16 @@ export function TimeSeriesRenderer({
         highlight,
         keep,
         window: { t0_ns: w0, t1_ns: w1 },
-        playheadNs,
-        hoverNs: linkedHover,
+        playheadNs: null,
+        hoverNs: null,
         utc,
         colors,
       }),
-    [table, spec, ctx, style, highlight, keep, w0, w1, playheadNs, linkedHover, utc, colors],
+    [table, spec, ctx, style, highlight, keep, w0, w1, utc, colors],
+  );
+  const lines = useMemo(
+    () => overlayLines(playheadNs, linkedHover, colors),
+    [playheadNs, linkedHover, colors],
   );
 
   const chartEl = useRef<HTMLDivElement>(null);
@@ -116,24 +136,52 @@ export function TimeSeriesRenderer({
     },
   });
 
-  // Image exports: the live chart as PNG, the same option rendered at the view size as SVG.
-  const latest = useRef({ option, width, height });
-  useLayoutEffect(() => {
-    latest.current = { option, width, height };
+  // Pushes the mark lines after every commit in which the chart, its option or the lines
+  // changed. It runs after useECharts' effects (declared before), so a rebuild of this commit is
+  // set already. A chart first seen here gets its option from useECharts in the next commit (it
+  // re-renders when it creates the chart), so the lines go there.
+  const pushed = useRef<{
+    chart: ECharts | null;
+    option: EChartsOption | null;
+    lines: unknown[] | null;
+  }>({ chart: null, option: null, lines: null });
+  useEffect(() => {
+    const c = chart.current;
+    const p = pushed.current;
+    if (!c || c.isDisposed()) {
+      pushed.current = { chart: null, option: null, lines: null };
+      return;
+    }
+    if (p.chart !== c) {
+      pushed.current = { chart: c, option: null, lines: null };
+      return;
+    }
+    if (p.option === option && p.lines === lines) return;
+    c.setOption(
+      { series: [{ id: OVERLAY_ID, markLine: { data: lines as never } }] },
+      {
+        lazyUpdate: true,
+      },
+    );
+    pushed.current = { chart: c, option, lines };
   });
-  const handle = useMemo<ViewHandle>(
-    () => ({
-      toPng: () => {
-        const c = chart.current;
-        return c ? chartToPng(c) : Promise.reject(new Error("the time series chart is not shown"));
-      },
-      toSvg: async () => {
-        const l = latest.current;
-        return optionToSvg(l.option, l.width, l.height);
-      },
-    }),
-    [chart],
-  );
+
+  // Image exports: the live chart as PNG, the same option rendered at the view size as SVG.
+  const latest = useRef({ option: withOverlayLines(option, lines), width, height });
+  useLayoutEffect(() => {
+    latest.current = { option: withOverlayLines(option, lines), width, height };
+  });
+  // One handle per mount: its functions read the chart and the latest option when called.
+  const [handle] = useState<ViewHandle>(() => ({
+    toPng: () => {
+      const c = chart.current;
+      return c ? chartToPng(c) : Promise.reject(new Error("the time series chart is not shown"));
+    },
+    toSvg: async () => {
+      const l = latest.current;
+      return optionToSvg(l.option, l.width, l.height);
+    },
+  }));
   useRegisterViewHandle(spec.id, handle);
 
   /** The pointer in the plot: position, the time under it (x clamped to the plot) and inside. */
@@ -204,9 +252,7 @@ export function TimeSeriesRenderer({
   const hidden = new Set(style.hidden ?? []);
   const all = table ? seriesOf(table) : [];
   const drawn = drawnSeries(all, spec);
-  const colorOf = new Map(
-    drawn.map((s, i) => [s.name, colors.categorical[i % colors.categorical.length] || undefined]),
-  );
+  const colorOf = new Map(drawn.map((s) => [s.name, seriesColor(s, spec, colors)]));
   const tooltipRows =
     pointer && table && !drag
       ? valuesAt(table, pointer.ns, meta?.downsampled ? meta.bucketNs : 0, ctx).filter(
