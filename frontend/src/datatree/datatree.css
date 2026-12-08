@@ -73,9 +73,29 @@
   transform: rotate(-90deg);
 }
 
+/* The name keeps its content width; it shrinks (ellipsis, full name in its title) only when it
+   alone is wider than the row. */
 .rde-tree-label {
+  flex: 0 1 auto;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* Type, record count, rate (topics) or unit, enum (fields): only the width the name leaves (basis
+   0). Badges that do not fit wrap onto a second line that is cut off, so whole badges hide, the
+   last first, instead of cutting the name. */
+.rde-tree-badges {
+  display: flex;
+  flex: 1 1 0;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  column-gap: 0.35rem;
+  min-width: 0;
+  height: 1.1rem;
+  overflow: hidden;
+  line-height: 1.1rem;
 }
 
 .rde-tree-type,
@@ -84,8 +104,9 @@
   opacity: 0.7;
 }
 
-.rde-tree-type {
-  margin-left: auto;
+/* The notes icon always shows (warn colour for notable notes). */
+.rde-tree-row > .rde-notes-button {
+  flex: none;
 }
 
 .rde-badge {
