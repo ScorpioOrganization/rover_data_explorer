@@ -32,7 +32,8 @@ clap = { version = "4.6.10", features = ["derive"] }
 ts-rs = { version = "12.0.1", features = ["chrono-impl", "serde-compat", "serde-json-impl"] }
 # Data
 duckdb = "1.20001.0"
-arrow = { version = "60.2.0", default-features = false, features = ["ipc"] }
+# csv and json: the CSV and JSON writers of the data export (M2.6).
+arrow = { version = "60.2.0", default-features = false, features = ["ipc", "csv", "json"] }
 parquet = { version = "60.2.0", default-features = false, features = ["arrow", "zstd"] }
 chrono = { version = "0.4.45", default-features = false, features = ["std", "clock", "serde"] }
 zstd = "0.14.5"
