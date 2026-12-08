@@ -1,0 +1,80 @@
+import { useTranslation } from "react-i18next";
+import { Select, type SelectOption } from "../app/ui/Select";
+import { i18nKey } from "../i18n/keys";
+import type { Bin } from "../model/generated/Bin";
+import type { Encoding } from "../model/generated/Encoding";
+import type { TimeFormat } from "../model/generated/TimeFormat";
+import type { ShelfDef } from "../views/types";
+import { StampSwitch } from "./ChipMenu";
+
+/** Show as choices of Time with their i18n keys. */
+const FORMATS: [TimeFormat, string][] = [
+  ["clock", i18nKey.t("shelves.showAs.clock")],
+  ["since_start", i18nKey.t("shelves.showAs.sinceStart")],
+  ["seconds_since_start", i18nKey.t("shelves.showAs.secondsSinceStart")],
+];
+
+/** Time bins in seconds (docs/ui/README.md "Time"), as option values, with their i18n keys. */
+const TIME_BINS: [string, string][] = [
+  ["none", i18nKey.t("shelves.bin.none")],
+  ["10", i18nKey.t("shelves.bin.s10")],
+  ["60", i18nKey.t("shelves.bin.min1")],
+  ["300", i18nKey.t("shelves.bin.min5")],
+];
+
+/** The option value of a Time bin: its seconds, "none" without a time bin. */
+function binValue(bin: Bin | null): string {
+  return bin && "time_ns" in bin ? String(bin.time_ns / 1e9) : "none";
+}
+
+/**
+ * The menu of a Time chip: show as (clock, since start, seconds since start), the bin when the
+ * shelf bins (none, 10 s, 1 min, 5 min as `{ time_ns }`), and the header stamp switch with
+ * `stamp`.
+ */
+export function TimeChipMenu(p: {
+  encoding: Encoding;
+  shelf: ShelfDef | undefined;
+  stamp: boolean;
+  onChange(next: Encoding): void;
+}) {
+  const { t } = useTranslation();
+  const e = p.encoding;
+  const formats: SelectOption<TimeFormat>[] = FORMATS.map(([value, key]) => ({
+    value,
+    label: t(key),
+  }));
+  const bins: SelectOption<string>[] = TIME_BINS.map(([value, key]) => ({ value, label: t(key) }));
+  // a custom bin of a saved file is kept as an extra choice
+  const current = binValue(e.bin);
+  if (!bins.some((b) => b.value === current))
+    bins.push({ value: current, label: t("shelves.bin.seconds", { seconds: current }) });
+
+  return (
+    <div className="rde-chip-menu-body">
+      <label className="rde-chip-menu-row">
+        <span>{t("shelves.showAs.label")}</span>
+        <Select
+          label={t("shelves.showAs.label")}
+          value={e.time_format ?? "clock"}
+          options={formats}
+          onChange={(time_format) => p.onChange({ ...e, time_format })}
+        />
+      </label>
+      {p.shelf?.bin && (
+        <label className="rde-chip-menu-row">
+          <span>{t("shelves.bin.label")}</span>
+          <Select
+            label={t("shelves.bin.label")}
+            value={current}
+            options={bins}
+            onChange={(v) =>
+              p.onChange({ ...e, bin: v === "none" ? null : { time_ns: Number(v) * 1e9 } })
+            }
+          />
+        </label>
+      )}
+      {p.stamp && <StampSwitch encoding={e} onChange={p.onChange} />}
+    </div>
+  );
+}

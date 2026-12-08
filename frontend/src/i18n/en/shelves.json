@@ -1,0 +1,55 @@
+{
+  "shelves": {
+    "name": {
+      "x": "X",
+      "y": "Y",
+      "color": "Color",
+      "size": "Size",
+      "split": "Split by",
+      "filter": "Filter",
+      "tooltip": "Tooltip"
+    },
+    "dropHere": "Drop a field here",
+    "unused": "{{mark}} does not use {{shelf}}; choose a mark that does.",
+    "headerStamp": "header stamp",
+    "remove": "Remove {{field}}",
+    "add": "Add a field to {{shelf}}",
+    "menu": {
+      "open": "Options of {{field}}"
+    },
+    "aggregate": {
+      "label": "Aggregation",
+      "none": "none",
+      "mean": "mean",
+      "min": "min",
+      "max": "max",
+      "count": "count",
+      "median": "median",
+      "sum": "sum",
+      "first": "first",
+      "last": "last"
+    },
+    "bin": {
+      "label": "Bin",
+      "none": "none",
+      "width": "Bin width",
+      "s10": "10 s",
+      "min1": "1 min",
+      "min5": "5 min",
+      "seconds": "{{seconds}} s"
+    },
+    "showAs": {
+      "label": "Show as",
+      "clock": "clock (13:21:42)",
+      "sinceStart": "since start (T+00:23:41)",
+      "secondsSinceStart": "seconds since start"
+    },
+    "useStamp": "Use header stamp",
+    "filter": {
+      "add": "Filter",
+      "addLabel": "Add a view filter",
+      "formTitle": "New view filter",
+      "ignoreWorkspace": "Ignore workspace conditions"
+    }
+  }
+}

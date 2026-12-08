@@ -1,0 +1,42 @@
+{
+  "inspector": {
+    "region": "Inspector",
+    "empty": "Select a view to see its mark, shelves and settings. Drag fields from the data tree onto a shelf.",
+    "mark": {
+      "title": "Mark",
+      "label": "Mark of the view"
+    },
+    "shelves": {
+      "title": "Shelves"
+    },
+    "showme": {
+      "title": "Show me"
+    },
+    "align": {
+      "title": "Align on",
+      "ownTimes": "Each series on its own times.",
+      "base": "Base topic",
+      "baseDefault": "{{entry}} (default)",
+      "method": "Method",
+      "methods": {
+        "previous": "previous",
+        "nearest": "nearest",
+        "linear": "linear"
+      },
+      "tolerance": "Tolerance in seconds",
+      "defaultTolerance": "default: {{items}}",
+      "holdSeconds": "{{entry}} {{seconds}} s",
+      "holdUntilChange": "{{entry}} until it changes",
+      "splitPrevious": "Split by always takes the previous sample, so a split value is always one that was recorded.",
+      "explain": {
+        "previous": "previous: the last sample at or before each base time, if it is not older than the tolerance; otherwise empty",
+        "nearest": "nearest: the sample closest to each base time, before or after it, if it is within the tolerance; otherwise empty",
+        "linear": "linear: the value between the samples before and after each base time, if both are within the tolerance; otherwise empty. Enum, true or false and text fields take the previous sample."
+      }
+    },
+    "export": {
+      "title": "Export",
+      "none": "This view has no export."
+    }
+  }
+}
