@@ -1,0 +1,36 @@
+{
+  "timeseries": {
+    "label": "Time series",
+    "mark": {
+      "line": "Line"
+    },
+    "refuse": {
+      "xIsTime": "The X of a time series is Time.",
+      "timeIsX": "Time is the X of a time series.",
+      "notNumeric": "A time series draws numbers, enums and true or false fields.",
+      "splitCategorical": "Split by needs a field with few values: text, enum, integer or true or false."
+    },
+    "tooltip": {
+      "noValue": "no sample",
+      "true": "true",
+      "false": "false"
+    },
+    "nullStampRows_one": "{{count}} row of {{series}} has no header stamp and is left out.",
+    "nullStampRows_other": "{{count}} rows of {{series}} have no header stamp and are left out.",
+    "style": {
+      "section": "Style",
+      "title": "Title",
+      "leftLabel": "Left axis label",
+      "rightLabel": "Right axis label",
+      "unitPlaceholder": "Unit",
+      "leftMin": "Left axis min",
+      "leftMax": "Left axis max",
+      "rightMin": "Right axis min",
+      "rightMax": "Right axis max",
+      "auto": "auto",
+      "secondAxis": "Right axis",
+      "secondAxisOf": "{{field}} on the right axis",
+      "showRange": "Show min and max band when downsampled"
+    }
+  }
+}

@@ -1,0 +1,107 @@
+/* The time series view: notes above the chart, the plot with its drag selection and tooltip. */
+.rde-ts {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+}
+
+.rde-ts-note {
+  padding: 0.2rem 0.6rem;
+  font-size: 0.8rem;
+  color: var(--rde-text);
+  opacity: 0.7;
+}
+
+.rde-ts-plot {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  user-select: none;
+}
+
+.rde-ts-chart {
+  position: absolute;
+  inset: 0;
+}
+
+.rde-ts-selection {
+  position: absolute;
+  pointer-events: none;
+  background: var(--rde-accent);
+  opacity: 0.2;
+  border-left: 1px solid var(--rde-accent);
+  border-right: 1px solid var(--rde-accent);
+}
+
+.rde-ts-tooltip {
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+  padding: 0.3rem 0.5rem;
+  font-size: 0.8rem;
+  white-space: nowrap;
+  color: var(--rde-text);
+  background: var(--rde-panel);
+  border: 1px solid var(--rde-border);
+  border-radius: 3px;
+}
+
+.rde-ts-tooltip-time {
+  margin-bottom: 0.2rem;
+  font-family: var(--rde-font-mono);
+}
+
+.rde-ts-tooltip-row {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.rde-ts-swatch {
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 2px;
+}
+
+.rde-ts-swatch[data-tooltip-only="true"] {
+  border: 1px solid var(--rde-border);
+}
+
+.rde-ts-tooltip-value {
+  margin-left: auto;
+  padding-left: 0.8rem;
+}
+
+.rde-ts-tooltip-range {
+  margin-left: 0.4rem;
+  opacity: 0.7;
+}
+
+.rde-ts-style {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.rde-ts-style-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.rde-ts-style-range {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.rde-ts-style-range .rde-input {
+  min-width: 0;
+  flex: 1;
+}
+
+.rde-ts-style-axes {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}

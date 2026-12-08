@@ -1,0 +1,243 @@
+import { describe, expect, it } from "vitest";
+import type { Interval } from "../../model/generated/Interval";
+import type { ViewSpec } from "../../model/generated/ViewSpec";
+import { makeSchemaContext } from "../../model/schemaContext";
+import { addFieldToSpec, emptyViewSpec } from "../../model/viewSpec";
+import { arrowTable, f64, i64, utf8 } from "../../test/arrow";
+import { at, testSchema } from "../../test/fixtures/schema";
+import { buildTimeSeriesOption } from "./buildOption";
+import type { TimeSeriesStyle } from "./style";
+
+const ctx = makeSchemaContext(testSchema);
+const window: Interval = { t0_ns: at(100), t1_ns: at(200) };
+const colors = {
+  accent: "#cc6018",
+  panel: "#444444",
+  bg: "#2a2a2a",
+  text: "#e6e6e6",
+  border: "#5a5a5a",
+  error: "#ff6b6b",
+  warn: "#ffb84d",
+  categorical: ["#c1", "#c2", "#c3", "#c4", "#c5", "#c6", "#c7", "#c8"],
+};
+
+interface Row {
+  series: string;
+  s: number;
+  v: number | null;
+  lo?: number | null;
+  hi?: number | null;
+}
+
+function table(rows: Row[], meta: Record<string, string> = {}) {
+  return arrowTable(
+    {
+      series: utf8(rows.map((r) => r.series)),
+      t_ns: i64(rows.map((r) => at(r.s))),
+      v: f64(rows.map((r) => r.v)),
+      v_min: f64(rows.map((r) => (r.lo === undefined ? r.v : r.lo))),
+      v_max: f64(rows.map((r) => (r.hi === undefined ? r.v : r.hi))),
+    },
+    {
+      "rde.kind": "timeseries",
+      "rde.downsampled": "false",
+      "rde.bucket_ns": "0",
+      "rde.rows_in_window": String(rows.length),
+      "rde.rows_after_conditions": String(rows.length),
+      "rde.unmatched_series": "[]",
+      "rde.null_stamp_rows": "{}",
+      ...meta,
+    },
+  );
+}
+
+function specOf(fields: string[], style: TimeSeriesStyle = {}, tooltip: string[] = []): ViewSpec {
+  let spec = emptyViewSpec("timeseries");
+  for (const f of fields) spec = addFieldToSpec(spec, f, "y");
+  for (const f of tooltip) spec = addFieldToSpec(spec, f, "tooltip");
+  return { ...spec, style: style as Record<string, unknown> };
+}
+
+type AnySeries = {
+  id?: string;
+  name?: string;
+  type?: string;
+  data?: unknown[];
+  step?: unknown;
+  stack?: string;
+  yAxisIndex?: number;
+  connectNulls?: boolean;
+  markArea?: { data?: unknown[] };
+  markLine?: { data?: unknown[] };
+};
+
+function build(
+  t: ReturnType<typeof table>,
+  spec: ViewSpec,
+  extra: Partial<Parameters<typeof buildTimeSeriesOption>[0]> = {},
+) {
+  const option = buildTimeSeriesOption({
+    table: t,
+    spec,
+    ctx,
+    style: (spec.style ?? {}) as TimeSeriesStyle,
+    highlight: null,
+    keep: null,
+    window,
+    playheadNs: null,
+    hoverNs: null,
+    utc: true,
+    colors,
+    ...extra,
+  });
+  const series = (option.series ?? []) as AnySeries[];
+  return {
+    option,
+    series,
+    lines: series.filter((s) => s.id?.startsWith("line:")),
+    bands: series.filter((s) => s.id?.startsWith("band")),
+    overlay: series.find((s) => s.id === "overlay"),
+  };
+}
+
+describe("buildOption", () => {
+  it("one line per series and no line for tooltip series", () => {
+    const t = table([
+      { series: "vesc1_current.data", s: 110, v: 1 },
+      { series: "vesc1_current.data", s: 111, v: null },
+      { series: "vesc1_current.data", s: 112, v: 2 },
+      { series: "vesc1_temperature.data", s: 110.3, v: 30 },
+      { series: "tooltip:robot_pose.pose.position.x", s: 110, v: 5 },
+    ]);
+    const spec = specOf(["vesc1_current.data", "vesc1_temperature.data"], {}, [
+      "robot_pose.pose.position.x",
+    ]);
+    const { lines, bands } = build(t, spec);
+    expect(lines.map((s) => s.name)).toEqual(["vesc1_current.data", "vesc1_temperature.data"]);
+    expect(bands).toEqual([]);
+    const current = lines[0];
+    expect(current?.connectNulls).toBe(false);
+    // a gap row (null value) stays a null so the line breaks
+    expect(current?.data).toEqual([
+      [at(110), 1],
+      [at(111), null],
+      [at(112), 2],
+    ]);
+  });
+
+  it("band series uses v_min and v_max", () => {
+    const t = table(
+      [
+        { series: "vesc1_current.data", s: 110, v: 1, lo: -2, hi: 40 },
+        { series: "vesc1_current.data", s: 115, v: 3, lo: -2, hi: 40 },
+        { series: "vesc1_current.data", s: 120, v: 2, lo: 0.5, hi: 7.5 },
+      ],
+      { "rde.downsampled": "true", "rde.bucket_ns": "10000000000" },
+    );
+    const spec = specOf(["vesc1_current.data"]);
+    const { bands } = build(t, spec);
+    expect(bands).toHaveLength(2);
+    const [lower, upper] = bands;
+    expect(lower?.stack).toBe(upper?.stack);
+    expect(lower?.data).toEqual([
+      [at(110), -2],
+      [at(115), -2],
+      [at(120), 0.5],
+    ]);
+    // the upper band is stacked on the lower: v_max - v_min
+    expect(upper?.data).toEqual([
+      [at(110), 42],
+      [at(115), 42],
+      [at(120), 7],
+    ]);
+    // the band toggles with its line in the legend: same name
+    expect(lower?.name).toBe("vesc1_current.data");
+
+    const off = build(t, specOf(["vesc1_current.data"], { showRange: false }));
+    expect(off.bands).toEqual([]);
+  });
+
+  it("step lines for on change topics", () => {
+    const t = table([
+      { series: "autonomy_manager_state.state", s: 110, v: 1 },
+      { series: "autonomy_manager_state.state", s: 150, v: 2 },
+      { series: "vesc1_current.data", s: 110, v: 1 },
+    ]);
+    const { lines } = build(t, specOf(["autonomy_manager_state.state", "vesc1_current.data"]));
+    expect(lines.find((s) => s.name === "autonomy_manager_state.state")?.step).toBe("end");
+    expect(lines.find((s) => s.name === "vesc1_current.data")?.step).toBeFalsy();
+  });
+
+  it("second axis from style.axes", () => {
+    const t = table([
+      { series: "vesc1_current.data", s: 110, v: 1 },
+      { series: "vesc1_temperature.data", s: 110, v: 30 },
+    ]);
+    const spec = specOf(["vesc1_current.data", "vesc1_temperature.data"], {
+      axes: { "vesc1_temperature.data": 1 },
+    });
+    const { lines, option } = build(t, spec);
+    expect(lines.find((s) => s.name === "vesc1_current.data")?.yAxisIndex).toBe(0);
+    expect(lines.find((s) => s.name === "vesc1_temperature.data")?.yAxisIndex).toBe(1);
+    const yAxes = option.yAxis as { name?: string; position?: string }[];
+    expect(yAxes).toHaveLength(2);
+    // the axis name defaults to the units of its fields
+    expect(yAxes[0]?.name).toBe("A");
+    expect(yAxes[1]?.name).toBe("°C");
+    expect(yAxes[1]?.position).toBe("right");
+
+    const labelled = build(
+      t,
+      specOf(["vesc1_current.data"], {
+        yLabel: ["Current", null],
+        yRange: [
+          [0, 10],
+          [null, null],
+        ],
+      }),
+    );
+    const left = (labelled.option.yAxis as { name?: string; min?: unknown; max?: unknown }[])[0];
+    expect(left).toMatchObject({ name: "Current", min: 0, max: 10 });
+  });
+
+  it("hidden series are unselected in the legend", () => {
+    const t = table([
+      { series: "vesc1_current.data", s: 110, v: 1 },
+      { series: "vesc1_temperature.data", s: 110, v: 30 },
+    ]);
+    const spec = specOf(["vesc1_current.data", "vesc1_temperature.data"], {
+      hidden: ["vesc1_temperature.data"],
+    });
+    const legend = build(t, spec).option.legend as {
+      data: string[];
+      selected: Record<string, boolean>;
+    };
+    expect(legend.data).toEqual(["vesc1_current.data", "vesc1_temperature.data"]);
+    expect(legend.selected).toEqual({
+      "vesc1_current.data": true,
+      "vesc1_temperature.data": false,
+    });
+  });
+
+  it("highlight and excluded intervals become mark areas", () => {
+    const t = table([{ series: "vesc1_current.data", s: 110, v: 1 }]);
+    const { overlay } = build(t, specOf(["vesc1_current.data"]), {
+      highlight: [{ t0_ns: at(120), t1_ns: at(130) }],
+      keep: [
+        { t0_ns: at(50), t1_ns: at(110) },
+        { t0_ns: at(140), t1_ns: at(150) },
+      ],
+      playheadNs: at(160),
+      hoverNs: at(170),
+    });
+    const areas = (overlay?.markArea?.data ?? []) as [{ xAxis: number }, { xAxis: number }][];
+    const spans = areas.map(([a, b]) => [a.xAxis, b.xAxis]);
+    expect(spans).toEqual([
+      [at(120), at(130)], // highlight
+      [at(110), at(140)], // excluded: the window minus keep
+      [at(150), at(200)],
+    ]);
+    const lines = (overlay?.markLine?.data ?? []) as { xAxis: number }[];
+    expect(lines.map((l) => l.xAxis)).toEqual([at(160), at(170)]);
+  });
+});
