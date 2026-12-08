@@ -31,6 +31,8 @@ pub const INGEST_VERSION: u32 = 2;
 
 const SESSIONS: &str = "sessions";
 const TMP_MARK: &str = ".tmp-";
+/// `<key>.kept-<pid>-<n>`: a replaced cache kept because its saved workspaces could not move.
+const KEPT_MARK: &str = ".kept-";
 const FAILED_SUFFIX: &str = ".failed.json";
 const LOCK_FILE: &str = ".lock";
 const WORKSPACES_DIR: &str = "workspaces";
@@ -104,9 +106,12 @@ impl Staging {
     /// Moves the staging dir to its place. An older cache of the same key is renamed away first
     /// and removed afterwards, so a reader never sees a half written dir. This is not one atomic
     /// step: between the two renames, a moment long, there is no `<key>` dir, and `status` then
-    /// answers `NotIngested` (or `Stale`) for a key that is being ingested again. A
-    /// `<key>.failed.json` of an earlier run is removed. A failure to remove it is only logged,
-    /// the commit has taken effect by then.
+    /// answers `NotIngested` (or `Stale`) for a key that is being ingested again. The saved
+    /// workspaces of the older cache move file by file into the new `<key>/workspaces/` (a taken
+    /// name gets the hex part of the key, nothing is overwritten); when one cannot move, the
+    /// older cache is kept as `<key>.kept-<pid>-<n>/` (no staging name, so nothing removes it)
+    /// and a warning names it. A `<key>.failed.json` of an earlier run is removed. A failure to
+    /// remove it is only logged, the commit has taken effect by then.
     pub fn commit(mut self) -> Result<SessionCache, IngestError> {
         let staging = self.cache.dir.clone();
         let target = self.target.clone();
@@ -127,11 +132,40 @@ impl Staging {
             return Err(e.into());
         }
         self.done = true;
-        if let Some(trash) = old
-            && let Err(e) = fs::remove_dir_all(&trash)
-        {
-            // The new cache is in place; `cleanup_staging` removes the leftover at startup.
-            tracing::warn!("cannot remove replaced cache {}: {e}", trash.display());
+        if let Some(trash) = old {
+            // Saved workspaces are user data: they move into the new cache.
+            let hex = key.rsplit('-').next().unwrap_or(&key);
+            let moved = move_workspaces(
+                &trash.join(WORKSPACES_DIR),
+                &target.join(WORKSPACES_DIR),
+                hex,
+            );
+            match moved {
+                Ok(true) => {
+                    if let Err(e) = fs::remove_dir_all(&trash) {
+                        // The new cache is in place; `cleanup_staging` removes the leftover at
+                        // startup.
+                        tracing::warn!("cannot remove replaced cache {}: {e}", trash.display());
+                    }
+                }
+                Ok(false) | Err(_) => {
+                    if let Err(e) = &moved {
+                        tracing::warn!("cannot move the workspaces of {}: {e}", trash.display());
+                    }
+                    let kept = unique_name(&sessions, &key, KEPT_MARK);
+                    match fs::rename(&trash, &kept) {
+                        Ok(()) => tracing::warn!(
+                            "kept the replaced cache {} with saved workspaces that could not move",
+                            kept.display()
+                        ),
+                        Err(e) => tracing::warn!(
+                            "kept the replaced cache {} with saved workspaces that could not move \
+                             (it has a staging name, rename failed: {e})",
+                            trash.display()
+                        ),
+                    }
+                }
+            }
         }
         // The dir is no `.tmp-` dir any more, so `cleanup_staging` ignores it; the lock goes
         // away with the handle when `self` is dropped below.
@@ -174,9 +208,14 @@ fn failed_path(sessions: &Path, key: &str) -> PathBuf {
 
 /// A path `<sessions>/<key>.tmp-<pid>-<n>` that does not exist yet.
 fn unique_tmp(sessions: &Path, key: &str) -> PathBuf {
+    unique_name(sessions, key, TMP_MARK)
+}
+
+/// A path `<sessions>/<key><mark><pid>-<n>` that does not exist yet.
+fn unique_name(sessions: &Path, key: &str, mark: &str) -> PathBuf {
     loop {
         let n = NEXT.fetch_add(1, Ordering::Relaxed);
-        let path = sessions.join(format!("{key}{TMP_MARK}{}-{n}", std::process::id()));
+        let path = sessions.join(format!("{key}{mark}{}-{n}", std::process::id()));
         if !path.exists() {
             return path;
         }
