@@ -1,0 +1,176 @@
+/* The global timeline: bar, lane labels and the SVG plot. */
+.rde-timeline {
+  display: flex;
+  flex-direction: column;
+  max-height: 40vh;
+  background: var(--rde-panel);
+  border-top: 1px solid var(--rde-border);
+  font-size: 0.8rem;
+}
+
+.rde-timeline-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.25rem 0.5rem;
+}
+
+.rde-timeline-play {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.rde-timeline-playhead-time {
+  min-width: 7rem;
+  font-family: var(--rde-font-mono);
+}
+
+.rde-timeline-note[data-tone="warn"] {
+  color: var(--rde-warn);
+}
+
+.rde-timeline-note[data-tone="error"] {
+  color: var(--rde-error);
+}
+
+.rde-timeline-body {
+  display: flex;
+  min-height: 0;
+  overflow-y: auto;
+  padding-bottom: 0.25rem;
+}
+
+.rde-timeline-labels {
+  flex: none;
+  width: 9rem;
+  padding-left: 0.5rem;
+  box-sizing: border-box;
+}
+
+.rde-timeline-label {
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  font-size: 0.75rem;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.rde-timeline-plot {
+  flex: 1;
+  min-width: 0;
+  margin-right: 0.5rem;
+}
+
+.rde-timeline-svg {
+  display: block;
+  overflow: hidden;
+  user-select: none;
+  touch-action: none;
+}
+
+.rde-timeline-axis-base,
+.rde-timeline-tick {
+  stroke: var(--rde-border);
+}
+
+.rde-timeline-tick-label {
+  fill: var(--rde-text);
+  font-size: 0.7rem;
+  dominant-baseline: middle;
+}
+
+.rde-timeline-window {
+  fill: var(--rde-accent);
+  fill-opacity: 0.3;
+  stroke: var(--rde-accent);
+}
+
+.rde-timeline-brush-hit {
+  fill: transparent;
+  cursor: crosshair;
+}
+
+.rde-timeline-dim rect {
+  fill: var(--rde-bg);
+  fill-opacity: 0.45;
+}
+
+.rde-timeline-playhead-line {
+  stroke: var(--rde-text);
+  pointer-events: none;
+}
+
+.rde-timeline-playhead-handle {
+  fill: var(--rde-text);
+  cursor: ew-resize;
+}
+
+.rde-timeline-row-bg {
+  fill: var(--rde-bg);
+}
+
+.rde-timeline-covered {
+  fill: var(--rde-c2);
+}
+
+.rde-timeline-row-label,
+.rde-timeline-state-label {
+  font-size: 0.65rem;
+  dominant-baseline: middle;
+  pointer-events: none;
+}
+
+.rde-timeline-row-label {
+  fill: var(--rde-text);
+  paint-order: stroke;
+  stroke: var(--rde-bg);
+  stroke-width: 3px;
+}
+
+.rde-timeline-state-label {
+  fill: var(--rde-bg);
+}
+
+.rde-timeline-lane-error {
+  fill: var(--rde-error);
+  font-size: 0.7rem;
+  text-anchor: middle;
+  dominant-baseline: middle;
+}
+
+.rde-timeline-marker {
+  stroke: var(--rde-c8);
+  stroke-width: 2;
+}
+
+.rde-timeline-marker[data-kind="error"] {
+  stroke: var(--rde-error);
+}
+
+.rde-timeline-marker[data-kind="warn"] {
+  stroke: var(--rde-warn);
+}
+
+.rde-timeline-dropped {
+  fill: var(--rde-c8);
+  fill-opacity: 0.35;
+}
+
+.rde-timeline-highlight {
+  fill: var(--rde-accent);
+}
+
+.rde-timeline-condition-row rect {
+  fill: var(--rde-accent);
+}
+
+.rde-timeline-condition-row[data-mode="only"] rect {
+  fill: var(--rde-c3);
+}
+
+.rde-timeline-condition-row[data-mode="exclude"] rect {
+  fill: var(--rde-c8);
+}
