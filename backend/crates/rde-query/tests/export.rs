@@ -299,25 +299,47 @@ fn non_finite_floats_and_texts_in_csv() {
     let q = query(&tc);
     let req = request(ViewKind::Table, &[ODD, "odd.note"], (0.0, 600.0));
     let text = csv(&q, &req);
-    let lines = lines(&text);
-    assert_eq!(lines[0], "t_ns,stamp_ns,row,data,note");
-    let values: Vec<String> = lines[1..]
-        .iter()
-        .map(|l| l.splitn(4, ',').nth(3).unwrap().to_string())
-        .collect();
-    // RFC 4180: a field with a comma, quote or line end is quoted, quotes doubled; the line end
-    // inside the quotes splits the line here.
+    // RFC 4180: a field with a comma, quote or line end is quoted, quotes doubled; null and an
+    // empty field alike are empty.
+    let rows: Vec<String> = [
+        "1.5,plain",
+        "nan,\"a,b\"",
+        "inf,\"say \"\"hi\"\"\"",
+        "-inf,\"two\nlines\"",
+        ",",
+    ]
+    .iter()
+    .enumerate()
+    .map(|(i, v)| format!("{},,{i},{v}\n", at(400.0 + i as f64)))
+    .collect();
     assert_eq!(
-        values,
-        vec![
-            "1.5,plain",
-            "nan,\"a,b\"",
-            "inf,\"say \"\"hi\"\"\"",
-            "-inf,\"two",
-            ",",
+        text,
+        format!("t_ns,stamp_ns,row,data,note\n{}", rows.concat())
+    );
+}
+
+#[test]
+fn list_columns_are_json_text_in_csv_and_arrays_in_json() {
+    let mut t = periodic("scan", 1.0);
+    t.t_ns = vec![at(1.0), at(2.0)];
+    t.cols = vec![(
+        "ranges",
+        Col::F64List(vec![vec![1.5, 2.0, f64::INFINITY], vec![]]),
+    )];
+    let tc = build_session(10.0, vec![t], vec![]);
+    let q = query(&tc);
+    let req = request(ViewKind::Table, &["scan.ranges"], (0.0, 10.0));
+    let text = csv(&q, &req);
+    assert_eq!(
+        lines(&text)[1..],
+        [
+            format!("{},,0,\"[1.5,2.0,\"\"inf\"\"]\"", at(1.0)),
+            format!("{},,1,[]", at(2.0)),
         ]
     );
-    assert!(text.contains("-inf,\"two\nlines\"\n"));
+    let parsed: Value = serde_json::from_slice(&export(&q, &req, ExportFormat::Json)).unwrap();
+    assert_eq!(parsed[0]["ranges"], json!([1.5, 2.0, "inf"]));
+    assert_eq!(parsed[1]["ranges"], json!([]));
 }
 
 #[test]
@@ -351,7 +373,13 @@ fn json_export_writes_non_finite_floats_as_strings() {
         .collect();
     assert_eq!(
         data,
-        vec![json!(1.5), json!("nan"), json!("inf"), json!("-inf"), Value::Null]
+        vec![
+            json!(1.5),
+            json!("nan"),
+            json!("inf"),
+            json!("-inf"),
+            Value::Null
+        ]
     );
 }
 
@@ -383,7 +411,11 @@ fn parquet_export_reads_back() {
         .map(|f| f.name().clone())
         .collect();
     assert_eq!(names, header);
-    let rows: usize = builder.build().unwrap().map(|b| b.unwrap().num_rows()).sum();
+    let rows: usize = builder
+        .build()
+        .unwrap()
+        .map(|b| b.unwrap().num_rows())
+        .sum();
     assert_eq!(rows, lines(&text).len() - 1);
     assert!(matches!(
         meta.row_group(0).column(0).compression(),
