@@ -11,6 +11,7 @@ use tokio::sync::{broadcast, watch};
 use crate::config::Config;
 use crate::error::ApiError;
 use crate::ingest_queue::IngestQueue;
+use crate::queries::SessionQueries;
 use crate::sessions_index::SessionIndex;
 
 /// Messages a slow events WebSocket may fall behind before it misses some.
@@ -29,6 +30,8 @@ pub struct AppState {
     pub semantics: Arc<Semantics>,
     pub sessions: SessionIndex,
     pub queue: IngestQueue,
+    /// The query connections of the open sessions.
+    pub queries: SessionQueries,
     /// Every ingest event, for the events WebSockets.
     pub events: broadcast::Sender<EventMessage>,
     /// `true` once the server shuts down; every events WebSocket closes then.
@@ -88,13 +91,15 @@ impl AppState {
         }
         let (events, _) = broadcast::channel(EVENTS_CAPACITY);
         let (shutdown, _) = watch::channel(false);
+        let sessions = SessionIndex::default();
         Ok(Self {
             queue: IngestQueue::new(config.max_parallel_ingests),
+            queries: SessionQueries::new(&config, cache.clone(), sessions.clone()),
             config: Arc::new(config),
             cache,
             registry: Arc::new(registry),
             semantics: Arc::new(semantics),
-            sessions: SessionIndex::default(),
+            sessions,
             events,
             shutdown: Arc::new(shutdown),
         })

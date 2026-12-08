@@ -2,7 +2,7 @@
 //!
 //! Every key is documented in `docker/rde.toml` and `docs/configuration.md`. The environment is
 //! looked up per known key and never enumerated, so other `RDE_*` variables (`RDE_PORT`,
-//! `RDE_TEMPLATES_DIR`, ...) are ignored.
+//! `RDE_UID`, ...) are ignored.
 
 use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
@@ -63,6 +63,17 @@ pub struct Config {
     /// Threads of one ingest; 0 means all cores (see [`Config::effective_threads`]).
     pub ingest_threads: usize,
     pub query_max_points_per_series: u32,
+    /// Rows a Table view receives before its result says "truncated" (at least 1).
+    pub query_max_table_rows: u32,
+    /// DuckDB threads per session; 0 means min(available cores, 4).
+    pub query_duckdb_threads: usize,
+    /// DuckDB memory limit per session in MiB (at least 64); above it DuckDB spills to
+    /// `<cache_dir>/tmp/duckdb`.
+    pub query_duckdb_memory_limit_mib: u64,
+    /// Parallel query connections per open session (at least 1).
+    pub query_pool_size: usize,
+    /// Folder whose `*.json` workspace templates `GET /api/v1/templates` returns.
+    pub templates_dir: PathBuf,
     pub timing_periodic_hold_factor: f64,
     pub timing_on_change_cv: f64,
     pub timing_outlier_factor: f64,
@@ -84,6 +95,7 @@ struct Layer {
     max_parallel_ingests: Option<usize>,
     ingest_memory_budget_mib: Option<u64>,
     ingest_threads: Option<usize>,
+    templates_dir: Option<PathBuf>,
     #[serde(default)]
     query: QueryLayer,
     #[serde(default)]
@@ -95,6 +107,10 @@ struct Layer {
 #[serde(deny_unknown_fields)]
 struct QueryLayer {
     max_points_per_series: Option<u32>,
+    max_table_rows: Option<u32>,
+    duckdb_threads: Option<usize>,
+    duckdb_memory_limit_mib: Option<u64>,
+    pool_size: Option<usize>,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -160,8 +176,17 @@ impl Layer {
             max_parallel_ingests: env_value(env, "max_parallel_ingests", parse_number)?,
             ingest_memory_budget_mib: env_value(env, "ingest_memory_budget_mib", parse_number)?,
             ingest_threads: env_value(env, "ingest_threads", parse_number)?,
+            templates_dir: env_value(env, "templates_dir", path)?,
             query: QueryLayer {
                 max_points_per_series: env_value(env, "query.max_points_per_series", parse_number)?,
+                max_table_rows: env_value(env, "query.max_table_rows", parse_number)?,
+                duckdb_threads: env_value(env, "query.duckdb_threads", parse_number)?,
+                duckdb_memory_limit_mib: env_value(
+                    env,
+                    "query.duckdb_memory_limit_mib",
+                    parse_number,
+                )?,
+                pool_size: env_value(env, "query.pool_size", parse_number)?,
             },
             timing: TimingLayer {
                 periodic_hold_factor: env_value(env, "timing.periodic_hold_factor", parse_number)?,
@@ -195,6 +220,11 @@ impl Config {
         "ingest_memory_budget_mib",
         "ingest_threads",
         "query.max_points_per_series",
+        "query.max_table_rows",
+        "query.duckdb_threads",
+        "query.duckdb_memory_limit_mib",
+        "query.pool_size",
+        "templates_dir",
         "timing.periodic_hold_factor",
         "timing.on_change_cv",
         "timing.outlier_factor",
@@ -216,6 +246,11 @@ impl Config {
             ingest_memory_budget_mib: if small { 1024 } else { 4096 },
             ingest_threads: if small { 2 } else { 0 },
             query_max_points_per_series: if small { 2000 } else { 5000 },
+            query_max_table_rows: if small { 20_000 } else { 100_000 },
+            query_duckdb_threads: if small { 2 } else { 0 },
+            query_duckdb_memory_limit_mib: if small { 768 } else { 2048 },
+            query_pool_size: if small { 2 } else { 4 },
+            templates_dir: PathBuf::from("/usr/share/rde/templates"),
             timing_periodic_hold_factor: 2.5,
             timing_on_change_cv: 1.0,
             timing_outlier_factor: 10.0,
@@ -288,6 +323,14 @@ impl Config {
             &mut self.query_max_points_per_series,
             layer.query.max_points_per_series,
         );
+        set(&mut self.query_max_table_rows, layer.query.max_table_rows);
+        set(&mut self.query_duckdb_threads, layer.query.duckdb_threads);
+        set(
+            &mut self.query_duckdb_memory_limit_mib,
+            layer.query.duckdb_memory_limit_mib,
+        );
+        set(&mut self.query_pool_size, layer.query.pool_size);
+        set(&mut self.templates_dir, layer.templates_dir);
         set(
             &mut self.timing_periodic_hold_factor,
             layer.timing.periodic_hold_factor,
@@ -323,6 +366,18 @@ impl Config {
         }
         if self.max_parallel_ingests < 1 {
             return Err(invalid("max_parallel_ingests", "must be at least 1"));
+        }
+        if self.query_max_table_rows < 1 {
+            return Err(invalid("query.max_table_rows", "must be at least 1"));
+        }
+        if self.query_duckdb_memory_limit_mib < 64 {
+            return Err(invalid(
+                "query.duckdb_memory_limit_mib",
+                "must be at least 64",
+            ));
+        }
+        if self.query_pool_size < 1 {
+            return Err(invalid("query.pool_size", "must be at least 1"));
         }
         for host in &self.allowed_hosts {
             let bad = host.is_empty()

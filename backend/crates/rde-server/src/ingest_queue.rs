@@ -11,6 +11,7 @@ use rde_model::EventMessage;
 use tokio::sync::{Semaphore, broadcast};
 
 use crate::error::ApiError;
+use crate::queries::SessionQueries;
 use crate::state::AppState;
 
 /// One queued or running ingest.
@@ -58,6 +59,8 @@ struct Sink {
     events: broadcast::Sender<EventMessage>,
     /// Set once `Finished` went out; the job sends exactly one.
     finished: Arc<AtomicBool>,
+    /// The query pools; the pool of the key is dropped when the job ends.
+    queries: SessionQueries,
 }
 
 impl Sink {
@@ -69,10 +72,12 @@ impl Sink {
         });
     }
 
-    /// Ends the job: drops it from the queue, then sends `Finished { ok }` unless one went out
-    /// already. The cache is committed (or the failure recorded) before, so a client that reloads
-    /// the list on `finished` sees the final status, never `Ingesting`.
+    /// Ends the job: drops the query pool of the key (a query during the ingest may have opened
+    /// one on the cache the commit replaced) and the job, then sends `Finished { ok }` unless one
+    /// went out already. The cache is committed (or the failure recorded) before, so a client
+    /// that reloads the list on `finished` sees the final status, never `Ingesting`.
     fn finish(&self, ok: bool) {
+        self.queries.evict(&self.key);
         self.jobs.finish(&self.key, self.id);
         if !self.finished.swap(true, Ordering::SeqCst) {
             self.send(IngestEvent::Finished { ok });
@@ -150,6 +155,8 @@ impl IngestQueue {
             map.insert(key.clone(), Job { id, progress: 0.0 });
             id
         };
+        // Queries reopen the session once the new cache is in place (and again at the end).
+        state.queries.evict(&key);
         let config = &state.config;
         let opts = IngestOptions {
             memory_budget_mib: config.ingest_memory_budget_mib,
@@ -170,6 +177,7 @@ impl IngestQueue {
             jobs: Arc::clone(&self.jobs),
             events: state.events.clone(),
             finished: Arc::clone(&finished),
+            queries: state.queries.clone(),
         };
         // A second handle on the same job, to end it when the pipeline did not (an error before
         // its first event, such as a source that vanished or a failed fingerprint, or a panic).
@@ -179,6 +187,7 @@ impl IngestQueue {
             jobs: Arc::clone(&self.jobs),
             events: state.events.clone(),
             finished,
+            queries: state.queries.clone(),
         };
         let permits = Arc::clone(&self.permits);
         let path = candidate.info.path;
