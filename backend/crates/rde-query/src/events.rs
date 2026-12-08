@@ -271,6 +271,17 @@ pub(crate) fn events(
     req: &QueryRequest,
     keep: Option<&[Interval]>,
 ) -> Result<RecordBatch, QueryError> {
+    let cap = usize::try_from(ctx.opts.max_table_rows).unwrap_or(usize::MAX);
+    events_rows(ctx, req, keep, Some(cap))
+}
+
+/// [`events`] with the marker lane cap `cap` (None: no cap, for the export of M2.6).
+pub(crate) fn events_rows(
+    ctx: &Ctx,
+    req: &QueryRequest,
+    keep: Option<&[Interval]>,
+    cap: Option<usize>,
+) -> Result<RecordBatch, QueryError> {
     let window = effective_window(req)?;
     let keep: Vec<Interval> = match keep {
         Some(k) => intervals::clip(&intervals::normalize(k.to_vec()), window),
@@ -283,7 +294,6 @@ pub(crate) fn events(
     let mut value = Int64Builder::new();
     let mut rows_in_window = 0u64;
     let mut rows_after_conditions = 0u64;
-    let cap = usize::try_from(ctx.opts.max_table_rows).unwrap_or(usize::MAX);
     let mut total = 0u64;
     let mut truncated = false;
     let mut seen: Vec<&str> = Vec::new();
@@ -313,7 +323,10 @@ pub(crate) fn events(
             LaneKind::Counter | LaneKind::Change => markers(kind, &times, &keys, &keep),
         };
         total += out.len() as u64;
-        if kind != LaneKind::State && out.len() > cap {
+        if let Some(cap) = cap
+            && kind != LaneKind::State
+            && out.len() > cap
+        {
             out.truncate(cap);
             truncated = true;
         }

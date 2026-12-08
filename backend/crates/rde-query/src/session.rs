@@ -43,6 +43,8 @@ pub(crate) struct Ctx<'a> {
     pub conn: &'a Connection,
     pub schema: &'a SessionSchema,
     pub opts: &'a QueryOptions,
+    /// `<cache_dir>/tmp`, for temp files (the Parquet export).
+    pub tmp_dir: &'a Path,
 }
 
 /// A DuckDB connection with views over the session's Parquet files.
@@ -50,6 +52,8 @@ pub struct SessionQuery {
     conn: Connection,
     schema: SessionSchema,
     opts: QueryOptions,
+    /// `<cache_dir>/tmp`.
+    tmp_dir: PathBuf,
 }
 
 impl std::fmt::Debug for SessionQuery {
@@ -238,7 +242,12 @@ impl SessionQuery {
             }
         }
         conn.execute_batch(&format!("{};", sql.join(";\n")))?;
-        Ok(Self { conn, schema, opts })
+        Ok(Self {
+            conn,
+            schema,
+            opts,
+            tmp_dir: root.join("tmp"),
+        })
     }
 
     /// A second connection to the same database (the views are shared), for another thread.
@@ -247,6 +256,7 @@ impl SessionQuery {
             conn: self.conn.try_clone()?,
             schema: self.schema.clone(),
             opts: self.opts.clone(),
+            tmp_dir: self.tmp_dir.clone(),
         })
     }
 
@@ -259,6 +269,7 @@ impl SessionQuery {
             conn: &self.conn,
             schema: &self.schema,
             opts: &self.opts,
+            tmp_dir: &self.tmp_dir,
         }
     }
 
