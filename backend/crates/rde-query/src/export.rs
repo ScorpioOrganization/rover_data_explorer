@@ -498,6 +498,9 @@ pub(crate) fn export(
     }
 }
 
+/// Most bytes of an export file name, extension included.
+const MAX_FILE_NAME_BYTES: usize = 200;
+
 /// `text` with every character outside `[A-Za-z0-9._-]` replaced by `_`.
 fn sanitize(text: &str) -> String {
     text.chars()
@@ -513,7 +516,7 @@ fn sanitize(text: &str) -> String {
 
 /// The download file name of an export: `<session name>_<title or kind>.<csv|json|parquet>`,
 /// with `:` of the session name (its time of day) replaced by `-` and every other character
-/// outside `[A-Za-z0-9._-]` by `_`.
+/// outside `[A-Za-z0-9._-]` by `_`, cut to at most 200 bytes with the extension kept.
 pub fn export_file_name(session_name: &str, spec: &ViewSpec, format: ExportFormat) -> String {
     let title = if spec.title.trim().is_empty() {
         kind_name(spec.kind)
@@ -525,9 +528,19 @@ pub fn export_file_name(session_name: &str, spec: &ViewSpec, format: ExportForma
         ExportFormat::Json => "json",
         ExportFormat::Parquet => "parquet",
     };
-    format!(
-        "{}_{}.{extension}",
+    let mut stem = format!(
+        "{}_{}",
         sanitize(&session_name.replace(':', "-")),
         sanitize(&title)
-    )
+    );
+    // Long names are cut (file systems take 255 bytes); the extension stays.
+    let max = MAX_FILE_NAME_BYTES - extension.len() - 1;
+    if stem.len() > max {
+        let mut end = max;
+        while !stem.is_char_boundary(end) {
+            end -= 1;
+        }
+        stem.truncate(end);
+    }
+    format!("{stem}.{extension}")
 }
