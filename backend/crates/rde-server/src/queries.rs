@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use rde_ingest::{CacheDir, CacheStatus, SessionCache, SessionKey};
 use rde_query::{QueryError, QueryOptions, SessionQuery};
-use tokio::sync::Semaphore;
+use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 
 use crate::api::blocking;
 use crate::config::Config;
@@ -32,11 +32,11 @@ pub fn query_options(config: &Config) -> QueryOptions {
 /// views are shared). A query waits for a free connection.
 pub struct QueryPool {
     /// Connections not in use.
-    free: Mutex<Vec<SessionQuery>>,
+    free: Arc<Mutex<Vec<SessionQuery>>>,
     /// One permit per connection.
-    permits: Semaphore,
+    permits: Arc<Semaphore>,
     /// Kept to clone a replacement for a connection lost in a panicking query.
-    origin: Mutex<SessionQuery>,
+    origin: Arc<Mutex<SessionQuery>>,
 }
 
 impl std::fmt::Debug for QueryPool {
@@ -44,6 +44,52 @@ impl std::fmt::Debug for QueryPool {
         f.debug_struct("QueryPool")
             .field("free", &self.permits.available_permits())
             .finish_non_exhaustive()
+    }
+}
+
+/// A connection taken from the pool. Dropping it puts the connection back (a fresh clone of the
+/// origin after a panic) and then releases the permit, wherever the drop happens: at the end of
+/// the blocking task, so a request that goes away meanwhile (a fetch abort drops its future)
+/// loses nothing.
+struct Lease {
+    conn: Option<SessionQuery>,
+    free: Arc<Mutex<Vec<SessionQuery>>>,
+    origin: Arc<Mutex<SessionQuery>>,
+    /// Released after `drop` put the connection back (fields drop after `Drop::drop`).
+    permit: Option<OwnedSemaphorePermit>,
+}
+
+impl Drop for Lease {
+    fn drop(&mut self) {
+        let mut conn = self.conn.take();
+        if std::thread::panicking() {
+            // The query panicked; its connection may be in any state.
+            conn = match self
+                .origin
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .try_clone()
+            {
+                Ok(fresh) => Some(fresh),
+                Err(e) => {
+                    tracing::error!("cannot replace a lost query connection: {e}");
+                    None
+                }
+            };
+        }
+        match conn {
+            Some(conn) => self
+                .free
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .push(conn),
+            // One connection less: its permit goes too, so no query waits for it.
+            None => {
+                if let Some(permit) = self.permit.take() {
+                    permit.forget();
+                }
+            }
+        }
     }
 }
 
@@ -62,21 +108,22 @@ impl QueryPool {
             free.push(origin.try_clone()?);
         }
         Ok(Self {
-            free: Mutex::new(free),
-            permits: Semaphore::new(size),
-            origin: Mutex::new(origin),
+            free: Arc::new(Mutex::new(free)),
+            permits: Arc::new(Semaphore::new(size)),
+            origin: Arc::new(Mutex::new(origin)),
         })
     }
 
-    /// Runs `f` on a free connection inside `tokio::task::spawn_blocking`.
+    /// Runs `f` on a free connection inside `tokio::task::spawn_blocking`. The connection and
+    /// its permit live in the blocking task, so they return to the pool when `f` ends, also when
+    /// the caller stops waiting.
     pub async fn with<T: Send + 'static>(
         &self,
         f: impl FnOnce(&SessionQuery) -> Result<T, QueryError> + Send + 'static,
     ) -> Result<T, QueryError> {
-        // The semaphore is never closed, so `acquire` cannot fail.
-        let permit = self
-            .permits
-            .acquire()
+        // The semaphore is never closed, so `acquire_owned` cannot fail.
+        let permit = Arc::clone(&self.permits)
+            .acquire_owned()
             .await
             .map_err(|e| QueryError::Io(std::io::Error::other(e.to_string())))?;
         let conn = self
@@ -85,53 +132,34 @@ impl QueryPool {
             .unwrap_or_else(PoisonError::into_inner)
             .pop()
             .ok_or_else(|| QueryError::Io(std::io::Error::other("no free query connection")))?;
-        let joined = tokio::task::spawn_blocking(move || {
-            let result = f(&conn);
-            (conn, result)
+        let lease = Lease {
+            conn: Some(conn),
+            free: Arc::clone(&self.free),
+            origin: Arc::clone(&self.origin),
+            permit: Some(permit),
+        };
+        tokio::task::spawn_blocking(move || {
+            let conn = lease.conn.as_ref().expect("a lease holds its connection");
+            f(conn)
         })
-        .await;
-        match joined {
-            Ok((conn, result)) => {
-                // Back in the list before the permit is released (at the end of this function).
-                self.free
-                    .lock()
-                    .unwrap_or_else(PoisonError::into_inner)
-                    .push(conn);
-                result
-            }
-            Err(e) => {
-                // The connection went down with the task; put a fresh one in its place.
-                let fresh = self
-                    .origin
-                    .lock()
-                    .unwrap_or_else(PoisonError::into_inner)
-                    .try_clone();
-                match fresh {
-                    Ok(conn) => self
-                        .free
-                        .lock()
-                        .unwrap_or_else(PoisonError::into_inner)
-                        .push(conn),
-                    Err(clone_error) => {
-                        tracing::error!("cannot replace a lost query connection: {clone_error}");
-                        // One connection less: the permit goes with it.
-                        permit.forget();
-                    }
-                }
-                Err(QueryError::Io(std::io::Error::other(format!(
-                    "query task failed: {e}"
-                ))))
-            }
-        }
+        .await
+        .map_err(|e| QueryError::Io(std::io::Error::other(format!("query task failed: {e}"))))?
     }
 }
 
-/// Key -> pool of every open session, and a counter of the evictions.
+/// Key -> pool of every open session, and the eviction generation of each key.
 #[derive(Default)]
 struct Pools {
     map: HashMap<SessionKey, Arc<QueryPool>>,
-    /// Grows with every `evict`; a pool opened while it changed is not kept.
-    evictions: u64,
+    /// Grows with every `evict` of the key; a pool opened while it changed is not kept. A key
+    /// never evicted is at 0.
+    generations: HashMap<SessionKey, u64>,
+}
+
+impl Pools {
+    fn generation(&self, key: &SessionKey) -> u64 {
+        self.generations.get(key).copied().unwrap_or(0)
+    }
 }
 
 struct Inner {
@@ -206,12 +234,15 @@ impl SessionQueries {
     pub async fn get(&self, key: &SessionKey) -> Result<Arc<QueryPool>, ApiError> {
         let mut opened = None;
         for _ in 0..GET_ATTEMPTS {
-            let evictions = self.lock().evictions;
+            let generation = self.lock().generation(key);
             let this = self.clone();
             let k = key.clone();
             let status = blocking(move || this.status(&k)).await?;
             if let Err(e) = Self::require_ingested(key, &status) {
-                self.evict(key);
+                // A pool of a cache that is gone is of no use; a key without one stays as it is.
+                if self.lock().map.contains_key(key) {
+                    self.evict(key);
+                }
                 return Err(e);
             }
             if let Some(pool) = self.lock().map.get(key) {
@@ -221,7 +252,7 @@ impl SessionQueries {
             let k = key.clone();
             let pool = blocking(move || this.open(&k)).await?;
             let mut pools = self.lock();
-            if pools.evictions == evictions {
+            if pools.generation(key) == generation {
                 let kept = pools.map.entry(key.clone()).or_insert(pool);
                 return Ok(Arc::clone(kept));
             }
@@ -233,19 +264,28 @@ impl SessionQueries {
     }
 
     /// Opens the pool of `key`. A failure while the cache is no longer ingested (it vanished
-    /// under the open) is `409`; a missing file is `409 not_ingested`. Blocking.
+    /// under the open) is `409`. When the cache is ingested again by then (a commit swapped the
+    /// dir during the open), the open is tried once more; a missing file is still `409
+    /// not_ingested`. Blocking.
     fn open(&self, key: &SessionKey) -> Result<Arc<QueryPool>, ApiError> {
         let cache = self.inner.cache.session(key);
-        match QueryPool::open(&cache, self.inner.opts.clone(), self.inner.pool_size) {
-            Ok(pool) => Ok(Arc::new(pool)),
-            Err(e) => {
-                let status = self.status(key)?;
-                Self::require_ingested(key, &status)?;
-                if !cache.meta_path().is_file() || is_not_found(&e) {
-                    return Err(ApiError::not_ingested(&key.0));
-                }
-                Err(e.into())
+        let mut retried = false;
+        loop {
+            let error = match QueryPool::open(&cache, self.inner.opts.clone(), self.inner.pool_size)
+            {
+                Ok(pool) => return Ok(Arc::new(pool)),
+                Err(e) => e,
+            };
+            let status = self.status(key)?;
+            Self::require_ingested(key, &status)?;
+            if !retried {
+                retried = true;
+                continue;
             }
+            if !cache.meta_path().is_file() || is_not_found(&error) {
+                return Err(ApiError::not_ingested(&key.0));
+            }
+            return Err(error.into());
         }
     }
 
@@ -254,7 +294,7 @@ impl SessionQueries {
     /// before its cache is removed.
     pub fn evict(&self, key: &SessionKey) {
         let mut pools = self.lock();
-        pools.evictions += 1;
+        *pools.generations.entry(key.clone()).or_insert(0) += 1;
         pools.map.remove(key);
     }
 }

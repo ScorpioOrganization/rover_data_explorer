@@ -97,7 +97,8 @@ pub async fn get(
 }
 
 /// `PUT /api/v1/sessions/{key}/workspaces/{name}`: saves the workspace (its `name` must be the
-/// one of the path) and answers it. Written to a temp file in the same dir and renamed.
+/// one of the path) and answers it. Written to a temp file in the same dir and renamed. `409
+/// ingesting` while an ingest of the key is queued or running.
 pub async fn put(
     _principal: Principal,
     State(state): State<AppState>,
@@ -115,7 +116,16 @@ pub async fn put(
         )));
     }
     check_intervals(&workspace)?;
+    // An ingest of the key replaces the cache dir at its end; a file written meanwhile could
+    // land in the dir it is about to swap.
+    if state.queue.progress(&key).is_some() {
+        return Err(ApiError::ingesting(&key.0));
+    }
     require_ingested(&state, &key).await?;
+    // The lookup may have waited; an ingest posted meanwhile wins.
+    if state.queue.progress(&key).is_some() {
+        return Err(ApiError::ingesting(&key.0));
+    }
     blocking(move || {
         let dir = state.cache.session(&key).workspaces_dir();
         let json = serde_json::to_vec_pretty(&workspace)
