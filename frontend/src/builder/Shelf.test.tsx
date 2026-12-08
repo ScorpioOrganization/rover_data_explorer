@@ -1,0 +1,106 @@
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import { useState } from "react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { FIELD_MIME } from "../datatree/drag";
+import type { ViewSpec } from "../model/generated/ViewSpec";
+import { enc, openTestSession, specOf, testCtx } from "../test/viewTypes";
+import { registerView } from "../views/registry";
+import { timeSeriesType } from "../views/timeseries";
+import type { ShelfId } from "../views/types";
+import { Shelf } from "./Shelf";
+
+registerView(timeSeriesType);
+
+/** Renders a shelf over a spec kept in state; `spy` sees every change. */
+function Harness(p: { id: ShelfId; initial: ViewSpec; spy(s: ViewSpec): void }) {
+  const [spec, setSpec] = useState(p.initial);
+  return (
+    <Shelf
+      id={p.id}
+      spec={spec}
+      ctx={testCtx}
+      onChange={(next) => {
+        p.spy(next);
+        setSpec(next);
+      }}
+    />
+  );
+}
+
+function show(id: ShelfId, spec: ViewSpec) {
+  const spy = vi.fn<(s: ViewSpec) => void>();
+  render(<Harness id={id} initial={spec} spy={spy} />);
+  const shelf = document.querySelector<HTMLElement>(`[data-shelf="${id}"]`);
+  if (!shelf) throw new Error(`no shelf ${id}`);
+  return { spy, shelf };
+}
+
+function drop(target: HTMLElement, field: string) {
+  const data: Record<string, string> = { [FIELD_MIME]: JSON.stringify({ field }) };
+  const dataTransfer = {
+    types: [FIELD_MIME],
+    getData: (type: string) => data[type] ?? "",
+    dropEffect: "none",
+  };
+  fireEvent.dragOver(target, { dataTransfer });
+  fireEvent.drop(target, { dataTransfer });
+}
+
+beforeEach(() => {
+  openTestSession();
+  document.querySelector(".rde-toasts")?.remove();
+});
+
+describe("Shelf", () => {
+  it("accepts a dropped field and adds a chip", () => {
+    const { spy, shelf } = show("y", specOf("timeseries", {}));
+    drop(shelf, "vesc1_current.data");
+    expect(spy.mock.lastCall?.[0].encodings.y.map((e) => e.field)).toEqual(["vesc1_current.data"]);
+    expect(within(shelf).getByText("vesc1_current.data")).toBeInTheDocument();
+    expect(within(shelf).getByText("A")).toBeInTheDocument();
+  });
+
+  it("refuses a field the shelf does not accept and says why", () => {
+    const { spy, shelf } = show("y", specOf("timeseries", {}));
+    drop(shelf, "@time");
+    expect(spy).not.toHaveBeenCalled();
+    expect(screen.getByText("Time is the X of a time series.")).toBeInTheDocument();
+  });
+
+  it("says a shelf the mark does not use is unused and refuses drops on it", () => {
+    const { spy, shelf } = show("color", specOf("timeseries", {}));
+    expect(shelf).toHaveAttribute("data-unused", "true");
+    expect(
+      within(shelf).getByText("Line does not use Color; choose a mark that does."),
+    ).toBeVisible();
+    drop(shelf, "vesc1_current.data");
+    expect(spy).not.toHaveBeenCalled();
+  });
+
+  it("x removes the chip", () => {
+    const { spy, shelf } = show(
+      "y",
+      specOf("timeseries", { y: [enc("vesc1_current.data"), enc("vesc1_temperature.data")] }),
+    );
+    const chips = within(shelf).getAllByTestId("field-chip");
+    fireEvent.click(within(chips[0] as HTMLElement).getByRole("button", { name: "Remove" }));
+    expect(spy.mock.lastCall?.[0].encodings.y.map((e) => e.field)).toEqual([
+      "vesc1_temperature.data",
+    ]);
+    expect(within(shelf).queryByText("vesc1_current.data")).toBeNull();
+  });
+
+  it("a dropped field on Filter opens the condition form with it", () => {
+    const { spy, shelf } = show("filter", specOf("timeseries", {}));
+    drop(shelf, "vesc1_current.data");
+    expect(spy).not.toHaveBeenCalled();
+    const form = screen.getByRole("dialog", { name: "New view filter" });
+    expect(within(form).getAllByText("vesc1_current.data").length).toBeGreaterThan(0);
+  });
+
+  it("switches Ignore workspace conditions", () => {
+    const { spy } = show("filter", specOf("timeseries", {}));
+    fireEvent.click(screen.getByRole("switch", { name: "Ignore workspace conditions" }));
+    expect(spy.mock.lastCall?.[0].ignore_workspace_conditions).toBe(true);
+  });
+});
