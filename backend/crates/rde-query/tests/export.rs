@@ -9,7 +9,8 @@ use parquet::arrow::ArrowWriter;
 use parquet::arrow::arrow_reader::ParquetRecordBatchReaderBuilder;
 use parquet::basic::Compression;
 use rde_model::{
-    CondExpr, CondMode, CondOp, Condition, ExportFormat, FieldRef, QueryRequest, ViewKind,
+    Align, AlignMethod, CondExpr, CondMode, CondOp, Condition, ExportFormat, FieldRef,
+    QueryRequest, ViewKind,
 };
 use rde_query::test_support::*;
 use rde_query::{QueryError, QueryOptions, SessionQuery, export_file_name};
@@ -254,6 +255,67 @@ fn export_on_stamps_leaves_out_rows_with_a_null_stamp() {
     assert_eq!(t.len(), 20 - 2);
     assert!(!t.contains(&at(95.0)) && !t.contains(&at(95.5)));
     assert_eq!(t[0], at(90.0));
+}
+
+/// A periodic 1 s topic over 0..300 s, stamped at its receive time.
+fn stamped_at_receive(entry: &'static str) -> TopicSpec {
+    let mut t = periodic(entry, 1.0);
+    t.t_ns = times(0.0, 300.0, 1.0);
+    t.stamp_ns = Some(t.t_ns.clone());
+    t.cols = vec![("data", Col::F64(vec![Some(1.0); t.t_ns.len()]))];
+    t
+}
+
+#[test]
+fn export_on_stamps_keeps_base_rows_near_the_window_edges() {
+    // Y of two topics stamped at their receive time, the color topic vesc1_current (stamped 5 s
+    // before its receive time) as the base: the keep set must cover the base rows received up to
+    // 5 s after the window end.
+    let tc = build_session(
+        600.0,
+        vec![
+            current(),
+            temperature(),
+            state(),
+            stamped_at_receive("a"),
+            stamped_at_receive("b"),
+        ],
+        vec![],
+    );
+    let q = query(&tc);
+    let mut req = request(ViewKind::TimeSeries, &["a.data", "b.data"], (100.0, 200.0));
+    let mut x = enc(FieldRef::TIME);
+    x.use_stamp = true;
+    req.view.encodings.x = Some(x);
+    req.view.encodings.color = Some(enc(CURRENT));
+    let mut c = only(STATE, json!("FINISH"));
+    c.mode = CondMode::Exclude;
+    req.conditions = vec![c];
+    let t = t_column(&csv(&q, &req));
+    // Base rows stamped 100..199.5 s, received 105..204.5 s.
+    assert_eq!(t.len(), 200);
+    assert_eq!(t[0], at(100.0));
+    assert_eq!(t[199], at(199.5));
+}
+
+#[test]
+fn time_series_export_ignores_a_spec_base() {
+    let tc = session();
+    let q = query(&tc);
+    let mut req = request(ViewKind::TimeSeries, &[CURRENT, TEMP], (0.0, 20.0));
+    req.view.align = Some(Align {
+        base: "vesc1_temperature".to_string(),
+        method: AlignMethod::Previous,
+        tolerance_s: None,
+    });
+    let text = csv(&q, &req);
+    let lines = lines(&text);
+    assert_eq!(
+        lines[0],
+        "t_ns,time_utc,vesc1_current.data,vesc1_temperature.data"
+    );
+    // The default base vesc1_current (0.5 s), not the 10 s temperature.
+    assert_eq!(lines.len(), 1 + 40);
 }
 
 #[test]
@@ -523,6 +585,13 @@ fn file_name_is_sanitized() {
     assert_eq!(
         export_file_name("s:1", &spec, ExportFormat::Parquet),
         "s-1_timeseries.parquet"
+    );
+    spec.title = "x".repeat(300);
+    let name = export_file_name("s:1", &spec, ExportFormat::Parquet);
+    assert_eq!(name.len(), 200);
+    assert!(
+        name.starts_with("s-1_xxx") && name.ends_with("x.parquet"),
+        "{name}"
     );
     spec.kind = ViewKind::Table;
     spec.title = "ünits: a+b".to_string();
