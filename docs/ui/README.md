@@ -21,7 +21,9 @@ Layout and builder decisions: [0010](../decisions/0010-docking-layout-shelves-bu
 - Data folder path (from the server configuration) and a search box.
 - One row per session: name, start time, duration, size, format badges (`folder`, `.tar.xz`,
   `contains .zst`, recorder format version), topic count, voxel data yes or no, cache status (not
-  ingested, ingesting with progress, ingested), actions (Open, Ingest, Remove from cache).
+  ingested, ingesting with progress, ingested, failed with the translated error code and the raw
+  reason as a muted diagnostic), actions (Open, Ingest, Remove from cache). Remove from cache also
+  deletes the saved workspaces of that session, so it asks first and says so.
 - Warnings per session, expandable: old format without type names, cut last records, unreadable
   files, voxel history gaps. The text of backend warnings and of topic notes comes from the
   translation catalogs by code (`sessions.warning.<code>`, `topics.note.<code>`), not from the

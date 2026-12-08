@@ -194,20 +194,9 @@ Source -> StreamDecoder -> RecordFormat -> flatten (rde-model + rde-schema) -> A
   Views use intervals to highlight, keep only, or exclude data.
 - Results go out as Arrow IPC.
 - Data export (`SessionQuery::export`, CSV, JSON or Parquet): the view's data at full resolution,
-  no downsampling and no row cap, with the conditions applied as in the view. A time series is the
-  wide frame aligned on the default base topic (`t_ns`, `time_utc`, one column per Y field, then
-  the tooltip fields, then `split`); a table gives every row of its query; events give the Events
-  rows. Every enum column is followed by `<column>.label` (empty or null for a value without a
-  label). CSV: header line, `,`, `\n`, null as an empty field, floats in shortest round trip form,
-  `nan`, `inf`, `-inf`; an integral float is written without `.0` (`5`), so spreadsheets and
-  pandas may read a column of such values as integers. List and struct columns are JSON text in
-  CSV. JSON: one array of row objects with the CSV header as keys, null as `null`, floats as
-  numbers (`5.0`), non finite floats as the strings `nan`, `inf`, `-inf`, lists as arrays.
-  Parquet: zstd. A file has no metadata channel, so rows of a series on header stamps whose stamp
-  is null are left out without a count (the view shows the count). File name:
-  `export_file_name`, `<session name>_<title or kind>.<ext>`, at most 200 bytes. A time series
-  on stamps evaluates the conditions over the window widened by the stamp latency of its series
-  and of the base topic, so base rows near the window edges keep their conditions.
+  no downsampling and no row cap, with the conditions applied as in the view. Columns, formats,
+  the rows left out (null stamps, ruling R-M2-3) and the file name are in [api.md](api.md),
+  "Export".
 
 ### rde-server and API (v1)
 

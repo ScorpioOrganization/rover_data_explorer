@@ -52,7 +52,21 @@ facts adds an optional `details` object next to `message`, present only where th
 | `bad_request` | 400 | the request is malformed (a path that cannot be decoded, `GET /api/v1/events` without the WebSocket upgrade) |
 | `method_not_allowed` | 405 | a known API path called with another method (`POST /api/v1/health`, `GET .../ingest`) |
 | `forbidden_host` | 403 | the `Host` header names a host outside the allowlist (see "Host allowlist") |
-| `internal` | 500 | anything else, for example a data directory that cannot be listed |
+| `internal` | 500 | anything else, for example a data directory that cannot be listed; the details are in the server log, the message is generic for query errors |
+| `ingesting` | 409 | an ingest of the session is queued or running (`DELETE .../cache`) |
+| `workspace_not_found` | 404 | the session has no saved workspace of this name |
+| `bad_workspace_name` | 400 | a workspace name outside `[A-Za-z0-9_-]{1,64}` (also an empty one) |
+| `unsupported_version` | 400 | a workspace (or a view in it) of another `workspace_version` or `spec_version` |
+| `invalid_request` | 400 | a body that is not the expected JSON, a missing or malformed query parameter, an empty or reversed interval (`t1 <= t0`, also in a body), a `pixel_width` outside 1 to 10000, a value out of range (`bins`, `limit`), or settings that do not fit together |
+| `unknown_entry` | 400 | an entry (topic) the session does not have |
+| `unknown_field` | 400 | a field the session does not have |
+| `unknown_enum_label` | 400 | a condition names a label the enum field does not have |
+| `bad_value` | 400 | a condition value of the wrong type for its field |
+| `no_stamp` | 400 | `use_stamp` on a topic without header stamps |
+| `unsupported` | 400 | a view kind or feature of a later milestone (for example a `map2d` query in M2) |
+
+The codes from `unknown_entry` down, `invalid_request` and the query `internal` come from
+`rde_query::QueryError::code`. The UI shows `errors.<code>`; `message` is for logs only.
 
 ## Endpoints
 
@@ -60,11 +74,22 @@ Every path is below `/api/v1`. Bodies are JSON (`Content-Type: application/json`
 
 | Endpoint | Request | Response | Errors |
 |---|---|---|---|
-| `GET /health` | | `200 {"status":"ok","version":"<crate version>"}` | |
+| `GET /health` | | `200 {"status":"ok","version":"<crate version>","data_dir":"<data dir of the config>"}` | |
 | `GET /sessions` | | `200 [SessionSummary]`, sorted by `relative_path` | `internal` |
 | `POST /sessions/{key}/ingest` | empty | `202`, empty body | `session_not_found` |
 | `GET /sessions/{key}/schema` | | `200 SessionSchema` | `session_not_found`, `not_ingested`, `stale` |
 | `GET /sessions/{key}/report` | | `200 IngestReport` | `session_not_found`, `not_ingested`, `stale` |
+| `DELETE /sessions/{key}/cache` | | `204`, empty body | `session_not_found`, `ingesting` |
+| `POST /sessions/{key}/query` | `QueryRequest` | `200` Arrow IPC stream | see "Query endpoints" |
+| `POST /sessions/{key}/conditions` | `ConditionsRequest` | `200 [ConditionResult]` | see "Query endpoints" |
+| `GET /sessions/{key}/records?entry&t0&t1&limit&offset` | | `200` Arrow IPC stream | see "Query endpoints" |
+| `GET /sessions/{key}/record?entry&row` | | `200 RecordTree` | see "Query endpoints" |
+| `GET /sessions/{key}/availability?entries&t0&t1&bins` | | `200` Arrow IPC stream | see "Query endpoints" |
+| `GET /sessions/{key}/timeline-events?t0&t1` | | `200` Arrow IPC stream | see "Query endpoints" |
+| `POST /sessions/{key}/export` | `ExportRequest` | `200` the file, as an attachment | see "Export" |
+| `GET /sessions/{key}/workspaces/{name}` | | `200 Workspace` | `session_not_found`, `not_ingested`, `stale`, `bad_workspace_name`, `workspace_not_found` |
+| `PUT /sessions/{key}/workspaces/{name}` | `Workspace` | `200 Workspace` (the saved one) | `session_not_found`, `not_ingested`, `stale`, `bad_workspace_name`, `unsupported_version`, `invalid_request` |
+| `GET /templates` | | `200 [Workspace]` | `internal` |
 | `GET /events` | WebSocket upgrade | one text message per `EventMessage` | `bad_request` |
 
 `{key}` is a `SessionKey`. The server keeps an index of the sessions of the data directory by key;
@@ -78,7 +103,7 @@ answer is `session_not_found`. So a key from a bookmark works right after a rest
 | field | meaning |
 |---|---|
 | `key`, `name`, `kind`, `size_bytes`, `start_local`, `relative_path` | from the source: the session name (without `.tar.xz`), `dir` or `tar_xz`, bytes of the directory or archive, the start time in the name, the path below the data directory |
-| `status` | `CacheStatus` of the cache; `{"type":"ingesting","progress":0.0}` while an ingest of the session is queued, then the fraction of bytes read |
+| `status` | `CacheStatus` of the cache; `{"type":"ingesting","progress":0.0}` while an ingest of the session is queued, then the fraction of bytes read; `{"type":"failed","code":"ingest_corrupt","reason":"..."}` after a failed ingest (see "Ingest failure codes") |
 | `warnings` | `SessionWarning`s, see below |
 | `duration_s`, `topic_count`, `has_voxels` | from the cache when the session is ingested, else `null` |
 | `formats` | distinct record formats of the topics, sorted (`["rdm-yaml-v3"]`); empty before ingest |
@@ -94,6 +119,23 @@ Warnings of a session:
   `cut_tail` has `count` = the number of cut entries), then `old_format` (`count` = the number of
   topics in the v1 format, the same count as `rde inspect`) and one `unresolved_type` per topic whose type stayed unresolved (detail: the entry
   name, `count` 1).
+
+### Ingest failure codes
+
+`CacheStatus::Failed` carries `code`, the code of the error (`IngestError::code`, stored in
+`<key>.failed.json`), which the UI shows as `errors.<code>`, and `reason`, the error text, which
+the UI shows only as a muted diagnostic line. A record without `code` (written before codes
+existed) reads as `internal`.
+
+| code | when |
+|---|---|
+| `session_not_found` | the source is no session any more (removed or replaced since it was listed) |
+| `ingest_corrupt` | an entry or the archive is damaged beyond what the readers repair, or no record format recognizes an entry |
+| `ingest_io` | reading the session or writing the cache failed (disk full, permissions, a file removed during the ingest) |
+| `ingest_schema` | the message definitions of the server could not be read |
+| `ingest_write` | a table of the cache could not be written |
+| `ingest_cancelled` | the ingest was stopped before it finished |
+| `internal` | anything else |
 
 ### `POST /sessions/{key}/ingest`
 
@@ -121,6 +163,89 @@ listed (the new cache then has another key, which the next `GET /sessions` shows
 `finished` arrives the cache and the session list show the final status.
 Text the client sends is ignored. A client that falls far behind misses events (the server logs
 it). When the server stops it closes every events WebSocket with close code 1001 (going away).
+
+### `DELETE /sessions/{key}/cache`
+
+Removes the cache of the session: `<cache_dir>/sessions/<key>/`, including the saved workspaces of
+the session (the UI says so and asks first), and `<key>.failed.json`; nothing else. Answers `204`;
+removing a session without a cache is fine. While an ingest of the session is queued or running
+the answer is `409 ingesting`. The open query connections of the session are closed first. A
+session that is `stale` because a cache of an older key of the same source exists stays `stale`:
+that older cache is not removed (every successful ingest removes such caches, so this happens only
+when no new ingest ran).
+
+## Query endpoints
+
+Every query endpoint needs an ingested session: `404 session_not_found` for an unknown key,
+`409 stale` or `409 not_ingested` otherwise (also when the cache vanishes while it is opened, for
+example during the commit of an ingest). The server keeps up to `query.pool_size` DuckDB
+connections per open session (`docs/configuration.md`); a session is opened at its first query
+and closed when it is ingested again or its cache is removed. A request body that is not the
+expected JSON and a missing or malformed query parameter are `400 invalid_request`; `t0`, `t1` are
+integers in ns, `[t0, t1)` must not be empty.
+
+Arrow answers have the content type `application/vnd.apache.arrow.stream`: one IPC stream with one
+record batch whose schema metadata carries the `rde.*` keys of the result (`rde.kind`,
+`rde.rows_in_window`, ...). The columns of each kind are the "Query result layouts" of
+`interfaces.md` (rde-model).
+
+| Endpoint | Parameters | Answer |
+|---|---|---|
+| `POST .../query` | body `QueryRequest`: `view` (a `ViewSpec`), `window`, `pixel_width` (1 to 10000, drives downsampling), `conditions` (the workspace conditions) | the view's data; kinds of later milestones are `400 unsupported` |
+| `POST .../conditions` | body `ConditionsRequest`: `conditions`, `window` | JSON `[ConditionResult]`: one per enabled condition in the given order, then `@keep` (the time Only and Exclude leave) and `@highlight` |
+| `GET .../records` | `entry`, `t0`, `t1`, `limit` (at most 10000), `offset` (default 0) | main table rows of the entry in the window, ordered by `t_ns`, `row`; `rde.rows_in_window` counts the whole window |
+| `GET .../record` | `entry`, `row` (the `row` column) | JSON `RecordTree`: the record rebuilt into its value tree |
+| `GET .../availability` | `entries` (entry names, comma separated), `t0`, `t1`, `bins` (1 to 4000) | Availability layout: per entry (in the given order) and bin the sample count and the covered share |
+| `GET .../timeline-events` | `t0`, `t1` | Events layout: state bands, counter markers, gaps and voxel breaks of the window |
+
+## Export
+
+`POST /sessions/{key}/export` with an `ExportRequest` `{ "request": QueryRequest, "format":
+"csv" | "json" | "parquet" }` answers the view's data as a file: `Content-Disposition: attachment;
+filename="<name>"` and the content type `text/csv; charset=utf-8`, `application/json` or
+`application/vnd.apache.parquet`. The server writes the file to an unnamed temp file in
+`<cache_dir>/tmp/` first and sends it only when it is complete, so any error is a JSON error with
+its status, never a cut file after a `200`. The errors are those of `POST .../query`.
+
+- Kinds: TimeSeries, Table and Events; other kinds are `400 unsupported`.
+- Full resolution: no downsampling and no row cap; `pixel_width` is ignored (any value passes).
+  The conditions apply as in the view.
+- Columns: a time series is the wide frame aligned on the default base topic (`t_ns`, `time_utc`
+  as RFC 3339 UTC with 9 fraction digits, one column per Y field, then the tooltip fields, then
+  `split`); a table gives every row of its query with the Table column names; events give the
+  Events layout rows. Every enum column is followed by `<column>.label` (empty or null for a value
+  without a label).
+- CSV: header line, `,`, `\n`, null as an empty field, RFC 4180 quoting, floats in shortest round
+  trip form, `nan`, `inf`, `-inf`; an integral float is written without `.0` (`5`), so spreadsheets
+  and pandas may read a column of such values as integers. List and struct columns are JSON text.
+- JSON: one array of row objects with the CSV header as keys, null as `null`, floats as numbers
+  (`5.0`), non finite floats as the strings `nan`, `inf`, `-inf`, lists as arrays.
+- Parquet: zstd.
+- Rows of a series on header stamps whose stamp is null are left out without a count (ruling
+  R-M2-3): a file has no metadata channel, the view shows the count. A time series on stamps
+  evaluates the conditions over the window widened by the stamp latency of its series and of the
+  base topic, so base rows near the window edges keep their conditions.
+- File name (`rde_query::export_file_name`): `<session name>_<title, or the kind when the title is
+  empty>.<csv|json|parquet>`, `:` of the session name replaced by `-`, every other character
+  outside `[A-Za-z0-9._-]` by `_`, at most 200 bytes with the extension kept.
+
+## Workspaces and templates
+
+A saved workspace lives in the cache of its session, `<cache_dir>/sessions/<key>/workspaces/<name>.json`,
+so the session must be ingested (`409 not_ingested` or `409 stale` otherwise), and removing the
+cache removes it. `<name>` is 1 to 64 characters of `[A-Za-z0-9_-]` (`400 bad_workspace_name`,
+checked before any file name is built); the autosave is `default`.
+
+- `GET .../workspaces/{name}`: the workspace, `404 workspace_not_found` when none is saved.
+- `PUT .../workspaces/{name}`: the body is a `Workspace` whose `name` is the one of the path
+  (`400 invalid_request` otherwise); `workspace_version` and the `spec_version` of each view must
+  be 1 (`400 unsupported_version`), the window and the pinned intervals of the views must not be
+  empty (`400 invalid_request`). Unknown fields are dropped. The server writes it to a temp file
+  in the same folder and renames it, so a reader never sees half a file, and answers the saved
+  workspace.
+- `GET /templates`: the `*.json` files of `templates_dir` (`docs/configuration.md`) that parse as
+  workspaces, sorted by file name, read on every request; a file that does not parse is left out
+  with a log warning, a missing folder gives `[]`.
 
 ## Host allowlist
 
