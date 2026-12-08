@@ -175,3 +175,13 @@ Every line has a comment in the file; this is the summary.
 | `volumes` | `RDE_DATA_DIR` read only at `/data` (a missing folder is an error, not created by Docker); `RDE_CACHE_DIR` writable at `/cache`. |
 | `restart: "no"` | A crash stays visible; start again with the script. |
 | `healthcheck.interval: 2s` | How often the health check runs (`GET /api/v1/health`); the image defines the check itself, and the script waits for `healthy`. |
+
+## Browser settings (`localStorage`)
+
+Display choices the web app keeps in the browser, per browser profile and origin. They are not
+sent to the server; clearing the site data of the browser resets them.
+
+| Key | Values | Meaning | Default |
+|---|---|---|---|
+| `rde.utc` | `true`, `false` | Clock times in UTC instead of the browser's time zone (UTC switch of the timeline). | `false` |
+| `rde.timeline.mode` | `clock`, `relative` | Labels of the timeline axis and the playhead time: clock time, or time since the session start (`T+00:02:00`, "Since start" switch). | `clock` |
