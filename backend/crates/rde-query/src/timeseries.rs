@@ -14,7 +14,7 @@ use rde_model::{
 use crate::fields::{ResolvedField, resolve};
 use crate::frame::{BASE, Source, build_frame, intervals_sql, x_uses_stamp};
 use crate::run::effective_window;
-use crate::session::{Ctx, literal};
+use crate::session::{Ctx, ident, literal};
 use crate::{QueryError, hold, intervals, meta};
 
 /// One output row of a series: time, value, bucket min and max (all null for a break). Samples
@@ -453,15 +453,48 @@ fn y_field(enc: &Encoding) -> Result<&str, QueryError> {
 
 /// The window to evaluate the keep set over for `req` (ruling R-M2-15): the effective window,
 /// widened on both sides by the largest `|t_ns - stamp_ns|` of the rows of the series that run
-/// on stamps (as far as their stamp is in the window). Rows are windowed on the plotted time
-/// (the stamp) but the keep set is in receive time, so a row near a window edge can have its
-/// receive time outside the window and would lose its keep interval. Without `use_stamp` the
-/// window itself.
+/// on stamps (as far as their stamp is in the window), and of the rows of the default base
+/// entry when it runs on stamps (the base of the export's frame, M2.6). Rows are windowed on the
+/// plotted time (the stamp) but the keep set is in receive time, so a row near a window edge can
+/// have its receive time outside the window and would lose its keep interval. Without
+/// `use_stamp` the window itself.
 pub(crate) fn keep_window(ctx: &Ctx, req: &QueryRequest) -> Result<Interval, QueryError> {
     let window = effective_window(req)?;
     let enc = &req.view.encodings;
     let stamp_all = x_uses_stamp(&req.view);
     let mut margin = 0i64;
+    // The base runs on stamps with an @time X on stamps or a use_stamp encoding of one of its
+    // fields (as `build_frame` decides). A base without stamps adds nothing here; the frame
+    // reports NoStamp.
+    if let Some(base) = req.view.default_base_entry(ctx.schema) {
+        let has_stamp = ctx
+            .schema
+            .topics
+            .iter()
+            .any(|t| t.entry == base && t.has_stamp);
+        let prefix = format!("{base}.");
+        let base_on_stamps = stamp_all
+            || enc
+                .x
+                .iter()
+                .chain(&enc.y)
+                .chain(&enc.color)
+                .chain(&enc.size)
+                .chain(&enc.split)
+                .chain(&enc.tooltip)
+                .any(|e| e.use_stamp && e.field.starts_with(&prefix));
+        if has_stamp && base_on_stamps {
+            let sql = format!(
+                "SELECT coalesce(max(abs(\"t_ns\" - \"stamp_ns\")), 0) FROM {} \
+                 WHERE \"stamp_ns\" >= {} AND \"stamp_ns\" < {}",
+                ident(&base),
+                window.t0_ns,
+                window.t1_ns
+            );
+            let m: i64 = ctx.conn.query_row(&sql, [], |r| r.get(0))?;
+            margin = margin.max(m);
+        }
+    }
     for y in enc.y.iter().chain(&enc.tooltip) {
         if !(y.use_stamp || stamp_all) {
             continue;

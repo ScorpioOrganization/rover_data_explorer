@@ -36,30 +36,38 @@ pub(crate) fn effective_window(req: &QueryRequest) -> Result<Interval, QueryErro
 }
 
 /// The text of a kind as in JSON (`"summary"`).
-fn kind_name(kind: ViewKind) -> String {
+pub(crate) fn kind_name(kind: ViewKind) -> String {
     serde_json::to_value(kind)
         .ok()
         .and_then(|v| v.as_str().map(str::to_string))
         .unwrap_or_else(|| format!("{kind:?}").to_lowercase())
 }
 
-pub(crate) fn run(ctx: &Ctx, req: &QueryRequest) -> Result<RecordBatch, QueryError> {
+/// Validates `req` (pixel width, tolerance, window) and returns the keep set of its effective
+/// conditions (None: no condition). Shared by `run` and the export (M2.6).
+pub(crate) fn checked_keep(
+    ctx: &Ctx,
+    req: &QueryRequest,
+) -> Result<Option<Vec<Interval>>, QueryError> {
     req.validate()?;
     align::check_tolerance(req.view.align.as_ref())?;
     let window = effective_window(req)?;
     let conds = effective_conditions(req);
     // keep_intervals evaluates every effective Only/Exclude condition, so a bad one is an error,
     // never ignored silently.
-    let keep = if conds.is_empty() {
-        None
-    } else {
-        // A time series on stamps needs the keep set over a window widened by the stamp latency.
-        let keep_window = match req.view.kind {
-            ViewKind::TimeSeries => timeseries::keep_window(ctx, req)?,
-            _ => window,
-        };
-        conditions::keep_intervals(ctx, &conds, keep_window)?
+    if conds.is_empty() {
+        return Ok(None);
+    }
+    // A time series on stamps needs the keep set over a window widened by the stamp latency.
+    let keep_window = match req.view.kind {
+        ViewKind::TimeSeries => timeseries::keep_window(ctx, req)?,
+        _ => window,
     };
+    conditions::keep_intervals(ctx, &conds, keep_window)
+}
+
+pub(crate) fn run(ctx: &Ctx, req: &QueryRequest) -> Result<RecordBatch, QueryError> {
+    let keep = checked_keep(ctx, req)?;
     let keep = keep.as_deref();
     match req.view.kind {
         ViewKind::TimeSeries => timeseries::timeseries(ctx, req, keep),

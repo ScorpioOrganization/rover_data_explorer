@@ -23,6 +23,7 @@ pub mod test_support;
 mod timeline;
 mod timeseries;
 
+pub use export::export_file_name;
 pub use rde_model::ExportFormat;
 pub use session::{QueryOptions, SessionQuery};
 

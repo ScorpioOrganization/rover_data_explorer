@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use arrow::record_batch::RecordBatch;
-use rde_model::{ColumnType, FieldRef, Interval, QueryRequest};
+use rde_model::{ColumnType, FieldInfo, FieldRef, Interval, QueryRequest};
 
 use crate::QueryError;
 use crate::fields::{ResolvedField, resolve};
@@ -107,19 +107,74 @@ pub(crate) fn table(
     req: &QueryRequest,
     keep: Option<&[Interval]>,
 ) -> Result<RecordBatch, QueryError> {
-    table_rows(ctx, req, keep, Some(u64::from(ctx.opts.max_table_rows)))
+    let cap = u64::from(ctx.opts.max_table_rows);
+    let plan = table_plan(ctx, req, keep, Some(cap), true)?;
+    let rows_in_window = count(
+        ctx,
+        &format!(
+            "SELECT count(*) FROM {} WHERE {}",
+            plan.from_sql, plan.in_window
+        ),
+    )?;
+    let total = if keep.is_some() {
+        count(
+            ctx,
+            &format!(
+                "SELECT count(*) FROM {} WHERE {}{}",
+                plan.from_sql, plan.in_window, plan.keep_filter
+            ),
+        )?
+    } else {
+        rows_in_window
+    };
+    let metadata = result_metadata(
+        "table",
+        &plan.entry,
+        rows_in_window,
+        total,
+        &[
+            (meta::TRUNCATED, (total > cap).to_string()),
+            (meta::TOTAL_ROWS, total.to_string()),
+        ],
+    );
+    query_batch(ctx, &plan.sql, metadata)
 }
 
-/// The Table of `req`: `t_ns, stamp_ns, row` (child table: `t_ns, parent_row, idx`), then the Y
-/// columns in Y order (every main column without Y), rows with `t_ns` in the window and in the
-/// keep set (receive time, ruling R-M2-15) ordered by `t_ns` and file order, at most `cap` rows
-/// (None: no cap, for the export of M2.6).
-pub(crate) fn table_rows(
+/// The query of a Table and the parts its counts need.
+pub(crate) struct TablePlan {
+    /// The rows: lead columns, then the field columns, ordered, at most `cap` rows.
+    pub sql: String,
+    /// The topic shown.
+    pub entry: String,
+    /// The table(s) the rows come from (`b`, and `m` for a child table that needs main columns).
+    pub from_sql: String,
+    /// The window condition on `b."t_ns"`.
+    pub in_window: String,
+    /// ` AND EXISTS (...)` of the keep set, or empty.
+    pub keep_filter: String,
+    /// Output column name and schema entry of every field column, in output order.
+    pub columns: Vec<(String, FieldInfo)>,
+}
+
+/// The Table query of `req`: `t_ns, stamp_ns, row` (child table: `t_ns, parent_row, idx`), then
+/// the Y columns in Y order (every main column without Y), rows with `t_ns` in the window and in
+/// the keep set (receive time, ruling R-M2-15) ordered by `t_ns` and file order, at most `cap`
+/// rows (None: no cap, for the export of M2.6). `finite_only` makes nan and inf null as in every
+/// view result; the export keeps them.
+pub(crate) fn table_plan(
     ctx: &Ctx,
     req: &QueryRequest,
     keep: Option<&[Interval]>,
     cap: Option<u64>,
-) -> Result<RecordBatch, QueryError> {
+    finite_only: bool,
+) -> Result<TablePlan, QueryError> {
+    let column_sql = |expr: &str, ty: ColumnType, name: &str| {
+        if finite_only {
+            output_column_sql(expr, ty, name)
+        } else {
+            format!("{expr} AS {}", ident(name))
+        }
+    };
     let window = effective_window(req)?;
     let mut fields: Vec<ResolvedField> = Vec::new();
     for y in &req.view.encodings.y {
@@ -132,7 +187,7 @@ pub(crate) fn table_rows(
         return Err(QueryError::InvalidRequest("a table shows one topic".into()));
     }
 
-    let (entry, from_sql, lead, order, columns) = if fields.is_empty() {
+    let (entry, from_sql, lead, order, columns, infos) = if fields.is_empty() {
         let entry = topic_without_y(ctx, req)?;
         let topic = ctx
             .schema
@@ -143,7 +198,12 @@ pub(crate) fn table_rows(
         let columns: Vec<String> = topic
             .fields
             .iter()
-            .map(|f| output_column_sql(&format!("{BASE}.{}", ident(&f.column)), f.ty, &f.column))
+            .map(|f| column_sql(&format!("{BASE}.{}", ident(&f.column)), f.ty, &f.column))
+            .collect();
+        let infos: Vec<(String, FieldInfo)> = topic
+            .fields
+            .iter()
+            .map(|f| (f.column.clone(), f.clone()))
             .collect();
         let from_sql = format!("{} AS {BASE}", ident(&entry));
         (
@@ -152,13 +212,27 @@ pub(crate) fn table_rows(
             ["t_ns", "stamp_ns", "row"],
             vec!["row"],
             columns,
+            infos,
         )
     } else {
         let refs: Vec<&ResolvedField> = fields.iter().collect();
         let source = Source::of(&refs, false)?;
         let columns: Vec<String> = fields
             .iter()
-            .map(|rf| output_column_sql(&source.column(rf), rf.ty, &column_name(rf)))
+            .map(|rf| column_sql(&source.column(rf), rf.ty, &column_name(rf)))
+            .collect();
+        // A list element is of the element type, not of the list's.
+        let infos: Vec<(String, FieldInfo)> = fields
+            .iter()
+            .map(|rf| {
+                (
+                    column_name(rf),
+                    FieldInfo {
+                        ty: rf.ty,
+                        ..rf.info.clone()
+                    },
+                )
+            })
             .collect();
         let (lead, order) = if source.child {
             (["t_ns", "parent_row", "idx"], vec!["parent_row", "idx"])
@@ -171,6 +245,7 @@ pub(crate) fn table_rows(
             lead,
             order,
             columns,
+            infos,
         )
     };
 
@@ -188,19 +263,6 @@ pub(crate) fn table_rows(
         }
         None => String::new(),
     };
-    let rows_in_window = count(
-        ctx,
-        &format!("SELECT count(*) FROM {from_sql} WHERE {in_window}"),
-    )?;
-    let total = if keep.is_some() {
-        count(
-            ctx,
-            &format!("SELECT count(*) FROM {from_sql} WHERE {in_window}{keep_filter}"),
-        )?
-    } else {
-        rows_in_window
-    };
-
     let select: Vec<String> = lead
         .iter()
         .map(|c| format!("{BASE}.{} AS {}", ident(c), ident(c)))
@@ -216,16 +278,12 @@ pub(crate) fn table_rows(
         select.join(", "),
         order.join(", ")
     );
-    let truncated = cap.is_some_and(|n| total > n);
-    let metadata = result_metadata(
-        "table",
-        &entry,
-        rows_in_window,
-        total,
-        &[
-            (meta::TRUNCATED, truncated.to_string()),
-            (meta::TOTAL_ROWS, total.to_string()),
-        ],
-    );
-    query_batch(ctx, &sql, metadata)
+    Ok(TablePlan {
+        sql,
+        entry,
+        from_sql,
+        in_window,
+        keep_filter,
+        columns: infos,
+    })
 }

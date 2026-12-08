@@ -7,14 +7,16 @@ publish.workspace = true
 
 [features]
 # rde_query::test_support: hand made session caches and query helpers for the tests of this crate,
-# of rde-server (M2.7) and of M3. parquet writes the hand made tables, rde-formats serves
-# open_fixture.
-test-support = ["dep:tempfile", "dep:parquet", "dep:rde-formats"]
+# of rde-server (M2.7) and of M3. rde-formats serves open_fixture.
+test-support = ["dep:rde-formats"]
 
 [dependencies]
 arrow.workspace = true
+# time_utc of the export (RFC 3339 with 9 fraction digits).
+chrono.workspace = true
 duckdb.workspace = true
-parquet = { workspace = true, optional = true }
+# The Parquet export (zstd); also the hand made tables of test_support.
+parquet.workspace = true
 rde-formats = { path = "../rde-formats", optional = true }
 rde-ingest = { path = "../rde-ingest" }
 rde-model = { path = "../rde-model" }
@@ -22,7 +24,9 @@ rde-model = { path = "../rde-model" }
 rde-schema = { path = "../rde-schema" }
 # preserve_order: the objects of record_tree keep the FieldInfo order of their fields.
 serde_json = { workspace = true, features = ["preserve_order"] }
-tempfile = { workspace = true, optional = true }
+# The Parquet export is written to an unnamed temp file in <cache_dir>/tmp/ first; also the temp
+# dirs of test_support.
+tempfile.workspace = true
 thiserror.workspace = true
 
 [dev-dependencies]
