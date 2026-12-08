@@ -12,6 +12,8 @@
     "dropHere": "Drop a field here",
     "unused": "{{mark}} does not use {{shelf}}; choose a mark that does.",
     "headerStamp": "header stamp",
+    "remove": "Remove {{field}}",
+    "add": "Add a field to {{shelf}}",
     "menu": {
       "open": "Options of {{field}}"
     },

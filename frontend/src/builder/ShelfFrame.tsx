@@ -1,8 +1,13 @@
-import { useState, type DragEvent, type ReactNode } from "react";
+import { useCallback, useRef, useState, type DragEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { HelpPopover } from "../app/ui/HelpPopover";
+import { IconButton } from "../app/ui/IconButton";
+import { Popover } from "../app/ui/Popover";
 import { showToast } from "../app/ui/Toast";
 import { hasFieldDrag, readFieldDrag } from "../datatree/drag";
+import { FieldPicker } from "../datatree/FieldPicker";
+import { TIME_FIELD } from "../model/fieldRef";
+import type { FieldInfo } from "../model/generated/FieldInfo";
 import { parseFieldRef } from "../model/fieldRef";
 import type { ViewSpec } from "../model/generated/ViewSpec";
 import type { SchemaContext } from "../model/schemaContext";
@@ -25,7 +30,9 @@ function droppedField(e: DragEvent): string | null {
 /**
  * The frame of a shelf: name, "?" help and the drop target. A shelf the mark does not use (no
  * `def`) is dimmed, says so and refuses drops; a field `def.accepts` refuses is not added and its
- * reason is shown in a toast. `onField` gets every field the shelf takes.
+ * reason is shown in a toast. `onField` gets every field the shelf takes. A used shelf also has a
+ * "+" that picks a field from the keyboard (FieldPicker, only fields `def.accepts`), unless
+ * `pick` is false (Filter has its own "+ Filter").
  */
 export function ShelfFrame(p: {
   id: ShelfId;
@@ -33,10 +40,19 @@ export function ShelfFrame(p: {
   spec: ViewSpec;
   ctx: SchemaContext;
   onField(field: string): void;
+  pick?: boolean;
   children: ReactNode;
 }) {
   const { t } = useTranslation();
   const [over, setOver] = useState(false);
+  const [picking, setPicking] = useState(false);
+  const header = useRef<HTMLDivElement>(null);
+  const { def, ctx, spec } = p;
+  const accepts = useCallback(
+    (info: FieldInfo | null) => def?.accepts(info?.field ?? TIME_FIELD, ctx, spec) === true,
+    [def, ctx, spec],
+  );
+  const addLabel = t("shelves.add", { shelf: t(SHELF_NAME[p.id]) });
   const unused = p.def === undefined;
   const unusedText = t("shelves.unused", {
     mark: t(markLabel(p.spec)),
@@ -81,10 +97,37 @@ export function ShelfFrame(p: {
       onDragLeave={() => setOver(false)}
       onDrop={onDrop}
     >
-      <div className="rde-shelf-header">
+      <div ref={header} className="rde-shelf-header">
         <span className="rde-shelf-name">{t(SHELF_NAME[p.id])}</span>
+        {!unused && p.pick !== false && (
+          <IconButton
+            icon="add"
+            size={14}
+            label={addLabel}
+            aria-haspopup="dialog"
+            className="rde-shelf-add"
+            onClick={() => setPicking(true)}
+          />
+        )}
         <HelpPopover topic={`shelf.${p.id}`} />
       </div>
+      <Popover
+        open={picking}
+        onClose={() => setPicking(false)}
+        anchorRef={header}
+        label={addLabel}
+        className="rde-shelf-picker"
+      >
+        <FieldPicker
+          value={null}
+          allowTime
+          filter={accepts}
+          onChange={(field) => {
+            setPicking(false);
+            p.onField(field);
+          }}
+        />
+      </Popover>
       <div className="rde-shelf-body">
         {p.children}
         {unused && <p className="rde-shelf-hint">{unusedText}</p>}

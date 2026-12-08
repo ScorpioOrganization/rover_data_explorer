@@ -29,7 +29,7 @@ function openTimeMenu(y: string) {
   const spy = vi.fn<(s: ViewSpec) => void>();
   render(<Harness initial={specOf("timeseries", { x: enc("@time"), y: [enc(y)] })} spy={spy} />);
   const chip = screen.getByTestId("field-chip");
-  fireEvent.click(within(chip).getByRole("button", { name: "Options of Time" }));
+  fireEvent.click(within(chip).getByRole("button", { name: /^Time/ }));
   return { spy, chip, menu: screen.getByRole("dialog", { name: "Options of Time" }) };
 }
 
@@ -67,6 +67,7 @@ describe("TimeChipMenu", () => {
     fireEvent.click(within(menu).getByRole("switch", { name: "Use header stamp" }));
     expect(spy.mock.lastCall?.[0].encodings.x?.use_stamp).toBe(true);
     expect(screen.getByTestId("field-chip")).toHaveTextContent("header stamp");
+    expect(screen.getByRole("button", { name: "Time header stamp" })).toBeInTheDocument();
   });
 
   it("hides the header stamp switch without stamps", () => {

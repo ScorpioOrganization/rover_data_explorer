@@ -4,7 +4,7 @@ import { i18nKey } from "../i18n/keys";
 import { entryOf, isTime } from "../model/fieldRef";
 import type { ViewSpec } from "../model/generated/ViewSpec";
 import type { SchemaContext } from "../model/schemaContext";
-import { defaultBaseEntry, type ShelfId } from "../model/viewSpec";
+import { defaultBaseEntry, encodingEntries, type ShelfId } from "../model/viewSpec";
 import { MARK_ORDER, allViewTypes, getViewType, markOf } from "../views/registry";
 import type { MarkDef, ShelfDef, ViewType } from "../views/types";
 
@@ -53,9 +53,14 @@ export function markLabel(spec: ViewSpec): string {
   return type?.marks.find((m) => m.id === id)?.label ?? type?.label ?? spec.kind;
 }
 
-/** The base entry of a view that pairs values: align.base when set, else the default. */
+/**
+ * The base entry of a view that pairs values: align.base when it is one of the view's topics,
+ * else the default (keepAlignValid writes the same on the next edit).
+ */
 export function baseEntry(spec: ViewSpec, ctx: SchemaContext): string | null {
-  return spec.align?.base ?? defaultBaseEntry(spec, ctx.schema);
+  const base = spec.align?.base;
+  if (base !== undefined && encodingEntries(spec).includes(base)) return base;
+  return defaultBaseEntry(spec, ctx.schema);
 }
 
 function hasStamp(entry: string | null, ctx: SchemaContext): boolean {
@@ -74,4 +79,19 @@ export function stampAvailable(field: string, spec: ViewSpec, ctx: SchemaContext
     return y.length > 0 && y.every((e) => hasStamp(entryOf(e.field), ctx));
   }
   return hasStamp(baseEntry(spec, ctx), ctx);
+}
+
+/**
+ * The spec with an align that still fits its fields: null when the encodings use one topic or
+ * none (nothing pairs, and a base of another topic would re-time the fields silently); a base
+ * whose topic has no field left becomes the default base, method and tolerance are kept.
+ */
+export function keepAlignValid(spec: ViewSpec, ctx: SchemaContext): ViewSpec {
+  const align = spec.align;
+  if (align === null) return spec;
+  const entries = encodingEntries(spec);
+  if (entries.length <= 1) return { ...spec, align: null };
+  if (entries.includes(align.base)) return spec;
+  const base = defaultBaseEntry(spec, ctx.schema);
+  return { ...spec, align: base === null ? null : { ...align, base } };
 }

@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import { useWorkspaceStore } from "../app/stores/workspaceStore";
 import type { ViewSpec } from "../model/generated/ViewSpec";
@@ -105,5 +105,51 @@ describe("Inspector", () => {
     render(<Inspector />);
     expect(screen.getByText(/Select a view/)).toBeInTheDocument();
     expect(sectionTitles()).toEqual([]);
+  });
+});
+
+describe("Inspector keeps align valid", () => {
+  const stored = (id: string) => useWorkspaceStore.getState().views[id];
+
+  it("drops align when removing the base topic leaves one topic", () => {
+    const spec: ViewSpec = {
+      ...specOf("scatter", { x: enc("vesc1_temperature.data"), y: [enc("vesc1_current.data")] }),
+      align: { base: "vesc1_temperature", method: "nearest", tolerance_s: 3 },
+    };
+    select(spec);
+    fireEvent.click(screen.getByRole("button", { name: "Remove vesc1_temperature.data" }));
+    expect(stored(spec.id)?.encodings.x).toBeNull();
+    expect(stored(spec.id)?.align).toBeNull();
+  });
+
+  it("resets a base whose topic is gone to the default base", () => {
+    const spec: ViewSpec = {
+      ...specOf("scatter", {
+        x: enc("vesc1_temperature.data"),
+        y: [enc("vesc1_current.data"), enc("autonomy_manager_state.state")],
+      }),
+      align: { base: "vesc1_temperature", method: "nearest", tolerance_s: 3 },
+    };
+    select(spec);
+    fireEvent.click(screen.getByRole("button", { name: "Remove vesc1_temperature.data" }));
+    expect(stored(spec.id)?.align).toEqual({
+      base: "vesc1_current",
+      method: "nearest",
+      tolerance_s: 3,
+    });
+  });
+
+  it("offers only the view's topics as base", () => {
+    // a saved view whose base names a topic without fields in the view
+    select({
+      ...specOf("scatter", { x: enc("vesc1_temperature.data"), y: [enc("vesc1_current.data")] }),
+      align: { base: "robot_pose", method: "previous", tolerance_s: null },
+    });
+    const base = screen.getByRole("combobox", { name: "Base topic" });
+    expect([...base.querySelectorAll("option")].map((o) => o.getAttribute("value"))).toEqual([
+      "vesc1_temperature",
+      "vesc1_current",
+    ]);
+    expect(base).toHaveValue("vesc1_current");
   });
 });

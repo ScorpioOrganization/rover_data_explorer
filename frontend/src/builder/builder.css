@@ -143,3 +143,7 @@
   flex-wrap: wrap;
   gap: 0.3rem;
 }
+
+.rde-shelf-add {
+  margin-left: auto;
+}

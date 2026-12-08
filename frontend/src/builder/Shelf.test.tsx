@@ -83,11 +83,34 @@ describe("Shelf", () => {
       specOf("timeseries", { y: [enc("vesc1_current.data"), enc("vesc1_temperature.data")] }),
     );
     const chips = within(shelf).getAllByTestId("field-chip");
-    fireEvent.click(within(chips[0] as HTMLElement).getByRole("button", { name: "Remove" }));
+    fireEvent.click(
+      within(chips[0] as HTMLElement).getByRole("button", { name: "Remove vesc1_current.data" }),
+    );
     expect(spy.mock.lastCall?.[0].encodings.y.map((e) => e.field)).toEqual([
       "vesc1_temperature.data",
     ]);
     expect(within(shelf).queryByText("vesc1_current.data")).toBeNull();
+  });
+
+  it("adds a field from the field picker, offering only fields the shelf takes", () => {
+    const { spy, shelf } = show("split", specOf("timeseries", { y: [enc("vesc1_current.data")] }));
+    fireEvent.click(within(shelf).getByRole("button", { name: "Add a field to Split by" }));
+    const picker = screen.getByRole("dialog", { name: "Add a field to Split by" });
+    expect(within(picker).queryByText("vesc1_current.data")).toBeNull();
+    fireEvent.click(within(picker).getByText("autonomy_manager_state.state"));
+    expect(spy.mock.lastCall?.[0].encodings.split?.field).toBe("autonomy_manager_state.state");
+    expect(screen.queryByRole("dialog", { name: "Add a field to Split by" })).toBeNull();
+  });
+
+  it("names a chip with its unit and its remove button with the field", () => {
+    const { shelf } = show("y", specOf("timeseries", { y: [enc("vesc1_current.data")] }));
+    expect(within(shelf).getByRole("button", { name: "vesc1_current.data A" })).toHaveAttribute(
+      "aria-haspopup",
+      "dialog",
+    );
+    expect(
+      within(shelf).getByRole("button", { name: "Remove vesc1_current.data" }),
+    ).toBeInTheDocument();
   });
 
   it("a dropped field on Filter opens the condition form with it", () => {

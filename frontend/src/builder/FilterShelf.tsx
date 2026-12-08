@@ -51,6 +51,7 @@ export function FilterShelf(p: {
       spec={spec}
       ctx={p.ctx}
       onField={(field) => setDraft(draftOf(field))}
+      pick={false}
     >
       <div ref={anchor} className="rde-filter-shelf">
         {spec.filters.map((c, i) => (

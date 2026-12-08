@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Chip } from "../app/ui/Chip";
+import { IconButton } from "../app/ui/IconButton";
 import { Popover } from "../app/ui/Popover";
 import { isTime } from "../model/fieldRef";
 import type { Encoding } from "../model/generated/Encoding";
@@ -38,21 +38,46 @@ export function FieldChip(p: {
   const hasMenu =
     time || stamp || p.shelf?.aggregate === true || (p.shelf?.bin === true && numeric);
   const menuLabel = t("shelves.menu.open", { field: name });
+  // name, unit and stamp as one name (the spans alone would run together without spaces)
+  const accessibleName = [name, info?.unit, p.encoding.use_stamp ? t("shelves.headerStamp") : null]
+    .filter(Boolean)
+    .join(" ");
 
+  const body = (
+    <>
+      <span className={time ? undefined : "rde-mono"}>{name}</span>
+      {info?.unit && <span className="rde-shelf-unit">{info.unit}</span>}
+      {p.encoding.use_stamp && <span className="rde-shelf-stamp">{t("shelves.headerStamp")}</span>}
+    </>
+  );
+
+  // The UI kit's Chip names its x only "Remove" and its body by a label that would hide the unit
+  // and the stamp: the same look, built here so both names carry the field.
   return (
     <span ref={anchor} className="rde-field-chip" data-testid="field-chip">
-      <Chip
-        onClick={hasMenu ? () => setOpen(true) : undefined}
-        label={menuLabel}
-        title={name}
-        onRemove={p.onRemove}
-      >
-        <span className={time ? undefined : "rde-mono"}>{name}</span>
-        {info?.unit && <span className="rde-shelf-unit">{info.unit}</span>}
-        {p.encoding.use_stamp && (
-          <span className="rde-shelf-stamp">{t("shelves.headerStamp")}</span>
+      <span className="rde-chip rde-chip-default" title={name}>
+        {hasMenu ? (
+          <button
+            type="button"
+            className="rde-chip-body"
+            aria-label={accessibleName}
+            aria-haspopup="dialog"
+            aria-expanded={open}
+            onClick={() => setOpen(true)}
+          >
+            {body}
+          </button>
+        ) : (
+          <span className="rde-chip-body">{body}</span>
         )}
-      </Chip>
+        <IconButton
+          icon="close"
+          size={12}
+          label={t("shelves.remove", { field: name })}
+          className="rde-chip-remove"
+          onClick={p.onRemove}
+        />
+      </span>
       <Popover
         open={open}
         onClose={() => setOpen(false)}

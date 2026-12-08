@@ -8,6 +8,7 @@ import { AlignSection } from "./AlignSection";
 import { ExportSection } from "./ExportSection";
 import { MarkSection } from "./MarkSection";
 import { ShelvesSection } from "./ShelvesSection";
+import { keepAlignValid } from "./shelfLogic";
 import { ShowMeSection } from "./ShowMeSection";
 import "./builder.css";
 
@@ -43,7 +44,9 @@ export function Inspector() {
 function Sections({ spec, ctx }: { spec: ViewSpec; ctx: SchemaContext }) {
   const { t } = useTranslation();
   const type = getViewType(spec.kind);
-  const onChange = (next: ViewSpec) => useWorkspaceStore.getState().updateView(spec.id, () => next);
+  // every edit (shelves, chips, mark, show me) keeps align on the view's own topics
+  const onChange = (next: ViewSpec) =>
+    useWorkspaceStore.getState().updateView(spec.id, () => keepAlignValid(next, ctx));
   const props = { spec, ctx, onChange };
   const Style = type?.Inspector;
   return (

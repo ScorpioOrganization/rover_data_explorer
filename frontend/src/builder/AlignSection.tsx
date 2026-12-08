@@ -11,6 +11,7 @@ import type { AlignMethod } from "../model/generated/AlignMethod";
 import type { ViewSpec } from "../model/generated/ViewSpec";
 import type { SchemaContext } from "../model/schemaContext";
 import { defaultBaseEntry, encodingEntries, needsAlign } from "../model/viewSpec";
+import { ANY_STEP } from "./ChipMenu";
 import { baseEntry } from "./shelfLogic";
 
 /** The methods with the i18n keys of their name and of their explanation. */
@@ -107,7 +108,11 @@ export function AlignSection(p: {
 function AlignBody({ spec, ctx, onChange }: Parameters<typeof AlignSection>[0]) {
   const { t } = useTranslation();
   const defaultBase = defaultBaseEntry(spec, ctx.schema) ?? "";
-  const align: Align = spec.align ?? { base: defaultBase, method: "previous", tolerance_s: null };
+  const stored: Align = spec.align ?? { base: defaultBase, method: "previous", tolerance_s: null };
+  // a base outside the view's topics (a saved file) is replaced by the default on the next edit
+  const align: Align = encodingEntries(spec).includes(stored.base)
+    ? stored
+    : { ...stored, base: defaultBase };
   const [tolerance, setTolerance] = useState(() =>
     align.tolerance_s === null ? "" : String(align.tolerance_s),
   );
@@ -115,7 +120,9 @@ function AlignBody({ spec, ctx, onChange }: Parameters<typeof AlignSection>[0]) 
 
   const timeseries = spec.kind === "timeseries";
   const splitEntry = spec.encodings.split ? entryOf(spec.encodings.split.field) : null;
-  const base = baseEntry(spec, ctx) ?? "";
+  // only the view's topics are offered
+  const entries = encodingEntries(spec);
+  const base = align.base;
   // a split always takes the previous sample (R-M2-14)
   const splitMatched = timeseries
     ? matchedSplitEntry(spec) !== null
@@ -133,8 +140,6 @@ function AlignBody({ spec, ctx, onChange }: Parameters<typeof AlignSection>[0]) 
     if (Number.isFinite(n) && n >= 0) set({ tolerance_s: n });
   };
 
-  const entries = encodingEntries(spec);
-  if (!entries.includes(base)) entries.push(base);
   const baseOptions: SelectOption<string>[] = entries.map((entry) => ({
     value: entry,
     label: entry === defaultBase ? t("inspector.align.baseDefault", { entry }) : entry,
@@ -177,6 +182,7 @@ function AlignBody({ spec, ctx, onChange }: Parameters<typeof AlignSection>[0]) 
             <TextInput
               type="number"
               min={0}
+              step={ANY_STEP}
               inputMode="decimal"
               label={t("inspector.align.tolerance")}
               placeholder={defaultToleranceText(spec, ctx)}

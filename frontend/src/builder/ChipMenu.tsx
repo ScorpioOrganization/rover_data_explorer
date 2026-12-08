@@ -8,6 +8,9 @@ import type { Aggregate } from "../model/generated/Aggregate";
 import type { Encoding } from "../model/generated/Encoding";
 import type { ShelfDef } from "../views/types";
 
+/** step of the number inputs: any decimal is valid (the browser default step is 1). */
+export const ANY_STEP = "any";
+
 /** Column types whose values can be binned by a width. */
 export const NUMERIC_BIN_TYPES = new Set(["float", "int", "uint"]);
 
@@ -90,6 +93,7 @@ export function ChipMenu(p: {
           <TextInput
             type="number"
             min={0}
+            step={ANY_STEP}
             inputMode="decimal"
             label={t("shelves.bin.width")}
             placeholder={t("shelves.bin.none")}
