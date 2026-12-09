@@ -26,8 +26,8 @@ use rde_ingest::{
     CacheDir, CacheStatus, IngestEvent, IngestOptions, ProgressSink, SessionKey, TimingConfig,
 };
 use rde_model::{
-    Align, AlignMethod, CondExpr, CondMode, CondOp, Condition, Encoding, Encodings, Interval,
-    QueryRequest, SessionSchema, TimeScope, ViewKind, ViewSpec,
+    Align, AlignMethod, CondExpr, CondMode, CondOp, Condition, ConditionResult, Encoding,
+    Encodings, Interval, QueryRequest, SessionSchema, TimeScope, ViewKind, ViewSpec,
 };
 use rde_server::{AppState, router};
 use serde_json::{Value, json};
@@ -236,25 +236,20 @@ fn compare(
     }
 }
 
-/// The windows of the zoom levels: the whole session, then 1 h, 10 min, 1 min and 10 s starting
-/// 1 h into the session.
-fn windows(s: &SessionSchema) -> Vec<(&'static str, Interval)> {
-    let at = |offset_s: i64, len_s: i64| Interval {
-        t0_ns: s.start_ns + offset_s * NS_PER_S,
-        t1_ns: s.start_ns + (offset_s + len_s) * NS_PER_S,
+/// The windows of the zoom levels: the whole session, 1 h starting 1 h into the session, then
+/// 10 min, 1 min and 10 s starting at `short_t0` (1 h into the session for most cases).
+fn windows(s: &SessionSchema, short_t0: i64) -> Vec<(&'static str, Interval)> {
+    let from = |t0_ns: i64, len_s: i64| Interval {
+        t0_ns,
+        t1_ns: t0_ns + len_s * NS_PER_S,
     };
+    let hour_in = s.start_ns + 3600 * NS_PER_S;
     vec![
-        (
-            "5 h",
-            Interval {
-                t0_ns: s.start_ns,
-                t1_ns: s.end_ns,
-            },
-        ),
-        ("1 h", at(3600, 3600)),
-        ("10 min", at(3600, 600)),
-        ("1 min", at(3600, 60)),
-        ("10 s", at(3600, 10)),
+        ("5 h", whole(s)),
+        ("1 h", from(hour_in, 3600)),
+        ("10 min", from(short_t0, 600)),
+        ("1 min", from(short_t0, 60)),
+        ("10 s", from(short_t0, 10)),
     ]
 }
 
@@ -265,23 +260,52 @@ fn whole(s: &SessionSchema) -> Interval {
     }
 }
 
+/// What `measure` saw: the warm up request, the answer rows and the timed runs.
+struct Measured {
+    warmup: Option<Duration>,
+    rows: usize,
+    runs: Vec<Duration>,
+}
+
 /// One measured line of the printed table.
 struct Line {
     case: String,
     window: String,
-    rows: usize,
-    runs: Vec<Duration>,
+    m: Measured,
+    /// The answer must hold at least this many rows, so a query that answers 200 with nothing
+    /// does not pass as fast. The floors sit a little below the rows of the seed 1 session.
+    min_rows: usize,
     /// None: report only.
     target: Option<Duration>,
 }
 
 impl Line {
-    fn max(&self) -> Duration {
-        self.runs.iter().copied().max().unwrap_or_default()
+    fn new(
+        case: &str,
+        window: &str,
+        m: Measured,
+        min_rows: usize,
+        target: Option<Duration>,
+    ) -> Self {
+        Line {
+            case: case.to_string(),
+            window: window.to_string(),
+            m,
+            min_rows,
+            target,
+        }
     }
 
-    fn passed(&self) -> bool {
+    fn max(&self) -> Duration {
+        self.m.runs.iter().copied().max().unwrap_or_default()
+    }
+
+    fn fast_enough(&self) -> bool {
         self.target.is_none_or(|t| self.max() < t)
+    }
+
+    fn has_rows(&self) -> bool {
+        self.m.rows >= self.min_rows
     }
 }
 
@@ -289,35 +313,63 @@ fn ms(d: Duration) -> String {
     format!("{:.1}", d.as_secs_f64() * 1000.0)
 }
 
-/// Prints the lines as a Markdown table and fails when a line misses its target.
+/// Prints the lines as a Markdown table and fails when a line misses its target or answers fewer
+/// rows than its floor. The warm up time is printed, not asserted (the first request of a test
+/// opens the session).
 fn report(title: &str, lines: &[Line]) {
     println!("\n### {title}\n");
-    println!("| Case | Window | Answer rows | Runs (ms) | Max (ms) | Target | Result |");
-    println!("|---|---|---|---|---|---|---|");
+    let header = [
+        "Case",
+        "Window",
+        "Answer rows (min)",
+        "Warm up (ms)",
+        "Runs (ms)",
+        "Max (ms)",
+        "Target",
+        "Result",
+    ];
+    println!("| {} |", header.join(" | "));
+    println!("|---|---|---|---|---|---|---|---|");
     for l in lines {
-        let runs: Vec<String> = l.runs.iter().map(|d| ms(*d)).collect();
-        let (target, result) = match l.target {
-            Some(t) => (
-                format!("< {} ms", t.as_millis()),
-                if l.passed() { "pass" } else { "FAIL" },
-            ),
-            None => ("none".to_string(), "report only"),
+        let runs: Vec<String> = l.m.runs.iter().map(|d| ms(*d)).collect();
+        let target = l
+            .target
+            .map_or_else(|| "none".to_string(), |t| format!("< {} ms", t.as_millis()));
+        let result = match (l.has_rows(), l.target.is_some(), l.fast_enough()) {
+            (false, _, _) => "FAIL (rows)",
+            (true, false, _) => "report only",
+            (true, true, true) => "pass",
+            (true, true, false) => "FAIL",
         };
         println!(
-            "| {} | {} | {} | {} | {} | {target} | {result} |",
+            "| {} | {} | {} ({}) | {} | {} | {} | {target} | {result} |",
             l.case,
             l.window,
-            l.rows,
+            l.m.rows,
+            l.min_rows,
+            l.m.warmup.map_or_else(|| "-".to_string(), ms),
             runs.join(", "),
             ms(l.max())
         );
     }
     let failed: Vec<String> = lines
         .iter()
-        .filter(|l| !l.passed())
-        .map(|l| format!("{} ({}): {} ms", l.case, l.window, ms(l.max())))
+        .filter(|l| !l.fast_enough() || !l.has_rows())
+        .map(|l| {
+            format!(
+                "{} ({}): {} ms, {} rows (min {})",
+                l.case,
+                l.window,
+                ms(l.max()),
+                l.m.rows,
+                l.min_rows
+            )
+        })
         .collect();
-    assert!(failed.is_empty(), "missed targets: {failed:?}");
+    assert!(
+        failed.is_empty(),
+        "missed targets or row floors: {failed:?}"
+    );
 }
 
 /// One warm up request, then `RUNS` timed ones.
@@ -327,16 +379,21 @@ async fn measure(
     path: &str,
     body: Option<&Value>,
     count_rows: fn(&[u8]) -> usize,
-) -> (usize, Vec<Duration>) {
-    let (_, bytes) = timed(app, method.clone(), path, body).await;
+) -> Measured {
+    let (warmup, bytes) = timed(app, method.clone(), path, body).await;
     let rows = count_rows(&bytes);
     let mut runs = Vec::with_capacity(RUNS);
     for _ in 0..RUNS {
         runs.push(timed(app, method.clone(), path, body).await.0);
     }
-    (rows, runs)
+    Measured {
+        warmup: Some(warmup),
+        rows,
+        runs,
+    }
 }
 
+/// Intervals of all results of a `POST .../conditions` answer.
 fn json_len(bytes: &[u8]) -> usize {
     let v: Value = serde_json::from_slice(bytes).unwrap();
     v.as_array().map_or(0, |a| {
@@ -344,6 +401,33 @@ fn json_len(bytes: &[u8]) -> usize {
             .map(|r| r["intervals"].as_array().map_or(0, Vec::len))
             .sum()
     })
+}
+
+fn state_is(value: &str, mode: CondMode) -> Condition {
+    compare(
+        "state",
+        "autonomy_manager_state.state",
+        CondOp::Eq,
+        json!(value),
+        None,
+        mode,
+    )
+}
+
+/// The longest HALT interval of the session (from `POST .../conditions`).
+async fn longest_halt(app: &Router, p: &Prepared, s: &SessionSchema) -> Interval {
+    let body = json!({
+        "conditions": [state_is("HALT", CondMode::Highlight)],
+        "window": whole(s),
+    });
+    let (_, bytes) = timed(app, Method::POST, &path(p, "conditions"), Some(&body)).await;
+    let answer: Vec<ConditionResult> = serde_json::from_slice(&bytes).unwrap();
+    answer[0]
+        .intervals
+        .iter()
+        .copied()
+        .max_by_key(Interval::len_ns)
+        .expect("a HALT interval")
 }
 
 #[test]
@@ -366,13 +450,16 @@ fn reopen_under_two_seconds() {
             let (_, bytes) = timed(&app, Method::POST, &path(p, "query"), Some(&body)).await;
             (started.elapsed(), arrow_rows(&bytes))
         });
-        lines.push(Line {
-            case: format!("reopen {run}: new state + router, GET schema, first POST query (vesc1_current.data)"),
-            window: "5 h".into(),
+        let m = Measured {
+            warmup: None,
             rows,
             runs: vec![elapsed],
-            target: Some(REOPEN),
-        });
+        };
+        let case = format!(
+            "reopen {run}: new state + router, GET schema, first POST query (vesc1_current.data)"
+        );
+        // 1500 px: 2 points per pixel.
+        lines.push(Line::new(&case, "5 h", m, 3000, Some(REOPEN)));
     }
     report("Reopen", &lines);
 }
@@ -386,6 +473,13 @@ fn time_series_queries_under_200_ms_at_every_zoom() {
     rt.block_on(async {
         let app = fresh_app(p);
         let s = schema(&app, p).await;
+        let hour_in = s.start_ns + 3600 * NS_PER_S;
+        let halt = longest_halt(&app, p, &s).await;
+        println!(
+            "longest HALT interval: {:.0} s to {:.0} s into the session",
+            (halt.t0_ns - s.start_ns) as f64 / 1e9,
+            (halt.t1_ns - s.start_ns) as f64 / 1e9
+        );
         let can = "rover_can_driver_devices_status";
         let mut split = view(
             ViewKind::TimeSeries,
@@ -402,7 +496,8 @@ fn time_series_queries_under_200_ms_at_every_zoom() {
             tolerance_s: None,
         });
         // A series on header stamps with an Only condition: keep_window widens the keep set by
-        // the stamp latency (M2.2-F1).
+        // the stamp latency (M2.2-F1). Its short windows start in the longest HALT interval, so
+        // they keep rows.
         let stamped = view(
             ViewKind::TimeSeries,
             vec![Encoding {
@@ -410,19 +505,15 @@ fn time_series_queries_under_200_ms_at_every_zoom() {
                 ..enc("robot_pose.pose.position.x")
             }],
         );
-        let halt_only = vec![compare(
-            "halt",
-            "autonomy_manager_state.state",
-            CondOp::Eq,
-            json!("HALT"),
-            None,
-            CondMode::Only,
-        )];
-        let cases: Vec<(&str, ViewSpec, Vec<Condition>)> = vec![
+        // (case, view, conditions, start of the short windows, row floors per window: 5 h, 1 h,
+        // 10 min, 1 min, 10 s)
+        let cases: Vec<(&str, ViewSpec, Vec<Condition>, i64, [usize; 5])> = vec![
             (
                 "vesc1_current.data",
                 view(ViewKind::TimeSeries, vec![enc("vesc1_current.data")]),
                 vec![],
+                hour_in,
+                [3000, 3000, 1100, 110, 18],
             ),
             (
                 "vesc1_current.data + vesc1_temperature.data (two topics, own times)",
@@ -431,41 +522,47 @@ fn time_series_queries_under_200_ms_at_every_zoom() {
                     vec![enc("vesc1_current.data"), enc("vesc1_temperature.data")],
                 ),
                 vec![],
+                hour_in,
+                [4700, 3300, 1150, 115, 19],
             ),
             (
                 "can data[].restart_counter split by data[].device_name",
                 split,
                 vec![],
+                hour_in,
+                [21000, 6300, 1000, 100, 20],
             ),
             (
-                "aligned: vesc1_current.data split by autonomy_manager_state.state, align on vesc1_current",
+                "aligned: vesc1_current.data split by autonomy_manager_state.state, \
+                 align on vesc1_current",
                 aligned,
                 vec![],
+                hour_in,
+                [3000, 6900, 1100, 110, 18],
             ),
             (
-                "use_stamp: robot_pose.pose.position.x on stamps, Only state == HALT (keep_window)",
+                "use_stamp: robot_pose.pose.position.x on stamps, Only state == HALT \
+                 (keep_window); short windows in the longest HALT interval",
                 stamped,
-                halt_only,
+                vec![state_is("HALT", CondMode::Only)],
+                halt.t0_ns,
+                [2400, 60, 570, 55, 9],
             ),
             (
                 "joint_states.position[0] (largest topic, 19 joints per record)",
                 view(ViewKind::TimeSeries, vec![enc("joint_states.position[0]")]),
                 vec![],
+                hour_in,
+                [3000, 3000, 1150, 115, 19],
             ),
         ];
         let mut lines = Vec::new();
-        for (case, spec, conds) in cases {
-            for (name, window) in windows(&s) {
+        for (case, spec, conds, short_t0, floors) in cases {
+            for ((name, window), min_rows) in windows(&s, short_t0).into_iter().zip(floors) {
                 let body = query(spec.clone(), window, conds.clone());
-                let (rows, runs) =
-                    measure(&app, Method::POST, &path(p, "query"), Some(&body), arrow_rows).await;
-                lines.push(Line {
-                    case: case.to_string(),
-                    window: name.to_string(),
-                    rows,
-                    runs,
-                    target: Some(INTERACTIVE),
-                });
+                let url = path(p, "query");
+                let m = measure(&app, Method::POST, &url, Some(&body), arrow_rows).await;
+                lines.push(Line::new(case, name, m, min_rows, Some(INTERACTIVE)));
             }
         }
         report("Time series", &lines);
@@ -481,20 +578,15 @@ fn conditions_on_whole_session_under_200_ms() {
     rt.block_on(async {
         let app = fresh_app(p);
         let s = schema(&app, p).await;
-        let state_halt = compare(
-            "halt",
-            "autonomy_manager_state.state",
-            CondOp::Eq,
-            json!("HALT"),
-            None,
-            CondMode::Highlight,
-        );
         let mut lines = Vec::new();
-        for (case, threshold) in [
-            ("state == HALT and vesc1_current.data > 40 for 2 s", 40.0),
+        // (case, threshold, row floor). `> 40` matches nothing in the generated session (the
+        // model draws 25 +- 5 A), so its answer holds only the HALT intervals (6); `> 28` matches.
+        for (case, threshold, min_rows) in [
+            ("state == HALT and vesc1_current.data > 40 for 2 s", 40.0, 5),
             (
                 "state == HALT and vesc1_current.data > 28 for 2 s (non empty)",
                 28.0,
+                120,
             ),
         ] {
             let current = compare(
@@ -505,39 +597,35 @@ fn conditions_on_whole_session_under_200_ms() {
                 Some(2.0),
                 CondMode::Highlight,
             );
-            let body = json!({"conditions": [state_halt, current], "window": whole(&s)});
+            let body = json!({
+                "conditions": [state_is("HALT", CondMode::Highlight), current],
+                "window": whole(&s),
+            });
             let url = path(p, "conditions");
             // The first two calls on a fresh connection pool: the second shows what a repeated
             // evaluation costs (condition_intervals reads the whole topics on every call, M2.4).
             let fresh = fresh_app(p);
             let (first, bytes) = timed(&fresh, Method::POST, &url, Some(&body)).await;
             let (second, _) = timed(&fresh, Method::POST, &url, Some(&body)).await;
-            lines.push(Line {
-                case: format!("{case}: first and second call on a fresh server"),
-                window: "5 h".into(),
+            let m = Measured {
+                warmup: None,
                 rows: json_len(&bytes),
                 runs: vec![first, second],
-                target: Some(INTERACTIVE),
-            });
-            let (rows, runs) = measure(&app, Method::POST, &url, Some(&body), json_len).await;
-            lines.push(Line {
-                case: case.to_string(),
-                window: "5 h".into(),
-                rows,
-                runs,
-                target: Some(INTERACTIVE),
-            });
+            };
+            let first_second = format!("{case}: first and second call on a fresh server");
+            lines.push(Line::new(
+                &first_second,
+                "5 h",
+                m,
+                min_rows,
+                Some(INTERACTIVE),
+            ));
+            let m = measure(&app, Method::POST, &url, Some(&body), json_len).await;
+            lines.push(Line::new(case, "5 h", m, min_rows, Some(INTERACTIVE)));
         }
         // The same conditions as Only on a time series of the whole session.
         let only = vec![
-            compare(
-                "halt",
-                "autonomy_manager_state.state",
-                CondOp::Eq,
-                json!("HALT"),
-                None,
-                CondMode::Only,
-            ),
+            state_is("HALT", CondMode::Only),
             compare(
                 "current",
                 "vesc1_current.data",
@@ -552,7 +640,7 @@ fn conditions_on_whole_session_under_200_ms() {
             whole(&s),
             only,
         );
-        let (rows, runs) = measure(
+        let m = measure(
             &app,
             Method::POST,
             &path(p, "query"),
@@ -560,13 +648,8 @@ fn conditions_on_whole_session_under_200_ms() {
             arrow_rows,
         )
         .await;
-        lines.push(Line {
-            case: "time series vesc1_current.data with both as Only (> 28)".into(),
-            window: "5 h".into(),
-            rows,
-            runs,
-            target: Some(INTERACTIVE),
-        });
+        let case = "time series vesc1_current.data with both as Only (> 28)";
+        lines.push(Line::new(case, "5 h", m, 1400, Some(INTERACTIVE)));
         report("Conditions", &lines);
     });
 }
@@ -592,6 +675,8 @@ fn timeline_and_events_on_whole_session() {
             "obrotowa_enabled",
         ];
         let all: Vec<&str> = s.topics.iter().map(|t| t.entry.as_str()).collect();
+        let bins = AVAILABILITY_BINS as usize;
+        // One row per entry and bin.
         for (case, entries, target) in [
             (
                 format!("availability, {} entries of open views", view_entries.len()),
@@ -613,48 +698,47 @@ fn timeline_and_events_on_whole_session() {
                     w.t1_ns
                 ),
             );
-            let (rows, runs) = measure(&app, Method::GET, &url, None, arrow_rows).await;
-            lines.push(Line {
-                case: format!("{case}, {AVAILABILITY_BINS} bins"),
-                window: "5 h".into(),
-                rows,
-                runs,
-                target,
-            });
+            let m = measure(&app, Method::GET, &url, None, arrow_rows).await;
+            let case = format!("{case}, {AVAILABILITY_BINS} bins");
+            lines.push(Line::new(&case, "5 h", m, entries.len() * bins, target));
         }
         let url = path(p, &format!("timeline-events?t0={}&t1={}", w.t0_ns, w.t1_ns));
-        let (rows, runs) = measure(&app, Method::GET, &url, None, arrow_rows).await;
-        lines.push(Line {
-            case: "timeline-events".into(),
-            window: "5 h".into(),
-            rows,
-            runs,
-            target: Some(INTERACTIVE),
-        });
-        // Events views: the fastest state lane of the model (a Bool at 9 Hz; the model has no
-        // fast enum), its most changing enum (20 changes per hour) and fast floats (a change
-        // marker per sample, capped at query_max_table_rows). Events of child table fields are
-        // unsupported in M2.
-        for (case, field) in [
+        let m = measure(&app, Method::GET, &url, None, arrow_rows).await;
+        lines.push(Line::new(
+            "timeline-events",
+            "5 h",
+            m,
+            2000,
+            Some(INTERACTIVE),
+        ));
+        // Events views: the fastest state lane of the model (a Bool at 9 Hz that never changes,
+        // so one band; the model has no fast enum), its most changing enum (20 changes per hour)
+        // and fast floats (a change marker per sample, below query_max_table_rows). Events of
+        // child table fields are unsupported in M2.
+        for (case, field, min_rows) in [
             (
                 "events, fast state lane: obrotowa_enabled.data (Bool, 9 Hz)",
                 "obrotowa_enabled.data",
+                1,
             ),
             (
                 "events, enum state lane: path_planner_state.state",
                 "path_planner_state.state",
+                90,
             ),
             (
                 "events, fast float change lane: vesc1_current.data (2 Hz)",
                 "vesc1_current.data",
+                34_000,
             ),
             (
                 "events, fast float change lane: joint_states.position[0] (2 Hz)",
                 "joint_states.position[0]",
+                35_000,
             ),
         ] {
             let body = query(view(ViewKind::Events, vec![enc(field)]), w, vec![]);
-            let (rows, runs) = measure(
+            let m = measure(
                 &app,
                 Method::POST,
                 &path(p, "query"),
@@ -662,13 +746,7 @@ fn timeline_and_events_on_whole_session() {
                 arrow_rows,
             )
             .await;
-            lines.push(Line {
-                case: case.into(),
-                window: "5 h".into(),
-                rows,
-                runs,
-                target: Some(INTERACTIVE),
-            });
+            lines.push(Line::new(case, "5 h", m, min_rows, Some(INTERACTIVE)));
         }
         report("Timeline and Events", &lines);
     });
