@@ -100,6 +100,17 @@ changes, refresh `record_bytes` with
 The test `long_session_size_in_range` checks that a 0.1 hour session is within 10 percent of
 `predicted_bytes(0.1)`.
 
+## The e2e session
+
+The generated case `drive_short_v3` (one plain v3 session,
+`00000000000000000001_2026-11-29_11_00_00`, 10 minutes) is the data of the browser end to end test
+of v0.1 (`frontend/e2e/v01-debug-drive.spec.ts`, run by `./docker/e2e.sh`, see
+[development.md](development.md)). The spec's numbers (1201 current samples, one 42.0 A spike at
+T+00:05:00, HALT from T+00:03:00 to T+00:04:00) come from
+[`cases/drive_short_v3.rs`](../backend/crates/rde-fixtures/src/cases/drive_short_v3.rs) and are
+checked by the test `drive_short_v3_story`; change them together. `./run.sh demo` copies the case
+into the demo data folder next to the sample.
+
 ## The sample session
 
 `fixtures/sample/` holds the sample of the tutorial: one archive,

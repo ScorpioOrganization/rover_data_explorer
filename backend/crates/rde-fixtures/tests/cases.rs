@@ -87,6 +87,7 @@ fn case_names_are_the_ones_of_the_plan() {
         "rdm_v4_cut",
         "rdm_v4_strings",
         "rdm_v4_values",
+        "drive_short_v3",
     ];
     plan.sort_unstable();
     assert_eq!(names, plan);
@@ -642,6 +643,116 @@ fn timing_expectations() {
     assert!(near(m, 0.2));
     assert_eq!(e["ping_5_ghz"]["expected_timing"]["backwards_steps"], 1);
     assert_eq!(e["vesc1_current"]["expected_timing"]["backwards_steps"], 0);
+}
+
+#[test]
+fn drive_short_v3_story() {
+    // The e2e case of M2.21 (frontend/e2e/v01-debug-drive.spec.ts): its step expectations depend
+    // on these counts and times.
+    const S: i64 = 1_000_000_000;
+    let json = expected("drive_short_v3");
+    let (name, session) = only_session(&json);
+    assert_eq!(name, "00000000000000000001_2026-11-29_11_00_00");
+    let e = &session["entries"];
+    let start = e["vesc1_current"]["start_ns"].as_i64().unwrap();
+    // 2026-11-29 11:00:00 local time, UTC+1, plus the sub tick offset of the case
+    let local_11 = 1_795_946_400 * S;
+    assert!((local_11..local_11 + S / 10).contains(&start), "{start}");
+    for (entry, count) in [
+        ("vesc1_current", 1201),
+        ("vesc1_temperature", 61),
+        ("autonomy_manager_state", 4),
+        ("errors_counter", 2),
+        ("robot_pose", 601),
+        ("rover_can_driver_devices_status", 201),
+        ("path_planner_cancel_path", 0),
+    ] {
+        assert_eq!(e[entry]["records_read"], count, "{entry}");
+        assert_eq!(e[entry]["start_ns"].as_i64(), Some(start), "{entry}");
+        assert!(
+            e[entry]["picked"].as_str().unwrap().ends_with(".yaml"),
+            "{entry}"
+        );
+        assert_eq!(e[entry]["format"], "rdm-yaml-v3", "{entry}");
+    }
+    let first = |n: &str| e[n]["first_recv_ns"].as_i64().unwrap() - start;
+    let last = |n: &str| e[n]["last_recv_ns"].as_i64().unwrap() - start;
+    assert_eq!(
+        (first("vesc1_current"), last("vesc1_current")),
+        (0, 600 * S)
+    );
+    assert_eq!(first("autonomy_manager_state"), 30 * S);
+    assert_eq!(last("autonomy_manager_state"), 540 * S);
+    assert_eq!(
+        (first("errors_counter"), last("errors_counter")),
+        (0, 180 * S)
+    );
+
+    let dir = generated_dir().join("drive_short_v3").join(name);
+    let read = |file: &str| std::fs::read_to_string(dir.join(file)).unwrap();
+    // records as (seconds after the start, message text)
+    let records = |file: &str| -> Vec<(i64, String)> {
+        let text = read(file);
+        let mut out: Vec<(i64, String)> = Vec::new();
+        for line in text.lines() {
+            if let Some(t) = line.strip_prefix("  - timestamp: ") {
+                let ns = t.parse::<i64>().unwrap() - start;
+                assert_eq!(ns % (S / 10), 0, "{file}: on the 100 ms clock");
+                out.push((ns / (S / 10), String::new()));
+            } else if let Some(last) = out.last_mut() {
+                last.1.push_str(line.trim());
+                last.1.push(' ');
+            }
+        }
+        out
+    };
+    let current = records("vesc1_current.yaml");
+    let spikes: Vec<_> = current
+        .iter()
+        .filter(|(_, m)| m != "message: data: 5.000000 ")
+        .collect();
+    assert_eq!(spikes.len(), 1, "one sample differs from 5.0 A");
+    assert_eq!(*spikes[0], (3000, "message: data: 42.000000 ".to_string()));
+    assert!(
+        current.windows(2).all(|p| p[1].0 - p[0].0 == 5),
+        "every 0.5 s"
+    );
+    let states: Vec<_> = records("autonomy_manager_state.yaml");
+    let want: Vec<(i64, String)> = [(300, 1), (1800, 2), (2400, 1), (5400, 4)]
+        .into_iter()
+        .map(|(t, v)| (t, format!("message: state: {v} ")))
+        .collect();
+    assert_eq!(states, want, "EXECUTE, HALT, EXECUTE, FINISH");
+    let errors: Vec<_> = records("errors_counter.yaml");
+    let want: Vec<(i64, String)> = [(0, 0), (1800, 1)]
+        .into_iter()
+        .map(|(t, v)| (t, format!("message: data: {v} ")))
+        .collect();
+    assert_eq!(errors, want);
+    let temps = records("vesc1_temperature.yaml");
+    assert!(
+        temps.windows(2).all(|p| p[1].0 - p[0].0 == 100),
+        "every 10 s"
+    );
+    let can = read("rover_can_driver_devices_status.yaml");
+    assert_eq!(can.matches("device_name: \"left_front\"").count(), 201);
+    assert_eq!(can.matches("device_name: \"right_front\"").count(), 201);
+    assert_eq!(can.matches("device_name:").count(), 402);
+    let pose = read("robot_pose.yaml");
+    let stamps = pose.lines().filter(|l| l.trim() == "stamp:").count();
+    assert_eq!(stamps, 601, "header stamps");
+    assert_eq!(
+        read("path_planner_cancel_path.yaml")
+            .matches("  - timestamp:")
+            .count(),
+        0
+    );
+
+    let total: usize = tree(&generated_dir().join("drive_short_v3"))
+        .values()
+        .map(Vec::len)
+        .sum();
+    assert!(total < 2_000_000, "drive_short_v3: {total} bytes");
 }
 
 /// Prints the `record_bytes` of every entry of the model, measured on a generated session. Run

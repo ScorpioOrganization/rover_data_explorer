@@ -14,6 +14,7 @@ mod archives;
 mod backups;
 mod cut_plain;
 mod cut_zst;
+mod drive_short_v3;
 mod header_only;
 mod mixed_versions;
 mod names;
@@ -67,6 +68,7 @@ registry! {
         backups,
         cut_plain,
         cut_zst,
+        drive_short_v3,
         header_only,
         mixed_versions,
         names,
