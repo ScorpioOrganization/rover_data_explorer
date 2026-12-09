@@ -82,7 +82,10 @@ export function useECharts(
   useEffect(() => disposeMounted, []);
 
   useEffect(() => {
-    instance?.setOption(option, { notMerge: true, lazyUpdate: true });
+    // the element effect above may have disposed the instance in this same commit
+    if (instance && !instance.isDisposed()) {
+      instance.setOption(option, { notMerge: true, lazyUpdate: true });
+    }
   }, [instance, option]);
 
   const latestEvents = useRef(events);

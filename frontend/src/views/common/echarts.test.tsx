@@ -63,6 +63,26 @@ function chartOf(container: HTMLElement) {
   );
 }
 
+/** A chart whose element goes away in the same commit as its option changes. */
+function VanishingChart() {
+  const ref = useRef<HTMLDivElement>(null);
+  const [state, setState] = useState({ show: true, option: OPTION });
+  useECharts(ref, state.option);
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setState({ show: false, option: { ...OPTION, animation: false } })}
+      >
+        hide
+      </button>
+      {state.show ? (
+        <div ref={ref} data-testid="chart" style={{ width: 100, height: 100 }} />
+      ) : null}
+    </>
+  );
+}
+
 describe("echarts", () => {
   it("optionToSvg returns an svg document", async () => {
     const blob = optionToSvg(
@@ -112,5 +132,18 @@ describe("echarts", () => {
     onEvent.mockClear();
     act(() => second?.dispatchAction({ type: "rdeTest" }));
     expect(onEvent).toHaveBeenCalledTimes(1);
+  });
+  it("does not set an option on a chart disposed in the same commit", () => {
+    const logs: unknown[][] = [];
+    const record = (...args: unknown[]) => {
+      logs.push(args);
+    };
+    vi.spyOn(console, "warn").mockImplementation(record);
+    vi.spyOn(console, "error").mockImplementation(record);
+    render(<VanishingChart />);
+    expect(screen.getByTestId("chart")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "hide" }));
+    expect(screen.queryByTestId("chart")).toBeNull();
+    expect(logs.filter((l) => String(l[0]).includes("disposed"))).toEqual([]);
   });
 });
