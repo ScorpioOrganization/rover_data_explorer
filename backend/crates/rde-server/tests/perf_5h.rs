@@ -414,6 +414,10 @@ fn state_is(value: &str, mode: CondMode) -> Condition {
     )
 }
 
+/// A time series case: name, view, conditions, start of the short windows (ns) and the row
+/// floors per window (5 h, 1 h, 10 min, 1 min, 10 s).
+type TsCase = (&'static str, ViewSpec, Vec<Condition>, i64, [usize; 5]);
+
 /// The longest HALT interval of the session (from `POST .../conditions`).
 async fn longest_halt(app: &Router, p: &Prepared, s: &SessionSchema) -> Interval {
     let body = json!({
@@ -505,9 +509,7 @@ fn time_series_queries_under_200_ms_at_every_zoom() {
                 ..enc("robot_pose.pose.position.x")
             }],
         );
-        // (case, view, conditions, start of the short windows, row floors per window: 5 h, 1 h,
-        // 10 min, 1 min, 10 s)
-        let cases: Vec<(&str, ViewSpec, Vec<Condition>, i64, [usize; 5])> = vec![
+        let cases: Vec<TsCase> = vec![
             (
                 "vesc1_current.data",
                 view(ViewKind::TimeSeries, vec![enc("vesc1_current.data")]),
