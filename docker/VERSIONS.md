@@ -80,6 +80,7 @@ are the day the pin was chosen (newest stable release at that time).
 |---|---|---|---|---|
 | actionlint (workflow linter, run by `./dev check`) | 1.7.12 (linux amd64 and arm64) | `docker/dev/rust.Dockerfile` (`ACTIONLINT_VERSION`, `ACTIONLINT_SHA256_AMD64`, `ACTIONLINT_SHA256_ARM64`) | sha256 of `actionlint_1.7.12_linux_amd64.tar.gz` `8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8`, of `actionlint_1.7.12_linux_arm64.tar.gz` `325e971b6ba9bfa504672e29be93c24981eeb1c07576d730e9f7c8805afff0c6` (the digests GitHub shows for the release assets) | 2026-11-30 |
 | `actions/checkout` | v7.0.1 | `.github/workflows/ci.yml` (`uses:`, every job) | commit `3d3c42e5aac5ba805825da76410c181273ba90b1` | 2026-11-30 |
+| `actions/upload-artifact` | v7.0.2 | `.github/workflows/ci.yml` (`uses:`, job `e2e`, Playwright results of a failed run) | commit `cf430e030ddbb5b0abf93d22962f4752f3646cd9` | 2026-12-09 |
 | `docker/setup-qemu-action` | v4.4.0 | `.github/workflows/ci.yml` (job `image`) | commit `99012661954931238ded8c8b007157a8430204e1` | 2026-11-30 |
 | `docker/setup-buildx-action` | v4.4.1 | `.github/workflows/ci.yml` (job `image`) | commit `f87e5991a6d7451dcb8d9637bfbc97413f497069` | 2026-11-30 |
 | `docker/build-push-action` | v7.4.0 | `.github/workflows/ci.yml` (job `image`, three steps) | commit `c3c9e263c25d99ce0380d002d59b67737d91b0dc` | 2026-11-30 |
