@@ -16,8 +16,102 @@ export { DEFAULT_WORKSPACE };
 
 /** Time from the last change to the save, in ms. */
 export const SAVE_DELAY_MS = 1000;
-/** Time between two save attempts while the session is being ingested (409 ingesting), in ms. */
+/**
+ * Time between two save attempts while the session is being ingested (409 ingesting), in ms; also
+ * the first wait before a pending save (below) is tried again.
+ */
 export const INGEST_RETRY_MS = 5000;
+/** Longest wait between two tries of a pending save, in ms (the wait doubles up to this). */
+export const PENDING_RETRY_MAX_MS = 60_000;
+
+/** The session key whose first load has answered (loaded, none saved, or failed), else null. */
+let settledKey: string | null = null;
+
+/**
+ * True once the first load of `key`'s saved workspace has answered, so an import into it is not
+ * replaced by that load.
+ */
+export function workspaceLoaded(key: string): boolean {
+  return settledKey === key;
+}
+
+/** A workspace that left its session unsaved (the save on close failed), kept until it is saved. */
+interface PendingSave {
+  ws: Workspace;
+  timer: ReturnType<typeof setTimeout> | null;
+  /** Wait before the next try, in ms. */
+  delay: number;
+  /** The failure toast was shown, so success says so too. */
+  told: boolean;
+}
+
+/** Pending saves by session key; lost on a page reload (beforeunload asks first). */
+const pending = new Map<string, PendingSave>();
+
+function onUnloadWithPending(e: BeforeUnloadEvent): void {
+  if (pending.size === 0) return;
+  e.preventDefault();
+}
+let unloadGuard = false;
+
+/**
+ * Keeps `ws` as the unsaved workspace of `key` and PUTs it, after `after` when given, until the
+ * server takes it: the wait starts at INGEST_RETRY_MS and doubles up to PENDING_RETRY_MAX_MS. A
+ * reopen of `key` takes it over (takePending).
+ */
+function keepPending(key: string, ws: Workspace, after: Promise<void> | null): void {
+  const older = pending.get(key);
+  if (older?.timer) clearTimeout(older.timer);
+  const entry: PendingSave = {
+    ws,
+    timer: null,
+    delay: INGEST_RETRY_MS,
+    told: older?.told ?? false,
+  };
+  pending.set(key, entry);
+  if (!unloadGuard) {
+    unloadGuard = true;
+    window.addEventListener("beforeunload", onUnloadWithPending);
+  }
+  const attempt = () => {
+    entry.timer = null;
+    if (pending.get(key) !== entry) return;
+    putWorkspace(key, DEFAULT_WORKSPACE, ws).then(
+      () => {
+        if (pending.get(key) !== entry) return;
+        pending.delete(key);
+        if (entry.told) showToast(i18n.t("persistence.pendingSaved"));
+      },
+      (e: unknown) => {
+        if (pending.get(key) !== entry) return;
+        if (!entry.told) {
+          entry.told = true;
+          showToast(i18n.t("persistence.closeSaveFailed", { reason: errorText(e) }), "warn");
+        }
+        entry.timer = setTimeout(attempt, entry.delay);
+        entry.delay = Math.min(entry.delay * 2, PENDING_RETRY_MAX_MS);
+      },
+    );
+  };
+  if (after) void after.then(attempt);
+  else attempt();
+}
+
+/** Removes and returns the pending save of `key` (its retries stop), or null. */
+function takePending(key: string): Workspace | null {
+  const entry = pending.get(key);
+  if (!entry) return null;
+  if (entry.timer) clearTimeout(entry.timer);
+  pending.delete(key);
+  return entry.ws;
+}
+
+/** Drops every pending save and its retries (tests). */
+export function forgetPendingSaves(): void {
+  for (const entry of pending.values()) if (entry.timer) clearTimeout(entry.timer);
+  pending.clear();
+  settledKey = null;
+}
 
 /** Empties the workspace store at once: no views, layout, selection or conditions. */
 function resetWorkspace(): void {
@@ -34,11 +128,13 @@ function resetWorkspace(): void {
 /**
  * Loads and autosaves the workspace "default" of the open session; runs as a session effect once
  * the session's schema is loaded (the load normalizes views with the schema). The workspace store
- * is emptied before the first paint, so views of the previous session never query this one, and
- * nothing is saved before the load answered. A failed save shows a toast once and is tried again
- * with the next change (409 ingesting: every INGEST_RETRY_MS by itself); edits stay in the store
- * meanwhile. A load that fails turns saving off for this session, so the saved workspace is not
- * overwritten by one that never saw it.
+ * is emptied when a session closes (and again on open), so views and conditions of the previous
+ * session never query this one, and nothing is saved before the load answered. A failed save
+ * shows a toast once and is tried again with the next change (409 ingesting: every
+ * INGEST_RETRY_MS by itself); edits stay in the store meanwhile. A load that fails or cannot be
+ * read turns saving off for this visit, so the saved workspace is not overwritten by one that
+ * never saw it. Changes not saved when the session closes are kept per session key and retried
+ * (keepPending); a reopen of that key PUTs them before it loads, so they win over the server copy.
  */
 export function useWorkspacePersistence(): void {
   const key = useSessionStore((s) => s.key);
@@ -141,41 +237,73 @@ function startPersistence(key: string): () => void {
   };
   window.addEventListener("beforeunload", onBeforeUnload);
 
-  getWorkspace(key, DEFAULT_WORKSPACE).then(
-    (ws) => {
-      if (stopped) return;
-      const ctx = useSessionStore.getState().ctx;
-      if (ws && ctx) {
-        try {
-          store.getState().load(keepWorkspaceValid(ws, ctx));
-        } catch (e) {
-          resetWorkspace();
-          showToast(i18n.t("persistence.loadUnreadable", { reason: errorText(e) }), "error");
-        }
-      }
-      loaded = true;
-    },
-    (e: unknown) => {
-      if (stopped) return;
+  /** Takes `ws` into the store; false (store emptied, toast) when it cannot be loaded. */
+  const loadInto = (ws: Workspace): boolean => {
+    const ctx = useSessionStore.getState().ctx;
+    try {
+      if (!ctx) throw new Error("no schema context");
+      store.getState().load(keepWorkspaceValid(ws, ctx));
+      return true;
+    } catch (e) {
+      resetWorkspace();
       showToast(i18n.t("persistence.loadFailed", { reason: errorText(e) }), "error");
-    },
-  );
+      return false;
+    }
+  };
+
+  /** The load answered: saving on, and edits made while it ran (none saved) are saved. */
+  const startSaving = () => {
+    loaded = true;
+    if (store.getState().dirty) noteChange();
+  };
+
+  const begin = async () => {
+    // Changes this key could not save when it closed win over the server copy: PUT them first.
+    const carried = takePending(key);
+    if (carried) {
+      try {
+        await putWorkspace(key, DEFAULT_WORKSPACE, carried);
+      } catch {
+        if (stopped) {
+          keepPending(key, carried, null);
+          return;
+        }
+        // not saved yet: work on them here, the autosave keeps trying
+        settledKey = key;
+        if (!loadInto(carried)) return;
+        startSaving();
+        store.setState({ dirty: true });
+        return;
+      }
+    }
+    let ws: Workspace | null;
+    try {
+      ws = await getWorkspace(key, DEFAULT_WORKSPACE);
+    } catch (e) {
+      if (stopped) return;
+      settledKey = key;
+      showToast(i18n.t("persistence.loadFailed", { reason: errorText(e) }), "error");
+      return;
+    }
+    if (stopped) return;
+    settledKey = key;
+    // a saved workspace that cannot be loaded keeps saving off, like a failed GET
+    if (ws && !loadInto(ws)) return;
+    startSaving();
+  };
+  void begin();
 
   return () => {
     stopped = true;
+    if (settledKey === key) settledKey = null;
     unsubscribeWorkspace();
     unsubscribeTime();
     window.removeEventListener("beforeunload", onBeforeUnload);
     if (timer !== null) clearTimeout(timer);
-    if (!loaded || !store.getState().dirty) return;
-    // Leaving the session with changes not saved yet: send them now, after a save in flight.
-    const ws = snapshot();
-    const send = () =>
-      putWorkspace(key, DEFAULT_WORKSPACE, ws).then(
-        () => {},
-        (e: unknown) =>
-          showToast(i18n.t("persistence.saveFailed", { reason: errorText(e) }), "error"),
-      );
-    void (running ? running.then(send) : send());
+    // Leaving the session with changes not saved yet: keep them and send them, after a save in
+    // flight, until the server takes them.
+    if (loaded && store.getState().dirty) keepPending(key, snapshot(), running);
+    // the next session starts from an empty store, so nothing of this one queries its key
+    resetWorkspace();
   };
 }

@@ -1,5 +1,9 @@
-import { act, renderHook } from "@testing-library/react";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { act, render, renderHook } from "@testing-library/react";
+import { createElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createQueryClient } from "../../data/queryClient";
+import { useConditionIntervals } from "../../data/useConditionIntervals";
 import type { Workspace } from "../../model/generated/Workspace";
 import { makeSchemaContext } from "../../model/schemaContext";
 import { apiErrorResponse, mockFetch, type FetchCall } from "../../test/fetchMock";
@@ -12,7 +16,9 @@ import {
   DEFAULT_WORKSPACE,
   INGEST_RETRY_MS,
   SAVE_DELAY_MS,
+  forgetPendingSaves,
   useWorkspacePersistence,
+  workspaceLoaded,
 } from "./useWorkspacePersistence";
 
 const KEY = testSchema.session_key;
@@ -63,6 +69,7 @@ beforeEach(() => {
   useWorkspaceStore.setState(initial.workspace, true);
   useTimeStore.getState().init({ t0_ns: S0, t1_ns: at(600) + 1 });
   document.querySelector(".rde-toasts")?.remove();
+  forgetPendingSaves();
 });
 
 afterEach(() => {
@@ -256,3 +263,242 @@ function condition() {
     enabled: true,
   };
 }
+
+const KEY_B = "00000000000000000001_2026-11-30_10_00_00-0123456789ab";
+const PATH_B = `/api/v1/sessions/${KEY_B}/workspaces/default`;
+const schemaB = { ...testSchema, session_key: KEY_B };
+
+function openKey(key: string) {
+  const schema = key === KEY ? testSchema : schemaB;
+  useSessionStore.setState({ key, schema, ctx: makeSchemaContext(schema) });
+}
+
+/** The session effects and the condition bar's query, in the order WorkspaceLayout renders them. */
+function Screen() {
+  return createElement(
+    "div",
+    null,
+    createElement(function Effects() {
+      useWorkspacePersistence();
+      return null;
+    }),
+    createElement(function Bar() {
+      useConditionIntervals();
+      return null;
+    }),
+  );
+}
+
+function renderScreen() {
+  const client = createQueryClient();
+  return render(createElement(QueryClientProvider, { client }, createElement(Screen)));
+}
+
+describe("useWorkspacePersistence fix round 1", () => {
+  it("keeps saving off when the saved workspace cannot be read", async () => {
+    const { calls } = mockFetch({
+      [`GET ${PATH}`]: () => Response.json({ ...saved(), workspace_version: 2 }),
+      [`PUT ${PATH}`]: (c) => Response.json(c.body),
+    });
+    openSession();
+    const hook = renderHook(() => useWorkspacePersistence());
+    await flush();
+    expect(useWorkspaceStore.getState().views).toEqual({});
+    expect(toasts()).toHaveLength(1);
+    expect(toasts()[0]).toMatch(/not saved/);
+    act(() => {
+      useWorkspaceStore.getState().addView(specOf("timeseries", {}));
+      useTimeStore.getState().setPlayhead(at(5));
+    });
+    await act(() => vi.advanceTimersByTimeAsync(5 * SAVE_DELAY_MS));
+    hook.unmount();
+    await flush();
+    expect(puts(calls)).toHaveLength(0);
+  });
+
+  it("empties the store on close, so the next session never queries the old conditions", async () => {
+    const { calls } = mockFetch({
+      [`GET ${PATH}`]: () => Response.json(saved({ conditions: [condition()] })),
+      [`GET ${PATH_B}`]: () => apiErrorResponse(404, "workspace_not_found"),
+      [`POST /api/v1/sessions/${KEY}/conditions`]: () => Response.json([]),
+      [`POST /api/v1/sessions/${KEY_B}/conditions`]: () => Response.json([]),
+    });
+    openKey(KEY);
+    const a = renderScreen();
+    await flush();
+    expect(useWorkspaceStore.getState().conditions).toHaveLength(1);
+    a.unmount();
+    expect(useWorkspaceStore.getState().conditions).toEqual([]);
+    expect(useWorkspaceStore.getState().views).toEqual({});
+    openKey(KEY_B);
+    renderScreen();
+    await flush();
+    await act(() => vi.advanceTimersByTimeAsync(10));
+    const toB = calls.filter((c) => c.method === "POST" && c.path.includes(KEY_B));
+    expect(toB).toEqual([]);
+  });
+
+  it("saves to the old session on a switch, and the new one only after its load", async () => {
+    const order: string[] = [];
+    const { calls } = mockFetch({
+      [`GET ${PATH}`]: () => apiErrorResponse(404, "workspace_not_found"),
+      [`PUT ${PATH}`]: (c) => Response.json(c.body),
+      [`GET ${PATH_B}`]: () => {
+        order.push("GET B");
+        return Response.json(saved({ session_key: KEY_B, views: [] }));
+      },
+      [`PUT ${PATH_B}`]: (c) => {
+        order.push("PUT B");
+        return Response.json(c.body);
+      },
+    });
+    openKey(KEY);
+    const a = renderHook(() => useWorkspacePersistence());
+    await flush();
+    const viewA = specOf("timeseries", { y: [enc("vesc1_current.data")] });
+    act(() => {
+      useWorkspaceStore.getState().addView(viewA);
+    });
+    a.unmount();
+    openKey(KEY_B);
+    renderHook(() => useWorkspacePersistence());
+    await flush();
+    act(() => useTimeStore.getState().setPlayhead(at(42)));
+    await act(() => vi.advanceTimersByTimeAsync(SAVE_DELAY_MS));
+    await flush();
+    const putA = calls.filter((c) => c.method === "PUT" && c.path === PATH);
+    expect(putA).toHaveLength(1);
+    expect((putA[0]?.body as Workspace).views.map((v) => v.id)).toEqual([viewA.id]);
+    expect(order).toEqual(["GET B", "PUT B"]);
+    const putB = calls.find((c) => c.method === "PUT" && c.path === PATH_B);
+    expect((putB?.body as Workspace).views).toEqual([]);
+  });
+
+  it("keeps a close-save that failed and retries it", async () => {
+    let ingesting = true;
+    const { calls } = mockFetch({
+      [`GET ${PATH}`]: () => apiErrorResponse(404, "workspace_not_found"),
+      [`PUT ${PATH}`]: (c) =>
+        ingesting ? apiErrorResponse(409, "ingesting") : Response.json(c.body),
+    });
+    openSession();
+    const hook = renderHook(() => useWorkspacePersistence());
+    await flush();
+    const view = specOf("timeseries", {});
+    act(() => {
+      useWorkspaceStore.getState().addView(view);
+    });
+    hook.unmount();
+    await flush();
+    expect(puts(calls)).toHaveLength(1);
+    expect(toasts()).toHaveLength(1);
+    expect(toasts()[0]).toMatch(/kept/);
+    await act(() => vi.advanceTimersByTimeAsync(INGEST_RETRY_MS));
+    await flush();
+    expect(puts(calls)).toHaveLength(2);
+    ingesting = false;
+    await act(() => vi.advanceTimersByTimeAsync(4 * INGEST_RETRY_MS));
+    await flush();
+    expect(puts(calls).length).toBeGreaterThanOrEqual(3);
+    const last = puts(calls).at(-1)?.body as Workspace;
+    expect(last.views.map((v) => v.id)).toEqual([view.id]);
+    const count = puts(calls).length;
+    await act(() => vi.advanceTimersByTimeAsync(20 * INGEST_RETRY_MS));
+    expect(puts(calls)).toHaveLength(count);
+  });
+
+  it("reopening a session with a pending save puts it before the load", async () => {
+    let fail = true;
+    const order: string[] = [];
+    const view = specOf("timeseries", { y: [enc("vesc1_current.data")] });
+    const { calls } = mockFetch({
+      [`GET ${PATH}`]: () => {
+        order.push("GET");
+        const last = puts(calls).at(-1)?.body as Workspace | undefined;
+        return fail || !last ? apiErrorResponse(404, "workspace_not_found") : Response.json(last);
+      },
+      [`PUT ${PATH}`]: (c) => {
+        order.push("PUT");
+        return fail ? apiErrorResponse(500, "internal") : Response.json(c.body);
+      },
+    });
+    openSession();
+    const first = renderHook(() => useWorkspacePersistence());
+    await flush();
+    act(() => {
+      useWorkspaceStore.getState().addView(view);
+    });
+    first.unmount();
+    await flush();
+    fail = false;
+    order.length = 0;
+    renderHook(() => useWorkspacePersistence());
+    await flush();
+    expect(order.slice(0, 2)).toEqual(["PUT", "GET"]);
+    expect(Object.keys(useWorkspaceStore.getState().views)).toEqual([view.id]);
+  });
+
+  it("loads a pending save it could not put, and keeps trying to save it", async () => {
+    let fail = true;
+    const view = specOf("timeseries", {});
+    const { calls } = mockFetch({
+      [`GET ${PATH}`]: () => Response.json(saved()),
+      [`PUT ${PATH}`]: (c) => (fail ? apiErrorResponse(500, "internal") : Response.json(c.body)),
+    });
+    openSession();
+    const first = renderHook(() => useWorkspacePersistence());
+    await flush();
+    act(() => {
+      useWorkspaceStore.getState().addView(view);
+    });
+    first.unmount();
+    await flush();
+    renderHook(() => useWorkspacePersistence());
+    await flush();
+    // the server copy does not win over the edits it never got
+    expect(Object.keys(useWorkspaceStore.getState().views)).toContain(view.id);
+    expect(useWorkspaceStore.getState().dirty).toBe(true);
+    fail = false;
+    act(() => useTimeStore.getState().setPlayhead(at(7)));
+    await act(() => vi.advanceTimersByTimeAsync(SAVE_DELAY_MS));
+    await flush();
+    const last = puts(calls).at(-1)?.body as Workspace;
+    expect(last.views.map((v) => v.id)).toContain(view.id);
+    expect(useWorkspaceStore.getState().dirty).toBe(false);
+  });
+
+  it("saves edits made while the first load ran", async () => {
+    let answer: (r: Response) => void = () => {};
+    const { calls } = mockFetch({
+      [`GET ${PATH}`]: () => new Promise<Response>((r) => (answer = r)),
+      [`PUT ${PATH}`]: (c) => Response.json(c.body),
+    });
+    openSession();
+    renderHook(() => useWorkspacePersistence());
+    await flush();
+    act(() => {
+      useWorkspaceStore.getState().addView(specOf("timeseries", {}));
+    });
+    answer(apiErrorResponse(404, "workspace_not_found"));
+    await flush();
+    await act(() => vi.advanceTimersByTimeAsync(SAVE_DELAY_MS));
+    await flush();
+    expect(puts(calls)).toHaveLength(1);
+    expect((puts(calls)[0]?.body as Workspace).views).toHaveLength(1);
+  });
+
+  it("says when the workspace of a session is loaded", async () => {
+    let answer: (r: Response) => void = () => {};
+    mockFetch({ [`GET ${PATH}`]: () => new Promise<Response>((r) => (answer = r)) });
+    openSession();
+    const hook = renderHook(() => useWorkspacePersistence());
+    await flush();
+    expect(workspaceLoaded(KEY)).toBe(false);
+    answer(apiErrorResponse(404, "workspace_not_found"));
+    await flush();
+    expect(workspaceLoaded(KEY)).toBe(true);
+    expect(workspaceLoaded(KEY_B)).toBe(false);
+    hook.unmount();
+    expect(workspaceLoaded(KEY)).toBe(false);
+  });
+});

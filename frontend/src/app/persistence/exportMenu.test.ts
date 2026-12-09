@@ -16,9 +16,11 @@ import { useTimeStore } from "../stores/timeStore";
 import { useWorkspaceStore } from "../stores/workspaceStore";
 import { downloadBlob } from "../ui/download";
 import { exportWorkspace, importWorkspaceFile, registerExportMenu } from "./exportMenu";
+import { workspaceLoaded } from "./useWorkspacePersistence";
 
 vi.mock("../ui/download", () => ({ downloadBlob: vi.fn() }));
 vi.mock("../../views/exporters", () => ({ runExporter: vi.fn(async () => {}) }));
+vi.mock("./useWorkspacePersistence", () => ({ workspaceLoaded: vi.fn(() => true) }));
 
 const KEY = testSchema.session_key;
 
@@ -171,5 +173,15 @@ describe("exportMenu", () => {
     expect(toasts()).toHaveLength(2);
     expect(toasts()[1]).toMatch(/7/);
     expect(useWorkspaceStore.getState().views).toEqual({});
+  });
+
+  it("refuses an import until the saved workspace of the session is loaded", async () => {
+    vi.mocked(workspaceLoaded).mockReturnValueOnce(false);
+    const view = specOf("timeseries", { y: [enc("vesc1_current.data")] });
+    await importWorkspaceFile(file(workspace({ views: [view] })));
+    expect(workspaceLoaded).toHaveBeenCalledWith(KEY);
+    expect(useWorkspaceStore.getState().views).toEqual({});
+    expect(toasts()).toHaveLength(1);
+    expect(toasts()[0]).toMatch(/still loading/);
   });
 });

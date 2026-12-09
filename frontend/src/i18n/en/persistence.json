@@ -1,9 +1,10 @@
 {
   "persistence": {
     "loadFailed": "The saved workspace could not be loaded. {{reason}} Changes in this session are not saved, so the saved workspace stays as it is.",
-    "loadUnreadable": "The saved workspace could not be read. {{reason}} The workspace starts empty.",
     "saveFailed": "The workspace could not be saved. {{reason}} It is saved again with your next change.",
     "saveWaitsIngest": "This session is being ingested, so the workspace is saved once the ingest has finished. Your changes are kept.",
+    "closeSaveFailed": "The changes of the session you left are not saved yet. {{reason}} They are kept while this page is open and saved as soon as the server takes them.",
+    "pendingSaved": "The changes of the session you left are saved now.",
     "export": {
       "workspace": "Export workspace (JSON)",
       "noView": "Select a view to export it."
@@ -24,7 +25,8 @@
       "readFailed": "The file could not be read.",
       "notJson": "The file is not JSON, so it is not a workspace.",
       "notWorkspace": "The file is not a Rover Data Explorer workspace.",
-      "unsupportedVersion": "The file is a workspace of version {{found}}; this version of Rover Data Explorer reads version 1."
+      "unsupportedVersion": "The file is a workspace of version {{found}}; this version of Rover Data Explorer reads version 1.",
+      "notReady": "The saved workspace of this session is still loading. Try again in a moment."
     }
   }
 }

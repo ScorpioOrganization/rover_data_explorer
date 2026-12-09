@@ -16,6 +16,7 @@ import { downloadBlob } from "../ui/download";
 import { showToast } from "../ui/Toast";
 import { openImportDialog } from "./ImportDialog";
 import { importWorkspace, workspaceFileName, type ImportResult } from "./importWorkspace";
+import { workspaceLoaded } from "./useWorkspacePersistence";
 
 /** Largest workspace file an import reads, in bytes (a workspace is a few KiB to a few 100 KiB). */
 export const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
@@ -80,6 +81,11 @@ function errorMessage(r: Extract<ImportResult, { ok: false }>): string {
 export async function importWorkspaceFile(file: File): Promise<void> {
   const { key, schema, ctx } = useSessionStore.getState();
   if (key === null || schema === null) return;
+  // the first load of the saved workspace would replace an import made before it answers
+  if (!workspaceLoaded(key)) {
+    showToast(i18n.t("persistence.import.notReady"), "warn");
+    return;
+  }
   if (file.size > MAX_IMPORT_BYTES) {
     showToast(
       i18n.t("persistence.import.tooLarge", { mib: MAX_IMPORT_BYTES / 1024 / 1024 }),
