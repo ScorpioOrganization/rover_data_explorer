@@ -60,6 +60,8 @@ are the day the pin was chosen (newest stable release at that time).
 | @tanstack/react-query (server data cache of the views) | 5.108.4 (with `@tanstack/query-core` 5.108.4) | `frontend/package.json`, `frontend/pnpm-lock.yaml` | npm integrity `sha512-GlTa94kfEKTVsbzXe58rFA3GZ0ZE7N1aFtbZAfOS3XxMv8YNn4C+8rsz40LorHLazdm5PsqCroWaYAR+ZkMXMQ==` | 2026-12-04 |
 | apache-arrow (decodes the Arrow IPC query results) | 21.2.0 | `frontend/package.json`, `frontend/pnpm-lock.yaml` | npm integrity `sha512-Hxe6Agq26gQOM954qpzYSllJBPJl+e16U5CkfuMUhLrNba+5nKkttIVlflaovN6oaTratqMGAO8H5u/aNhmHWQ==` | 2026-12-04 |
 | dockview-react (docking layout of the views; with `dockview` and `dockview-core` 8.11.0) | 8.11.0 (the `dockview` package itself no longer has the React component) | `frontend/package.json`, `frontend/pnpm-lock.yaml` | npm integrity `sha512-Jk97iGpcpl1qoUExi58kHRiYHEAjhddpRQB9cjmHE6hN+lnHiMHd7OCM9fCalZktLI8HqkOyGHRffjiEJLbpZA==` | 2026-12-04 |
+| @tanstack/react-table (rows, sorting and column filters of the table view; with `@tanstack/table-core` 9.3.1, `@tanstack/react-store` 0.11.4 and `@tanstack/store` 0.11.3; pnpm lists the agent `skills` the package ships as awaiting approval, they are not approved) | 9.3.1 | `frontend/package.json`, `frontend/pnpm-lock.yaml` | npm integrity `sha512-E6Ya5TnY6EaGyZYIUqig/29Lr/gJSAubQkLJFqiWkUl5nRCr0Xr9hvJot+NiRTtG+TzGxHTiqUW3bnLtQxlHug==` | 2026-12-09 |
+| @tanstack/react-virtual (virtual rows of the table view; with `@tanstack/virtual-core` 3.19.17) | 3.14.32 | `frontend/package.json`, `frontend/pnpm-lock.yaml` | npm integrity `sha512-ptjGbGvyEm8zhdO8gdqLIz7QsS6cbWy5TRd6mhmir+U64Ka8NHa1qb6s6DSe97y/2eaU7WOxTA64DiooomXDbw==` | 2026-12-09 |
 
 ## Release image
 
