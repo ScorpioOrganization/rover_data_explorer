@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { S0 } from "../test/fixtures/schema";
-import { formatClock, formatDuration, formatSeconds, formatSinceStart, formatTime } from "./time";
+import {
+  formatClock,
+  formatDateTime,
+  formatDuration,
+  formatSeconds,
+  formatSinceStart,
+  formatTime,
+} from "./time";
 
 const s = (seconds: number) => seconds * 1e9;
 
@@ -22,6 +29,15 @@ describe("time", () => {
     const pad = (n: number) => String(n).padStart(2, "0");
     const local = `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
     expect(formatClock(S0, false)).toBe(local);
+  });
+
+  it("formats date and clock with the clock's time zone rule", () => {
+    expect(formatDateTime(S0, true)).toBe("2023-11-14 22:13:20");
+    expect(formatDateTime(S0 + s(0.999), true)).toBe("2023-11-14 22:13:20");
+    const d = new Date(S0 / 1e6);
+    const pad = (n: number) => String(n).padStart(2, "0");
+    const date = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    expect(formatDateTime(S0, false)).toBe(`${date} ${formatClock(S0, false)}`);
   });
 
   it("formats seconds since start with one decimal", () => {

@@ -8,7 +8,9 @@ import { testSchema } from "../../test/fixtures/schema";
 import { summary } from "../../test/fixtures/sessions";
 import { makeSchemaContext } from "../../model/schemaContext";
 import { registerMenuItem } from "../menus";
+import { formatDateTime } from "../../model/time";
 import { useSessionStore } from "../stores/sessionStore";
+import { useTimeStore } from "../stores/timeStore";
 import { SHORTCUTS } from "../keyboard";
 import { Header } from "./Header";
 import "./register";
@@ -16,14 +18,18 @@ import "./register";
 const t = (key: string, opts: Record<string, unknown> = {}) => i18n.t(key, opts);
 const KEY = testSchema.session_key;
 const initialSession = useSessionStore.getState();
+const initialTime = useTimeStore.getState();
 
 beforeEach(() => {
   useSessionStore.setState(initialSession, true);
+  useTimeStore.setState(initialTime, true);
+  useTimeStore.getState().setUtc(false);
   mockFetch({
     "GET /api/v1/health": () => Response.json({ status: "ok", version: "0.2.0", data_dir: "/d" }),
     "GET /api/v1/sessions": () =>
       Response.json([
-        summary({ key: KEY, name: "drive_header", start_local: "2026-11-29T10:00:00" }),
+        // rover local time in the name, an hour off the data (S4): the chip must not show it
+        summary({ key: KEY, name: "drive_header", start_local: "2026-11-29T23:20:39" }),
       ]),
   });
 });
@@ -53,7 +59,11 @@ describe("Header", () => {
     const onNavigate = renderHeader();
     expect(screen.getByRole("heading", { name: t("app.title") })).toBeInTheDocument();
     const chip = await screen.findByRole("button", { name: /drive_header/ });
-    expect(chip).toHaveTextContent("2026-11-29 10:00:00");
+    // the start is the schema's start_ns, local or UTC as the timeline switch says
+    expect(chip).toHaveTextContent(formatDateTime(testSchema.start_ns, false));
+    expect(chip).not.toHaveTextContent("23:20:39");
+    act(() => useTimeStore.getState().setUtc(true));
+    expect(chip).toHaveTextContent("2023-11-14 22:13:20");
     fireEvent.click(chip);
     expect(onNavigate).toHaveBeenCalledWith({ screen: "sessions" });
     fireEvent.click(screen.getByRole("button", { name: t("app.sessions") }));
