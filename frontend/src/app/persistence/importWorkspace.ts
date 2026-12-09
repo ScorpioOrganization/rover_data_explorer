@@ -191,10 +191,12 @@ function partName(v: unknown, index: number): string {
 /** The conditions of `raw` that can be read; others and repeated ids go to `dropped`. */
 function readConditions(raw: unknown[], dropped: string[]): Condition[] {
   const out: Condition[] = [];
+  const ids = new Set<string>();
   raw.forEach((v, i) => {
     try {
       const c = condition(v);
-      if (out.some((o) => o.id === c.id)) fail();
+      if (ids.has(c.id)) fail();
+      ids.add(c.id);
       out.push(c);
     } catch (e) {
       if (!(e instanceof Unreadable)) throw e;
@@ -291,10 +293,12 @@ export function importWorkspace(
   const ctx = makeSchemaContext(schema);
   const dropped: string[] = [];
   const views: ViewSpec[] = [];
+  const viewIds = new Set<string>();
   rawViews.forEach((v, i) => {
     try {
       const spec = view(v, dropped);
-      if (views.some((o) => o.id === spec.id)) fail();
+      if (viewIds.has(spec.id)) fail();
+      viewIds.add(spec.id);
       views.push(keepViewValid(spec, ctx));
     } catch (e) {
       if (!(e instanceof Unreadable)) throw e;
@@ -314,7 +318,7 @@ export function importWorkspace(
     if (!(e instanceof Unreadable)) throw e;
   }
   const p = parsed.playhead_ns;
-  const playhead = isNumber(p) && p >= t0 && p <= t1 ? p : null;
+  const playhead = isNumber(p) && p >= t0 && p <= schema.end_ns ? p : null; // end_ns + 1 is outside
 
   const workspace: Workspace = {
     workspace_version: WORKSPACE_VERSION,
@@ -328,9 +332,10 @@ export function importWorkspace(
   };
 
   const known = (entry: string) => ctx.topic(entry) !== undefined;
-  const missingEntries: string[] = [];
+  // a Set keeps the first seen order and stays linear on a large file
+  const missing = new Set<string>();
   const note = (entry: string) => {
-    if (!known(entry) && !missingEntries.includes(entry)) missingEntries.push(entry);
+    if (!known(entry)) missing.add(entry);
   };
   for (const v of views) specEntries(v).forEach(note);
   for (const c of conditions) conditionEntries(c).forEach(note);
@@ -339,5 +344,5 @@ export function importWorkspace(
     .filter((c) => conditionEntries(c).some((e) => !known(e)))
     .map((c) => c.id);
 
-  return { ok: true, workspace, missingEntries, brokenConditions, dropped };
+  return { ok: true, workspace, missingEntries: [...missing], brokenConditions, dropped };
 }

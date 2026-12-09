@@ -106,6 +106,16 @@ describe("importWorkspace", () => {
     expect(outside.workspace.window).toBeNull();
     expect(outside.workspace.playhead_ns).toBeNull();
 
+    // small times, so end_ns + 1 differs from end_ns as a number
+    const small = { ...testSchema, start_ns: 1000, end_ns: 2000 };
+    const playhead = (p: number) => {
+      const r = importWorkspace(text(workspace({ playhead_ns: p })), small, KEY);
+      return r.ok ? r.workspace.playhead_ns : "failed";
+    };
+    expect(playhead(2001)).toBeNull();
+    expect(playhead(2000)).toBe(2000);
+    expect(playhead(1000)).toBe(1000);
+
     const inside = ok(workspace({ window: { t0_ns: S0, t1_ns: at(60) }, playhead_ns: at(30) }));
     expect(inside.workspace.window).toEqual({ t0_ns: S0, t1_ns: at(60) });
     expect(inside.workspace.playhead_ns).toBe(at(30));
@@ -160,5 +170,20 @@ describe("importWorkspace", () => {
 describe("workspaceFileName", () => {
   it("replaces ':' and adds the extension", () => {
     expect(workspaceFileName("2026-11-29_10:00:00")).toBe("2026-11-29_10-00-00.rde-workspace.json");
+  });
+});
+
+describe("importWorkspace on a large file", () => {
+  it("checks repeated ids in linear time", () => {
+    const n = 40_000;
+    const base = specOf("timeseries", {});
+    const views = Array.from({ length: n }, (_, i) => ({ ...base, id: `v${i}` }));
+    const conditions = Array.from({ length: n }, (_, i) => condition(`c${i}`, `t${i}.x`));
+    const started = performance.now();
+    const r = ok(workspace({ views, conditions }));
+    const ms = performance.now() - started;
+    expect(r.workspace.views).toHaveLength(n);
+    expect(r.missingEntries).toHaveLength(n);
+    expect(ms).toBeLessThan(3000);
   });
 });
