@@ -271,6 +271,47 @@ describe("SessionPicker", () => {
     expect(within(a).getByRole("button", { name: t("sessions.action.remove") })).toBeEnabled();
   });
 
+  it("keeps the newest list when two finished reloads answer out of order", async () => {
+    const ingesting = { type: "ingesting" as const, progress: 0.99 };
+    const a = summary({ key: "a-1", name: "drive_a", status: ingesting });
+    const b = summary({ key: "b-1", name: "drive_b", status: ingesting });
+    const ingested = { type: "ingested" as const };
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((r) => (release = r));
+    let n = 0;
+    const { calls } = mockFetch({
+      "GET /api/v1/health": () => Response.json({ status: "ok", version: "0.2.0", data_dir: "/d" }),
+      "GET /api/v1/sessions": async () => {
+        n += 1;
+        if (n === 1) return Response.json([a, b]);
+        if (n === 2) {
+          // the reload of a's finished: b is still ingesting, answered after the next reload
+          const snapshot = [{ ...a, status: ingested }, b];
+          await held;
+          return Response.json(snapshot);
+        }
+        return Response.json([
+          { ...a, status: ingested },
+          { ...b, status: ingested },
+        ]);
+      },
+    });
+    renderPicker();
+    const rowB = await row("drive_b");
+    sendIngestEvent("a-1", { type: "finished", ok: true });
+    await waitFor(() => expect(count(calls, "GET", "/api/v1/sessions")).toBe(2));
+    sendIngestEvent("b-1", { type: "finished", ok: true });
+    await waitFor(() => expect(count(calls, "GET", "/api/v1/sessions")).toBe(3));
+    await waitFor(() =>
+      expect(within(rowB).getByText(t("sessions.status.ingested"))).toBeInTheDocument(),
+    );
+    // the older answer lands last and must not put b back at "ingesting 99 %"
+    await act(async () => release());
+    await act(async () => new Promise((r) => setTimeout(r, 0)));
+    expect(within(rowB).getByText(t("sessions.status.ingested"))).toBeInTheDocument();
+    expect(within(rowB).getByRole("button", { name: t("sessions.action.open") })).toBeEnabled();
+  });
+
   it("Open opens the workspace after finished ok when the list fetch was older", async () => {
     const { calls, release } = serveSlowIngest({ type: "ingested" });
     const { onOpen } = renderPicker();

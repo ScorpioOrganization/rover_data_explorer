@@ -17,23 +17,28 @@ export function refreshSessions(client: QueryClient): Promise<void> {
 
 /** Calls of reloadSessions in the same task share one request (see there). */
 const sharedReload = new WeakMap<QueryClient, Promise<SessionSummary[]>>();
+/** The newest reloadSessions request per client; only its answer goes into the query cache. */
+const latestReload = new WeakMap<QueryClient, Promise<SessionSummary[]>>();
 
 /**
  * The list loaded by a request started now, for what must see the status after an event: the
  * `finished` of an ingest, a socket reconnect. A list fetch already running is cancelled, not
  * reused: the server may have answered it before the event (an ingest committed meanwhile), and
  * its late answer would show the old status ("ingesting 99 %" with no actions after `finished`).
- * The new list goes into the query cache. Calls in the same task (the subscribers of one event)
- * share one request.
+ * The new list goes into the query cache, unless a newer reload started meanwhile (two `finished`
+ * events within one request time: an older answer landing last would show the old status). Each
+ * caller still gets the list of its own request. Calls in the same task (the subscribers of one
+ * event) share one request.
  */
 export function reloadSessions(client: QueryClient): Promise<SessionSummary[]> {
   const shared = sharedReload.get(client);
   if (shared) return shared;
   void client.cancelQueries({ queryKey: SESSIONS_QUERY_KEY, exact: true });
-  const request = listSessions().then((list) => {
-    client.setQueryData(SESSIONS_QUERY_KEY, list);
+  const request: Promise<SessionSummary[]> = listSessions().then((list) => {
+    if (latestReload.get(client) === request) client.setQueryData(SESSIONS_QUERY_KEY, list);
     return list;
   });
+  latestReload.set(client, request);
   sharedReload.set(client, request);
   setTimeout(() => {
     if (sharedReload.get(client) === request) sharedReload.delete(client);
