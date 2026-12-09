@@ -99,13 +99,25 @@ export function keepAlignValid(spec: ViewSpec, ctx: SchemaContext): ViewSpec {
   return normalizeAlign(spec, ctx.schema);
 }
 
+/**
+ * The field a gesture adds to a shelf: the field itself when the shelf takes whole lists
+ * (ShelfDef.acceptsWholeList), else listElementRef (a list of numbers becomes its element [0]).
+ */
+export function shelfFieldRef(
+  def: ShelfDef | undefined,
+  field: string,
+  ctx: SchemaContext,
+): string {
+  return def?.acceptsWholeList ? field : listElementRef(field, ctx);
+}
+
 /** The result of addFieldChecked: the new spec, or the translated reason of a refusal. */
 export type CheckedAdd = { spec: ViewSpec } | { refused: string };
 
 /**
  * Adds a field the way a gesture outside the inspector does (double click or Enter in the data
  * tree, a drop on a view) with the same rule as an inspector shelf: a list of numbers becomes its
- * element [0] (listElementRef), the field goes to `shelf` or where addFieldToSpec puts it
+ * element [0] unless the target shelf takes whole lists (shelfFieldRef), the field goes to `shelf` or where addFieldToSpec puts it
  * (defaultShelf), and it is refused when the view's mark does not use that shelf or the shelf's
  * `accepts` says no. The align of the result is kept valid (keepAlignValid).
  */
@@ -115,9 +127,10 @@ export function addFieldChecked(
   ctx: SchemaContext,
   shelf?: ShelfId,
 ): CheckedAdd {
-  const ref = listElementRef(field, ctx);
-  const target = shelf ?? defaultShelf(spec, ref);
+  // the default shelf depends only on whether the field is Time, not on the list conversion
+  const target = shelf ?? defaultShelf(spec, field);
   const def = shelfDef(spec, target);
+  const ref = shelfFieldRef(def, field, ctx);
   if (!def) {
     return {
       refused: i18n.t("shelves.unused", {

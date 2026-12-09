@@ -90,7 +90,15 @@ function yAccepts(field: string, ctx: SchemaContext, spec: ViewSpec): true | str
 }
 
 const shelves: ShelfDef[] = [
-  { id: "y", multiple: true, aggregate: false, bin: false, accepts: yAccepts },
+  // a table column shows a whole list as "[1, 2, 3]" (R-M2-33)
+  {
+    id: "y",
+    multiple: true,
+    aggregate: false,
+    bin: false,
+    acceptsWholeList: true,
+    accepts: yAccepts,
+  },
   { id: "filter", multiple: true, aggregate: false, bin: false, accepts: () => true },
 ];
 

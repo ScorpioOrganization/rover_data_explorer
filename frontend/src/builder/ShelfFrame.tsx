@@ -10,9 +10,9 @@ import { TIME_FIELD } from "../model/fieldRef";
 import type { FieldInfo } from "../model/generated/FieldInfo";
 import { parseFieldRef } from "../model/fieldRef";
 import type { ViewSpec } from "../model/generated/ViewSpec";
-import { listElementRef, type SchemaContext } from "../model/schemaContext";
+import type { SchemaContext } from "../model/schemaContext";
 import type { ShelfDef, ShelfId } from "../views/types";
-import { SHELF_NAME, markLabel } from "./shelfLogic";
+import { SHELF_NAME, markLabel, shelfFieldRef } from "./shelfLogic";
 import "./builder.css";
 
 /** A valid field of a drop, else null (the data is checked with parseFieldRef, R-M2-10). */
@@ -31,7 +31,8 @@ function droppedField(e: DragEvent): string | null {
  * The frame of a shelf: name, "?" help and the drop target. A shelf the mark does not use (no
  * `def`) is dimmed, says so and refuses drops; a field `def.accepts` refuses is not added and its
  * reason is shown in a toast. A list of numbers stands for its element [0] (listElementRef), in
- * the check and in what `onField` gets, as for every other gesture that adds a field (R-M2-29).
+ * the check and in what `onField` gets, as for every other gesture that adds a field (R-M2-29),
+ * unless the shelf takes whole lists (ShelfDef.acceptsWholeList, R-M2-33; shelfFieldRef).
  * `onField` gets every field the shelf takes. A used shelf also has a
  * "+" that picks a field from the keyboard (FieldPicker, only fields `def.accepts`), unless
  * `pick` is false (Filter has its own "+ Filter").
@@ -52,7 +53,7 @@ export function ShelfFrame(p: {
   const { def, ctx, spec } = p;
   const accepts = useCallback(
     (info: FieldInfo | null) =>
-      def?.accepts(listElementRef(info?.field ?? TIME_FIELD, ctx), ctx, spec) === true,
+      def?.accepts(shelfFieldRef(def, info?.field ?? TIME_FIELD, ctx), ctx, spec) === true,
     [def, ctx, spec],
   );
   const addLabel = t("shelves.add", { shelf: t(SHELF_NAME[p.id]) });
@@ -75,7 +76,7 @@ export function ShelfFrame(p: {
     const dropped = droppedField(e);
     if (dropped === null) return;
     e.preventDefault();
-    const field = listElementRef(dropped, p.ctx);
+    const field = shelfFieldRef(p.def, dropped, p.ctx);
     if (!p.def) {
       showToast(unusedText, "warn");
       return;
@@ -128,7 +129,7 @@ export function ShelfFrame(p: {
           filter={accepts}
           onChange={(field) => {
             setPicking(false);
-            p.onField(listElementRef(field, ctx));
+            p.onField(shelfFieldRef(def, field, ctx));
           }}
         />
       </Popover>

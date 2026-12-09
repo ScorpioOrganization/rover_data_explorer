@@ -45,6 +45,11 @@ export interface ShelfDef {
   aggregate: boolean;
   /** Its chips offer binning. */
   bin: boolean;
+  /**
+   * Takes a whole list field as it is (a table column shows the list). Default false: every
+   * gesture that adds a list of numbers to this shelf adds its element [0] (listElementRef).
+   */
+  acceptsWholeList?: boolean;
   /** True when `field` may go on this shelf, else the i18n key of the reason. */
   accepts(field: string, ctx: SchemaContext, spec: ViewSpec): true | string;
 }
