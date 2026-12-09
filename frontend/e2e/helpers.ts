@@ -54,6 +54,29 @@ export async function viewOrder(page: Page): Promise<string[]> {
   );
 }
 
+/** The page boxes of the views (kind, left, top, width, height in CSS px), left to right. */
+export async function viewBoxes(page: Page): Promise<string[]> {
+  return viewBodies(page).evaluateAll((els) =>
+    els
+      .map((el) => ({ el, r: el.getBoundingClientRect() }))
+      .sort((a, b) => a.r.left - b.r.left || a.r.top - b.r.top)
+      .map(({ el, r }) => {
+        const px = [r.left, r.top, r.width, r.height].map((v) => Math.round(v));
+        return `${el.getAttribute("data-kind")} ${px.join(" ")}`;
+      }),
+  );
+}
+
+/** True when two viewBoxes results have the same kinds and every number within `tolPx`. */
+export function sameBoxes(a: string[], b: string[], tolPx: number): boolean {
+  if (a.length !== b.length) return false;
+  return a.every((x, i) => {
+    const [ka, ...na] = x.split(" ");
+    const [kb, ...nb] = (b[i] ?? "").split(" ");
+    return ka === kb && na.every((v, j) => Math.abs(Number(v) - Number(nb[j])) <= tolPx);
+  });
+}
+
 /** A number attribute of a locator, or null while it is missing. */
 export async function numberAttr(l: Locator, name: string): Promise<number | null> {
   const v = await l.getAttribute(name);

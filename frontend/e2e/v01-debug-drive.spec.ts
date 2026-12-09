@@ -19,7 +19,9 @@ import {
   treeField,
   viewBodies,
   viewFrame,
+  viewBoxes,
   viewOrder,
+  sameBoxes,
 } from "./helpers";
 
 /** Session start in the UI's clock (UTC): 11:00:00 local at UTC+1 is 10:00:00 UTC. */
@@ -218,6 +220,8 @@ test.describe.serial("v0.1: debug a drive", () => {
   });
 
   test("9. a window drawn on the timeline drives every view; a double click resets it", async () => {
+    const eventsFull = (await numberAttr(events(), "data-rows-in-window")) ?? 0;
+    expect(eventsFull).toBeGreaterThan(0);
     const a = await timelinePoint(page, 120);
     const b = await timelinePoint(page, 360);
     await page.mouse.move(a.x, a.y);
@@ -232,8 +236,14 @@ test.describe.serial("v0.1: debug a drive", () => {
     await expect.poll(() => numberAttr(ts(), "data-rows-in-window")).toBeLessThan(600);
     const tsRows = (await numberAttr(ts(), "data-rows-in-window")) ?? 0;
     expect(Math.abs(tsRows - 506)).toBeLessThanOrEqual(5);
-    const eventRows = await numberAttr(events(), "data-rows-in-window");
-    expect(eventRows).not.toBeNull();
+    // the events view follows as well: fewer state changes than in the whole session
+    await expect.poll(() => numberAttr(events(), "data-rows-in-window")).toBeLessThan(eventsFull);
+    const eventRows = (await numberAttr(events(), "data-rows-in-window")) ?? 0;
+    expect(eventRows).toBeGreaterThan(0);
+    test.info().annotations.push({
+      type: "events rows",
+      description: `window ${eventRows}, session ${eventsFull}`,
+    });
 
     // the x axis of the time series starts at about T+00:02:00: the crosshair time at the left
     // edge of the plot
@@ -256,6 +266,7 @@ test.describe.serial("v0.1: debug a drive", () => {
     await page.getByTestId("timeline-brush").dblclick();
     await expect.poll(() => numberAttr(ts(), "data-rows-in-window")).toBe(1262);
     await expect.poll(() => numberAttr(table(), "data-rows-in-window")).toBe(1201);
+    await expect.poll(() => numberAttr(events(), "data-rows-in-window")).toBe(eventsFull);
   });
 
   test("10. the time series exports its data as CSV", async () => {
@@ -273,6 +284,7 @@ test.describe.serial("v0.1: debug a drive", () => {
   test("11. a reload brings back the views, the condition and the layout", async () => {
     const before = await viewOrder(page);
     expect(before).toHaveLength(3);
+    const boxesBefore = await viewBoxes(page);
     // the autosave has stored every edit, the reset window of step 9 included
     await expect
       .poll(async () => {
@@ -289,6 +301,13 @@ test.describe.serial("v0.1: debug a drive", () => {
     await expect(chip()).toContainText("autonomy_manager_state.state == HALT");
     await expect(chip().locator(".rde-cond-count")).toHaveText("1 interval, 1:00");
     expect(await viewOrder(page)).toEqual(before);
+    // the dock layout is back: same places and sizes (a few px for rounding)
+    await expect
+      .poll(async () => {
+        const after = await viewBoxes(page);
+        return sameBoxes(after, boxesBefore, 3) ? "same" : `${after.join(" | ")}`;
+      })
+      .toBe("same");
     await expect.poll(() => numberAttr(ts(), "data-rows-in-window")).toBe(1262);
   });
 
@@ -322,7 +341,8 @@ test.describe.serial("v0.1: debug a drive", () => {
       route.fulfill({
         status: 500,
         contentType: "application/json",
-        body: JSON.stringify({ code: "internal", message: "e2e: request fails" }),
+        // the API error shape (docs/api.md "Errors")
+        body: JSON.stringify({ error: { code: "internal", message: "e2e: request fails" } }),
       });
     const conditionsUrl = "**/api/v1/sessions/*/conditions";
     const queryUrl = "**/api/v1/sessions/*/query";
