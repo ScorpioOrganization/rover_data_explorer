@@ -66,7 +66,9 @@ const table: MarkDef = {
             use_stamp: false,
           },
       )
-      .map((e) => ({ ...e, aggregate: null, bin: null }));
+      // a column has no aggregation, binning, stamp switch (tables are on receive time) or time
+      // format: canonical encodings
+      .map((e) => ({ ...e, aggregate: null, bin: null, time_format: null, use_stamp: false }));
     return {
       ...from,
       kind: "table",

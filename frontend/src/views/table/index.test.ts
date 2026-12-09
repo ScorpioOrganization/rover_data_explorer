@@ -57,6 +57,8 @@ describe("tableType", () => {
     let from = spec(["robot_pose.pose.position.x", "vesc1_current.data"], "@time", "timeseries");
     from = addFieldToSpec(from, "robot_pose.pose.position.z", "tooltip");
     from = { ...from, style: { hidden: ["x"] } };
+    const y0 = from.encodings.y[0]!;
+    from.encodings.y[0] = { ...y0, use_stamp: true, time_format: "clock", aggregate: "mean" };
     const to = tableType.marks[0]!.apply(from, ctx);
     expect(to.kind).toBe("table");
     expect(to.encodings.x).toBeNull();
@@ -65,6 +67,14 @@ describe("tableType", () => {
       "robot_pose.pose.position.x",
       "robot_pose.pose.position.z",
     ]);
+    // a table column has no aggregation, stamp switch or time format: canonical encodings
+    expect(to.encodings.y[0]).toEqual({
+      field: "robot_pose.pose.position.x",
+      aggregate: null,
+      bin: null,
+      time_format: null,
+      use_stamp: false,
+    });
     expect(to.align).toBeNull();
     expect(to.style).toEqual({});
     expect(tableType.exporters.map((e) => e.id)).toEqual(["csv", "json"]);
