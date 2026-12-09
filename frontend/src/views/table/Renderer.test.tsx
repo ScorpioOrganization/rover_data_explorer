@@ -403,7 +403,8 @@ describe("Renderer", () => {
       expect(time()).toBe(formatClock(at(100), false, 1e6));
       expect(time()).not.toBe(formatClock(at(100), true, 1e6));
     } finally {
-      process.env.TZ = tz;
+      if (tz === undefined) delete process.env.TZ;
+      else process.env.TZ = tz;
     }
   });
 
