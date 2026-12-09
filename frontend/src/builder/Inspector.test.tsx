@@ -11,6 +11,15 @@ registerView(timeSeriesType);
 registerView(testViewType("events", "events", (e) => e.y.length > 0));
 // A kind whose values pair across topics (as the M3 scatter): it uses the align settings.
 registerView(testViewType("scatter", "scatter", (e) => e.x !== null && e.y.length > 0));
+// A kind whose style names fields: its keepStyleValid forgets the fields no longer on Y.
+registerView({
+  ...testViewType("bar", "bar", (e) => e.y.length > 0),
+  keepStyleValid: (s) => {
+    const y = new Set(s.encodings.y.map((e) => e.field));
+    const fields = (s.style as { fields?: string[] }).fields ?? [];
+    return { ...s, style: { fields: fields.filter((f) => y.has(f)) } };
+  },
+});
 
 function select(spec: ViewSpec) {
   const store = useWorkspaceStore.getState();
@@ -110,6 +119,16 @@ describe("Inspector", () => {
 
 describe("Inspector keeps align valid", () => {
   const stored = (id: string) => useWorkspaceStore.getState().views[id];
+
+  it("lets the view type keep its style valid after an edit", () => {
+    const spec: ViewSpec = {
+      ...specOf("bar", { y: [enc("vesc1_current.data"), enc("vesc1_temperature.data")] }),
+      style: { fields: ["vesc1_current.data", "vesc1_temperature.data"] },
+    };
+    select(spec);
+    fireEvent.click(screen.getByRole("button", { name: "Remove vesc1_temperature.data" }));
+    expect(stored(spec.id)?.style).toEqual({ fields: ["vesc1_current.data"] });
+  });
 
   it("drops align when removing the base topic leaves one topic", () => {
     const spec: ViewSpec = {

@@ -3,12 +3,14 @@ import i18n from "../i18n";
 import { emptyViewSpec } from "../model/viewSpec";
 import { enc, openTestSession, specOf, testCtx, testViewType } from "../test/viewTypes";
 import { registerView } from "../views/registry";
+import { eventsType } from "../views/events";
 import { timeSeriesType } from "../views/timeseries";
-import { addFieldChecked } from "./shelfLogic";
+import { addFieldChecked, stampAvailable } from "./shelfLogic";
 
 registerView(timeSeriesType);
 // a kind without a Y shelf
 registerView(testViewType("table", "table", () => true, ["tooltip"]));
+registerView(eventsType);
 
 beforeEach(() => openTestSession());
 
@@ -62,5 +64,16 @@ describe("addFieldChecked", () => {
     };
     const r = addFieldChecked(spec, "vesc1_temperature.data", testCtx);
     expect("spec" in r && r.spec.align?.base).toBe("vesc1_current");
+  });
+});
+
+describe("stampAvailable", () => {
+  it("offers the header stamp only where the view type reads it", () => {
+    const pose = "robot_pose.pose.position.x";
+    expect(stampAvailable(pose, specOf("timeseries", { y: [enc(pose)] }), testCtx)).toBe(true);
+    expect(stampAvailable("vesc1_current.data", specOf("timeseries", {}), testCtx)).toBe(false);
+    // events (and tables) read receive times only: no switch
+    expect(stampAvailable(pose, specOf("events", { y: [enc(pose)] }), testCtx)).toBe(false);
+    expect(stampAvailable("@time", specOf("events", { y: [enc(pose)] }), testCtx)).toBe(false);
   });
 });
