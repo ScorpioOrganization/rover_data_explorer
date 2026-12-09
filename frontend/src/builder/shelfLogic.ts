@@ -76,11 +76,12 @@ function hasStamp(entry: string | null, ctx: SchemaContext): boolean {
 }
 
 /**
- * True when a chip of `field` can switch to the header stamp: the field's topic has stamps; for
- * Time the base topic has them, and in a time series (where Time switches every series) every Y
- * topic has them.
+ * True when a chip of `field` can switch to the header stamp: the view type reads stamps (not
+ * ViewType.ignoresStamp) and the field's topic has stamps; for Time the base topic has them, and
+ * in a time series (where Time switches every series) every Y topic has them.
  */
 export function stampAvailable(field: string, spec: ViewSpec, ctx: SchemaContext): boolean {
+  if (getViewType(spec.kind)?.ignoresStamp) return false;
   if (!isTime(field)) return hasStamp(entryOf(field), ctx);
   if (spec.kind === "timeseries") {
     const y = spec.encodings.y;

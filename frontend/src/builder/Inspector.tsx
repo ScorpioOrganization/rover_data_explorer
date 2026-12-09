@@ -44,9 +44,13 @@ export function Inspector() {
 function Sections({ spec, ctx }: { spec: ViewSpec; ctx: SchemaContext }) {
   const { t } = useTranslation();
   const type = getViewType(spec.kind);
-  // every edit (shelves, chips, mark, show me) keeps align on the view's own topics
+  // every edit (shelves, chips, mark, show me) keeps align on the view's own topics and the
+  // style of the (new) kind free of removed fields
   const onChange = (next: ViewSpec) =>
-    useWorkspaceStore.getState().updateView(spec.id, () => keepAlignValid(next, ctx));
+    useWorkspaceStore.getState().updateView(spec.id, () => {
+      const kept = getViewType(next.kind)?.keepStyleValid?.(next, ctx) ?? next;
+      return keepAlignValid(kept, ctx);
+    });
   const props = { spec, ctx, onChange };
   const Style = type?.Inspector;
   return (

@@ -104,4 +104,15 @@ export interface ViewType<S extends ViewSpec = ViewSpec> {
   /** Draws the view; gets its data through useViewData(spec). */
   Renderer: FC<RendererProps<S>>;
   exporters: Exporter<S>[];
+  /**
+   * The view reads receive times only and ignores `use_stamp` (table, events): the builder offers
+   * no "Use header stamp" switch on its chips. Default false.
+   */
+  ignoresStamp?: boolean;
+  /**
+   * The spec with the type's style keys that name fields no longer in its encodings removed,
+   * called by the inspector after every edit; returns `spec` itself when nothing changes.
+   * Default: the spec as it is.
+   */
+  keepStyleValid?(spec: S, ctx: SchemaContext): S;
 }

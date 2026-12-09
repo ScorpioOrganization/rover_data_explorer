@@ -30,7 +30,7 @@
     },
     "view_events": {
       "title": "Events and states",
-      "body": "State fields as coloured bands with their names, counters and errors as markers. Click a band or a marker to move the playhead there."
+      "body": "One lane per field: state fields as coloured bands with their names, counters and errors as markers. Click a band or a marker to move the playhead there, or choose one with the arrow keys and press Enter. Style hides and orders the lanes."
     },
     "view_empty": {
       "title": "Empty view",

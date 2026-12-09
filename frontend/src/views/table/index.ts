@@ -116,4 +116,6 @@ export const tableType: ViewType = {
   Inspector: TableStyleInspector,
   Renderer: TableRenderer,
   exporters: dataExporters<ViewSpec>(),
+  // tables are on receive time (R-M2-35)
+  ignoresStamp: true,
 };

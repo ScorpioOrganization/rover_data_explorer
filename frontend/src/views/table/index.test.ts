@@ -97,4 +97,9 @@ describe("tableType", () => {
       "pose.position.z",
     ]);
   });
+
+  it("reads receive times only", () => {
+    // the builder offers no header stamp switch on a table (R-M2-35)
+    expect(tableType.ignoresStamp).toBe(true);
+  });
 });
