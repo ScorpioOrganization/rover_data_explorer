@@ -1,0 +1,145 @@
+/* The table view: the truncation note, the scrolling grid with its sticky header, the record drawer. */
+.rde-table-view {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+}
+
+.rde-table-note {
+  padding: 0.2rem 0.6rem;
+  font-size: 0.8rem;
+  color: var(--rde-warn);
+}
+
+.rde-table-scroll {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  font-size: 0.8rem;
+}
+
+.rde-table-header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  min-width: max-content;
+  background: var(--rde-panel);
+  border-bottom: 1px solid var(--rde-border);
+}
+
+.rde-table-row {
+  display: grid;
+  min-width: max-content;
+}
+
+.rde-table-th {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 0.2rem 0.4rem;
+  min-width: 0;
+}
+
+.rde-table-sort {
+  display: flex;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0;
+  font: inherit;
+  font-weight: 600;
+  color: var(--rde-text);
+  text-align: left;
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+.rde-table-sort:disabled {
+  cursor: default;
+}
+
+.rde-table-th-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rde-table-sort-dir[data-desc="false"] {
+  transform: rotate(180deg);
+}
+
+.rde-table-filter {
+  width: 100%;
+  min-width: 0;
+  font-size: 0.75rem;
+}
+
+.rde-table-filter[aria-invalid="true"] {
+  border-color: var(--rde-error);
+}
+
+.rde-table-body {
+  position: relative;
+  min-width: max-content;
+}
+
+.rde-table-tr {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  cursor: pointer;
+  border-bottom: 1px solid var(--rde-panel);
+}
+
+.rde-table-tr:hover,
+.rde-table-tr:focus-visible {
+  background: var(--rde-panel);
+}
+
+.rde-table-tr[data-playhead="true"] {
+  box-shadow: inset 3px 0 0 var(--rde-accent);
+}
+
+.rde-table-td {
+  padding: 0 0.4rem;
+  line-height: 24px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rde-table-td[data-kind="time"],
+.rde-table-td[data-kind="index"] {
+  color: var(--rde-text-muted);
+}
+
+.rde-table-drawer-times {
+  margin-bottom: 0.5rem;
+  font-size: 0.8rem;
+  color: var(--rde-text-muted);
+}
+
+.rde-table-record {
+  margin: 0;
+  font-size: 0.8rem;
+  white-space: pre;
+}
+
+.rde-table-drawer-error {
+  color: var(--rde-error);
+}
+
+.rde-table-style {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.rde-table-style-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}

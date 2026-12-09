@@ -1,0 +1,40 @@
+{
+  "table": {
+    "label": "Table",
+    "mark": {
+      "table": "Table"
+    },
+    "oneTopic": "A table shows one topic",
+    "refuse": {
+      "time": "A table always shows the time of each record.",
+      "secondLevel": "Fields of arrays inside message arrays cannot be shown yet.",
+      "unknown": "This session has no such field."
+    },
+    "column": {
+      "time": "Time",
+      "stamp": "Header stamp",
+      "index": "Index"
+    },
+    "sortBy": "Sort by {{column}}",
+    "filterOf": "Filter {{column}}",
+    "filterPlaceholder": "filter",
+    "filter": {
+      "notNumber": "Write a number, a test such as <-80 or >=10, or a range such as 1..5.",
+      "unknownLabel": "Write a state name of this field, a number, a test such as >=2 or a range.",
+      "notBool": "Write true or false."
+    },
+    "truncated": "Showing {{shown}} of {{total}} rows. Narrow the time window to see the rest.",
+    "drawer": {
+      "title": "{{entry}}, record {{row}}",
+      "time": "Received {{time}}",
+      "stamp": "Header stamp {{time}}",
+      "loading": "Loading the record"
+    },
+    "style": {
+      "section": "Style",
+      "title": "Title",
+      "columns": "Columns",
+      "clear": "Clear sort and filters"
+    }
+  }
+}
