@@ -79,3 +79,7 @@ session (59 entries, 931,069 records, 274 MB) on a laptop with a 12th Gen Intel 
 | Availability of the open views' entries, 5 h, 4000 bins | 50 ms | under 200 ms |
 | Events of fast fields over 5 h | 24 ms | under 200 ms |
 | Timeline events over 5 h | 4 ms | under 200 ms |
+
+A rerun of the same benchmark for this release (2026-12-09, same laptop, one run) passed every
+target with times up to a third higher, for example 108 ms for the aligned split, 86 ms for the
+reopen and 65 ms for the availability.
