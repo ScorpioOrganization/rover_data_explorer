@@ -54,6 +54,11 @@
   cursor: grab;
 }
 
+/* A topic without records: muted text, listed last (buildTree), still opens and drags. */
+.rde-tree-row[data-empty="true"] {
+  color: var(--rde-text-muted);
+}
+
 .rde-tree-row:hover {
   background: var(--rde-panel);
 }
@@ -73,19 +78,52 @@
   transform: rotate(-90deg);
 }
 
+/* The name keeps its content width; it shrinks (ellipsis, full name in its title) only when it
+   alone is wider than the row. */
 .rde-tree-label {
+  flex: 0 1 auto;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
+/* Type, record count, rate (topics) or unit, enum (fields): only the width the name leaves (basis
+   0). Badges that do not fit wrap onto a second line that is cut off, so whole badges hide, the
+   last first, instead of cutting the name. "safe" keeps a badge alone wider than the box from
+   overflowing on the left: it starts at the left edge and is cut at its end. */
+.rde-tree-badges {
+  display: flex;
+  flex: 1 1 0;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: safe flex-end;
+  column-gap: 0.35rem;
+  min-width: 0;
+  height: 1.1rem;
+  overflow: hidden;
+  line-height: 1.1rem;
+}
+
+/* A badge alone on its line shrinks to the box and ends in an ellipsis ("unknown ty..."). */
 .rde-tree-type,
 .rde-tree-meta {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-size: 0.75rem;
   opacity: 0.7;
 }
 
-.rde-tree-type {
-  margin-left: auto;
+/* On a topic without records the badges are already muted (--rde-text-muted, about 5:1 on
+   --rde-bg); fading them as well would put the small text below AA (4.5:1). */
+.rde-tree-row[data-empty="true"] .rde-tree-type,
+.rde-tree-row[data-empty="true"] .rde-tree-meta {
+  opacity: 1;
+}
+
+/* The notes icon always shows (warn colour for notable notes). */
+.rde-tree-row > .rde-notes-button {
+  flex: none;
 }
 
 .rde-badge {

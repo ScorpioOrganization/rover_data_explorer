@@ -30,6 +30,18 @@ export function formatClock(ns: number, utc: boolean, stepNs?: number): string {
   return `${text}.${fraction.slice(0, digits)}`;
 }
 
+/**
+ * Date and clock time "2026-11-29 13:21:42" (whole seconds, cut) in the browser's time zone, or
+ * in UTC: the rule of formatClock, so a time shown with a date matches the timeline and axes.
+ */
+export function formatDateTime(ns: number, utc: boolean): string {
+  const d = new Date(Math.floor(ns / 1e6));
+  const y = utc ? d.getUTCFullYear() : d.getFullYear();
+  const mo = utc ? d.getUTCMonth() : d.getMonth();
+  const day = utc ? d.getUTCDate() : d.getDate();
+  return `${y}-${pad2(mo + 1)}-${pad2(day)} ${formatClock(ns, utc)}`;
+}
+
 /** Time since the session start, "T+00:23:41" ("T-..." before the start). */
 export function formatSinceStart(ns: number, startNs: number): string {
   const diff = ns - startNs;

@@ -66,11 +66,21 @@ function topicNode(topic: TopicInfo): TreeNodeData {
   return node;
 }
 
-/** Built-in with Time first, then the topics sorted by entry name. */
+/** True for a topic without records (count 0): listed last and dimmed in the tree. */
+export function isEmptyTopic(t: TopicInfo): boolean {
+  return t.count === 0;
+}
+
+/**
+ * Built-in with Time first, then the topics sorted by entry name, topics without records
+ * (isEmptyTopic) after all others (owner decision 2026-12-09).
+ */
 export function buildTree(schema: SessionSchema): TreeNodeData[] {
-  const topics = [...schema.topics].sort((a, b) =>
-    a.entry < b.entry ? -1 : a.entry > b.entry ? 1 : 0,
-  );
+  const topics = [...schema.topics].sort((a, b) => {
+    const empty = Number(isEmptyTopic(a)) - Number(isEmptyTopic(b));
+    if (empty !== 0) return empty;
+    return a.entry < b.entry ? -1 : a.entry > b.entry ? 1 : 0;
+  });
   return [
     {
       kind: "builtin",

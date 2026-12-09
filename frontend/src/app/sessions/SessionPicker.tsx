@@ -9,7 +9,7 @@ import { useSessionStore } from "../stores/sessionStore";
 import { Button, Dialog, errorText, TextInput, useToast } from "../ui";
 import { SessionRow } from "./SessionRow";
 import "./sessions.css";
-import { fetchSessions, refreshSessions, useSessions } from "./useSessions";
+import { refreshSessions, reloadSessions, useSessions } from "./useSessions";
 
 const COLUMNS = [
   i18nKey.t("sessions.column.name"),
@@ -77,9 +77,10 @@ export function SessionPicker(p: { onOpen(key: string): void }) {
   };
 
   /**
-   * Ingests a session, then opens it when its one `finished` says ok and the list shows the
-   * key ingested. When the files changed meanwhile the new cache has another key: the picker
-   * stays and the list shows the new row.
+   * Ingests a session, then opens it when its one `finished` says ok and the list loaded
+   * after it (reloadSessions, not a fetch that was already running) shows the key ingested.
+   * When the files changed meanwhile the new cache has another key: the picker stays and the list
+   * shows the new row.
    */
   const ingestThenOpen = async (key: string) => {
     if (waits.current.has(key)) return;
@@ -95,7 +96,7 @@ export function SessionPicker(p: { onOpen(key: string): void }) {
       const ok = e.ok;
       done();
       if (!ok) return;
-      fetchSessions(client).then(
+      reloadSessions(client).then(
         (list) => {
           const now = list.find((s) => s.key === key);
           if (now?.status.type === "ingested") onOpen.current(key);

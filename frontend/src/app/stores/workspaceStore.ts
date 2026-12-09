@@ -7,7 +7,9 @@ import i18n from "../../i18n";
 import type { Condition } from "../../model/generated/Condition";
 import type { ViewSpec } from "../../model/generated/ViewSpec";
 import type { Workspace } from "../../model/generated/Workspace";
-import { SPEC_VERSION, addFieldToSpec, emptyViewSpec } from "../../model/viewSpec";
+import { addFieldChecked } from "../../builder/shelfLogic";
+import { SPEC_VERSION, emptyViewSpec, normalizeAlign } from "../../model/viewSpec";
+import { useSessionStore } from "./sessionStore";
 import { useTimeStore } from "./timeStore";
 
 /** The Workspace version this build writes and reads. */
@@ -33,12 +35,19 @@ export interface WorkspaceState {
   resetView(id: string, defaults: ViewSpec): void;
   selectView(id: string | null): void;
   setLayout(layout: unknown): void;
-  /** Adds a field to the selected view; creates (and selects) an empty view first when none is. */
-  addFieldToSelected(field: string): void;
+  /**
+   * Adds a field to the selected view, or to a new (selected) empty view when none is, with the
+   * rule of the inspector shelves (addFieldChecked: a list of numbers adds its element [0]).
+   * Returns true, or the translated reason of a refusal; a refused field changes nothing.
+   */
+  addFieldToSelected(field: string): true | string;
   addCondition(c: Condition): void;
   updateCondition(id: string, f: (c: Condition) => Condition): void;
   removeCondition(id: string): void;
-  /** Takes a saved workspace (also window and playhead); throws ApiError unsupported_version. */
+  /**
+   * Takes a saved workspace (also window and playhead); throws ApiError unsupported_version. The
+   * align of every view is normalized (normalizeAlign) with the open session's schema.
+   */
   load(ws: Workspace): void;
   toWorkspace(sessionKey: string): Workspace;
   markSaved(): void;
@@ -93,12 +102,17 @@ export const useWorkspaceStore = create<WorkspaceState>()((set, get) => {
       change({ layout });
     },
     addFieldToSelected(field) {
-      let id = get().selectedViewId;
-      if (id === null || !(id in get().views)) {
-        id = get().addView(emptyViewSpec());
-        set({ selectedViewId: id });
-      }
-      get().updateView(id, (s) => addFieldToSpec(s, field));
+      const ctx = useSessionStore.getState().ctx;
+      if (ctx === null) return i18n.t("datatree.noSession");
+      const id = get().selectedViewId;
+      const selected = id === null ? undefined : get().views[id];
+      const result = addFieldChecked(selected ?? emptyViewSpec(), field, ctx);
+      if ("refused" in result) return result.refused;
+      change({
+        views: { ...get().views, [result.spec.id]: result.spec },
+        selectedViewId: result.spec.id,
+      });
+      return true;
     },
     addCondition(c) {
       change({ conditions: [...get().conditions, c] });
@@ -116,8 +130,11 @@ export const useWorkspaceStore = create<WorkspaceState>()((set, get) => {
       const bad = ws.views.find((v) => v.spec_version !== SPEC_VERSION);
       if (bad) throw unsupported("view", bad.spec_version);
       const views: Record<string, ViewSpec> = {};
-      // style is always an object (R-M2-5), also in a file written by hand
-      for (const v of ws.views) views[v.id] = { ...v, style: v.style ?? {} };
+      // style is always an object (R-M2-5), also in a file written by hand; an align that does
+      // not fit the view's topics would re-time its fields silently until the next edit
+      const schema = useSessionStore.getState().schema;
+      for (const v of ws.views)
+        views[v.id] = normalizeAlign({ ...v, style: v.style ?? {} }, schema);
       set({
         name: ws.name,
         views,

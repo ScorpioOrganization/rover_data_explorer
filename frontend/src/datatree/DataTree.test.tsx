@@ -1,4 +1,6 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Region } from "../app/regions";
 import { useSessionStore } from "../app/stores/sessionStore";
@@ -12,6 +14,7 @@ import { testSchema } from "../test/fixtures/schema";
 import { DataTree } from "./DataTree";
 import { FIELD_MIME, hasFieldDrag, readFieldDrag, setFieldDrag } from "./drag";
 import "./register";
+import "../views/timeseries/register";
 
 const initialSession = useSessionStore.getState();
 const initialWs = useWorkspaceStore.getState();
@@ -69,6 +72,91 @@ describe("DataTree", () => {
     expect(row(/vesc1_current/)).toHaveTextContent(i18n.t("datatree.unknownType"));
     expect(row(/path_planner_cancel_path/)).toHaveTextContent("0 records");
     expect(row(/autonomy_manager_state/)).toHaveTextContent("5 records");
+  });
+
+  it("every topic row has its name with the full name as title, before the badges", () => {
+    render(<DataTree />);
+    const rows = screen
+      .getAllByRole("treeitem")
+      .filter((r) => r.getAttribute("data-kind") === "topic");
+    expect(rows).toHaveLength(testSchema.topics.length);
+    for (const topic of testSchema.topics) {
+      const r = rows.find((x) => x.textContent?.startsWith(topic.entry));
+      if (!r) throw new Error(`no row for ${topic.entry}`);
+      const name = r.querySelector(".rde-tree-label");
+      expect(name).toHaveTextContent(topic.entry);
+      expect(name).toHaveAttribute("title", topic.entry);
+      // type, record count and rate sit in one box after the name, which gives way first
+      const badges = r.querySelector(".rde-tree-badges");
+      expect(badges).not.toBeNull();
+      expect(name?.compareDocumentPosition(badges as Node)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+      expect(badges?.querySelector(".rde-tree-type")).not.toBeNull();
+      expect(badges?.querySelectorAll(".rde-tree-meta")).toHaveLength(2);
+    }
+  });
+
+  it("lets the name win the row width in the stylesheet", () => {
+    const css = readFileSync(join(import.meta.dirname, "datatree.css"), "utf8");
+    const rule = (selector: string) => {
+      const m = new RegExp(`(^|\\n)${selector.replace(/[.[\]"=]/g, "\\$&")} \\{([^}]*)\\}`).exec(
+        css,
+      );
+      if (!m) throw new Error(`no rule ${selector}`);
+      return m[2] ?? "";
+    };
+    // the name keeps its content width and shrinks only when it alone is wider than the row
+    expect(rule(".rde-tree-label")).toMatch(/flex: 0 1 auto;/);
+    expect(rule(".rde-tree-label")).toMatch(/min-width: 0;/);
+    expect(rule(".rde-tree-label")).toMatch(/text-overflow: ellipsis;/);
+    // the badges get only the space left (basis 0) and hide whole badges that do not fit
+    expect(rule(".rde-tree-badges")).toMatch(/flex: 1 1 0;/);
+    expect(rule(".rde-tree-badges")).toMatch(/min-width: 0;/);
+    expect(rule(".rde-tree-badges")).toMatch(/overflow: hidden;/);
+    expect(rule(".rde-tree-badges")).toMatch(/flex-wrap: wrap;/);
+    // a badge alone wider than that space is cut at its end with an ellipsis, never at its start
+    expect(rule(".rde-tree-badges")).toMatch(/justify-content: safe flex-end;/);
+    expect(rule(".rde-tree-type,\n.rde-tree-meta")).toMatch(/min-width: 0;/);
+    expect(rule(".rde-tree-type,\n.rde-tree-meta")).toMatch(/text-overflow: ellipsis;/);
+  });
+
+  it("lists a topic without records last and dimmed, still selectable", () => {
+    const base = testSchema.topics[0]!;
+    openSession({
+      ...testSchema,
+      topics: [
+        { ...base, entry: "a_topic", count: 5 },
+        { ...base, entry: "b_empty", count: 0, short_type: null, full_type: null },
+        { ...base, entry: "c_topic", count: 7 },
+      ],
+    });
+    render(<DataTree />);
+    const topics = screen
+      .getAllByRole("treeitem")
+      .filter((r) => r.getAttribute("data-kind") === "topic");
+    expect(topics.map((r) => r.getAttribute("title") ?? r.textContent)).toEqual([
+      expect.stringContaining("a_topic"),
+      expect.stringContaining("c_topic"),
+      expect.stringContaining("b_empty"),
+    ]);
+    expect(row(/b_empty/)).toHaveAttribute("data-empty", "true");
+    expect(row(/b_empty/)).toHaveTextContent(i18n.t("datatree.unknownType"));
+    expect(row(/a_topic/)).not.toHaveAttribute("data-empty");
+    // still opens and its fields are still there
+    expand(/b_empty/);
+    expect(row(/b_empty/)).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("draws a topic without records with the muted text colour", () => {
+    const css = readFileSync(join(import.meta.dirname, "datatree.css"), "utf8");
+    expect(css).toMatch(
+      /\.rde-tree-row\[data-empty="true"\] \{[^}]*color: var\(--rde-text-muted\);/,
+    );
+    const theme = readFileSync(join(import.meta.dirname, "../app/theme.css"), "utf8");
+    expect(theme).toMatch(/--rde-text-muted: #[0-9a-f]{6};/);
+    // its small badges drop the 0.7 opacity: muted and faded would be below AA (4.5:1)
+    expect(css).toMatch(
+      /\.rde-tree-row\[data-empty="true"\] \.rde-tree-type,\n\.rde-tree-row\[data-empty="true"\] \.rde-tree-meta \{[^}]*opacity: 1;/,
+    );
   });
 
   it("uses the singular for one record", () => {
@@ -156,6 +244,19 @@ describe("DataTree", () => {
     const views = Object.values(useWorkspaceStore.getState().views);
     expect(views).toHaveLength(1);
     expect(specFieldRefs(views[0]!)).toContain("vesc1_current.data");
+  });
+
+  it("double click on a list of numbers adds its element [0], a list of texts is refused", () => {
+    document.querySelector(".rde-toasts")?.remove();
+    render(<DataTree />);
+    expand(/joint_states/);
+    fireEvent.doubleClick(row(/^position/));
+    const views = () => Object.values(useWorkspaceStore.getState().views);
+    expect(views()).toHaveLength(1);
+    expect(views()[0]!.encodings.y.map((e) => e.field)).toEqual(["joint_states.position[0]"]);
+    fireEvent.doubleClick(row(/^name/));
+    expect(views()[0]!.encodings.y.map((e) => e.field)).toEqual(["joint_states.position[0]"]);
+    expect(screen.getByText(i18n.t("timeseries.refuse.notNumeric"))).toBeInTheDocument();
   });
 
   it("Enter adds the focused field", () => {

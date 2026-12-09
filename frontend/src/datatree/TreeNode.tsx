@@ -1,7 +1,7 @@
 import { memo, type KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Icon } from "../app/ui";
-import { topicRateLabel, type TreeNodeData } from "./buildTree";
+import { isEmptyTopic, topicRateLabel, type TreeNodeData } from "./buildTree";
 import { setFieldDrag } from "./drag";
 import { TopicNotes } from "./TopicNotes";
 
@@ -72,14 +72,20 @@ function TreeNodeView(p: TreeNodeProps) {
     case "topic":
       label = (
         <>
-          <span className="rde-tree-label rde-mono">{node.topic.entry}</span>
-          <span className="rde-tree-type">
-            {node.topic.short_type ?? t("datatree.unknownType")}
+          {/* The name wins the width: the badges get what is left and drop whole badges, from
+              the end, when it is too little (datatree.css). */}
+          <span className="rde-tree-label rde-mono" title={node.topic.entry}>
+            {node.topic.entry}
           </span>
-          <span className="rde-tree-meta">
-            {t("datatree.records", { count: node.topic.count })}
+          <span className="rde-tree-badges">
+            <span className="rde-tree-type">
+              {node.topic.short_type ?? t("datatree.unknownType")}
+            </span>
+            <span className="rde-tree-meta">
+              {t("datatree.records", { count: node.topic.count })}
+            </span>
+            <span className="rde-tree-meta">{topicRateLabel(node.topic)}</span>
           </span>
-          <span className="rde-tree-meta">{topicRateLabel(node.topic)}</span>
           <TopicNotes topic={node.topic} />
         </>
       );
@@ -91,8 +97,12 @@ function TreeNodeView(p: TreeNodeProps) {
     case "field":
       label = (
         <>
-          <span className="rde-tree-label rde-mono">{node.label}</span>
-          <FieldBadges info={node.info} />
+          <span className="rde-tree-label rde-mono" title={node.label}>
+            {node.label}
+          </span>
+          <span className="rde-tree-badges">
+            <FieldBadges info={node.info} />
+          </span>
         </>
       );
       break;
@@ -108,6 +118,8 @@ function TreeNodeView(p: TreeNodeProps) {
         className="rde-tree-row"
         data-kind={node.kind}
         data-field={field ?? undefined}
+        // a topic without records is drawn dimmed (datatree.css), still open and selectable
+        data-empty={node.kind === "topic" && isEmptyTopic(node.topic) ? "true" : undefined}
         style={{ paddingLeft: `${0.25 + depth * 0.9}rem` }}
         draggable={leaf}
         onDragStart={field !== null ? (e) => setFieldDrag(e, field) : undefined}

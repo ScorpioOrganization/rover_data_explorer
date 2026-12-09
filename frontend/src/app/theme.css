@@ -4,6 +4,8 @@
   --rde-panel: #444444;
   --rde-bg: #2a2a2a;
   --rde-text: #e6e6e6;
+  /* Secondary text (for example a topic without records), about 5:1 contrast on --rde-bg. */
+  --rde-text-muted: #9a9a9a;
   --rde-border: #5a5a5a;
   --rde-error: #ff6b6b;
   --rde-warn: #ffb84d;

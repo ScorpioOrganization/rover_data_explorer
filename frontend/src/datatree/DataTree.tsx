@@ -4,6 +4,7 @@ import { useShortcut } from "../app/keyboard";
 import { useSessionStore } from "../app/stores/sessionStore";
 import { useWorkspaceStore } from "../app/stores/workspaceStore";
 import { HelpPopover, TextInput } from "../app/ui";
+import { showToast } from "../app/ui/Toast";
 import { buildTree, type TreeNodeData } from "./buildTree";
 import { filterTree } from "./search";
 import { TreeNode } from "./TreeNode";
@@ -28,7 +29,15 @@ function branchIds(nodes: TreeNodeData[]): Set<string> {
 export function DataTree() {
   const { t } = useTranslation();
   const schema = useSessionStore((s) => s.schema);
-  const addField = useWorkspaceStore((s) => s.addFieldToSelected);
+  const addToSelected = useWorkspaceStore((s) => s.addFieldToSelected);
+  // a refused field (a list of texts, a field the view's shelf does not take) says why
+  const addField = useCallback(
+    (field: string) => {
+      const result = addToSelected(field);
+      if (result !== true) showToast(result, "warn");
+    },
+    [addToSelected],
+  );
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set(["builtin"]));
   const search = useRef<HTMLInputElement>(null);

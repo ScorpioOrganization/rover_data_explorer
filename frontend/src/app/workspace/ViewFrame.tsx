@@ -1,11 +1,11 @@
 import { useLayoutEffect, useRef, useState, type DragEvent } from "react";
 import { useTranslation } from "react-i18next";
+import { addFieldChecked } from "../../builder/shelfLogic";
 import { hasFieldDrag, readFieldDrag } from "../../datatree/drag";
 import type { ResultMeta } from "../../data/resultMeta";
 import { ViewSizeContext, useViewData } from "../../data/useViewData";
 import { parseFieldRef } from "../../model/fieldRef";
 import type { ViewSpec } from "../../model/generated/ViewSpec";
-import { addFieldToSpec } from "../../model/viewSpec";
 import { getViewType } from "../../views/registry";
 import { DEFAULT_VIEW_WIDTH, reportViewWidth } from "../../views/viewHandles";
 import { useSessionStore } from "../stores/sessionStore";
@@ -14,6 +14,7 @@ import { useEscapeLayer } from "../ui/escapeStack";
 import { HelpPopover } from "../ui/HelpPopover";
 import { Icon } from "../ui/icons";
 import { TextInput } from "../ui/TextInput";
+import { showToast } from "../ui/Toast";
 import { ViewMenu } from "./ViewMenu";
 import "./workspace.css";
 
@@ -114,7 +115,16 @@ function Frame({ spec }: { spec: ViewSpec }) {
           const field = droppedField(e);
           if (field === null) return;
           e.preventDefault();
-          store().updateView(id, (s) => addFieldToSpec(s, field));
+          const current = store().views[id];
+          if (!current || !ctx) return;
+          // the rule of the inspector shelves: a list of numbers adds its element [0], a field
+          // the shelf does not take is refused with its reason
+          const result = addFieldChecked(current, field, ctx);
+          if ("refused" in result) {
+            showToast(result.refused, "warn");
+            return;
+          }
+          store().updateView(id, () => result.spec);
           store().selectView(id);
         }}
       >

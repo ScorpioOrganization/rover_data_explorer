@@ -15,9 +15,35 @@ export function refreshSessions(client: QueryClient): Promise<void> {
   return client.invalidateQueries({ queryKey: SESSIONS_QUERY_KEY }, { cancelRefetch: false });
 }
 
-/** The list fetched now (or the running fetch), for decisions that need the current status. */
-export function fetchSessions(client: QueryClient): Promise<SessionSummary[]> {
-  return client.fetchQuery({ queryKey: SESSIONS_QUERY_KEY, queryFn: listSessions, staleTime: 0 });
+/** Calls of reloadSessions in the same task share one request (see there). */
+const sharedReload = new WeakMap<QueryClient, Promise<SessionSummary[]>>();
+/** The newest reloadSessions request per client; only its answer goes into the query cache. */
+const latestReload = new WeakMap<QueryClient, Promise<SessionSummary[]>>();
+
+/**
+ * The list loaded by a request started now, for what must see the status after an event: the
+ * `finished` of an ingest, a socket reconnect. A list fetch already running is cancelled, not
+ * reused: the server may have answered it before the event (an ingest committed meanwhile), and
+ * its late answer would show the old status ("ingesting 99 %" with no actions after `finished`).
+ * The new list goes into the query cache, unless a newer reload started meanwhile (two `finished`
+ * events within one request time: an older answer landing last would show the old status). Each
+ * caller still gets the list of its own request. Calls in the same task (the subscribers of one
+ * event) share one request.
+ */
+export function reloadSessions(client: QueryClient): Promise<SessionSummary[]> {
+  const shared = sharedReload.get(client);
+  if (shared) return shared;
+  void client.cancelQueries({ queryKey: SESSIONS_QUERY_KEY, exact: true });
+  const request: Promise<SessionSummary[]> = listSessions().then((list) => {
+    if (latestReload.get(client) === request) client.setQueryData(SESSIONS_QUERY_KEY, list);
+    return list;
+  });
+  latestReload.set(client, request);
+  sharedReload.set(client, request);
+  setTimeout(() => {
+    if (sharedReload.get(client) === request) sharedReload.delete(client);
+  }, 0);
+  return request;
 }
 
 /**
@@ -41,8 +67,8 @@ function asApiError(e: unknown): ApiError | null {
 }
 
 /**
- * The session list; refetched on every IngestEvent Finished, and after a socket reconnect by
- * useIngestFeed.
+ * The session list; loaded again (reloadSessions) on every IngestEvent Finished, and after a
+ * socket reconnect by useIngestFeed.
  */
 export function useSessions(): {
   sessions: SessionSummary[];
@@ -57,7 +83,11 @@ export function useSessions(): {
   useEffect(
     () =>
       subscribeIngest("*", (e) => {
-        if (e.type === "finished") void refreshSessions(client);
+        if (e.type === "finished") {
+          reloadSessions(client).catch(() => {
+            // the list keeps its last state; the next refetch shows the error
+          });
+        }
       }),
     [client],
   );
@@ -83,7 +113,7 @@ export function useIngestFeed(): void {
   useEffect(
     () =>
       subscribeReconnect(() => {
-        fetchSessions(client).then(settleLostIngests, () => {
+        reloadSessions(client).then(settleLostIngests, () => {
           // the picker shows the error of the list itself
         });
       }),

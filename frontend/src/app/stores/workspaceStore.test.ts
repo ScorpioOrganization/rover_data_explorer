@@ -1,16 +1,25 @@
 import { beforeEach, describe, expect, it } from "vitest";
+import i18n from "../../i18n";
 import type { Condition } from "../../model/generated/Condition";
+import type { ViewSpec } from "../../model/generated/ViewSpec";
 import type { Workspace } from "../../model/generated/Workspace";
 import { addFieldToSpec, emptyViewSpec } from "../../model/viewSpec";
 import { S0, at } from "../../test/fixtures/schema";
+import { enc, openTestSession, specOf } from "../../test/viewTypes";
+import { registerView } from "../../views/registry";
+import { timeSeriesType } from "../../views/timeseries";
+import { useSessionStore } from "./sessionStore";
 import { useTimeStore } from "./timeStore";
 import { useWorkspaceStore } from "./workspaceStore";
+
+registerView(timeSeriesType);
 
 const initialWs = useWorkspaceStore.getState();
 const initialTime = useTimeStore.getState();
 const session = { t0_ns: S0, t1_ns: at(600) };
 
 beforeEach(() => {
+  openTestSession();
   useWorkspaceStore.setState(initialWs, true);
   useTimeStore.setState(initialTime, true);
   useTimeStore.getState().init(session);
@@ -82,6 +91,56 @@ describe("workspaceStore", () => {
       "vesc1_temperature.data",
     ]);
     expect(spec.encodings.x?.field).toBe("@time");
+  });
+
+  it("addFieldToSelected adds element [0] of a list of numbers", () => {
+    expect(ws().addFieldToSelected("joint_states.position")).toBe(true);
+    const id = ws().selectedViewId!;
+    expect(ws().views[id]?.encodings.y.map((e) => e.field)).toEqual(["joint_states.position[0]"]);
+  });
+
+  it("addFieldToSelected refuses what the shelf does not take and says why", () => {
+    const notNumeric = i18n.t("timeseries.refuse.notNumeric");
+    // no view is created for a refused field
+    expect(ws().addFieldToSelected("joint_states.name")).toBe(notNumeric);
+    expect(ws().views).toEqual({});
+    expect(ws().selectedViewId).toBeNull();
+    expect(ws().dirty).toBe(false);
+    // a selected view stays as it is
+    expect(ws().addFieldToSelected("vesc1_current.data")).toBe(true);
+    const views = ws().views;
+    expect(ws().addFieldToSelected("joint_states.name")).toBe(notNumeric);
+    expect(ws().views).toBe(views);
+  });
+
+  it("addFieldToSelected refuses everything without an open session", () => {
+    useSessionStore.setState({ key: null, schema: null, ctx: null });
+    expect(ws().addFieldToSelected("vesc1_current.data")).toBe(i18n.t("datatree.noSession"));
+    expect(ws().views).toEqual({});
+  });
+
+  it("load keeps the align of every view on the view's topics", () => {
+    const align = (base: string) => ({ base, method: "previous" as const, tolerance_s: null });
+    const two = specOf("timeseries", {
+      y: [enc("vesc1_current.data"), enc("vesc1_temperature.data")],
+    });
+    const views: ViewSpec[] = [
+      // a base among the view's topics stays
+      { ...two, id: "ok", align: align("vesc1_temperature") },
+      // a base of another topic becomes the default base
+      { ...two, id: "foreign", align: align("robot_pose") },
+      // one topic: nothing to pair
+      {
+        ...specOf("timeseries", { y: [enc("vesc1_current.data")] }),
+        id: "one",
+        align: align("vesc1_current"),
+      },
+    ];
+    ws().load({ ...ws().toWorkspace("k"), views });
+    expect(ws().views.ok?.align?.base).toBe("vesc1_temperature");
+    expect(ws().views.foreign?.align).toEqual(align("vesc1_current"));
+    expect(ws().views.one?.align).toBeNull();
+    expect(ws().dirty).toBe(false);
   });
 
   it("adds, updates and removes conditions", () => {

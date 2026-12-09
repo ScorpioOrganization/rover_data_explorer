@@ -1,10 +1,18 @@
 // Lookups the inspector sections share: shelf names, the registered marks, the mark of a view and
 // where the header stamp can be used.
+import i18n from "../i18n";
 import { i18nKey } from "../i18n/keys";
 import { entryOf, isTime } from "../model/fieldRef";
 import type { ViewSpec } from "../model/generated/ViewSpec";
-import type { SchemaContext } from "../model/schemaContext";
-import { defaultBaseEntry, encodingEntries, type ShelfId } from "../model/viewSpec";
+import { listElementRef, type SchemaContext } from "../model/schemaContext";
+import {
+  addFieldToSpec,
+  defaultBaseEntry,
+  defaultShelf,
+  encodingEntries,
+  normalizeAlign,
+  type ShelfId,
+} from "../model/viewSpec";
 import { MARK_ORDER, allViewTypes, getViewType, markOf } from "../views/registry";
 import type { MarkDef, ShelfDef, ViewType } from "../views/types";
 
@@ -84,14 +92,41 @@ export function stampAvailable(field: string, spec: ViewSpec, ctx: SchemaContext
 /**
  * The spec with an align that still fits its fields: null when the encodings use one topic or
  * none (nothing pairs, and a base of another topic would re-time the fields silently); a base
- * whose topic has no field left becomes the default base, method and tolerance are kept.
+ * whose topic has no field left becomes the default base, method and tolerance are kept. The
+ * rule is normalizeAlign of model/viewSpec, which a loaded workspace also goes through.
  */
 export function keepAlignValid(spec: ViewSpec, ctx: SchemaContext): ViewSpec {
-  const align = spec.align;
-  if (align === null) return spec;
-  const entries = encodingEntries(spec);
-  if (entries.length <= 1) return { ...spec, align: null };
-  if (entries.includes(align.base)) return spec;
-  const base = defaultBaseEntry(spec, ctx.schema);
-  return { ...spec, align: base === null ? null : { ...align, base } };
+  return normalizeAlign(spec, ctx.schema);
+}
+
+/** The result of addFieldChecked: the new spec, or the translated reason of a refusal. */
+export type CheckedAdd = { spec: ViewSpec } | { refused: string };
+
+/**
+ * Adds a field the way a gesture outside the inspector does (double click or Enter in the data
+ * tree, a drop on a view) with the same rule as an inspector shelf: a list of numbers becomes its
+ * element [0] (listElementRef), the field goes to `shelf` or where addFieldToSpec puts it
+ * (defaultShelf), and it is refused when the view's mark does not use that shelf or the shelf's
+ * `accepts` says no. The align of the result is kept valid (keepAlignValid).
+ */
+export function addFieldChecked(
+  spec: ViewSpec,
+  field: string,
+  ctx: SchemaContext,
+  shelf?: ShelfId,
+): CheckedAdd {
+  const ref = listElementRef(field, ctx);
+  const target = shelf ?? defaultShelf(spec, ref);
+  const def = shelfDef(spec, target);
+  if (!def) {
+    return {
+      refused: i18n.t("shelves.unused", {
+        mark: i18n.t(markLabel(spec)),
+        shelf: i18n.t(SHELF_NAME[target]),
+      }),
+    };
+  }
+  const verdict = def.accepts(ref, ctx, spec);
+  if (verdict !== true) return { refused: i18n.t(verdict) };
+  return { spec: keepAlignValid(addFieldToSpec(spec, ref, target), ctx) };
 }

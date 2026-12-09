@@ -56,10 +56,16 @@ Layout and builder decisions: [0010](../decisions/0010-docking-layout-shelves-bu
 - One node per topic (the recorder's entry name), showing message type, message count and rate (or
   "on change"), and a notes icon when the data has caveats (receive time resolution, cut records,
   missing type, timing class and hold).
+- Topics without records (count 0, often an unknown type) are listed after all other topics and
+  drawn in the muted text colour; they still open and their fields can still be used.
 - Fields as children with a unit badge or enum badge; nested fields as sub nodes; arrays of
   messages as a child node (`data[]`) whose fields can split series (for example by `device_name`).
 - Search filters topics and fields as you type (Ctrl+K focuses it).
 - Fields are dragged onto shelves; double click adds the field to the selected view.
+- A list of numbers (for example `joint_states.position`) is added as its first element
+  (`joint_states.position[0]`), by double click, drop and the shelf field picker alike. A field
+  the target shelf does not take (a list of texts on Y) is refused with a toast that says why, the
+  same rule as a drop on an inspector shelf.
 
 ### Inspector and shelves
 

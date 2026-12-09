@@ -11,6 +11,7 @@ import { mockFetch } from "../../test/fetchMock";
 import { S0, at, testSchema } from "../../test/fixtures/schema";
 import { dataExporters } from "../../views/exporters";
 import { registerView } from "../../views/registry";
+import { timeSeriesType } from "../../views/timeseries";
 import type { RendererProps, ViewType } from "../../views/types";
 import { useSessionStore } from "../stores/sessionStore";
 import { useTimeStore } from "../stores/timeStore";
@@ -32,7 +33,8 @@ const testType: ViewType = {
   defaults: () => defaults,
   accepts: () => true,
   marks: [],
-  shelves: [],
+  // the real shelves: a drop asks them whether they take the field
+  shelves: timeSeriesType.shelves,
   Inspector: () => null,
   Renderer: TestRenderer,
   exporters: dataExporters(),
@@ -131,6 +133,31 @@ describe("ViewFrame", () => {
     const bad = { ...dataTransfer, getData: () => JSON.stringify({ field: "no dot" }) };
     fireEvent.drop(body, { dataTransfer: bad });
     expect(ws().views[id]?.encodings.y).toHaveLength(1);
+  });
+
+  it("a dropped list of numbers adds element [0], a field Y does not take is refused", () => {
+    mockFetch({});
+    document.querySelector(".rde-toasts")?.remove();
+    const id = show(emptyViewSpec());
+    const body = screen.getByTestId(`view-${id}`);
+    const dropField = (field: string) => {
+      const payload = JSON.stringify({ field });
+      const dataTransfer = {
+        types: [FIELD_MIME],
+        getData: (t: string) => (t === FIELD_MIME ? payload : ""),
+        dropEffect: "none",
+      };
+      fireEvent.dragOver(body, { dataTransfer });
+      fireEvent.drop(body, { dataTransfer });
+    };
+    dropField("joint_states.position");
+    expect(ws().views[id]?.encodings.y.map((e) => e.field)).toEqual(["joint_states.position[0]"]);
+    const before = ws().views[id];
+    dropField("joint_states.name");
+    expect(ws().views[id]).toBe(before);
+    expect(
+      screen.getByText("A time series draws numbers, enums and true or false fields."),
+    ).toBeInTheDocument();
   });
 
   it("shows the default title from y fields", () => {
