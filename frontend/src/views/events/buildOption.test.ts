@@ -157,3 +157,30 @@ describe("buildOption", () => {
     expect(itemAt(errors?.items ?? [], at(152), 1e9)).toBeNull();
   });
 });
+
+describe("lane label column", () => {
+  const STATE = "autonomy_manager_state.state";
+  const labelOf = (option: ReturnType<typeof build>["option"], field: string): string => {
+    const y = option.yAxis as { axisLabel: { formatter: (f: string) => string } };
+    return y.axisLabel.formatter(field);
+  };
+  const leftOf = (option: ReturnType<typeof build>["option"]) =>
+    (option.grid as { left: number }).left;
+
+  it("takes at most 40 % of a narrow view; the label is cut at its start", () => {
+    const { option } = build({ spec: specOf([STATE]), width: 310 });
+    expect(leftOf(option)).toBeLessThanOrEqual(0.4 * 310);
+    expect(leftOf(option)).toBeGreaterThanOrEqual(64);
+    const label = labelOf(option, STATE);
+    expect(label).toContain("{name|..");
+    expect(label).toContain("state}");
+    expect(label).not.toContain(STATE);
+  });
+
+  it("keeps the whole label when the view is wide enough", () => {
+    const wide = build({ spec: specOf([STATE]), width: 1200 });
+    const unknown = build({ spec: specOf([STATE]) });
+    expect(leftOf(wide.option)).toBe(leftOf(unknown.option));
+    expect(labelOf(wide.option, STATE)).toContain(`{name|${STATE}}`);
+  });
+});

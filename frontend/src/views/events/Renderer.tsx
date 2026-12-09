@@ -104,8 +104,9 @@ export function EventsRenderer({ spec, ctx, width, height, onChange }: RendererP
         hoverNs: null,
         utc,
         colors,
+        width,
       }),
-    [table, spec, ctx, style, keep, highlight, w0, w1, utc, colors],
+    [table, spec, ctx, style, keep, highlight, w0, w1, utc, colors, width],
   );
   const lines = useMemo(
     () => overlayLines(playheadNs, linkedHover, colors),
