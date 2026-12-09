@@ -186,6 +186,27 @@ describe("Renderer", () => {
     );
   });
 
+  it("with Y fields the Y shelf is the column list: style.columns is ignored", async () => {
+    mockFetch({ [QUERY]: () => arrowResponse(poseResult(10)) });
+    // columns chosen before pose.position.y was added to Y
+    const spec = { ...poseSpec(), style: { columns: ["pose.position.x"] } };
+    const { container } = show(spec);
+    await waitFor(() => expect(bodyRows(container)).toHaveLength(10));
+    const headers = screen.getAllByRole("columnheader").map((h) => h.dataset.column);
+    expect(headers).toEqual(["t_ns", "stamp_ns", "pose.position.x", "pose.position.y"]);
+  });
+
+  it("without Y fields style.columns picks and orders the columns of the topic", async () => {
+    mockFetch({ [QUERY]: () => arrowResponse(poseResult(10)) });
+    // a spec from a file: no Y, the topic comes from another shelf
+    const base = addFieldToSpec(emptyViewSpec("table"), "robot_pose.pose.position.x", "tooltip");
+    const spec = { ...base, style: { columns: ["pose.position.y", "pose.position.x"] } };
+    const { container } = show(spec);
+    await waitFor(() => expect(bodyRows(container)).toHaveLength(10));
+    const headers = screen.getAllByRole("columnheader").map((h) => h.dataset.column);
+    expect(headers).toEqual(["t_ns", "stamp_ns", "pose.position.y", "pose.position.x"]);
+  });
+
   it("shows the truncated banner", async () => {
     mockFetch({
       [QUERY]: () =>

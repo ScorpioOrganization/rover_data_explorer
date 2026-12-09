@@ -9,8 +9,10 @@ import { defaultBaseEntry } from "../../model/viewSpec";
 
 export interface TableStyle {
   /**
-   * The data columns shown, in this order (result column names, such as "pose.position.x").
-   * Missing: every data column of the result. The time columns are always shown.
+   * Only for a table without Y fields (every column of its topic): the data columns shown, in
+   * this order (result column names, such as "pose.position.x"). Missing: every data column.
+   * With Y fields the Y shelf is the column list and its order, and this key is ignored (it is
+   * kept, so it applies again when Y is emptied). The time columns are always shown.
    */
   columns?: string[];
   /** The sort: a result column name (time columns included) and the direction. Missing: time order. */
@@ -50,6 +52,11 @@ export function withStyle(spec: ViewSpec, patch: Partial<TableStyle>): ViewSpec 
   const next: Record<string, unknown> = { ...(spec.style ?? {}), ...patch };
   for (const [k, v] of Object.entries(patch)) if (v === undefined) delete next[k];
   return { ...spec, style: next };
+}
+
+/** True when style.columns applies: the view has no Y field (other than Time). */
+export function picksColumns(spec: ViewSpec): boolean {
+  return !spec.encodings.y.some((y) => !isTime(y.field));
 }
 
 /** A data column of a table view: its result column name and the field it shows. */

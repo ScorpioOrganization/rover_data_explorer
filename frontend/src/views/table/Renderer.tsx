@@ -27,7 +27,14 @@ import type { RendererProps } from "../types";
 import { parseColumnFilter } from "./columnFilter";
 import { formatCell } from "./formatValue";
 import { RecordDrawer, type RecordRef } from "./RecordDrawer";
-import { dataColumns, readStyle, tableEntry, withStyle, type TableStyle } from "./style";
+import {
+  dataColumns,
+  picksColumns,
+  readStyle,
+  tableEntry,
+  withStyle,
+  type TableStyle,
+} from "./style";
 import "./table.css";
 
 /** Height of a body row in CSS pixels (the virtualizer places rows by it). */
@@ -130,7 +137,9 @@ function buildColumns(
   }
   const known = new Map(dataColumns(spec, ctx).map((c) => [c.name, c.field]));
   const data = names.filter((n) => !LEAD.has(n));
-  const shown = style.columns ? style.columns.filter((n) => data.includes(n)) : data;
+  // with Y fields the Y shelf is the column list; style.columns only picks without them
+  const pick = picksColumns(spec) ? style.columns : undefined;
+  const shown = pick ? pick.filter((n) => data.includes(n)) : data;
   for (const name of shown) {
     const info = known.get(name);
     cols.push({

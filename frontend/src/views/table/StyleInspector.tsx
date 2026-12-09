@@ -6,14 +6,18 @@ import { TextInput } from "../../app/ui/TextInput";
 import { i18nKey } from "../../i18n/keys";
 import type { ViewSpec } from "../../model/generated/ViewSpec";
 import type { InspectorProps } from "../types";
-import { dataColumns, readStyle, withStyle } from "./style";
+import { dataColumns, picksColumns, readStyle, withStyle } from "./style";
 import "./table.css";
 
-/** The Style section of a table: title, the data columns shown, clearing sort and filters. */
+/**
+ * The Style section of a table: title, clearing sort and filters, and for a table without Y
+ * fields the columns of its topic that are shown (style.columns; with Y fields the Y shelf is the
+ * column list).
+ */
 export function TableStyleInspector({ spec, ctx, onChange }: InspectorProps<ViewSpec>) {
   const { t } = useTranslation();
   const style = readStyle(spec.style);
-  const all = dataColumns(spec, ctx).map((c) => c.name);
+  const all = picksColumns(spec) ? dataColumns(spec, ctx).map((c) => c.name) : [];
   const shown = style.columns ? all.filter((n) => style.columns?.includes(n)) : all;
   const filtered = Object.values(style.filters ?? {}).some((text) => text.trim() !== "");
 

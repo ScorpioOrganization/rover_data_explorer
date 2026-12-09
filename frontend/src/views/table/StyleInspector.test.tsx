@@ -15,18 +15,33 @@ function poseSpec(style: Record<string, unknown> = {}): ViewSpec {
   return { ...s, style };
 }
 
+/** A table without Y fields (as a file may hold one): every column of its topic. */
+function allColumnsSpec(style: Record<string, unknown> = {}): ViewSpec {
+  const s = addFieldToSpec(emptyViewSpec("table"), "robot_pose.pose.position.z", "tooltip");
+  return { ...s, style };
+}
+
 describe("StyleInspector", () => {
-  it("hides and shows data columns through style.columns", () => {
+  it("has no column chooser while Y lists the columns", () => {
+    render(<TableStyleInspector spec={poseSpec()} ctx={ctx} onChange={vi.fn()} />);
+    expect(screen.queryByRole("switch")).toBeNull();
+    expect(screen.queryByRole("group", { name: "Columns" })).toBeNull();
+  });
+
+  it("without Y fields hides and shows data columns through style.columns", () => {
     const onChange = vi.fn<(next: ViewSpec) => void>();
     const { rerender } = render(
-      <TableStyleInspector spec={poseSpec()} ctx={ctx} onChange={onChange} />,
+      <TableStyleInspector spec={allColumnsSpec()} ctx={ctx} onChange={onChange} />,
     );
     fireEvent.click(screen.getByRole("switch", { name: "pose.position.x" }));
-    expect(onChange.mock.calls[0]![0].style.columns).toEqual(["pose.position.y"]);
+    expect(onChange.mock.calls[0]![0].style.columns).toEqual([
+      "pose.position.y",
+      "pose.position.z",
+    ]);
 
     rerender(
       <TableStyleInspector
-        spec={poseSpec({ columns: ["pose.position.y"] })}
+        spec={allColumnsSpec({ columns: ["pose.position.y", "pose.position.z"] })}
         ctx={ctx}
         onChange={onChange}
       />,
