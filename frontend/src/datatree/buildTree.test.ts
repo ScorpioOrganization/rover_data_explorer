@@ -25,12 +25,32 @@ describe("buildTree", () => {
     expect(childrenOf(nodes[0])).toEqual([{ kind: "time", id: "@time", field: "@time" }]);
   });
 
-  it("sorts topics by entry name after Built-in", () => {
-    const entries = buildTree(testSchema)
-      .slice(1)
-      .map((n) => n.id);
-    expect(entries).toEqual([...entries].sort());
+  it("sorts topics by entry name after Built-in, topics without records last", () => {
+    const topics = buildTree(testSchema).slice(1);
+    const entries = topics.map((n) => n.id);
+    const empty = (n: TreeNodeData) => n.kind === "topic" && n.topic.count === 0;
+    const withRecords = topics.filter((n) => !empty(n)).map((n) => n.id);
+    const without = topics.filter(empty).map((n) => n.id);
+    expect(without).toEqual(["path_planner_cancel_path"]);
+    expect(entries).toEqual([...[...withRecords].sort(), ...[...without].sort()]);
     expect(entries.length).toBe(testSchema.topics.length);
+  });
+
+  it("puts an empty topic between two named ones after both", () => {
+    const base = testSchema.topics[0]!;
+    const schema = {
+      ...testSchema,
+      topics: [
+        { ...base, entry: "a_topic", count: 5 },
+        { ...base, entry: "b_empty", count: 0, short_type: null, full_type: null },
+        { ...base, entry: "c_topic", count: 7 },
+      ],
+    };
+    expect(
+      buildTree(schema)
+        .slice(1)
+        .map((n) => n.id),
+    ).toEqual(["a_topic", "c_topic", "b_empty"]);
   });
 
   it("nests dotted paths", () => {

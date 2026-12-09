@@ -14,6 +14,7 @@ import { testSchema } from "../test/fixtures/schema";
 import { DataTree } from "./DataTree";
 import { FIELD_MIME, hasFieldDrag, readFieldDrag, setFieldDrag } from "./drag";
 import "./register";
+import "../views/timeseries/register";
 
 const initialSession = useSessionStore.getState();
 const initialWs = useWorkspaceStore.getState();
@@ -97,7 +98,9 @@ describe("DataTree", () => {
   it("lets the name win the row width in the stylesheet", () => {
     const css = readFileSync(join(import.meta.dirname, "datatree.css"), "utf8");
     const rule = (selector: string) => {
-      const m = new RegExp(`(^|\\n)${selector.replace(/[.[\]"=]/g, "\\$&")} \\{([^}]*)\\}`).exec(css);
+      const m = new RegExp(`(^|\\n)${selector.replace(/[.[\]"=]/g, "\\$&")} \\{([^}]*)\\}`).exec(
+        css,
+      );
       if (!m) throw new Error(`no rule ${selector}`);
       return m[2] ?? "";
     };
@@ -110,6 +113,46 @@ describe("DataTree", () => {
     expect(rule(".rde-tree-badges")).toMatch(/min-width: 0;/);
     expect(rule(".rde-tree-badges")).toMatch(/overflow: hidden;/);
     expect(rule(".rde-tree-badges")).toMatch(/flex-wrap: wrap;/);
+    // a badge alone wider than that space is cut at its end with an ellipsis, never at its start
+    expect(rule(".rde-tree-badges")).toMatch(/justify-content: safe flex-end;/);
+    expect(rule(".rde-tree-type,\n.rde-tree-meta")).toMatch(/min-width: 0;/);
+    expect(rule(".rde-tree-type,\n.rde-tree-meta")).toMatch(/text-overflow: ellipsis;/);
+  });
+
+  it("lists a topic without records last and dimmed, still selectable", () => {
+    const base = testSchema.topics[0]!;
+    openSession({
+      ...testSchema,
+      topics: [
+        { ...base, entry: "a_topic", count: 5 },
+        { ...base, entry: "b_empty", count: 0, short_type: null, full_type: null },
+        { ...base, entry: "c_topic", count: 7 },
+      ],
+    });
+    render(<DataTree />);
+    const topics = screen
+      .getAllByRole("treeitem")
+      .filter((r) => r.getAttribute("data-kind") === "topic");
+    expect(topics.map((r) => r.getAttribute("title") ?? r.textContent)).toEqual([
+      expect.stringContaining("a_topic"),
+      expect.stringContaining("c_topic"),
+      expect.stringContaining("b_empty"),
+    ]);
+    expect(row(/b_empty/)).toHaveAttribute("data-empty", "true");
+    expect(row(/b_empty/)).toHaveTextContent(i18n.t("datatree.unknownType"));
+    expect(row(/a_topic/)).not.toHaveAttribute("data-empty");
+    // still opens and its fields are still there
+    expand(/b_empty/);
+    expect(row(/b_empty/)).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("draws a topic without records with the muted text colour", () => {
+    const css = readFileSync(join(import.meta.dirname, "datatree.css"), "utf8");
+    expect(css).toMatch(
+      /\.rde-tree-row\[data-empty="true"\] \{[^}]*color: var\(--rde-text-muted\);/,
+    );
+    const theme = readFileSync(join(import.meta.dirname, "../app/theme.css"), "utf8");
+    expect(theme).toMatch(/--rde-text-muted: #[0-9a-f]{6};/);
   });
 
   it("uses the singular for one record", () => {
@@ -197,6 +240,19 @@ describe("DataTree", () => {
     const views = Object.values(useWorkspaceStore.getState().views);
     expect(views).toHaveLength(1);
     expect(specFieldRefs(views[0]!)).toContain("vesc1_current.data");
+  });
+
+  it("double click on a list of numbers adds its element [0], a list of texts is refused", () => {
+    document.querySelector(".rde-toasts")?.remove();
+    render(<DataTree />);
+    expand(/joint_states/);
+    fireEvent.doubleClick(row(/^position/));
+    const views = () => Object.values(useWorkspaceStore.getState().views);
+    expect(views()).toHaveLength(1);
+    expect(views()[0]!.encodings.y.map((e) => e.field)).toEqual(["joint_states.position[0]"]);
+    fireEvent.doubleClick(row(/^name/));
+    expect(views()[0]!.encodings.y.map((e) => e.field)).toEqual(["joint_states.position[0]"]);
+    expect(screen.getByText(i18n.t("timeseries.refuse.notNumeric"))).toBeInTheDocument();
   });
 
   it("Enter adds the focused field", () => {

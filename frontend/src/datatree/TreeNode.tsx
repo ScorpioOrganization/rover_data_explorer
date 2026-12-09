@@ -1,7 +1,7 @@
 import { memo, type KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Icon } from "../app/ui";
-import { topicRateLabel, type TreeNodeData } from "./buildTree";
+import { isEmptyTopic, topicRateLabel, type TreeNodeData } from "./buildTree";
 import { setFieldDrag } from "./drag";
 import { TopicNotes } from "./TopicNotes";
 
@@ -118,6 +118,8 @@ function TreeNodeView(p: TreeNodeProps) {
         className="rde-tree-row"
         data-kind={node.kind}
         data-field={field ?? undefined}
+        // a topic without records is drawn dimmed (datatree.css), still open and selectable
+        data-empty={node.kind === "topic" && isEmptyTopic(node.topic) ? "true" : undefined}
         style={{ paddingLeft: `${0.25 + depth * 0.9}rem` }}
         draggable={leaf}
         onDragStart={field !== null ? (e) => setFieldDrag(e, field) : undefined}
