@@ -1,0 +1,97 @@
+/* The events and states view: the truncation note, the plot with its focus ring and tooltip. */
+.rde-ev {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+}
+
+.rde-ev-note {
+  padding: 0.2rem 0.6rem;
+  font-size: 0.8rem;
+  color: var(--rde-text-muted);
+}
+
+.rde-ev-plot {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  user-select: none;
+}
+
+.rde-ev-plot:focus-visible {
+  outline: 1px solid var(--rde-accent);
+  outline-offset: -1px;
+}
+
+.rde-ev-plot[data-pointer="item"] {
+  cursor: pointer;
+}
+
+.rde-ev-chart {
+  position: absolute;
+  inset: 0;
+}
+
+/* The item chosen with the arrow keys. */
+.rde-ev-focus {
+  position: absolute;
+  box-sizing: border-box;
+  pointer-events: none;
+  border: 2px solid var(--rde-text);
+  border-radius: 2px;
+}
+
+.rde-ev-tooltip {
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+  padding: 0.3rem 0.5rem;
+  font-size: 0.8rem;
+  white-space: nowrap;
+  color: var(--rde-text);
+  background: var(--rde-panel);
+  border: 1px solid var(--rde-border);
+  border-radius: 3px;
+}
+
+.rde-ev-tooltip-lane {
+  color: var(--rde-text-muted);
+}
+
+.rde-ev-tooltip-label {
+  font-weight: 600;
+}
+
+/* Read by screen readers only: the item chosen with the arrow keys. */
+.rde-ev-live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.rde-ev-style {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.rde-ev-style-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.rde-ev-lane {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.rde-ev-lane .rde-switch {
+  flex: 1;
+  min-width: 0;
+}

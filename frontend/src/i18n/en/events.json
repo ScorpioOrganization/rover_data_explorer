@@ -1,0 +1,35 @@
+{
+  "events": {
+    "label": "Events and states",
+    "mark": {
+      "events": "Events"
+    },
+    "refuse": {
+      "time": "Events show fields over time; Time is their axis.",
+      "unknown": "This session has no such field.",
+      "child": "Events of fields inside message arrays are not available.",
+      "notState": "Events need a state or counter field: enum, true or false, text or integer."
+    },
+    "lane": {
+      "enumBadge": "enum"
+    },
+    "plotLabel": "Events and states. Arrow keys choose an event, Enter moves the playhead to it, Escape leaves it.",
+    "item": {
+      "band": "{{lane}}: {{label}} from {{from}} to {{to}} ({{duration}})",
+      "marker": "{{lane}}: {{label}} at {{at}}"
+    },
+    "tooltip": {
+      "band": "{{from}} to {{to}} ({{duration}})"
+    },
+    "truncated": "Showing {{shown}} of {{total}} events. Marker lanes are cut; narrow the time window to see the rest.",
+    "style": {
+      "section": "Style",
+      "title": "Title",
+      "lanes": "Lanes",
+      "up": "Up",
+      "down": "Down",
+      "moveUp": "Move {{lane}} up",
+      "moveDown": "Move {{lane}} down"
+    }
+  }
+}
