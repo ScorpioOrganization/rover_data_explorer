@@ -19,7 +19,9 @@ describe("eventsType", () => {
   it("accepts enum and bool fields and refuses floats", () => {
     expect(eventsType.kind).toBe("events");
     expect(eventsType.marks.map((m) => m.id)).toEqual(["events"]);
-    expect(eventsType.shelves.map((s) => s.id)).toEqual(["y", "filter", "tooltip"]);
+    expect(eventsType.shelves.map((s) => s.id)).toEqual(["y", "filter"]);
+    // the Events result has receive times only (R-M2-35)
+    expect(eventsType.ignoresStamp).toBe(true);
     expect(mark?.accepts(enc(["autonomy_manager_state.state", "estop.data"]), ctx)).toBe(true);
     // counters (int), texts and other topics' fields: any topics, each lane on its own times
     expect(
@@ -56,6 +58,7 @@ describe("eventsType", () => {
     from = addFieldToSpec(from, "vesc1_current.data", "y");
     from = addFieldToSpec(from, "autonomy_manager_state.state", "y");
     from = addFieldToSpec(from, "errors_counter.data", "split");
+    from = addFieldToSpec(from, "estop.data", "tooltip");
     from = {
       ...from,
       title: "kept",
@@ -81,6 +84,8 @@ describe("eventsType", () => {
         use_stamp: false,
       },
     ]);
+    // no Tooltip shelf in v0.1 (R-M2-34)
+    expect(applied?.encodings.tooltip).toEqual([]);
     expect(applied?.align).toBeNull();
     expect(applied?.style).toEqual({});
     // its own style stays
@@ -91,5 +96,22 @@ describe("eventsType", () => {
   it("exports images and data", () => {
     expect(eventsType.exporters.map((e) => e.id)).toEqual(["png", "svg", "csv", "json"]);
     expect(eventsType.help).toBe("view.events");
+  });
+
+  it("keepStyleValid forgets removed lanes, so a field added again is shown", () => {
+    let spec: ViewSpec = emptyViewSpec("events");
+    spec = addFieldToSpec(spec, "estop.data", "y");
+    spec = {
+      ...spec,
+      style: {
+        hidden: ["estop.data", "errors_counter.data"],
+        laneOrder: ["errors_counter.data", "estop.data"],
+        other: 1,
+      },
+    };
+    const kept = eventsType.keepStyleValid?.(spec, ctx);
+    expect(kept?.style).toEqual({ hidden: ["estop.data"], laneOrder: ["estop.data"], other: 1 });
+    // nothing to forget: the same spec
+    expect(eventsType.keepStyleValid?.(kept as ViewSpec, ctx)).toBe(kept);
   });
 });

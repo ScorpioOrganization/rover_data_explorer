@@ -172,6 +172,9 @@ describe("Renderer", () => {
     const { container } = show(specOf());
     await waitFor(() => expect(container.querySelector('[data-reason="error"]')).not.toBeNull());
     expect(container.textContent).not.toContain("test unsupported");
+    expect(
+      screen.getByText("This combination of fields and settings is not supported yet."),
+    ).toBeInTheDocument();
   });
 
   it("hover sets hoverNs and names the item under the pointer", async () => {
@@ -231,5 +234,31 @@ describe("Renderer", () => {
     const svg = await (await getViewHandle(spec.id)?.toSvg())?.text();
     expect(svg?.startsWith("<svg")).toBe(true);
     expect(svg).toContain("HALT");
+  });
+
+  it("forgets the keyboard choice when the data changes", async () => {
+    mockFetch({ [QUERY]: () => arrowResponse(eventsTable(sampleRows)) });
+    const { container } = show(specOf());
+    await loaded(container);
+    const plot = screen.getByTestId("events-plot");
+    plot.focus();
+    fireEvent.keyDown(plot, { key: "ArrowRight" });
+    expect(screen.getByTestId("events-focus")).toBeInTheDocument();
+    // a new window brings a new result: the index pair would name another item
+    act(() => useTimeStore.getState().setWindow({ t0_ns: at(110), t1_ns: at(210) }));
+    await waitFor(() => expect(screen.queryByTestId("events-focus")).toBeNull());
+    expect(screen.getByTestId("events-live")).toHaveTextContent("");
+    fireEvent.keyDown(plot, { key: "Enter" });
+    expect(useTimeStore.getState().playheadNs).toBeNull();
+  });
+
+  it("says when every lane is hidden and shows them again", async () => {
+    mockFetch({ [QUERY]: () => arrowResponse(eventsTable(sampleRows)) });
+    const spec = { ...specOf(), style: { hidden: [...FIELDS] } };
+    const { onChange } = show(spec);
+    expect(await screen.findByText("Every lane of this view is hidden.")).toBeInTheDocument();
+    expect(screen.queryByTestId("events-plot")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Show all lanes" }));
+    expect(onChange.mock.calls[0]?.[0].style).toEqual({ hidden: [] });
   });
 });

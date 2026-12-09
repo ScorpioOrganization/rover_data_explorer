@@ -2,6 +2,7 @@ import { Table } from "apache-arrow";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useTimeStore } from "../../app/stores/timeStore";
+import { Button } from "../../app/ui/Button";
 import { themeColors } from "../../app/ui/themeColors";
 import { useViewConditionIntervals } from "../../data/useConditionIntervals";
 import { effectiveWindow, useViewData } from "../../data/useViewData";
@@ -19,8 +20,14 @@ import { ViewEmptyState } from "../common/ViewEmptyState";
 import { OVERLAY_ID, overlayLines, plotArea, withOverlayLines } from "../timeseries/buildOption";
 import type { RendererProps } from "../types";
 import { useRegisterViewHandle, type ViewHandle } from "../viewHandles";
-import { buildEventsOption, eventLanes, itemAt, type EventItem } from "./buildOption";
-import { readStyle } from "./style";
+import {
+  buildEventsOption,
+  eventLanes,
+  itemAt,
+  type EventItem,
+  type EventLane,
+} from "./buildOption";
+import { allLanes, readStyle, withStyle } from "./style";
 import "./events.css";
 
 /** The option of a view without a result yet: lanes without items. */
@@ -69,11 +76,14 @@ export function EventsRenderer({ spec, ctx, width, height, onChange }: RendererP
     lane: number;
     item: EventItem | null;
   } | null>(null);
-  // The item chosen with the keyboard.
-  const [focus, setFocus] = useState<ItemPos | null>(null);
+  // The item chosen with the keyboard (or a click), with the lanes it indexes: new data (window,
+  // conditions, lane order) makes the index pair name another item, so the choice ends.
+  const [chosen, setChosen] = useState<{ lanes: EventLane[]; pos: ItemPos } | null>(null);
   const colors = useMemo(() => themeColors(), []);
   const style = useMemo(() => readStyle(spec.style), [spec.style]);
   const lanes = useMemo(() => eventLanes(table ?? EMPTY_TABLE, spec, style), [table, spec, style]);
+  const focus = chosen && chosen.lanes === lanes ? chosen.pos : null;
+  const setFocus = (pos: ItemPos | null) => setChosen(pos ? { lanes, pos } : null);
   // The hover line is for the hover of other views; while the mouse is here the axis pointer
   // shows it.
   const linkedHover = pointer ? null : hoverNs;
@@ -190,6 +200,16 @@ export function EventsRenderer({ spec, ctx, width, height, onChange }: RendererP
   // A state band that runs through the window has no sample in it: rows of the result are data.
   if (rows > 0 && (reason?.kind === "no_data" || reason?.kind === "all_excluded")) reason = null;
   if (reason) return <ViewEmptyState reason={reason} spec={spec} onChange={onChange} />;
+  if (lanes.length === 0 && allLanes(spec, style).length > 0) {
+    return (
+      <div className="rde-ev-hidden" role="status">
+        <p>{t("events.allHidden")}</p>
+        <Button onClick={() => onChange(withStyle(spec, { hidden: [] }))}>
+          {t("events.showAll")}
+        </Button>
+      </div>
+    );
+  }
 
   const fmt = spec.encodings.x?.time_format ?? "clock";
   const timeText = (ns: number) => formatTime(ns, fmt, ctx.startNs, utc, 1e6);

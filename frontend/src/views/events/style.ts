@@ -51,3 +51,18 @@ export function shownLanes(spec: ViewSpec, style: EventsStyle): string[] {
 export function withStyle(spec: ViewSpec, patch: Partial<EventsStyle>): ViewSpec {
   return { ...spec, style: { ...(spec.style ?? {}), ...patch } };
 }
+
+/**
+ * The spec with style.hidden and style.laneOrder cut to its Y fields, so a field removed and added
+ * again is shown (ViewType.keepStyleValid); `spec` itself when nothing is cut.
+ */
+export function keepLanesValid(spec: ViewSpec): ViewSpec {
+  const style = readStyle(spec.style);
+  const ys = new Set(spec.encodings.y.map((e) => e.field));
+  const patch: Partial<EventsStyle> = {};
+  for (const key of ["hidden", "laneOrder"] as const) {
+    const list = style[key];
+    if (list && list.some((f) => !ys.has(f))) patch[key] = list.filter((f) => ys.has(f));
+  }
+  return Object.keys(patch).length > 0 ? withStyle(spec, patch) : spec;
+}

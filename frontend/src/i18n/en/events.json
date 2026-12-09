@@ -30,6 +30,8 @@
       "down": "Down",
       "moveUp": "Move {{lane}} up",
       "moveDown": "Move {{lane}} down"
-    }
+    },
+    "allHidden": "Every lane of this view is hidden.",
+    "showAll": "Show all lanes"
   }
 }

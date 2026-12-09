@@ -11,12 +11,13 @@ import { emptyViewSpec } from "../../model/viewSpec";
 import { dataExporters, imageExporters } from "../exporters";
 import type { MarkDef, ShelfDef, ViewType } from "../types";
 import { EventsRenderer } from "./Renderer";
+import { keepLanesValid } from "./style";
 import { EventsStyleInspector } from "./StyleInspector";
 
 /** Column types a lane can show: states (enum, bool, text) and counters or other integers. */
 const LANE_TYPES = new Set(["enum", "bool", "text", "int", "uint"]);
 
-/** A lane field (Y or Tooltip): true, else the i18n key of the reason. */
+/** A lane field: true, else the i18n key of the reason. */
 function laneReason(field: string, ctx: SchemaContext): true | string {
   if (isTime(field)) return i18nKey.t("events.refuse.time");
   const info = ctx.field(field);
@@ -54,7 +55,7 @@ const events: MarkDef = {
         color: null,
         size: null,
         split: null,
-        tooltip: lanes(e.tooltip),
+        tooltip: [],
       },
       // every lane on its own topic's times: nothing to align
       align: null,
@@ -72,14 +73,8 @@ const shelves: ShelfDef[] = [
     bin: false,
     accepts: (field, ctx) => laneReason(field, ctx),
   },
+  // no Tooltip shelf in v0.1: the Events result has no tooltip data (R-M2-34)
   { id: "filter", multiple: true, aggregate: false, bin: false, accepts: () => true },
-  {
-    id: "tooltip",
-    multiple: true,
-    aggregate: false,
-    bin: false,
-    accepts: (field, ctx) => laneReason(field, ctx),
-  },
 ];
 
 export const eventsType: ViewType = {
@@ -94,4 +89,7 @@ export const eventsType: ViewType = {
   Inspector: EventsStyleInspector,
   Renderer: EventsRenderer,
   exporters: [...imageExporters<ViewSpec>(), ...dataExporters<ViewSpec>()],
+  // lanes are on receive time; the query ignores use_stamp
+  ignoresStamp: true,
+  keepStyleValid: keepLanesValid,
 };
