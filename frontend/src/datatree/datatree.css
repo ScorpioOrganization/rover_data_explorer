@@ -114,6 +114,13 @@
   opacity: 0.7;
 }
 
+/* On a topic without records the badges are already muted (--rde-text-muted, about 5:1 on
+   --rde-bg); fading them as well would put the small text below AA (4.5:1). */
+.rde-tree-row[data-empty="true"] .rde-tree-type,
+.rde-tree-row[data-empty="true"] .rde-tree-meta {
+  opacity: 1;
+}
+
 /* The notes icon always shows (warn colour for notable notes). */
 .rde-tree-row > .rde-notes-button {
   flex: none;

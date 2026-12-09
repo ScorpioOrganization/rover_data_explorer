@@ -153,6 +153,10 @@ describe("DataTree", () => {
     );
     const theme = readFileSync(join(import.meta.dirname, "../app/theme.css"), "utf8");
     expect(theme).toMatch(/--rde-text-muted: #[0-9a-f]{6};/);
+    // its small badges drop the 0.7 opacity: muted and faded would be below AA (4.5:1)
+    expect(css).toMatch(
+      /\.rde-tree-row\[data-empty="true"\] \.rde-tree-type,\n\.rde-tree-row\[data-empty="true"\] \.rde-tree-meta \{[^}]*opacity: 1;/,
+    );
   });
 
   it("uses the singular for one record", () => {
