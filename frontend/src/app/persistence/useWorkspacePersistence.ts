@@ -38,6 +38,8 @@ export function workspaceLoaded(key: string): boolean {
 /** A workspace that left its session unsaved (the save on close failed), kept until it is saved. */
 interface PendingSave {
   ws: Workspace;
+  /** The save of the visit that was in flight at close; every PUT of `ws` waits for it. */
+  after: Promise<void> | null;
   timer: ReturnType<typeof setTimeout> | null;
   /** Wait before the next try, in ms. */
   delay: number;
@@ -64,6 +66,7 @@ function keepPending(key: string, ws: Workspace, after: Promise<void> | null): v
   if (older?.timer) clearTimeout(older.timer);
   const entry: PendingSave = {
     ws,
+    after,
     timer: null,
     delay: INGEST_RETRY_MS,
     told: older?.told ?? false,
@@ -84,6 +87,12 @@ function keepPending(key: string, ws: Workspace, after: Promise<void> | null): v
       },
       (e: unknown) => {
         if (pending.get(key) !== entry) return;
+        if (isPermanent(e)) {
+          // the server will never take it (session gone, request refused): stop and say so
+          pending.delete(key);
+          showToast(i18n.t("persistence.closeSaveRefused", { reason: errorText(e) }), "error");
+          return;
+        }
         if (!entry.told) {
           entry.told = true;
           showToast(i18n.t("persistence.closeSaveFailed", { reason: errorText(e) }), "warn");
@@ -97,13 +106,38 @@ function keepPending(key: string, ws: Workspace, after: Promise<void> | null): v
   else attempt();
 }
 
+/** A 4xx answer other than 409 (ingesting): trying the same request again cannot help. */
+function isPermanent(e: unknown): boolean {
+  return e instanceof ApiError && e.status >= 400 && e.status < 500 && e.status !== 409;
+}
+
 /** Removes and returns the pending save of `key` (its retries stop), or null. */
-function takePending(key: string): Workspace | null {
+function takePending(key: string): PendingSave | null {
   const entry = pending.get(key);
   if (!entry) return null;
   if (entry.timer) clearTimeout(entry.timer);
   pending.delete(key);
-  return entry.ws;
+  return entry;
+}
+
+/** The visit of the open session, for the import (workspaceSavingOff, turnSavingOn). */
+let active: { key: string; savingOff(): boolean; turnOn(): void } | null = null;
+
+/**
+ * True when the open session `key` has answered its load but saving is off (the saved workspace
+ * could not be loaded or read), so an import would not be saved.
+ */
+export function workspaceSavingOff(key: string): boolean {
+  return active !== null && active.key === key && active.savingOff();
+}
+
+/**
+ * Turns saving on for the open session `key` after the user chose to replace a saved workspace
+ * that could not be read (import): the workspace in the store is saved from now on, also a
+ * pending save of `key` is dropped, since the import replaces it.
+ */
+export function turnSavingOn(key: string): void {
+  if (active !== null && active.key === key) active.turnOn();
 }
 
 /** Drops every pending save and its retries (tests). */
@@ -259,9 +293,12 @@ function startPersistence(key: string): () => void {
 
   const begin = async () => {
     // Changes this key could not save when it closed win over the server copy: PUT them first.
-    const carried = takePending(key);
-    if (carried) {
+    const taken = takePending(key);
+    if (taken) {
+      const carried = taken.ws;
       try {
+        // after the previous visit's save in flight, so the server gets them in order
+        if (taken.after) await taken.after.catch(() => {});
         await putWorkspace(key, DEFAULT_WORKSPACE, carried);
       } catch {
         if (stopped) {
@@ -270,7 +307,10 @@ function startPersistence(key: string): () => void {
         }
         // not saved yet: work on them here, the autosave keeps trying
         settledKey = key;
-        if (!loadInto(carried)) return;
+        if (!loadInto(carried)) {
+          keepPending(key, carried, null); // not loadable here: keep trying to save it as it is
+          return;
+        }
         startSaving();
         store.setState({ dirty: true });
         return;
@@ -293,8 +333,20 @@ function startPersistence(key: string): () => void {
   };
   void begin();
 
+  const control = {
+    key,
+    savingOff: () => settledKey === key && !loaded && !stopped,
+    turnOn: () => {
+      if (stopped || loaded) return;
+      takePending(key);
+      startSaving();
+    },
+  };
+  active = control;
+
   return () => {
     stopped = true;
+    if (active === control) active = null;
     if (settledKey === key) settledKey = null;
     unsubscribeWorkspace();
     unsubscribeTime();

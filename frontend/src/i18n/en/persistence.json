@@ -4,6 +4,7 @@
     "saveFailed": "The workspace could not be saved. {{reason}} It is saved again with your next change.",
     "saveWaitsIngest": "This session is being ingested, so the workspace is saved once the ingest has finished. Your changes are kept.",
     "closeSaveFailed": "The changes of the session you left are not saved yet. {{reason}} They are kept while this page is open and saved as soon as the server takes them.",
+    "closeSaveRefused": "The changes of the session you left could not be saved, and the server will not take them. {{reason}} They are given up.",
     "pendingSaved": "The changes of the session you left are saved now.",
     "export": {
       "workspace": "Export workspace (JSON)",
@@ -26,7 +27,11 @@
       "notJson": "The file is not JSON, so it is not a workspace.",
       "notWorkspace": "The file is not a Rover Data Explorer workspace.",
       "unsupportedVersion": "The file is a workspace of version {{found}}; this version of Rover Data Explorer reads version 1.",
-      "notReady": "The saved workspace of this session is still loading. Try again in a moment."
+      "notReady": "The saved workspace of this session is still loading. Try again in a moment.",
+      "savingOff": "The saved workspace of this session could not be read, so saving is off. Saving the import replaces the saved workspace.",
+      "importAndSave": "Import and save",
+      "importOnly": "Import without saving",
+      "notSaved": "Workspace imported but not saved: saving stays off for this visit, and the saved workspace stays as it is."
     }
   }
 }

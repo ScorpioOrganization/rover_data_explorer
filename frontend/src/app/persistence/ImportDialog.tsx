@@ -1,5 +1,6 @@
 // The question before an import that does not fit the open session: topics the session does not
-// have, conditions on them and parts of the file left out. Importing replaces the workspace.
+// have, conditions on them and parts of the file left out. Importing replaces the workspace. While
+// saving is off (the saved workspace could not be read) it also asks whether to save the import.
 import { createRoot } from "react-dom/client";
 import { useTranslation } from "react-i18next";
 import { describeCondition } from "../../conditions/describe";
@@ -9,10 +10,15 @@ import type { ImportResult } from "./importWorkspace";
 
 export type ImportOk = Extract<ImportResult, { ok: true }>;
 
+/**
+ * With `onImportUnsaved` (saving is off) the buttons are Cancel, Import without saving
+ * (onImportUnsaved) and Import and save (onImport); else Cancel and Import anyway (onImport).
+ */
 export function ImportDialog(p: {
   result: ImportOk;
   ctx: SchemaContext | null;
   onImport(): void;
+  onImportUnsaved?: () => void;
   onCancel(): void;
 }) {
   const { t } = useTranslation();
@@ -28,13 +34,19 @@ export function ImportDialog(p: {
       footer={
         <>
           <Button onClick={p.onCancel}>{t("persistence.import.cancel")}</Button>
+          {p.onImportUnsaved && (
+            <Button onClick={p.onImportUnsaved}>{t("persistence.import.importOnly")}</Button>
+          )}
           <Button variant="primary" onClick={p.onImport}>
-            {t("persistence.import.anyway")}
+            {p.onImportUnsaved
+              ? t("persistence.import.importAndSave")
+              : t("persistence.import.anyway")}
           </Button>
         </>
       }
     >
       <p>{t("persistence.import.replaces")}</p>
+      {p.onImportUnsaved && <p>{t("persistence.import.savingOff")}</p>}
       {result.missingEntries.length > 0 && (
         <p>{t("persistence.import.missingTopics", { topics: result.missingEntries.join(", ") })}</p>
       )}
@@ -64,12 +76,15 @@ export function ImportDialog(p: {
 
 /**
  * Shows ImportDialog in a root of its own at the end of the body (the menu item that opens it
- * runs outside the React tree); `onImport` runs after Import anyway, the dialog closes either way.
+ * runs outside the React tree); `onImport` runs after Import anyway (or Import and save),
+ * `onImportUnsaved` after Import without saving (offered only when given); the dialog closes on
+ * every button.
  */
 export function openImportDialog(
   result: ImportOk,
   ctx: SchemaContext | null,
   onImport: () => void,
+  onImportUnsaved?: () => void,
 ): void {
   const host = document.createElement("div");
   document.body.appendChild(host);
@@ -91,6 +106,13 @@ export function openImportDialog(
         close();
         onImport();
       }}
+      onImportUnsaved={
+        onImportUnsaved &&
+        (() => {
+          close();
+          onImportUnsaved();
+        })
+      }
     />,
   );
 }

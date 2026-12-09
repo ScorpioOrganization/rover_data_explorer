@@ -16,7 +16,7 @@ import { downloadBlob } from "../ui/download";
 import { showToast } from "../ui/Toast";
 import { openImportDialog } from "./ImportDialog";
 import { importWorkspace, workspaceFileName, type ImportResult } from "./importWorkspace";
-import { workspaceLoaded } from "./useWorkspacePersistence";
+import { turnSavingOn, workspaceLoaded, workspaceSavingOff } from "./useWorkspacePersistence";
 
 /** Largest workspace file an import reads, in bytes (a workspace is a few KiB to a few 100 KiB). */
 export const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
@@ -53,12 +53,14 @@ export function exportWorkspace(): void {
 
 /**
  * Replaces the workspace by an imported one, if `key` is still the open session; marked changed,
- * so the autosave stores it as "default".
+ * so the autosave stores it as "default". `save` turns saving on when it is off (the user chose
+ * to replace a saved workspace that could not be read).
  */
-function applyImport(key: string, ws: Workspace): void {
+function applyImport(key: string, ws: Workspace, save: boolean): void {
   if (useSessionStore.getState().key !== key) return;
   const store = useWorkspaceStore.getState();
   store.load(ws);
+  if (save) turnSavingOn(key);
   useWorkspaceStore.setState({ dirty: true });
 }
 
@@ -109,11 +111,23 @@ export async function importWorkspaceFile(file: File): Promise<void> {
     result.missingEntries.length === 0 &&
     result.brokenConditions.length === 0 &&
     result.dropped.length === 0;
-  if (fits) {
-    applyImport(key, result.workspace);
+  const ws = result.workspace;
+  if (workspaceSavingOff(key)) {
+    // the saved workspace could not be read: saving the import replaces it, so ask
+    openImportDialog(
+      result,
+      ctx,
+      () => applyImport(key, ws, true),
+      () => {
+        applyImport(key, ws, false);
+        showToast(i18n.t("persistence.import.notSaved"), "warn");
+      },
+    );
+  } else if (fits) {
+    applyImport(key, ws, true);
     showToast(i18n.t("persistence.import.done"));
   } else {
-    openImportDialog(result, ctx, () => applyImport(key, result.workspace));
+    openImportDialog(result, ctx, () => applyImport(key, ws, true));
   }
 }
 

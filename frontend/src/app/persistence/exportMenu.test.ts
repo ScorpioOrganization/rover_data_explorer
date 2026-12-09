@@ -16,11 +16,15 @@ import { useTimeStore } from "../stores/timeStore";
 import { useWorkspaceStore } from "../stores/workspaceStore";
 import { downloadBlob } from "../ui/download";
 import { exportWorkspace, importWorkspaceFile, registerExportMenu } from "./exportMenu";
-import { workspaceLoaded } from "./useWorkspacePersistence";
+import { turnSavingOn, workspaceLoaded, workspaceSavingOff } from "./useWorkspacePersistence";
 
 vi.mock("../ui/download", () => ({ downloadBlob: vi.fn() }));
 vi.mock("../../views/exporters", () => ({ runExporter: vi.fn(async () => {}) }));
-vi.mock("./useWorkspacePersistence", () => ({ workspaceLoaded: vi.fn(() => true) }));
+vi.mock("./useWorkspacePersistence", () => ({
+  workspaceLoaded: vi.fn(() => true),
+  workspaceSavingOff: vi.fn(() => false),
+  turnSavingOn: vi.fn(),
+}));
 
 const KEY = testSchema.session_key;
 
@@ -183,5 +187,34 @@ describe("exportMenu", () => {
     expect(useWorkspaceStore.getState().views).toEqual({});
     expect(toasts()).toHaveLength(1);
     expect(toasts()[0]).toMatch(/still loading/);
+  });
+
+  it("asks before an import while saving is off, and saves it only when told", async () => {
+    vi.mocked(workspaceSavingOff).mockReturnValue(true);
+    vi.mocked(turnSavingOn).mockClear();
+    try {
+      const view = specOf("timeseries", { y: [enc("vesc1_current.data")] });
+      await importWorkspaceFile(file(workspace({ views: [view] })));
+      const dialog = await screen.findByRole("dialog");
+      expect(dialog.textContent).toMatch(/could not be read/);
+      expect(dialog.textContent).toMatch(/replaces/);
+      fireEvent.click(screen.getByRole("button", { name: "Import and save" }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      expect(turnSavingOn).toHaveBeenCalledWith(KEY);
+      expect(Object.keys(useWorkspaceStore.getState().views)).toEqual([view.id]);
+      expect(useWorkspaceStore.getState().dirty).toBe(true);
+
+      vi.mocked(turnSavingOn).mockClear();
+      useWorkspaceStore.setState({ views: {}, dirty: false });
+      document.querySelector(".rde-toasts")?.remove();
+      await importWorkspaceFile(file(workspace({ views: [view] })));
+      fireEvent.click(await screen.findByRole("button", { name: "Import without saving" }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      expect(turnSavingOn).not.toHaveBeenCalled();
+      expect(Object.keys(useWorkspaceStore.getState().views)).toEqual([view.id]);
+      expect(toasts().join(" ")).toMatch(/not saved/);
+    } finally {
+      vi.mocked(workspaceSavingOff).mockReturnValue(false);
+    }
   });
 });
