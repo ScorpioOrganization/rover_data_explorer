@@ -69,8 +69,9 @@ describe("sessionWindow", () => {
       const t0 = start + k;
       const t1 = t0 + 600_000_000_000n + k * 3n;
       const w = sessionWindow(Number(t0), Number(t1));
-      expect(BigInt(w.t0_ns) <= t0, `start + ${k}`).toBe(true);
-      expect(BigInt(w.t1_ns) > t1, `end of start + ${k}`).toBe(true);
+      // what the server parses: the shortest text JSON.stringify writes for the double
+      expect(BigInt(String(w.t0_ns)) <= t0, `start + ${k}`).toBe(true);
+      expect(BigInt(String(w.t1_ns)) > t1, `end of start + ${k}`).toBe(true);
     }
   });
 

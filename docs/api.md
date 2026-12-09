@@ -24,8 +24,15 @@ response bodies, status codes, the events WebSocket).
 - `SessionKey` is a string: the session name with every character outside `[A-Za-z0-9_-]`
   replaced by `_`, then `-` and the first 12 hex digits of the fingerprint.
 - Every `i64` and `u64` that crosses the API is a JSON number and `number` in TypeScript
-  (`#[ts(type = "number")]`); timestamps are nanoseconds since the Unix epoch and stay far below
-  2^53 for any recording.
+  (`#[ts(type = "number")]`). Timestamps are nanoseconds since the Unix epoch, about 1.8e18 for a
+  recording of 2026, far above 2^53 (about 9.0e15). In the browser they are doubles, exact only to
+  a step of 256 ns between 2^60 and 2^61 ns (years 2006 to 2043): a time read from JSON can be up
+  to 128 ns off the recorded integer, and a time the client sends is parsed by the server from the
+  shortest text that names the double. The server works in exact `i64` (queries, conditions, CSV
+  and Arrow `t_ns` columns). The client never relies on exact nanoseconds: windows over the whole
+  session are widened by `SESSION_SLACK_NS` (512 ns, `sessionWindow` in
+  `frontend/src/model/time.ts`) so the first and last sample stay inside, and the client never
+  compares sample times for equality.
 - Local times (`start_local`) are ISO 8601 strings without a zone, in rover local time.
 - The UI never shows text that comes from the backend (decision 0012). The backend sends codes
   with parameters and the UI translates them: `SessionWarning.code` (`sessions.warning.<code>`),
