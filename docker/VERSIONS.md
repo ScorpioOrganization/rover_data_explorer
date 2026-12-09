@@ -62,6 +62,7 @@ are the day the pin was chosen (newest stable release at that time).
 | dockview-react (docking layout of the views; with `dockview` and `dockview-core` 8.11.0) | 8.11.0 (the `dockview` package itself no longer has the React component) | `frontend/package.json`, `frontend/pnpm-lock.yaml` | npm integrity `sha512-Jk97iGpcpl1qoUExi58kHRiYHEAjhddpRQB9cjmHE6hN+lnHiMHd7OCM9fCalZktLI8HqkOyGHRffjiEJLbpZA==` | 2026-12-04 |
 | @tanstack/react-table (rows, sorting and column filters of the table view; with `@tanstack/table-core` 9.3.1, `@tanstack/react-store` 0.11.4 and `@tanstack/store` 0.11.3; pnpm lists the agent `skills` the package ships as awaiting approval, they are not approved) | 9.3.1 | `frontend/package.json`, `frontend/pnpm-lock.yaml` | npm integrity `sha512-E6Ya5TnY6EaGyZYIUqig/29Lr/gJSAubQkLJFqiWkUl5nRCr0Xr9hvJot+NiRTtG+TzGxHTiqUW3bnLtQxlHug==` | 2026-12-09 |
 | @tanstack/react-virtual (virtual rows of the table view; with `@tanstack/virtual-core` 3.19.17) | 3.14.32 | `frontend/package.json`, `frontend/pnpm-lock.yaml` | npm integrity `sha512-ptjGbGvyEm8zhdO8gdqLIz7QsS6cbWy5TRd6mhmir+U64Ka8NHa1qb6s6DSe97y/2eaU7WOxTA64DiooomXDbw==` | 2026-12-09 |
+| @playwright/test (end to end tests, `frontend/e2e/`; with `playwright` and `playwright-core` 1.65.2; no install scripts, the browsers come from the Playwright image) | 1.65.2 (same version as the Playwright image, table "CI") | `frontend/package.json`, `frontend/pnpm-lock.yaml` | npm integrity `sha512-YCNiTHPXCL7V3SOXfjAW27WcmwhqtInvsSbz8by1nRKZ7n6/GGgZfXtEx2ALLs+yUpiMptPFCT9V4HskTVw8Tg==` | 2026-12-09 |
 
 ## Release image
 
@@ -78,12 +79,13 @@ are the day the pin was chosen (newest stable release at that time).
 | Component | Version | Where pinned | Checksum or digest | Date |
 |---|---|---|---|---|
 | actionlint (workflow linter, run by `./dev check`) | 1.7.12 (linux amd64 and arm64) | `docker/dev/rust.Dockerfile` (`ACTIONLINT_VERSION`, `ACTIONLINT_SHA256_AMD64`, `ACTIONLINT_SHA256_ARM64`) | sha256 of `actionlint_1.7.12_linux_amd64.tar.gz` `8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8`, of `actionlint_1.7.12_linux_arm64.tar.gz` `325e971b6ba9bfa504672e29be93c24981eeb1c07576d730e9f7c8805afff0c6` (the digests GitHub shows for the release assets) | 2026-11-30 |
-| `actions/checkout` | v7.0.1 | `.github/workflows/ci.yml` (`uses:`, all three jobs) | commit `3d3c42e5aac5ba805825da76410c181273ba90b1` | 2026-11-30 |
+| `actions/checkout` | v7.0.1 | `.github/workflows/ci.yml` (`uses:`, every job) | commit `3d3c42e5aac5ba805825da76410c181273ba90b1` | 2026-11-30 |
 | `docker/setup-qemu-action` | v4.4.0 | `.github/workflows/ci.yml` (job `image`) | commit `99012661954931238ded8c8b007157a8430204e1` | 2026-11-30 |
 | `docker/setup-buildx-action` | v4.4.1 | `.github/workflows/ci.yml` (job `image`) | commit `f87e5991a6d7451dcb8d9637bfbc97413f497069` | 2026-11-30 |
 | `docker/build-push-action` | v7.4.0 | `.github/workflows/ci.yml` (job `image`, three steps) | commit `c3c9e263c25d99ce0380d002d59b67737d91b0dc` | 2026-11-30 |
 | PowerShell container (run.ps1 tests in job `check`) | 7.5.0 on Ubuntu 24.04, linux/amd64 | `.github/workflows/ci.yml` (job `check`); same pin as in the table "Release image" | `sha256:042240d57ec9e47e511033b92625a8d95875ee5860af3015992c248b58a8be81` | 2026-11-30 |
 | Runner image | `ubuntu-latest` (not pinned: GitHub moves it; Docker, QEMU support and `git` come with it) | `.github/workflows/ci.yml` (`runs-on`) | none | 2026-11-30 |
+| Playwright image (browsers of `./docker/e2e.sh` and the CI job `e2e`) | `mcr.microsoft.com/playwright:v1.65.2-noble` (Chromium, Firefox and WebKit of Playwright 1.65.2 on Ubuntu 24.04; same version as `@playwright/test`) | `docker/compose.e2e.yml` (service `playwright`) | `sha256:d25b33f3d4d72b7cdc149823ebe8ced8df5d9cd2ceb543cfc92e1bfac071d2e5` (multi arch index) | 2026-12-09 |
 
 ## Notes
 

@@ -8,6 +8,9 @@
 **/target
 **/node_modules
 **/dist
+# Playwright results and reports of ./docker/e2e.sh
+**/test-results
+**/playwright-report
 .vscode/
 .idea/
 *.swp

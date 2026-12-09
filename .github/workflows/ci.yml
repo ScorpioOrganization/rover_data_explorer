@@ -1,6 +1,7 @@
-# CI of Rover Data Explorer. Three independent jobs: check (every lint, type and test check plus
-# the run script tests), image (the release image for amd64 and arm64, smoke tested) and bindings
-# (generated TypeScript types are committed and up to date). What each job proves and how to run
+# CI of Rover Data Explorer. Four independent jobs: check (every lint, type and test check plus
+# the run script tests), image (the release image for amd64 and arm64, smoke tested), e2e (the
+# Playwright tests in Chromium and Firefox against the release image) and bindings (generated
+# TypeScript types are committed and up to date). What each job proves and how to run
 # the same steps locally: docs/development.md, section "CI". Every action is pinned by commit SHA;
 # the pins are recorded in docker/VERSIONS.md (table "CI"), change both together.
 name: CI
@@ -146,6 +147,20 @@ jobs:
           health rde-arm64
           get rde-arm64 /api/v1/health | tee /dev/stderr | grep -q '"status":"ok"'
           docker rm -f rde-arm64
+
+  # ./docker/e2e.sh: builds the release image (amd64), starts it with the e2e fixture
+  # fixtures/generated/drive_short_v3 and runs the Playwright tests of frontend/e2e in Chromium and
+  # Firefox in the pinned Playwright image (docker/compose.e2e.yml). The same command as locally.
+  e2e:
+    name: e2e
+    runs-on: ubuntu-latest
+    timeout-minutes: 60         # a cold run builds the node dev image and the release image
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Run the end to end tests
+        run: ./docker/e2e.sh
 
   # The generated TypeScript types in frontend/src/model/generated are committed. Regenerating
   # them must change nothing. The job turns on by itself once rde-model has its API types

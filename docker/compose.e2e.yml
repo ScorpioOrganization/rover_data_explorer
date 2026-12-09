@@ -1,0 +1,51 @@
+# End to end test stack, driven by ./docker/e2e.sh (docs/development.md, "End to end tests"): the
+# release image with the e2e fixture as its data folder, and Playwright in the official image
+# against it. Nothing is published on the host; the browsers reach the app as
+# http://rde-app:8080. Not "app": .app is a top level domain on the HSTS preload list of Chromium
+# and Firefox, so both browsers turn http://app:8080 into https and fail.
+# Every pinned version is recorded in docker/VERSIONS.md.
+name: rde-e2e
+
+services:
+  app:
+    image: rde:e2e                           # built from docker/Dockerfile by ./docker/e2e.sh
+    build:
+      context: ..                            # repository root
+      dockerfile: docker/Dockerfile
+      args:
+        GIT_REV: ${GIT_REV:-unknown}         # commit the image is built from (label rde.git_rev)
+    environment:
+      RDE_PROFILE: default                   # resource profile of the server
+      RDE_ALLOWED_HOSTS: rde-app             # the browsers send Host and Origin rde-app:8080 (decision 0017)
+      TZ: UTC                                # server clock in UTC, so times are deterministic
+    volumes:
+      - type: bind
+        source: ../fixtures/generated/drive_short_v3   # the e2e session (generated fixture case)
+        target: /data
+        read_only: true                      # RDE never writes to the data folder
+        bind:
+          create_host_path: false            # a missing fixture is an error, not an empty folder
+    tmpfs:
+      - /cache:mode=1777                     # a fresh cache for every run, gone with the container
+    restart: "no"                            # a crash fails the run
+    networks:
+      default:
+        aliases: [rde-app]                   # the host name the browsers use (see the top)
+
+  playwright:
+    # Official Playwright image with the browsers; same version as @playwright/test in
+    # frontend/package.json (multi arch index digest).
+    image: mcr.microsoft.com/playwright:v1.65.2-noble@sha256:d25b33f3d4d72b7cdc149823ebe8ced8df5d9cd2ceb543cfc92e1bfac071d2e5
+    user: "${E2E_UID:-1000}:${E2E_GID:-1000}"   # test results belong to the caller
+    working_dir: /work/frontend
+    volumes:
+      - ..:/work                             # the repository (frontend/node_modules from ./dev pnpm install)
+    environment:
+      HOME: /tmp/home                        # writable home for any uid
+      TZ: UTC                                # the browsers run in UTC as well (timezoneId in the config)
+      PLAYWRIGHT_BASE_URL: http://rde-app:8080   # where the app answers inside this stack
+      CI: ${CI:-}                            # forbids test.only on CI (playwright.config.ts)
+    shm_size: 1gb                            # Chromium needs more shared memory than Docker's 64 MB
+    depends_on:
+      app:
+        condition: service_healthy           # the image's HEALTHCHECK asks /api/v1/health

@@ -84,7 +84,7 @@ Runs in this order and stops at the first failing step. It ends with `check: OK`
 1. `scripts/check_paths.sh` (path rule)
 2. `scripts/check_fixture_sizes.sh` (fixture size rule)
 3. `scripts/check_prose.sh` (prose rule)
-5. `shellcheck` over `dev`, `run.sh`, `scripts/*.sh`, `tests/**/*.sh`, `fixtures/golden/tools/*.sh`, `tools/*.sh`
+5. `shellcheck` over `dev`, `run.sh`, `docker/*.sh`, `scripts/*.sh`, `tests/**/*.sh`, `fixtures/golden/tools/*.sh`, `tools/*.sh`
    (those that exist)
    `actionlint` over `.github/workflows` (skipped with `skip: .github/workflows missing` when it
    does not exist), see "CI"
@@ -227,6 +227,41 @@ checkout (gitignored); the pnpm store is a named volume.
 |---|---|---|---|
 | `RDE_DEV_BACKEND=<url>` | environment of the Vite dev server (`frontend/vite.config.ts`) | Base URL of the RDE server that `/api` is proxied to, WebSocket included. | `http://localhost:8080` |
 
+### End to end tests
+
+`./docker/e2e.sh [spec]` runs the Playwright tests of `frontend/e2e/` in real browsers (Chromium
+and Firefox) against the release image. It needs Docker on the host (it is not a `./dev check`
+step, because the dev containers have no Docker socket; CI runs it in the job `e2e`). It runs
+`./dev pnpm install --frozen-lockfile`, builds `docker/Dockerfile` as `rde:e2e`, starts the stack of
+`docker/compose.e2e.yml` (project `rde-e2e`, no published port, so it does not clash with `./run.sh`
+or `./run.sh dev`) and stops it again; the exit code is Playwright's. The app gets
+`fixtures/generated/drive_short_v3` as its read only data folder ([fixtures.md](fixtures.md), "The
+e2e session") and a fresh cache on a tmpfs. Every test file starts by removing the cache of that
+session, so each browser starts from "not ingested". Failures leave a screenshot, the page as an
+accessibility tree (`error-context.md`) and a trace in `frontend/test-results/` (gitignored); the
+log of the app is printed. The server, the browsers (`timezoneId`) and both containers run in UTC
+with the locale `en-US`, so times in the UI are the same on every machine.
+
+```bash
+./docker/e2e.sh                                  # every spec, both browsers
+./docker/e2e.sh e2e/v01-debug-drive.spec.ts      # one file
+./docker/e2e.sh --project firefox                # any Playwright argument
+```
+
+The browsers reach the app as `http://rde-app:8080` and the app allows that host
+(`RDE_ALLOWED_HOSTS=rde-app`, decision 0017). The name is not `app`: `.app` is a top level domain on
+the HSTS preload list of Chromium and Firefox, so both browsers turn `http://app:8080` into https.
+Playwright `@playwright/test` (in `frontend/package.json`) and the image
+`mcr.microsoft.com/playwright:v<version>-noble` must have the same version; both are pinned in
+`docker/VERSIONS.md`.
+
+| Setting | Where | Meaning | Default |
+|---|---|---|---|
+| `PLAYWRIGHT_BASE_URL=<url>` | environment of Playwright (`frontend/playwright.config.ts`), set in `docker/compose.e2e.yml` | Where the app answers. | `http://rde-app:8080` |
+| `E2E_UID`, `E2E_GID` | environment of `docker/compose.e2e.yml`, set by `./docker/e2e.sh` | User and group the Playwright container runs as, so `frontend/test-results/` belongs to the caller. | `1000` |
+| `CI` | environment of `docker/compose.e2e.yml` (GitHub Actions sets it) | Non empty: a `test.only` left in a spec fails the run. | empty |
+| `GIT_REV` | environment of `docker/compose.e2e.yml`, set by `./docker/e2e.sh` | Commit written to the image label `rde.git_rev`. | `unknown` |
+
 ### Translations and the literal string rule
 
 Every UI string comes from the English catalog through `react-i18next`
@@ -306,6 +341,7 @@ once the repository is pushed to GitHub. Every action is pinned by commit SHA, t
 |---|---|---|
 | `check` | `./dev check` passes (all rules, lints, type checks and tests of the section above, including `tests/run/run_sh_test.sh`), and `tests/run/run_ps1_test.ps1` passes in the pinned PowerShell container. | `./dev check`; the PowerShell test with the command in the header of `tests/run/run_ps1_test.ps1` (it needs `docker`, so it cannot be a `./dev check` step) |
 | `image` | `docker/Dockerfile` builds for `linux/amd64` and `linux/arm64`; the amd64 image started with `--network none --tmpfs /cache` answers `/api/v1/health` and serves the UI; `rde-server --version` runs in the arm64 image and the arm64 image answers `/api/v1/health` under QEMU (no binary links `libduckdb` yet, so the arm64 `libduckdb` is proven from task M1.15 on, when `rde-server` first links duckdb; a local arm64 run needs no arm64 machine, only QEMU binfmt). | `docker build -f docker/Dockerfile -t rde:local .` and `./run.sh`; an arm64 build or run needs QEMU binfmt on the host |
+| `e2e` | `./docker/e2e.sh` passes: the Playwright tests of `frontend/e2e/` in Chromium and Firefox against the release image with `fixtures/generated/drive_short_v3` (section "End to end tests"). | `./docker/e2e.sh` |
 | `bindings` | The TypeScript types in `frontend/src/model/generated` are what `./dev cargo test -p rde-model export_bindings` generates: no changed file (`git diff --exit-code`) and no new untracked file (`git status --porcelain` is empty). It turns on by itself when `backend/crates/rde-model/src/api.rs` exists (task M1.8); before that its steps are skipped and the job is green. | `./dev cargo test -p rde-model export_bindings`, then `git status --short frontend/src/model/generated` shows nothing |
 
 The `image` job builds with `docker/build-push-action` (the `docker buildx build` command with the

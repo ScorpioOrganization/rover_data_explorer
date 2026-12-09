@@ -9,6 +9,9 @@
 target/
 node_modules/
 dist/
+# Playwright results and reports (./docker/e2e.sh)
+frontend/test-results/
+frontend/playwright-report/
 # Editors
 .vscode/
 .idea/
