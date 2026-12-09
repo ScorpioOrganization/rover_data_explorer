@@ -11,7 +11,15 @@ import {
 } from "@tanstack/react-table";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import type { Table, Vector } from "apache-arrow";
-import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import {
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { useTimeStore } from "../../app/stores/timeStore";
 import { Icon } from "../../app/ui/icons";
@@ -26,6 +34,7 @@ import { ViewEmptyState } from "../common/ViewEmptyState";
 import type { RendererProps } from "../types";
 import { parseColumnFilter } from "./columnFilter";
 import { formatCell } from "./formatValue";
+import { nearestRow } from "./nearest";
 import { RecordDrawer, type RecordRef } from "./RecordDrawer";
 import {
   dataColumns,
@@ -90,7 +99,12 @@ function reader(vector: Vector | null, asNumber: boolean): (i: number) => unknow
   };
 }
 
-/** Ascending order of two cell values (numbers, bigints, text, bools). */
+/** A cell value for sorting and filtering: NaN reads as missing, so it sorts last. */
+function sortValue(v: unknown): unknown {
+  return typeof v === "number" && Number.isNaN(v) ? undefined : v;
+}
+
+/** Ascending order of two cell values (numbers, bigints, text, bools; never NaN, see sortValue). */
 function compareValues(a: unknown, b: unknown): number {
   const x = a as number;
   const y = b as number;
@@ -178,7 +192,7 @@ function columnFilters(
  * (both kept in the style), virtual rows, the truncation note and the raw record drawer.
  */
 export function TableRenderer({ spec, ctx, width, height, onChange }: RendererProps<ViewSpec>) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const data = useViewData(spec);
   // While another kind's result is still shown (the query of the new kind loads), show nothing.
   const isTable = data.meta?.kind === "table";
@@ -190,7 +204,7 @@ export function TableRenderer({ spec, ctx, width, height, onChange }: RendererPr
   if (reason) return <ViewEmptyState reason={reason} spec={spec} onChange={onChange} />;
 
   const entry = meta?.baseEntry || tableEntry(spec, ctx) || "";
-  const number = new Intl.NumberFormat("en");
+  const number = new Intl.NumberFormat(i18n.language);
   return (
     <div className="rde-table-view" data-rows={table ? table.numRows : undefined}>
       {meta?.truncated && (
@@ -251,7 +265,7 @@ function TableGrid(p: {
     (): ColumnDef<typeof features, RowRef>[] =>
       cols.map((c) => ({
         id: c.id,
-        accessorFn: (r: RowRef) => c.get(r.i),
+        accessorFn: (r: RowRef) => sortValue(c.get(r.i)),
         enableSorting: c.sortable,
         sortUndefined: "last",
         sortFn: (a, b, id) => compareValues(a.getValue(id), b.getValue(id)),
@@ -299,18 +313,58 @@ function TableGrid(p: {
     initialRect: { width: p.width, height: p.height },
   });
 
-  // The row nearest the playhead (in the rows shown).
-  const playheadRow = useMemo(() => {
-    if (playheadNs === null) return null;
-    let best: { id: string; d: number } | null = null;
-    for (const r of rows) {
-      const ns = timeOf(r.original.i);
-      if (typeof ns !== "number") continue;
-      const d = Math.abs(ns - playheadNs);
-      if (!best || d < best.d) best = { id: r.id, d };
+  // t_ns of every result row, read once per result for the playhead search.
+  const times = useMemo(() => {
+    const out = new Float64Array(table.numRows);
+    for (let i = 0; i < out.length; i++) {
+      const ns = timeOf(i);
+      out[i] = typeof ns === "number" ? ns : Number.NaN;
     }
-    return best?.id ?? null;
-  }, [rows, timeOf, playheadNs]);
+    return out;
+  }, [table, timeOf]);
+  const order = useMemo(() => Int32Array.from(rows, (r) => r.original.i), [rows]);
+  // The server sends rows in t_ns order and a filter keeps that order: a binary search, unless
+  // the rows are sorted by another column.
+  const timeOrder: 1 | -1 | 0 =
+    sorting.length === 0 ? 1 : sorting[0]?.id === "t_ns" ? (sorting[0].desc ? -1 : 1) : 0;
+  // The position (in the rows shown) of the row nearest the playhead.
+  const playheadPos = useMemo(
+    () => (playheadNs === null ? null : nearestRow(times, order, playheadNs, timeOrder)),
+    [times, order, playheadNs, timeOrder],
+  );
+
+  // The keyboard's row (a position in the rows shown); the grid is one tab stop.
+  const [activeRaw, setActive] = useState(0);
+  const active = Math.min(activeRaw, Math.max(0, rows.length - 1));
+  const idBase = useId();
+  const rowId = (pos: number) => `${idBase}-row-${pos}`;
+  const pageRows = Math.max(1, Math.floor(p.height / ROW_HEIGHT_PX) - 1);
+  const moveTo = (pos: number) => {
+    const next = Math.min(Math.max(pos, 0), rows.length - 1);
+    if (next < 0) return;
+    setActive(next);
+    virtualizer.scrollToIndex(next, { align: "auto" });
+  };
+  const onGridKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    // keys typed in a filter input or on a sort button are theirs
+    if (e.target !== e.currentTarget || rows.length === 0) return;
+    const step: Record<string, number> = {
+      ArrowDown: active + 1,
+      ArrowUp: active - 1,
+      PageDown: active + pageRows,
+      PageUp: active - pageRows,
+      Home: 0,
+      End: rows.length - 1,
+    };
+    if (e.key in step) {
+      e.preventDefault();
+      moveTo(step[e.key] as number);
+    } else if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault(); // Space would scroll the grid
+      const row = rows[active];
+      if (row) open(row.original.i);
+    }
+  };
 
   const template: CSSProperties = {
     gridTemplateColumns: cols.map((c) => TRACK[c.kind]).join(" "),
@@ -337,9 +391,17 @@ function TableGrid(p: {
   };
 
   return (
-    <div ref={scrollEl} className="rde-table-scroll" role="table" aria-rowcount={rows.length}>
+    <div
+      ref={scrollEl}
+      className="rde-table-scroll"
+      role="grid"
+      tabIndex={0}
+      aria-rowcount={rows.length + 1}
+      aria-activedescendant={rows.length > 0 ? rowId(active) : undefined}
+      onKeyDown={onGridKey}
+    >
       <div ref={headerEl} className="rde-table-header" role="rowgroup">
-        <div className="rde-table-row" role="row" style={template}>
+        <div className="rde-table-row" role="row" aria-rowindex={1} style={template}>
           {cols.map((c) => {
             const s = sortOf(c.id);
             const error = filters.errors.get(c.id);
@@ -396,11 +458,13 @@ function TableGrid(p: {
           return (
             <div
               key={row.id}
+              id={rowId(item.index)}
               role="row"
-              tabIndex={0}
+              aria-rowindex={item.index + 2}
+              aria-selected={item.index === active}
               className="rde-table-row rde-table-tr"
               data-table-row=""
-              data-playhead={row.id === playheadRow ? "true" : undefined}
+              data-playhead={item.index === playheadPos ? "true" : undefined}
               style={{
                 ...template,
                 height: ROW_HEIGHT_PX,
@@ -408,13 +472,18 @@ function TableGrid(p: {
               }}
               onMouseEnter={() => setHover(typeof ns === "number" ? ns : null)}
               onMouseLeave={() => setHover(null)}
-              onClick={() => open(i)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") open(i);
+              onClick={() => {
+                setActive(item.index);
+                open(i);
               }}
             >
               {cols.map((c) => (
-                <div key={c.id} role="cell" className="rde-table-td rde-mono" data-kind={c.kind}>
+                <div
+                  key={c.id}
+                  role="gridcell"
+                  className="rde-table-td rde-mono"
+                  data-kind={c.kind}
+                >
                   {c.text(c.get(i))}
                 </div>
               ))}

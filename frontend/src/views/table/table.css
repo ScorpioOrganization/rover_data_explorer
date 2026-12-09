@@ -94,9 +94,18 @@
   border-bottom: 1px solid var(--rde-panel);
 }
 
-.rde-table-tr:hover,
-.rde-table-tr:focus-visible {
+.rde-table-tr:hover {
   background: var(--rde-panel);
+}
+
+.rde-table-scroll:focus-visible {
+  outline: none;
+}
+
+/* the keyboard's row, shown while the grid has the focus */
+.rde-table-scroll:focus-visible .rde-table-tr[aria-selected="true"] {
+  outline: 2px solid var(--rde-accent);
+  outline-offset: -2px;
 }
 
 .rde-table-tr[data-playhead="true"] {

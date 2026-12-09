@@ -7,12 +7,13 @@ import { useSessionStore } from "../../app/stores/sessionStore";
 import { useTimeStore } from "../../app/stores/timeStore";
 import { useWorkspaceStore } from "../../app/stores/workspaceStore";
 import { createQueryClient } from "../../data/queryClient";
+import i18n from "../../i18n";
 import type { RecordTree } from "../../model/generated/RecordTree";
 import type { ViewSpec } from "../../model/generated/ViewSpec";
 import { makeSchemaContext } from "../../model/schemaContext";
 import { formatClock } from "../../model/time";
 import { addFieldToSpec, emptyViewSpec } from "../../model/viewSpec";
-import { arrowResponse, arrowTable, f64, i64, u64 } from "../../test/arrow";
+import { arrowResponse, arrowTable, f64, i64, u32, u64, utf8 } from "../../test/arrow";
 import { mockFetch } from "../../test/fetchMock";
 import { S0, at, testSchema } from "../../test/fixtures/schema";
 import { TableRenderer } from "./Renderer";
@@ -116,14 +117,14 @@ function bodyRow(c: HTMLElement, i: number): HTMLElement {
   return row;
 }
 const xValues = (c: HTMLElement) =>
-  bodyRows(c).map((r) => within(r).getAllByRole("cell")[2]?.textContent);
+  bodyRows(c).map((r) => within(r).getAllByRole("gridcell")[2]?.textContent);
 
 describe("Renderer", () => {
   it("shows the empty state when no fields are on the shelves", () => {
     const { calls } = mockFetch({});
     show(emptyViewSpec("table"));
     expect(screen.getByText("Drag fields from the data tree onto X, Y, Color")).toBeInTheDocument();
-    expect(screen.queryByRole("table")).toBeNull();
+    expect(screen.queryByRole("grid")).toBeNull();
     expect(calls).toHaveLength(0);
   });
 
@@ -135,7 +136,7 @@ describe("Renderer", () => {
     // headers: time, stamp, then the data columns
     const headers = screen.getAllByRole("columnheader").map((h) => h.dataset.column);
     expect(headers).toEqual(["t_ns", "stamp_ns", "pose.position.x", "pose.position.y"]);
-    const first = within(bodyRow(container, 0)).getAllByRole("cell");
+    const first = within(bodyRow(container, 0)).getAllByRole("gridcell");
     expect(first[0]?.textContent).toBe(formatClock(at(100), true, 1e6));
     expect(first[2]?.textContent).toBe("0.000000");
   });
@@ -217,6 +218,21 @@ describe("Renderer", () => {
     expect(screen.getByText(/Narrow the time window/)).toBeInTheDocument();
   });
 
+  it("writes the truncation numbers in the locale of the UI", async () => {
+    const language = i18n.language;
+    i18n.language = "de";
+    try {
+      mockFetch({
+        [QUERY]: () =>
+          arrowResponse(poseResult(10, { "rde.truncated": "true", "rde.total_rows": "250000" })),
+      });
+      show(poseSpec());
+      expect(await screen.findByText(/Showing 10 of 250\.000 rows/)).toBeInTheDocument();
+    } finally {
+      i18n.language = language;
+    }
+  });
+
   it("writes enum cells with label and number", async () => {
     mockFetch({
       [QUERY]: () =>
@@ -238,7 +254,9 @@ describe("Renderer", () => {
     // the topic has no header stamps: no stamp column
     const headers = screen.getAllByRole("columnheader").map((h) => h.dataset.column);
     expect(headers).toEqual(["t_ns", "state"]);
-    const cells = bodyRows(container).map((r) => within(r).getAllByRole("cell")[1]?.textContent);
+    const cells = bodyRows(container).map(
+      (r) => within(r).getAllByRole("gridcell")[1]?.textContent,
+    );
     expect(cells).toEqual(["HALT (2)", "9"]);
   });
 
@@ -254,7 +272,9 @@ describe("Renderer", () => {
     act(() => useTimeStore.getState().setPlayhead(at(100.44)));
     const marked = bodyRows(container).filter((r) => r.dataset.playhead === "true");
     expect(marked).toHaveLength(1);
-    expect(within(marked[0] as HTMLElement).getAllByRole("cell")[2]?.textContent).toBe("4.000000");
+    expect(within(marked[0] as HTMLElement).getAllByRole("gridcell")[2]?.textContent).toBe(
+      "4.000000",
+    );
   });
 
   it("click opens the drawer with the record tree", async () => {
@@ -294,6 +314,142 @@ describe("Renderer", () => {
     await waitFor(() => expect(bodyRows(container)).toHaveLength(10));
     fireEvent.click(bodyRow(container, 0));
     const drawer = await screen.findByRole("dialog");
-    await waitFor(() => expect(within(drawer).getByRole("alert")).toBeInTheDocument());
+    const alert = await within(drawer).findByRole("alert");
+    // the catalog text of the code, never the server's message
+    expect(alert.textContent).toBe(i18n.t("errors.stale"));
+    expect(alert.textContent).not.toContain("x");
+  });
+
+  it("sorts NaN values last in both directions", async () => {
+    const x = [2, Number.NaN, 0, Number.NaN, 1];
+    mockFetch({
+      [QUERY]: () =>
+        arrowResponse(
+          arrowTable(
+            {
+              t_ns: i64(x.map((_, i) => at(100 + i))),
+              stamp_ns: i64(x.map(() => null)),
+              row: u64(x.map((_, i) => i)),
+              "pose.position.x": f64(x),
+            },
+            meta(x.length),
+          ),
+        ),
+    });
+    const spec = addFieldToSpec(emptyViewSpec("table"), "robot_pose.pose.position.x", "y");
+    const sorted = { ...spec, style: { sort: { column: "pose.position.x", desc: false } } };
+    const { container, unmount } = show(sorted);
+    await waitFor(() => expect(bodyRows(container)).toHaveLength(5));
+    expect(xValues(container)).toEqual(["0.000000", "1.000000", "2.000000", "nan", "nan"]);
+    unmount();
+    const desc = { ...spec, style: { sort: { column: "pose.position.x", desc: true } } };
+    const again = show(desc);
+    await waitFor(() => expect(bodyRows(again.container)).toHaveLength(5));
+    expect(xValues(again.container)).toEqual(["2.000000", "1.000000", "0.000000", "nan", "nan"]);
+  });
+
+  it("is one tab stop: arrow keys move the active row, Enter and Space open it", async () => {
+    const { calls } = mockFetch({
+      [QUERY]: () => arrowResponse(poseResult(10)),
+      [RECORD]: () => Response.json({ error: { code: "stale", message: "x" } }, { status: 409 }),
+    });
+    const { container } = show(poseSpec());
+    await waitFor(() => expect(bodyRows(container)).toHaveLength(10));
+    const grid = screen.getByRole("grid");
+    expect(grid).toHaveAttribute("tabindex", "0");
+    expect(grid).toHaveAttribute("aria-rowcount", "11");
+    expect(bodyRows(container).every((r) => r.getAttribute("tabindex") !== "0")).toBe(true);
+    expect(bodyRows(container).map((r) => r.getAttribute("aria-rowindex"))[0]).toBe("2");
+
+    fireEvent.keyDown(grid, { key: "ArrowDown" });
+    fireEvent.keyDown(grid, { key: "ArrowDown" });
+    fireEvent.keyDown(grid, { key: "ArrowUp" });
+    const active = bodyRow(container, 1);
+    expect(active).toHaveAttribute("aria-selected", "true");
+    expect(grid).toHaveAttribute("aria-activedescendant", active.id);
+
+    fireEvent.keyDown(grid, { key: "Enter" });
+    await screen.findByRole("dialog");
+    expect(calls.filter((c) => c.path.endsWith("/record")).map((c) => c.query.get("row"))).toEqual([
+      "1001",
+    ]);
+    fireEvent.keyDown(window, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+    fireEvent.keyDown(grid, { key: "End" });
+    fireEvent.keyDown(grid, { key: " " });
+    await screen.findByRole("dialog");
+    expect(calls.filter((c) => c.path.endsWith("/record")).map((c) => c.query.get("row"))).toEqual([
+      "1001",
+      "1009",
+    ]);
+    // keys typed into a filter input do not move the rows
+    fireEvent.keyDown(screen.getByRole("textbox", { name: "Filter pose.position.x" }), {
+      key: "Home",
+    });
+    expect(bodyRow(container, 9)).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("follows the UTC switch", async () => {
+    const tz = process.env.TZ;
+    process.env.TZ = "Asia/Kolkata"; // UTC+05:30, so local and UTC clocks differ
+    try {
+      mockFetch({ [QUERY]: () => arrowResponse(poseResult(3)) });
+      const { container } = show(poseSpec());
+      await waitFor(() => expect(bodyRows(container)).toHaveLength(3));
+      const time = () => within(bodyRow(container, 0)).getAllByRole("gridcell")[0]?.textContent;
+      expect(time()).toBe(formatClock(at(100), true, 1e6));
+      act(() => useTimeStore.getState().setUtc(false));
+      expect(time()).toBe(formatClock(at(100), false, 1e6));
+      expect(time()).not.toBe(formatClock(at(100), true, 1e6));
+    } finally {
+      process.env.TZ = tz;
+    }
+  });
+
+  it("shows a child table with its element index and opens the parent record", async () => {
+    const { calls } = mockFetch({
+      [QUERY]: () =>
+        arrowResponse(
+          arrowTable(
+            {
+              t_ns: i64([at(110), at(110), at(111)]),
+              parent_row: u64([7, 7, 8]),
+              idx: u32([0, 1, 0]),
+              device_name: utf8(["vesc1", "vesc2", "vesc1"]),
+            },
+            meta(3, { "rde.base_entry": "rover_can_driver_devices_status" }),
+          ),
+        ),
+      [RECORD]: () => Response.json({ error: { code: "stale", message: "x" } }, { status: 409 }),
+    });
+    const spec = addFieldToSpec(
+      emptyViewSpec("table"),
+      "rover_can_driver_devices_status.data[].device_name",
+      "y",
+    );
+    const { container } = show(spec);
+    await waitFor(() => expect(bodyRows(container)).toHaveLength(3));
+    const headers = screen.getAllByRole("columnheader").map((h) => h.dataset.column);
+    expect(headers).toEqual(["t_ns", "idx", "device_name"]);
+    const idx = bodyRows(container).map((r) => within(r).getAllByRole("gridcell")[1]?.textContent);
+    expect(idx).toEqual(["0", "1", "0"]);
+    fireEvent.click(bodyRow(container, 1));
+    await screen.findByRole("dialog");
+    const call = calls.find((c) => c.path.endsWith("/record"));
+    expect(call?.query.get("entry")).toBe("rover_can_driver_devices_status");
+    expect(call?.query.get("row")).toBe("7");
+  });
+
+  it("marks the playhead row when the rows are sorted by another column", async () => {
+    mockFetch({ [QUERY]: () => arrowResponse(poseResult(10)) });
+    const spec = { ...poseSpec(), style: { sort: { column: "pose.position.y", desc: false } } };
+    const { container } = show(spec);
+    await waitFor(() => expect(bodyRows(container)).toHaveLength(10));
+    act(() => useTimeStore.getState().setPlayhead(at(100.61)));
+    const marked = bodyRows(container).filter((r) => r.dataset.playhead === "true");
+    expect(marked.map((r) => within(r).getAllByRole("gridcell")[2]?.textContent)).toEqual([
+      "6.000000",
+    ]);
   });
 });
