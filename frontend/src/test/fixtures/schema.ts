@@ -173,6 +173,23 @@ export const testSchema: SessionSchema = {
       timing: onChange(at(5)),
       fields: [fieldInfo("errors_counter.data", "int", { role: "counter", min: 0, max: 3 })],
     }),
+    // List fields (as sensor_msgs/JointState): a list column is no number, one element is
+    // (`joint_states.position[0]`, R-M2-29).
+    topic("joint_states", {
+      full_type: "sensor_msgs/JointState",
+      short_type: "JointState",
+      count: 1200,
+      rate_hz: 2,
+      first_ns: S0,
+      last_ns: at(599.5),
+      has_stamp: true,
+      timing: periodic(0.5),
+      fields: [
+        fieldInfo("joint_states.name", "text_list"),
+        fieldInfo("joint_states.position", "float_list", { unit: "rad" }),
+        fieldInfo("joint_states.velocity", "float_list", { unit: "rad/s" }),
+      ],
+    }),
     // A header only file: count 0, on change with hold 0.0, one Int field that exists in this
     // test schema only (as in M2.2; a real std_msgs/Empty topic has no fields).
     topic("path_planner_cancel_path", {

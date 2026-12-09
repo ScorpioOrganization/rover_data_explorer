@@ -60,6 +60,20 @@ describe("Shelf", () => {
     expect(within(shelf).getByText("A")).toBeInTheDocument();
   });
 
+  it("a dropped list of numbers adds element [0]; a list of texts is refused", () => {
+    const { spy, shelf } = show("y", specOf("timeseries", {}));
+    drop(shelf, "joint_states.position");
+    expect(spy.mock.lastCall?.[0].encodings.y.map((e) => e.field)).toEqual([
+      "joint_states.position[0]",
+    ]);
+    spy.mockClear();
+    drop(shelf, "joint_states.name");
+    expect(spy).not.toHaveBeenCalled();
+    expect(
+      screen.getByText("A time series draws numbers, enums and true or false fields."),
+    ).toBeInTheDocument();
+  });
+
   it("refuses a field the shelf does not accept and says why", () => {
     const { spy, shelf } = show("y", specOf("timeseries", {}));
     drop(shelf, "@time");

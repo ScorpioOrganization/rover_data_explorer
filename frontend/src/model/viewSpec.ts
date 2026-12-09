@@ -67,7 +67,10 @@ export function encodingEntries(spec: ViewSpec): string[] {
  * color's entry; else the Y entry with the highest topic count (ties: first in Y order, entries
  * missing from the schema count 0); else x, size, split, tooltip; null without fields.
  */
-export function defaultBaseEntry(spec: ViewSpec, schema: SessionSchema): string | null {
+export function defaultBaseEntry(
+  spec: ViewSpec,
+  schema: Pick<SessionSchema, "topics">,
+): string | null {
   const e = spec.encodings;
   const color = e.color ? entryOf(e.color.field) : null;
   if (color !== null) return color;
@@ -87,6 +90,22 @@ export function defaultBaseEntry(spec: ViewSpec, schema: SessionSchema): string 
   return null;
 }
 
+/**
+ * The spec with an align that still fits its fields: null when the encodings use one topic or
+ * none (nothing pairs, and a base of another topic would re-time the fields silently); a base
+ * whose topic has no field left becomes the default base (defaultBaseEntry; without a schema
+ * every topic counts 0), method and tolerance are kept.
+ */
+export function normalizeAlign(spec: ViewSpec, schema: SessionSchema | null): ViewSpec {
+  const align = spec.align;
+  if (align === null) return spec;
+  const entries = encodingEntries(spec);
+  if (entries.length <= 1) return { ...spec, align: null };
+  if (entries.includes(align.base)) return spec;
+  const base = defaultBaseEntry(spec, schema ?? { topics: [] });
+  return { ...spec, align: base === null ? null : { ...align, base } };
+}
+
 /** True when the encodings use more than one topic (a time series then shows "own times"). */
 export function needsAlign(spec: ViewSpec): boolean {
   return encodingEntries(spec).length > 1;
@@ -94,6 +113,11 @@ export function needsAlign(spec: ViewSpec): boolean {
 
 function encodingOf(field: string): Encoding {
   return { field, aggregate: null, bin: null, time_format: null, use_stamp: false };
+}
+
+/** The shelf addFieldToSpec takes without a shelf: @time to x when x is empty, else tooltip; y. */
+export function defaultShelf(spec: ViewSpec, field: string): ShelfId {
+  return isTime(field) ? (spec.encodings.x ? "tooltip" : "x") : "y";
 }
 
 /**
@@ -104,7 +128,7 @@ function encodingOf(field: string): Encoding {
  * opens the condition form for it).
  */
 export function addFieldToSpec(spec: ViewSpec, field: string, shelf?: ShelfId): ViewSpec {
-  const target: ShelfId = shelf ?? (isTime(field) ? (spec.encodings.x ? "tooltip" : "x") : "y");
+  const target: ShelfId = shelf ?? defaultShelf(spec, field);
   const e = spec.encodings;
   switch (target) {
     case "filter":
