@@ -17,6 +17,7 @@ import { makeSchemaContext, type SchemaContext } from "../../model/schemaContext
 import { SPEC_VERSION, normalizeAlign, specEntries } from "../../model/viewSpec";
 import { getViewType } from "../../views/registry";
 import { DEFAULT_WORKSPACE, WORKSPACE_VERSION } from "../stores/workspaceStore";
+import { sessionWindow } from "../../model/time";
 
 export type ImportResult =
   | {
@@ -307,9 +308,8 @@ export function importWorkspace(
   });
   const conditions = readConditions(rawConditions, dropped);
 
-  // the session as WorkspaceScreen sets it: [start_ns, end_ns + 1)
-  const t0 = schema.start_ns;
-  const t1 = schema.end_ns + 1;
+  // the session as WorkspaceScreen sets it (sessionWindow)
+  const { t0_ns: t0, t1_ns: t1 } = sessionWindow(schema.start_ns, schema.end_ns);
   let window: Interval | null = null;
   try {
     const w = nullable(parsed.window, interval);
@@ -318,7 +318,7 @@ export function importWorkspace(
     if (!(e instanceof Unreadable)) throw e;
   }
   const p = parsed.playhead_ns;
-  const playhead = isNumber(p) && p >= t0 && p <= schema.end_ns ? p : null; // end_ns + 1 is outside
+  const playhead = isNumber(p) && p >= t0 && p <= schema.end_ns ? p : null; // the window's end is outside
 
   const workspace: Workspace = {
     workspace_version: WORKSPACE_VERSION,

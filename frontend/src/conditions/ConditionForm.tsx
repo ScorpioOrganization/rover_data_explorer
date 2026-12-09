@@ -21,6 +21,7 @@ import {
 } from "./draft";
 import { conditionProblem, enumLabels, operatorsFor } from "./operators";
 import "./conditions.css";
+import { newId } from "../model/ids";
 
 /** Accessibility attributes of an input that `error` may belong to. */
 function invalidProps(
@@ -97,7 +98,7 @@ export function ConditionForm(p: {
   const submit = (e: FormEvent) => {
     e.preventDefault();
     const result = buildCondition(draft, ctx, {
-      id: p.initial?.id ?? crypto.randomUUID(),
+      id: p.initial?.id ?? newId(),
       enabled: p.initial?.enabled ?? true,
     });
     if ("error" in result) {

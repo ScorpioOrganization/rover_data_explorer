@@ -7,7 +7,7 @@ import { useViewConditionIntervals } from "../../data/useConditionIntervals";
 import { effectiveWindow, useViewData } from "../../data/useViewData";
 import type { Interval } from "../../model/generated/Interval";
 import type { ViewSpec } from "../../model/generated/ViewSpec";
-import { formatTime } from "../../model/time";
+import { formatTime, sessionWindow } from "../../model/time";
 import {
   chartToPng,
   optionToSvg,
@@ -82,7 +82,7 @@ export function TimeSeriesRenderer({
   const utc = useTimeStore((s) => s.utc);
   const { setHover, setWindow, resetWindow } = useTimeStore.getState();
 
-  const session = useMemo(() => ({ t0_ns: ctx.startNs, t1_ns: ctx.endNs }), [ctx]);
+  const session = useMemo(() => sessionWindow(ctx.startNs, ctx.endNs), [ctx]);
   const shown = globalWindow ? effectiveWindow(spec, globalWindow) : session;
   const w0 = shown.t0_ns;
   const w1 = shown.t1_ns;

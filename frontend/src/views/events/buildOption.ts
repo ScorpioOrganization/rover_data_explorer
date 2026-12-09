@@ -41,6 +41,9 @@ const LABEL_GAP_PX = 12;
 /** Limits of the lane label column. */
 const LABEL_MIN_PX = 64;
 const LABEL_MAX_PX = 240;
+/** Largest share of the view width the lane label column takes; longer labels are cut at their
+ * start ("..manager_state.state"), the full name is in the hover tooltip and the inspector. */
+const LABEL_SHARE = 0.38;
 /** Share of a lane's height a band and a marker take. */
 const BAND_SHARE = 0.6;
 const MARKER_SHARE = 0.8;
@@ -82,6 +85,8 @@ export interface BuildArgs {
   hoverNs: number | null;
   utc: boolean;
   colors: ReturnType<typeof themeColors>;
+  /** Width of the view in CSS pixels; limits the lane label column. Unknown: no limit. */
+  width?: number;
 }
 
 const byTable = new WeakMap<Table, Map<string, EventItem[]>>();
@@ -183,13 +188,18 @@ function isEnum(field: string, ctx: SchemaContext): boolean {
   return ctx.field(field)?.ty === "enum";
 }
 
-/** Width of the lane label column: the longest label (and its badge), within the limits. */
-export function laneLabelWidth(fields: string[], ctx: SchemaContext): number {
+/**
+ * Width of the lane label column: the longest label (and its badge), within the limits and, when
+ * the view width is known, at most LABEL_SHARE of it.
+ */
+export function laneLabelWidth(fields: string[], ctx: SchemaContext, viewWidth?: number): number {
   let widest = 0;
   for (const f of fields) {
     widest = Math.max(widest, f.length * CHAR_PX + (isEnum(f, ctx) ? BADGE_PX : 0));
   }
-  return Math.round(Math.min(LABEL_MAX_PX, Math.max(LABEL_MIN_PX, widest + LABEL_GAP_PX)));
+  const max =
+    viewWidth === undefined ? LABEL_MAX_PX : Math.min(LABEL_MAX_PX, viewWidth * LABEL_SHARE);
+  return Math.round(Math.max(LABEL_MIN_PX, Math.min(max, widest + LABEL_GAP_PX)));
 }
 
 /** A label cut at its start to `chars` characters ("..manager_state.state"), the end is kept. */
@@ -208,7 +218,7 @@ export function buildEventsOption(a: BuildArgs): EChartsOption {
   const { table, spec, ctx, style, window: w, colors } = a;
   const lanes = eventLanes(table, spec, style);
   const fields = lanes.map((l) => l.field);
-  const left = laneLabelWidth(fields, ctx);
+  const left = laneLabelWidth(fields, ctx, a.width);
 
   const bands: { value: number[]; name: string; itemStyle: { color: string } }[] = [];
   const markers: { value: number[]; name: string; itemStyle: { color: string } }[] = [];

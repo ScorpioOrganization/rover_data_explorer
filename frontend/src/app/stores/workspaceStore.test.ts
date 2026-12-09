@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import i18n from "../../i18n";
 import type { Condition } from "../../model/generated/Condition";
 import type { ViewSpec } from "../../model/generated/ViewSpec";
@@ -224,5 +224,20 @@ describe("workspaceStore", () => {
     ws().addView(emptyViewSpec());
     ws().load(ws().toWorkspace("k"));
     expect(ws().dirty).toBe(false);
+  });
+});
+
+describe("ids on a page that is not a secure context", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("duplicateView works without crypto.randomUUID (http to a host other than localhost)", () => {
+    const id = ws().addView(addFieldToSpec(emptyViewSpec(), "vesc1_current.data"));
+    const real = globalThis.crypto;
+    vi.stubGlobal("crypto", { getRandomValues: real.getRandomValues.bind(real) });
+    const copy = ws().duplicateView(id);
+    expect(copy).toMatch(/^[0-9a-f-]{36}$/);
+    expect(copy).not.toBe(id);
   });
 });

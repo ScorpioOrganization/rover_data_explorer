@@ -5,6 +5,7 @@ import type { SessionSchema } from "./generated/SessionSchema";
 import type { ViewKind } from "./generated/ViewKind";
 import type { ViewSpec } from "./generated/ViewSpec";
 import { entryOf, isTime } from "./fieldRef";
+import { newId } from "./ids";
 
 /** The shelves of the inspector; "filter" holds the view's conditions, not encodings. */
 export type ShelfId = "x" | "y" | "color" | "size" | "split" | "filter" | "tooltip";
@@ -16,7 +17,7 @@ export const SPEC_VERSION = 1;
 export function emptyViewSpec(kind: ViewKind = "timeseries"): ViewSpec {
   return {
     spec_version: SPEC_VERSION,
-    id: crypto.randomUUID(),
+    id: newId(),
     kind,
     title: "",
     encodings: { x: null, y: [], color: null, size: null, split: null, tooltip: [] },

@@ -13,6 +13,7 @@ import { mockFetch } from "../test/fetchMock";
 import { S0, at, testSchema } from "../test/fixtures/schema";
 import { createQueryClient } from "./queryClient";
 import { useConditionIntervals, useViewConditionIntervals } from "./useConditionIntervals";
+import { sessionWindow } from "../model/time";
 
 const KEY = testSchema.session_key;
 const CONDITIONS = `POST /api/v1/sessions/${KEY}/conditions`;
@@ -71,7 +72,7 @@ describe("useConditionIntervals", () => {
     // enabled workspace conditions over the whole session
     expect(calls[0]?.body).toEqual({
       conditions: [condition("c1")],
-      window: session,
+      window: sessionWindow(S0, at(600)),
     } satisfies ConditionsRequest);
   });
 

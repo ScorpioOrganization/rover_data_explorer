@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useSessionStore } from "../app/stores/sessionStore";
 import i18n from "../i18n";
 import type { Condition } from "../model/generated/Condition";
@@ -301,5 +301,24 @@ describe("ConditionForm", () => {
     // picking a field of this session clears it
     pickField("vesc1_current", "vesc1_current.data");
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+});
+
+describe("ConditionForm on a page that is not a secure context", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("adds a condition without crypto.randomUUID (http to a host other than localhost)", () => {
+    const real = globalThis.crypto;
+    vi.stubGlobal("crypto", { getRandomValues: real.getRandomValues.bind(real) });
+    const onSubmit = vi.fn();
+    render(<ConditionForm onSubmit={onSubmit} onCancel={() => {}} />);
+    pickField("autonomy", "autonomy_manager_state.state");
+    fireEvent.change(screen.getByRole("combobox", { name: t("conditions.form.value") }), {
+      target: { value: "HALT" },
+    });
+    submit();
+    expect(submitted(onSubmit).id).toMatch(/^[0-9a-f-]{36}$/);
   });
 });

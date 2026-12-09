@@ -8,6 +8,7 @@ import type { Interval } from "../model/generated/Interval";
 import type { ViewSpec } from "../model/generated/ViewSpec";
 import { ApiError, evaluateConditions } from "./api";
 import { asApiError, useViewWindow, useWorkspaceConditions } from "./useViewData";
+import { sessionWindow } from "../model/time";
 
 /** Result ids of rde_model::KEEP_ID and HIGHLIGHT_ID. */
 export const KEEP_ID = "@keep";
@@ -61,7 +62,7 @@ function useIntervals(conditions: Condition[], window: Interval | null): Conditi
 export function useConditionIntervals(): ConditionIntervals {
   const ctx = useSessionStore((s) => s.ctx);
   const conditions = useWorkspaceConditions(false);
-  const window = useMemo(() => (ctx ? { t0_ns: ctx.startNs, t1_ns: ctx.endNs } : null), [ctx]);
+  const window = useMemo(() => (ctx ? sessionWindow(ctx.startNs, ctx.endNs) : null), [ctx]);
   return useIntervals(conditions, window);
 }
 

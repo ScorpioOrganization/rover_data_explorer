@@ -11,6 +11,7 @@ import { addFieldChecked } from "../../builder/shelfLogic";
 import { SPEC_VERSION, emptyViewSpec, normalizeAlign } from "../../model/viewSpec";
 import { useSessionStore } from "./sessionStore";
 import { useTimeStore } from "./timeStore";
+import { newId } from "../../model/ids";
 
 /** The Workspace version this build writes and reads. */
 export const WORKSPACE_VERSION = 1;
@@ -87,7 +88,7 @@ export const useWorkspaceStore = create<WorkspaceState>()((set, get) => {
     duplicateView(id) {
       const spec = get().views[id];
       if (!spec) throw new Error(`no view ${id}`);
-      const copy: ViewSpec = { ...structuredClone(spec), id: crypto.randomUUID() };
+      const copy: ViewSpec = { ...structuredClone(spec), id: newId() };
       if (copy.title !== "") copy.title += i18n.t("workspace.copySuffix");
       return get().addView(copy);
     },

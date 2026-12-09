@@ -1,4 +1,5 @@
 // Text of times and durations. Times are ns since the Unix epoch (numbers, see docs/api.md).
+import type { Interval } from "./generated/Interval";
 import type { TimeFormat } from "./generated/TimeFormat";
 
 const pad2 = (n: number) => String(n).padStart(2, "0");
@@ -78,4 +79,20 @@ export function formatTime(
     case "seconds_since_start":
       return formatSeconds(ns, startNs);
   }
+}
+
+/**
+ * Slack of sessionWindow in ns: two steps of a double near 1.8e18 (256 ns each). A time read
+ * from JSON is the nearest double, up to 128 ns off the recorded integer.
+ */
+const SESSION_SLACK_NS = 512;
+
+/**
+ * The whole session as a window: [start_ns, end_ns + 1), widened by SESSION_SLACK_NS on both
+ * sides. Without it a start rounded up (or an end rounded down) by JSON would leave the first
+ * (or last) sample of the session out of every view, export and condition over the whole
+ * session. Both bounds stay multiples of 256 ns, so they are exact doubles.
+ */
+export function sessionWindow(startNs: number, endNs: number): Interval {
+  return { t0_ns: startNs - SESSION_SLACK_NS, t1_ns: endNs + SESSION_SLACK_NS };
 }
