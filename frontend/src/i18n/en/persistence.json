@@ -1,0 +1,30 @@
+{
+  "persistence": {
+    "loadFailed": "The saved workspace could not be loaded. {{reason}} Changes in this session are not saved, so the saved workspace stays as it is.",
+    "loadUnreadable": "The saved workspace could not be read. {{reason}} The workspace starts empty.",
+    "saveFailed": "The workspace could not be saved. {{reason}} It is saved again with your next change.",
+    "saveWaitsIngest": "This session is being ingested, so the workspace is saved once the ingest has finished. Your changes are kept.",
+    "export": {
+      "workspace": "Export workspace (JSON)",
+      "noView": "Select a view to export it."
+    },
+    "import": {
+      "menu": "Import workspace",
+      "title": "Import workspace",
+      "replaces": "Importing replaces the workspace of this session.",
+      "missingTopics": "These topics are not in this session: {{topics}}; views using them will show 'topic missing'.",
+      "brokenConditions": "These conditions use topics that are not in this session:",
+      "dropped": "These parts of the file could not be read and are left out:",
+      "droppedView": "View {{name}}",
+      "droppedCondition": "Condition {{name}}",
+      "anyway": "Import anyway",
+      "cancel": "Cancel",
+      "done": "Workspace imported. It replaced the workspace of this session.",
+      "tooLarge": "The file is larger than {{mib}} MiB and was not imported.",
+      "readFailed": "The file could not be read.",
+      "notJson": "The file is not JSON, so it is not a workspace.",
+      "notWorkspace": "The file is not a Rover Data Explorer workspace.",
+      "unsupportedVersion": "The file is a workspace of version {{found}}; this version of Rover Data Explorer reads version 1."
+    }
+  }
+}

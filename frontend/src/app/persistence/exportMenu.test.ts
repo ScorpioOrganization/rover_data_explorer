@@ -1,0 +1,175 @@
+import { act, fireEvent, renderHook, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { queryClient } from "../../data/queryClient";
+import type { SessionSummary } from "../../model/generated/SessionSummary";
+import type { Workspace } from "../../model/generated/Workspace";
+import { makeSchemaContext } from "../../model/schemaContext";
+import { emptyViewSpec } from "../../model/viewSpec";
+import { S0, at, testSchema } from "../../test/fixtures/schema";
+import { enc, specOf } from "../../test/viewTypes";
+import { registerView } from "../../views/registry";
+import type { Exporter, ViewType } from "../../views/types";
+import { useMenuItems } from "../menus";
+import { SESSIONS_QUERY_KEY } from "../sessions/useSessions";
+import { useSessionStore } from "../stores/sessionStore";
+import { useTimeStore } from "../stores/timeStore";
+import { useWorkspaceStore } from "../stores/workspaceStore";
+import { downloadBlob } from "../ui/download";
+import { exportWorkspace, importWorkspaceFile, registerExportMenu } from "./exportMenu";
+
+vi.mock("../ui/download", () => ({ downloadBlob: vi.fn() }));
+vi.mock("../../views/exporters", () => ({ runExporter: vi.fn(async () => {}) }));
+
+const KEY = testSchema.session_key;
+
+const exporter = (id: Exporter<never>["id"]): Exporter<never> => ({
+  id,
+  label: `views.export.${id}`,
+  run: async () => {},
+});
+
+const testType: ViewType = {
+  kind: "table",
+  label: "views.export.csv",
+  icon: "table",
+  help: "view.empty",
+  defaults: () => emptyViewSpec("table"),
+  accepts: () => true,
+  marks: [],
+  shelves: [],
+  Inspector: () => null,
+  Renderer: () => null,
+  exporters: [exporter("csv"), exporter("json")],
+};
+registerView(testType);
+registerExportMenu();
+
+const initial = {
+  session: useSessionStore.getState(),
+  time: useTimeStore.getState(),
+  workspace: useWorkspaceStore.getState(),
+};
+
+const toasts = () => [...document.querySelectorAll(".rde-toast")].map((e) => e.textContent ?? "");
+
+function file(ws: unknown): File {
+  return new File([JSON.stringify(ws)], "ws.rde-workspace.json", { type: "application/json" });
+}
+
+function workspace(extra: Partial<Workspace> = {}): Workspace {
+  return {
+    workspace_version: 1,
+    name: "default",
+    session_key: "elsewhere",
+    layout: null,
+    views: [],
+    conditions: [],
+    window: null,
+    playhead_ns: null,
+    ...extra,
+  };
+}
+
+beforeEach(() => {
+  vi.mocked(downloadBlob).mockClear();
+  useSessionStore.setState(initial.session, true);
+  useTimeStore.setState(initial.time, true);
+  useWorkspaceStore.setState(initial.workspace, true);
+  useSessionStore.setState({ key: KEY, schema: testSchema, ctx: makeSchemaContext(testSchema) });
+  useTimeStore.getState().init({ t0_ns: S0, t1_ns: at(600) + 1 });
+  document.querySelector(".rde-toasts")?.remove();
+  queryClient.clear();
+});
+
+describe("exportMenu", () => {
+  it("lists the selected view's exporters and the workspace entries", () => {
+    const { result } = renderHook(() => useMenuItems("export"));
+    const ids = () => result.current.map((i) => i.id);
+    const disabled = () => result.current.filter((i) => i.disabled).map((i) => i.id);
+    // without a selected view: the usual exporters, disabled
+    expect(ids()).toEqual([
+      "export.view.png",
+      "export.view.svg",
+      "export.view.csv",
+      "export.view.json",
+      "export.workspace",
+      "import.workspace",
+    ]);
+    expect(disabled()).toEqual([
+      "export.view.png",
+      "export.view.svg",
+      "export.view.csv",
+      "export.view.json",
+    ]);
+
+    act(() => {
+      const id = useWorkspaceStore.getState().addView(specOf("table", { y: [enc("a.b")] }));
+      useWorkspaceStore.getState().selectView(id);
+    });
+    expect(ids()).toEqual([
+      "export.view.csv",
+      "export.view.json",
+      "export.workspace",
+      "import.workspace",
+    ]);
+    expect(disabled()).toEqual([]);
+    expect(result.current[0]?.label).toBe("views.export.csv");
+
+    act(() => useWorkspaceStore.getState().selectView(null));
+    expect(disabled()).toHaveLength(4);
+  });
+
+  it("workspace export downloads pretty JSON with the file name", async () => {
+    const summary = { key: KEY, name: "2026-11-29_10:00:00" } as SessionSummary;
+    queryClient.setQueryData(SESSIONS_QUERY_KEY, [summary]);
+    useWorkspaceStore.getState().addView(specOf("timeseries", { y: [enc("vesc1_current.data")] }));
+    exportWorkspace();
+    expect(downloadBlob).toHaveBeenCalledTimes(1);
+    const [blob, name] = vi.mocked(downloadBlob).mock.calls[0] as [Blob, string];
+    expect(name).toBe("2026-11-29_10-00-00.rde-workspace.json");
+    const expected = JSON.stringify(useWorkspaceStore.getState().toWorkspace(KEY), null, 2);
+    expect(await blob.text()).toBe(expected);
+  });
+
+  it("workspace export falls back to the session key without the session list", () => {
+    exportWorkspace();
+    const [, name] = vi.mocked(downloadBlob).mock.calls[0] as [Blob, string];
+    expect(name).toBe(`${KEY}.rde-workspace.json`);
+  });
+
+  it("imports a file without missing topics at once and says so", async () => {
+    const view = specOf("timeseries", { y: [enc("vesc1_current.data")] });
+    await importWorkspaceFile(file(workspace({ views: [view] })));
+    expect(Object.keys(useWorkspaceStore.getState().views)).toEqual([view.id]);
+    expect(useWorkspaceStore.getState().dirty).toBe(true);
+    expect(toasts()).toHaveLength(1);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("asks before importing a file with missing topics", async () => {
+    const before = useWorkspaceStore.getState().addView(specOf("timeseries", {}));
+    const view = specOf("timeseries", { y: [enc("gnss_fix.latitude")] });
+    await importWorkspaceFile(file(workspace({ views: [view] })));
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog.textContent).toMatch(/gnss_fix/);
+    expect(dialog.textContent).toMatch(/replaces/i);
+    expect(Object.keys(useWorkspaceStore.getState().views)).toEqual([before]);
+
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(Object.keys(useWorkspaceStore.getState().views)).toEqual([before]);
+
+    await importWorkspaceFile(file(workspace({ views: [view] })));
+    fireEvent.click(await screen.findByRole("button", { name: "Import anyway" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(Object.keys(useWorkspaceStore.getState().views)).toEqual([view.id]);
+  });
+
+  it("refuses a file that is not a workspace with a message", async () => {
+    await importWorkspaceFile(new File(["hello"], "x.json"));
+    await importWorkspaceFile(file(workspace({ workspace_version: 7 })));
+    expect(toasts()).toHaveLength(2);
+    expect(toasts()[1]).toMatch(/7/);
+    expect(useWorkspaceStore.getState().views).toEqual({});
+  });
+});
