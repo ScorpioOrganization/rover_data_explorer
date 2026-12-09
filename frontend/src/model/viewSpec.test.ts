@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Condition } from "./generated/Condition";
 import type { Encoding } from "./generated/Encoding";
 import type { Encodings } from "./generated/Encodings";
@@ -203,5 +203,17 @@ describe("viewSpec", () => {
     expect(
       needsAlign(spec({ y: [enc("vesc1_current.data")] }, [compare("f", "errors_counter.data")])),
     ).toBe(false);
+  });
+});
+
+describe("emptyViewSpec on a page that is not a secure context", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("makes an id without crypto.randomUUID (http to a host other than localhost)", () => {
+    const real = globalThis.crypto;
+    vi.stubGlobal("crypto", { getRandomValues: real.getRandomValues.bind(real) });
+    expect(emptyViewSpec().id).toMatch(/^[0-9a-f-]{36}$/);
   });
 });
