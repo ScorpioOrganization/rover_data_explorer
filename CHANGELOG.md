@@ -1,0 +1,85 @@
+# Changelog
+
+Versions of Rover Data Explorer (RDE). The plan of each milestone is in
+
+## 0.1.0 (2026-12-09)
+
+First usable release (milestone M2): debug a drive with time series, tables, events and
+conditions.
+
+### Added
+
+- Session picker: every session of the data folder (folders and archives) with size, duration,
+  format warnings and cache state; Ingest, Open and Remove from cache.
+- Ingest progress in the picker row (live over a WebSocket), with warnings and the failure reason.
+- Workspace with a docking layout: views side by side or in tabs; views can be moved, resized,
+  duplicated, reset and closed, and a view can pin its own time window.
+- Data tree of the session's topics and fields with the built-in Time field on top: search
+  (Ctrl+K), type, record count and rate badges, topic notes (timing class, interval, hold), empty
+  topics sorted last; drag a field onto a view or a shelf, or double click it.
+- Inspector for the selected view: mark choice, shelves (X, Y, Split by, Tooltip, and Filter for
+  conditions of one view), style and export.
+- Align on: views that pair values of several topics have a base topic, a method (`previous`,
+  `nearest`, `linear`) and a tolerance, shown in the inspector. Time series draw each series on
+  its own topic's times.
+- Header stamps: a view can use a topic's header stamp instead of the receive time.
+- Condition bar: conditions `field op value` (`==`, `!=`, `<`, `<=`, `>`, `>=`, `in`, `changed`)
+  with "holds for at least N s"; modes highlight, only these times, exclude these times; the
+  intervals and their total time on each chip; several conditions combine with AND.
+- Global timeline: lanes for the data availability of the open views, the autonomy state, errors
+  and warnings, and the condition intervals; brush to zoom, double click to reset, playhead with
+  play, pause and step; clock time or time since start, local time zone or UTC.
+- Time series: several fields, a right Y axis, min/max downsampling to the view width,
+  crosshair, drag to zoom, split by a field.
+- Table: the records of one topic, sort, per column filters, raw record drawer, playhead row.
+- Events and states: state fields as coloured bands, counters and errors as markers, one lane
+  per field.
+- Export of a view: PNG and SVG images (time series, events), CSV and JSON data at full
+  resolution over the view's window (time series, table, events).
+- Workspace: saved per session automatically, restored on open; export to a JSON file and import
+  from one.
+- Keyboard shortcuts: Space play or pause, Left and Right step the playhead, Ctrl+K (Cmd+K on a
+  Mac) searches the data tree, Escape closes menus and dialogs; listed in the Help menu.
+- `./run.sh demo` (`.\run.ps1 demo` on Windows): starts RDE with a synthetic sample session and
+  trimmed real sessions, no data of your own needed.
+
+### Known limits
+
+- Not in 0.1: templates, guided setup, help sheet, tour, Map 2D, scatter, bar, histogram,
+  summary (M3) and the 3D scene (M6).
+- No sample session inside the app (M3); use `./run.sh demo`.
+- The `N` and `?` shortcuts arrive with the M3 help.
+- List fields: only element `[0]` can be added from the data tree and the shelves (an element
+  picker comes with M3); a table can show the whole list. Fields of a list nested in a list are
+  not queryable ("nested list too deep").
+- No state or counter lanes for fields inside lists of messages (for example `restart_counter` of
+  the CAN device list).
+- One condition that cannot be evaluated fails all conditions of the workspace; the failure is
+  shown on the condition chip only, the views show no marker.
+- Short state bands in the Events view (for example a one minute HALT in a 10 minute window) are
+  too narrow for their label.
+- Times in the browser are exact to 256 ns (JSON numbers); the server keeps nanoseconds.
+- Views show clock time even when the timeline shows time since start.
+- The session picker shows the start time from the session name (rover local time); the
+  workspace shows times in the browser's time zone or UTC.
+- The server keeps every opened session open until it stops, so its memory grows with the number
+  of sessions opened.
+
+### Performance
+
+Measured by task M2.8 (`docs/measurements.md`, "Query benchmark (M2)") on a generated 5 hour
+session (59 entries, 931,069 records, 274 MB) on a laptop with a 12th Gen Intel Core i5-1240P
+(12 cores, 16 threads), 16 GB RAM and an NVMe disk, `default` profile, slowest of two runs:
+
+| What | Measured | Target |
+|---|---|---|
+| Reopen of an ingested session (schema and first query) | 0.073 s | under 2 s |
+| Time series query, any zoom from 5 h to 10 s | 101 ms (aligned split), 59 ms without alignment | under 200 ms |
+| Conditions over the whole session | 71 ms first call, 10 ms after | under 200 ms |
+| Availability of the open views' entries, 5 h, 4000 bins | 50 ms | under 200 ms |
+| Events of fast fields over 5 h | 24 ms | under 200 ms |
+| Timeline events over 5 h | 4 ms | under 200 ms |
+
+A rerun of the same benchmark for this release (2026-12-09, same laptop, one run) passed every
+target with times up to a third higher, for example 108 ms for the aligned split, 86 ms for the
+reopen and 65 ms for the availability.
