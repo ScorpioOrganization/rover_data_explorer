@@ -12,6 +12,7 @@ import { useSessionStore } from "../stores/sessionStore";
 import { useTimeStore } from "../stores/timeStore";
 import { useWorkspaceStore } from "../stores/workspaceStore";
 import { WorkspaceScreen } from "./WorkspaceScreen";
+import { sessionWindow } from "../../model/time";
 
 const KEY = testSchema.session_key;
 const initial = {
@@ -45,11 +46,12 @@ function renderScreen(client = createQueryClient(), onNavigate = vi.fn()) {
 }
 
 describe("WorkspaceScreen", () => {
-  it("opens the session and sets the time range [start, end + 1)", async () => {
+  it("opens the session and sets the time range to sessionWindow(start, end)", async () => {
     serveSchema();
     renderScreen();
     await waitFor(() => expect(useSessionStore.getState().schema).toEqual(testSchema));
-    const session = { t0_ns: testSchema.start_ns, t1_ns: testSchema.end_ns + 1 };
+    // [start, end + 1), widened so a bound rounded in JSON still holds the first and last sample
+    const session = sessionWindow(testSchema.start_ns, testSchema.end_ns);
     await waitFor(() => expect(useTimeStore.getState().session).toEqual(session));
     expect(useTimeStore.getState().window).toEqual(session);
     expect(useSessionStore.getState().key).toBe(KEY);
@@ -87,7 +89,9 @@ describe("WorkspaceScreen", () => {
     expect(mounts).toBe(1);
     expect(useTimeStore.getState().window).toEqual(window);
     expect(useTimeStore.getState().playheadNs).toBe(at(150));
-    expect(useTimeStore.getState().session?.t1_ns).toBe(S0 + SESSION_S * 1e9 + 1);
+    expect(useTimeStore.getState().session?.t1_ns).toBe(
+      sessionWindow(S0, S0 + SESSION_S * 1e9).t1_ns,
+    );
   });
 
   it("invalidates view and condition queries when the open session finishes an ingest", async () => {

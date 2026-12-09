@@ -12,11 +12,12 @@ import { Button, errorText } from "../ui";
 import type { Route } from "./route";
 import { SideColumn } from "./SideColumn";
 import "./shell.css";
+import { sessionWindow } from "../../model/time";
 
 type Phase = { key: string; type: "ready" } | { key: string; type: "failed"; error: unknown };
 
 /**
- * Opens `sessionKey` (schema, then `useTimeStore.init([start_ns, end_ns + 1))`) and shows its
+ * Opens `sessionKey` (schema, then `useTimeStore.init(sessionWindow(start_ns, end_ns))`) and shows its
  * workspace. The session effects mount only after the time range is set, so the workspace they
  * load (window, playhead) is not replaced by the init afterwards.
  */
@@ -35,7 +36,7 @@ export function WorkspaceScreen(p: { sessionKey: string; onNavigate(r: Route): v
         () => {
           const { key: openKey, schema } = useSessionStore.getState();
           if (cancelled || openKey !== key || !schema) return;
-          useTimeStore.getState().init({ t0_ns: schema.start_ns, t1_ns: schema.end_ns + 1 });
+          useTimeStore.getState().init(sessionWindow(schema.start_ns, schema.end_ns));
           setPhase({ key, type: "ready" });
         },
         (e: unknown) => {

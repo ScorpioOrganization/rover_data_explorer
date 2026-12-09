@@ -16,6 +16,7 @@ import { S0, at, testSchema } from "../../test/fixtures/schema";
 import { getViewHandle } from "../viewHandles";
 import { GRID } from "./buildOption";
 import { TimeSeriesRenderer } from "./Renderer";
+import { sessionWindow } from "../../model/time";
 
 const KEY = testSchema.session_key;
 const QUERY = `POST /api/v1/sessions/${KEY}/query`;
@@ -276,7 +277,10 @@ describe("Renderer", () => {
       clientX: xOf(at(130)),
       clientY: 200,
     });
-    expect(onChange.mock.calls[0]?.[0].time).toEqual({ scope: "pinned", ...session });
+    expect(onChange.mock.calls[0]?.[0].time).toEqual({
+      scope: "pinned",
+      ...sessionWindow(S0, at(600)),
+    });
     // the global window stays
     expect(useTimeStore.getState().window).toEqual({ t0_ns: at(100), t1_ns: at(200) });
   });
