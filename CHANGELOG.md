@@ -12,13 +12,15 @@ Versions of Rover Data Explorer (RDE). The plan of each milestone is in
 - Workspace: a second tab or window on the same session no longer overwrites the saved workspace
   with its stale copy (for example after a playhead move). Saved workspaces carry a revision; a
   save based on an old one is refused, and the tab asks "Load theirs" or "Keep mine". Workspaces
-  saved by 0.1.0 read as revision 0.
+  saved by 0.1.0 read as revision 0. When the saved copy cannot be read by this
+  version, Load theirs keeps the workspace on screen and asks again; closing the question during
+  playback no longer reopens it at once.
 - Workspace: "Remove from cache" also drops unsaved changes of that session kept by the page, so
   they no longer come back after the next ingest.
 - Time series: a slow or on change field zoomed between two samples is drawn across the window
   from the sample before it instead of "No data in this window"; the line also runs on to the
-  sample after the window, and the last value of an on change field holds to the window end. Not
-  for time bins.
+  sample after the window, and the last value of an on change field holds to the window end. With
+  a split of the same topic every split value gets its own samples. Not for time bins.
 - Workspace import: a time that is not a whole number of nanoseconds (or beyond the server's 64 bit
   range) is refused with its part (view, window or playhead) and named in the import dialog,
   instead of making every later save fail.
