@@ -211,6 +211,31 @@ record batch whose schema metadata carries the `rde.*` keys of the result (`rde.
 | `GET .../availability` | `entries` (entry names, comma separated), `t0`, `t1`, `bins` (1 to 4000) | Availability layout: per entry (in the given order) and bin the sample count and the covered share |
 | `GET .../timeline-events` | `t0`, `t1` | Events layout: state bands, counter markers, gaps and voxel breaks of the window |
 
+A TimeSeries answer also has, per Y and tooltip field, the samples next to the window (ruling
+R-M2-45), so a slow or on change field zoomed between two samples is drawn across the window
+instead of showing "No data":
+
+- The previous sample: the last sample with a value before the window start, at its own time,
+  as the events view reads it. It is sent when it is still valid at the window start (on change:
+  always; periodic: no older than its hold, else the hold break would end its line before the
+  window anyway) and, with Only/Exclude conditions, when the window start is kept (its receive
+  time on the sample's clock). It counts in `rde.rows_in_window` (when valid) and in
+  `rde.rows_after_conditions` (when also kept), so a window with only this sample is not "no
+  data". It makes a series of its own when its split value has no row in the window.
+- The next sample: the first sample with a value at or after the window end, at its own time,
+  sent when its series has another row and the last ns of the window is kept. Not counted.
+- An on change field without split whose last sample is the last one of the session gets a row
+  at the window end with that value (its value is valid until the session end), when the window
+  ends at or before the session end.
+- With a split, these are the samples of the whole field (one before, one after), each in the
+  series of its own split value; a split of another topic is matched at the sample's time as
+  inside the window, an unmatched one is not sent.
+- The gap rules are unchanged: a break follows a periodic sample after its hold, also after the
+  previous sample; between it and the first row of the window the keep set breaks the line as
+  between any two rows.
+- Time bins (`@time` with a bin) send none of these rows: an aggregate of one sample outside the
+  window has no meaning there.
+
 ## Export
 
 `POST /sessions/{key}/export` with an `ExportRequest` `{ "request": QueryRequest, "format":

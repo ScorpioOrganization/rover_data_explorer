@@ -100,10 +100,19 @@ fn spike_survives_every_zoom() {
             .unwrap();
         let rows = series(&b, "vesc1_current.data");
         assert!(rows.iter().any(|r| r.3 == Some(42.0)), "window {window:?}");
+        // Inside the window but for the samples next to it in a zoom (R-M2-45).
+        let zoomed = window != (0.0, 600.0);
+        let edge = usize::from(zoomed);
+        let inner = &rows[edge..rows.len() - edge];
         assert!(
-            rows.iter()
+            inner
+                .iter()
                 .all(|r| r.0 >= at(window.0) && r.0 < at(window.1))
         );
+        if zoomed {
+            assert_eq!(rows[0].0, at(window.0 - 0.5));
+            assert_eq!(rows[rows.len() - 1].0, at(window.1));
+        }
     }
 }
 
@@ -215,11 +224,13 @@ fn on_change_topic_gets_no_gap_break() {
         ))
         .unwrap();
     let rows = series(&b, "autonomy_manager_state.state");
+    // The last sample of the session holds to the window end (R-M2-45).
     assert_eq!(
         rows,
         vec![
             (at(10.0), Some(1.0), Some(1.0), Some(1.0)),
             (at(180.0), Some(2.0), Some(2.0), Some(2.0)),
+            (at(600.0), Some(2.0), Some(2.0), Some(2.0)),
         ]
     );
 }
@@ -623,7 +634,11 @@ fn tooltip_fields_come_back_at_their_own_times() {
     let tip = series(&b, "tooltip:autonomy_manager_state.state");
     assert_eq!(
         tip.iter().map(|r| (r.0, r.1)).collect::<Vec<_>>(),
-        vec![(at(10.0), Some(1.0)), (at(180.0), Some(2.0))]
+        vec![
+            (at(10.0), Some(1.0)),
+            (at(180.0), Some(2.0)),
+            (at(600.0), Some(2.0))
+        ]
     );
     assert_eq!(series(&b, "vesc1_current.data").len(), n);
     // Tooltip rows come after the Y rows and are not counted as Y rows.
@@ -909,17 +924,22 @@ fn use_stamp_condition_true_everywhere_keeps_every_row_of_the_window() {
     req.view.encodings.y[0].use_stamp = true;
     req.conditions = vec![always_true()];
     let b = q.run(&req).unwrap();
-    assert_eq!(series(&b, "vesc1_current.data").len(), 6);
+    // Rows 0 to 5, then row 6 (stamp 5.9 s), the sample after the window (R-M2-45).
+    let rows = series(&b, "vesc1_current.data");
+    assert_eq!(rows.len(), 7);
+    assert_eq!(rows[6].0, at(6.0) - 100_000_000);
     assert_eq!(meta(&b, meta::ROWS_IN_WINDOW), "6");
     assert_eq!(meta(&b, meta::ROWS_AFTER_CONDITIONS), "6");
     // The window start: row 0 (stamp -0.1 s, receive 0.0 s) with a window starting at 0.0 s is
-    // out by its stamp; row 1 (stamp 0.9 s) is the first. Same rule, conditions or not.
+    // out by its stamp; row 1 (stamp 0.9 s) is the first in the window, row 0 is carried as the
+    // sample before it (counted, R-M2-45). Same rule, conditions or not.
     let mut req = ts_request(&["vesc1_current.data"], (0.0, 4.95), 1000);
     req.view.encodings.y[0].use_stamp = true;
     req.conditions = vec![always_true()];
     let b = q.run(&req).unwrap();
-    assert_eq!(meta(&b, meta::ROWS_IN_WINDOW), "5");
-    assert_eq!(meta(&b, meta::ROWS_AFTER_CONDITIONS), "5");
+    assert_eq!(series(&b, "vesc1_current.data")[0].0, at(0.0) - 100_000_000);
+    assert_eq!(meta(&b, meta::ROWS_IN_WINDOW), "6");
+    assert_eq!(meta(&b, meta::ROWS_AFTER_CONDITIONS), "6");
 }
 
 #[test]
@@ -957,4 +977,193 @@ fn binned_keep_gap_inside_one_bin_breaks_the_line_without_stamps() {
             (at(4.0), Some(5.5)),
         ]
     );
+}
+
+// The sample before the window and the one after it (final review I4, ruling R-M2-45).
+
+/// autonomy_manager_state (on change): `state` 1 at 10 s and 2 at 180 s.
+fn state_session(samples: &[(f64, i64)]) -> TestCache {
+    let mut t = on_change("autonomy_manager_state");
+    t.t_ns = samples.iter().map(|&(s, _)| at(s)).collect();
+    t.cols = vec![(
+        "state",
+        Col::Enum(
+            samples.iter().map(|&(_, v)| Some(v)).collect(),
+            vec![(1, "EXECUTE"), (2, "HALT")],
+        ),
+    )];
+    build_session(600.0, vec![t], vec![])
+}
+
+#[test]
+fn on_change_window_between_two_samples_carries_the_previous_value() {
+    let tc = state_session(&[(10.0, 1), (180.0, 2)]);
+    let b = query(&tc)
+        .run(&ts_request(
+            &["autonomy_manager_state.state"],
+            (50.0, 100.0),
+            1000,
+        ))
+        .unwrap();
+    // The previous sample at its own time and the next one: the step line crosses the window at 1.
+    assert_eq!(
+        series(&b, "autonomy_manager_state.state"),
+        vec![
+            (at(10.0), Some(1.0), Some(1.0), Some(1.0)),
+            (at(180.0), Some(2.0), Some(2.0), Some(2.0)),
+        ]
+    );
+    // The carried sample counts, so the view does not say "No data".
+    assert_eq!(meta(&b, meta::ROWS_IN_WINDOW), "1");
+    assert_eq!(meta(&b, meta::ROWS_AFTER_CONDITIONS), "1");
+}
+
+#[test]
+fn on_change_last_sample_of_the_session_holds_to_the_window_end() {
+    let tc = state_session(&[(10.0, 1)]);
+    let b = query(&tc)
+        .run(&ts_request(
+            &["autonomy_manager_state.state"],
+            (50.0, 100.0),
+            1000,
+        ))
+        .unwrap();
+    assert_eq!(
+        series(&b, "autonomy_manager_state.state"),
+        vec![
+            (at(10.0), Some(1.0), Some(1.0), Some(1.0)),
+            (at(100.0), Some(1.0), Some(1.0), Some(1.0)),
+        ]
+    );
+    assert_eq!(meta(&b, meta::ROWS_IN_WINDOW), "1");
+}
+
+#[test]
+fn slow_periodic_field_between_two_samples_is_drawn_through_the_window() {
+    // Every 10 s (hold 25 s), value = the sample's index.
+    let t = times(0.0, 600.0, 10.0);
+    let v = (0..60).map(|i| Some(f64::from(i))).collect();
+    let tc = build_session(600.0, vec![topic("vesc1_temperature", 10.0, t, v)], vec![]);
+    let b = query(&tc)
+        .run(&ts_request(&["vesc1_temperature.data"], (12.0, 17.0), 1000))
+        .unwrap();
+    assert_eq!(
+        series(&b, "vesc1_temperature.data"),
+        vec![
+            (at(10.0), Some(1.0), Some(1.0), Some(1.0)),
+            (at(20.0), Some(2.0), Some(2.0), Some(2.0)),
+        ]
+    );
+    assert_eq!(meta(&b, meta::ROWS_IN_WINDOW), "1");
+}
+
+#[test]
+fn previous_sample_older_than_its_hold_is_not_carried() {
+    // 1 s samples (hold 2.5 s) from 0 to 10 s and from 100 to 110 s.
+    let mut t = times(0.0, 11.0, 1.0);
+    t.extend(times(100.0, 111.0, 1.0));
+    let v = vec![Some(1.0); t.len()];
+    let tc = build_session(600.0, vec![topic("vesc1_current", 1.0, t, v)], vec![]);
+    let b = query(&tc)
+        .run(&ts_request(&["vesc1_current.data"], (50.0, 105.0), 1000))
+        .unwrap();
+    let rows = series(&b, "vesc1_current.data");
+    // No row of 10 s (its hold ended at 12.5 s); the next sample (105 s) closes the line.
+    assert_eq!(rows.first().unwrap().0, at(100.0));
+    assert_eq!(rows.last().unwrap().0, at(105.0));
+    assert_eq!(rows.len(), 6);
+    assert_eq!(meta(&b, meta::ROWS_IN_WINDOW), "5");
+}
+
+#[test]
+fn downsampled_answer_carries_the_previous_and_next_samples() {
+    // 0.5 s samples valued by their index; width 10 -> budget 20, downsampled.
+    let t = times(0.0, 600.0, 0.5);
+    let v = (0..1200).map(|i| Some(f64::from(i))).collect();
+    let tc = build_session(600.0, vec![topic("vesc1_current", 0.5, t, v)], vec![]);
+    let b = query(&tc)
+        .run(&ts_request(&["vesc1_current.data"], (100.25, 400.25), 10))
+        .unwrap();
+    assert_eq!(meta(&b, meta::DOWNSAMPLED), "true");
+    let rows = series(&b, "vesc1_current.data");
+    assert_eq!(rows[0], (at(100.0), Some(200.0), Some(200.0), Some(200.0)));
+    assert_eq!(rows[1].0, at(100.5));
+    assert_eq!(
+        *rows.last().unwrap(),
+        (at(400.5), Some(801.0), Some(801.0), Some(801.0))
+    );
+    assert!(rows.iter().all(|r| r.1.is_some()), "no break: {rows:?}");
+    assert_eq!(meta(&b, meta::ROWS_IN_WINDOW), "601");
+}
+
+#[test]
+fn carried_sample_follows_the_keep_set_at_the_window_start() {
+    let tc = state_session(&[(10.0, 1), (180.0, 2)]);
+    let q = query(&tc);
+    let req = ts_request(&["autonomy_manager_state.state"], (50.0, 100.0), 1000);
+    let keep = |a: f64, b: f64| Interval {
+        t0_ns: at(a),
+        t1_ns: at(b),
+    };
+    // The window start is kept, its end is not: the previous sample only.
+    let b = timeseries_with_keep(&q, &req, &[keep(40.0, 70.0)]).unwrap();
+    assert_eq!(
+        series(&b, "autonomy_manager_state.state"),
+        vec![(at(10.0), Some(1.0), Some(1.0), Some(1.0))]
+    );
+    assert_eq!(meta(&b, meta::ROWS_IN_WINDOW), "1");
+    assert_eq!(meta(&b, meta::ROWS_AFTER_CONDITIONS), "1");
+    // The window start is not kept: nothing is carried.
+    let b = timeseries_with_keep(&q, &req, &[keep(60.0, 90.0)]).unwrap();
+    assert_eq!(b.num_rows(), 0);
+    assert_eq!(meta(&b, meta::ROWS_IN_WINDOW), "1");
+    assert_eq!(meta(&b, meta::ROWS_AFTER_CONDITIONS), "0");
+    // Both ends kept, in two intervals: the line breaks at the end of the first one.
+    let b = timeseries_with_keep(&q, &req, &[keep(40.0, 70.0), keep(80.0, 120.0)]).unwrap();
+    assert_eq!(
+        series(&b, "autonomy_manager_state.state"),
+        vec![
+            (at(10.0), Some(1.0), Some(1.0), Some(1.0)),
+            (at(70.0), None, None, None),
+            (at(180.0), Some(2.0), Some(2.0), Some(2.0)),
+        ]
+    );
+}
+
+#[test]
+fn split_by_another_topic_carries_the_previous_sample_into_its_matched_series() {
+    // vesc1_temperature every 10 s, split by the state (1 from 5 s, 2 from 300 s).
+    let t = times(0.0, 600.0, 10.0);
+    let v = (0..60).map(|i| Some(f64::from(i))).collect();
+    let temperature = topic("vesc1_temperature", 10.0, t, v);
+    let mut state = on_change("autonomy_manager_state");
+    state.t_ns = vec![at(5.0), at(300.0)];
+    state.cols = vec![(
+        "state",
+        Col::Enum(vec![Some(1), Some(2)], vec![(1, "EXECUTE"), (2, "HALT")]),
+    )];
+    let tc = build_session(600.0, vec![temperature, state], vec![]);
+    let mut req = ts_request(&["vesc1_temperature.data"], (12.0, 17.0), 1000);
+    req.view.encodings.split = Some(enc("autonomy_manager_state.state"));
+    let b = query(&tc).run(&req).unwrap();
+    assert_eq!(
+        series(&b, "vesc1_temperature.data|1"),
+        vec![
+            (at(10.0), Some(1.0), Some(1.0), Some(1.0)),
+            (at(20.0), Some(2.0), Some(2.0), Some(2.0)),
+        ]
+    );
+    assert_eq!(meta(&b, meta::ROWS_IN_WINDOW), "1");
+}
+
+#[test]
+fn time_bins_carry_no_sample_from_outside_the_window() {
+    let tc = state_session(&[(10.0, 1), (180.0, 2)]);
+    let mut req = ts_request(&["autonomy_manager_state.state"], (50.0, 100.0), 1000);
+    let mut x = enc("@time");
+    x.bin = Some(Bin::TimeNs(10_000_000_000));
+    req.view.encodings.x = Some(x);
+    let b = query(&tc).run(&req).unwrap();
+    assert_eq!(b.num_rows(), 0);
+    assert_eq!(meta(&b, meta::ROWS_IN_WINDOW), "0");
 }
