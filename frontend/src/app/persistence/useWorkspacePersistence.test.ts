@@ -739,6 +739,30 @@ describe("workspace revision (final review I3)", () => {
     expect(server.saved?.views.map((v) => v.id)).toEqual([theirs.id]);
   });
 
+  it("Load theirs of a workspace this build cannot read keeps mine and asks again", async () => {
+    const { routes, server } = revisionServer(saved({ revision: 1 }));
+    mockFetch(routes);
+    openSession();
+    renderHook(() => useWorkspacePersistence());
+    await flush();
+    savedElsewhere(server, { ...saved(), workspace_version: 2 });
+    const mine = specOf("timeseries", {});
+    act(() => {
+      useWorkspaceStore.getState().addView(mine);
+    });
+    await act(() => vi.advanceTimersByTimeAsync(SAVE_DELAY_MS));
+    await flush();
+    const before = Object.keys(useWorkspaceStore.getState().views);
+    expect(before).toContain(mine.id);
+    fireEvent.click(screen.getByRole("button", { name: "Load theirs" }));
+    await flush();
+    // theirs cannot be shown here: mine stays on screen, unsaved, and the question comes back
+    expect(Object.keys(useWorkspaceStore.getState().views)).toEqual(before);
+    expect(useWorkspaceStore.getState().dirty).toBe(true);
+    expect(conflictDialog()).toHaveTextContent(CONFLICT_TEXT);
+    expect(server.saved?.workspace_version).toBe(2);
+  });
+
   it("a closed question is asked again on an edit, not on a playhead move", async () => {
     const { routes, server } = revisionServer(saved({ revision: 1 }));
     mockFetch(routes);

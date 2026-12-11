@@ -373,15 +373,26 @@ function startPersistence(key: string): () => void {
       return;
     }
     if (stopped) return;
-    revisions.set(key, ws?.revision ?? 0);
-    conflict = false;
     // the load sets window and playhead: not a change of this page
     loaded = false;
     if (ws === null) {
       resetWorkspace();
-    } else if (!loadInto(ws)) {
-      return; // unreadable: saving stays off for this visit, as after a first load like it
+    } else {
+      // theirs is read before anything here is replaced: when this build cannot read it, mine
+      // stays on screen (unsaved) and the question is asked again
+      const ctx = useSessionStore.getState().ctx;
+      try {
+        if (!ctx) throw new Error("no schema context");
+        store.getState().load(keepWorkspaceValid(ws, ctx));
+      } catch (e) {
+        loaded = true;
+        showToast(i18n.t("persistence.loadFailed", { reason: errorText(e) }), "error");
+        askConflict();
+        return;
+      }
     }
+    revisions.set(key, ws?.revision ?? 0);
+    conflict = false;
     loaded = true;
     store.getState().markSaved();
   };
