@@ -11,7 +11,7 @@ pub mod sessions_index;
 pub mod state;
 mod static_files;
 
-use axum::extract::{Request, State};
+use axum::extract::{DefaultBodyLimit, Request, State};
 use axum::http::Method;
 use axum::routing::{any, get};
 use axum::{Json, Router, middleware};
@@ -24,6 +24,12 @@ pub use principal::Principal;
 pub use queries::{QueryPool, SessionQueries};
 pub use sessions_index::SessionIndex;
 pub use state::AppState;
+
+/// Largest request body in bytes (2 MiB, as axum's default, set here so it has one name): a
+/// larger one is answered `413` (plain text, from axum). The web UI's workspace import takes files
+/// up to this size (`MAX_IMPORT_BYTES` in `frontend/src/app/persistence/exportMenu.ts`), so an
+/// imported workspace can be saved.
+pub const MAX_BODY_BYTES: usize = 2 * 1024 * 1024;
 
 /// Body of `GET /api/v1/health`.
 #[derive(Debug, Serialize)]
@@ -82,11 +88,12 @@ pub fn router(state: AppState) -> Router {
             .fallback_service(static_files::service(dir)),
         None => app.fallback(api_not_found),
     };
-    app.layer(middleware::from_fn_with_state(
-        state.clone(),
-        host_guard::guard,
-    ))
-    // Outermost: every 5xx answer is logged once, also one of a layer above.
-    .layer(middleware::from_fn(error::log_server_errors))
-    .with_state(state)
+    app.layer(DefaultBodyLimit::max(MAX_BODY_BYTES))
+        .layer(middleware::from_fn_with_state(
+            state.clone(),
+            host_guard::guard,
+        ))
+        // Outermost: every 5xx answer is logged once, also one of a layer above.
+        .layer(middleware::from_fn(error::log_server_errors))
+        .with_state(state)
 }

@@ -348,3 +348,35 @@ async fn failed_workspace_save_is_logged() {
     assert!(log.contains("internal"), "{log}");
     assert!(log.contains(&t.cache_dir().display().to_string()), "{log}");
 }
+
+/// A PUT of the workspace "default" whose JSON body is padded with spaces to `len` bytes.
+async fn put_padded(t: &TestApp, len: usize) -> StatusCode {
+    use axum::body::Body;
+    use axum::http::{Request, header};
+    use tower::ServiceExt;
+    let mut body = workspace("default", Some(&t.key)).to_string().into_bytes();
+    assert!(body.len() <= len);
+    body.resize(len, b' ');
+    let request = Request::builder()
+        .method(Method::PUT)
+        .uri(t.path("workspaces/default"))
+        .header(header::CONTENT_TYPE, "application/json")
+        .body(Body::from(body))
+        .unwrap();
+    t.app.clone().oneshot(request).await.unwrap().status()
+}
+
+#[tokio::test]
+async fn request_bodies_are_limited_to_max_body_bytes() {
+    // The web UI's import takes files up to this size (MAX_IMPORT_BYTES, final review m2).
+    assert_eq!(rde_server::MAX_BODY_BYTES, 2 * 1024 * 1024);
+    let t = served();
+    assert_eq!(
+        put_padded(&t, rde_server::MAX_BODY_BYTES).await,
+        StatusCode::OK
+    );
+    assert_eq!(
+        put_padded(&t, rde_server::MAX_BODY_BYTES + 1).await,
+        StatusCode::PAYLOAD_TOO_LARGE
+    );
+}

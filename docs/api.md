@@ -83,7 +83,11 @@ message, so no server path reaches the client.
 
 ## Endpoints
 
-Every path is below `/api/v1`. Bodies are JSON (`Content-Type: application/json`).
+Every path is below `/api/v1`. Bodies are JSON (`Content-Type: application/json`). A request
+body is at most 2 MiB (`MAX_BODY_BYTES` of rde-server, 2,097,152 bytes); a larger one is answered
+`413 Payload Too Large` with a plain text body (not the JSON error body). The web UI's workspace
+import refuses larger files with the same limit (`MAX_IMPORT_BYTES`), so an imported workspace can
+be saved.
 
 | Endpoint | Request | Response | Errors |
 |---|---|---|---|

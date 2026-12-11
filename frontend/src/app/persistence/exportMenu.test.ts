@@ -15,7 +15,12 @@ import { useSessionStore } from "../stores/sessionStore";
 import { useTimeStore } from "../stores/timeStore";
 import { useWorkspaceStore } from "../stores/workspaceStore";
 import { downloadBlob } from "../ui/download";
-import { exportWorkspace, importWorkspaceFile, registerExportMenu } from "./exportMenu";
+import {
+  MAX_IMPORT_BYTES,
+  exportWorkspace,
+  importWorkspaceFile,
+  registerExportMenu,
+} from "./exportMenu";
 import { turnSavingOn, workspaceLoaded, workspaceSavingOff } from "./useWorkspacePersistence";
 
 vi.mock("../ui/download", () => ({ downloadBlob: vi.fn() }));
@@ -170,6 +175,17 @@ describe("exportMenu", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Import anyway" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(Object.keys(useWorkspaceStore.getState().views)).toEqual([view.id]);
+  });
+
+  it("refuses a file above the server's body limit and reads one at it (final review m2)", async () => {
+    // the server takes request bodies of at most 2 MiB (rde-server MAX_BODY_BYTES)
+    expect(MAX_IMPORT_BYTES).toBe(2 * 1024 * 1024);
+    await importWorkspaceFile(new File(["x".repeat(MAX_IMPORT_BYTES + 1)], "big.json"));
+    expect(toasts().join()).toContain("larger than 2 MiB");
+    const json = JSON.stringify(workspace());
+    const padded = json + " ".repeat(MAX_IMPORT_BYTES - json.length);
+    await importWorkspaceFile(new File([padded], "padded.json"));
+    expect(toasts().join()).toContain("Workspace imported");
   });
 
   it("refuses a file that is not a workspace with a message", async () => {

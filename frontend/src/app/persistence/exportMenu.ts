@@ -18,8 +18,12 @@ import { openImportDialog } from "./ImportDialog";
 import { importWorkspace, workspaceFileName, type ImportResult } from "./importWorkspace";
 import { turnSavingOn, workspaceLoaded, workspaceSavingOff } from "./useWorkspacePersistence";
 
-/** Largest workspace file an import reads, in bytes (a workspace is a few KiB to a few 100 KiB). */
-export const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
+/**
+ * Largest workspace file an import reads, in bytes: the server's request body limit
+ * (`MAX_BODY_BYTES` of rde-server, docs/api.md), so an imported workspace can be saved (a
+ * workspace is a few KiB to a few 100 KiB).
+ */
+export const MAX_IMPORT_BYTES = 2 * 1024 * 1024;
 
 type ExporterId = Exporter<never>["id"];
 

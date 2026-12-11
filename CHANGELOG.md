@@ -22,6 +22,8 @@ Versions of Rover Data Explorer (RDE). The plan of each milestone is in
 - Workspace import: a time that is not a whole number of nanoseconds (or beyond the server's 64 bit
   range) is refused with its part (view, window or playhead) and named in the import dialog,
   instead of making every later save fail.
+- Workspace import: files above 2 MiB, the server's request body limit, are refused (it was
+  5 MiB, so a file between the two imported and then could never be saved).
 
 ## 0.1.0 (2026-12-09)
 
