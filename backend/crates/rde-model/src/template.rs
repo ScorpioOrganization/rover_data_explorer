@@ -339,10 +339,10 @@ impl<'a> Binder<'a> {
             .placeholders
             .get(name)
             .ok_or_else(|| template_error(format!("unknown placeholder {name:?}")))?;
-        if let Some((fixed, entry)) = self.fixed {
-            if fixed == name {
-                return Ok((Resolved::One(entry), placeholder));
-            }
+        if let Some((fixed, entry)) = self.fixed
+            && fixed == name
+        {
+            return Ok((Resolved::One(entry), placeholder));
         }
         let resolved = match entries.as_slice() {
             [] => Resolved::Unbound,
@@ -631,7 +631,7 @@ impl<'a> Binder<'a> {
             ..view.clone()
         };
         Ok(ViewOutcome::Bound {
-            view: bound,
+            view: Box::new(bound),
             dropped: distinct,
         })
     }
@@ -639,7 +639,7 @@ impl<'a> Binder<'a> {
 
 enum ViewOutcome {
     Bound {
-        view: ViewSpec,
+        view: Box<ViewSpec>,
         dropped: Vec<SkipReason>,
     },
     Skipped {
@@ -693,10 +693,10 @@ fn check_style<'p>(
 ) -> Result<(), ModelError> {
     match value {
         Value::String(s) => {
-            if let Parsed::Placeholder { rest, .. } = parse(s)? {
-                if !rest.is_empty() {
-                    field_ref_on(SYNTAX_ENTRY, rest, s)?;
-                }
+            if let Parsed::Placeholder { rest, .. } = parse(s)?
+                && !rest.is_empty()
+            {
+                field_ref_on(SYNTAX_ENTRY, rest, s)?;
             }
             out.extend(placeholder_of(s, placeholders)?);
         }
@@ -725,13 +725,13 @@ fn check_condition(
         CondExpr::InArea { x, y, .. } => vec![x, y],
     };
     for field in fields {
-        if let Some(p) = check_field(field, placeholders)? {
-            if p.many {
-                return Err(template_error(format!(
-                    "condition {:?}: many placeholder {:?} is not allowed in a condition",
-                    condition.id, p.name
-                )));
-            }
+        if let Some(p) = check_field(field, placeholders)?
+            && p.many
+        {
+            return Err(template_error(format!(
+                "condition {:?}: many placeholder {:?} is not allowed in a condition",
+                condition.id, p.name
+            )));
         }
     }
     Ok(())
@@ -759,13 +759,13 @@ fn check_view<'p>(
         check_field(&enc.field, placeholders)?;
     }
     if let Some(align) = &view.align {
-        if let Parsed::Placeholder { rest, .. } = parse(&align.base)? {
-            if !rest.is_empty() {
-                return Err(template_error(format!(
-                    "view {:?}: align.base {:?} must be an entry",
-                    view.id, align.base
-                )));
-            }
+        if let Parsed::Placeholder { rest, .. } = parse(&align.base)?
+            && !rest.is_empty()
+        {
+            return Err(template_error(format!(
+                "view {:?}: align.base {:?} must be an entry",
+                view.id, align.base
+            )));
         }
         duplicating.extend(placeholder_of(&align.base, placeholders)?);
     }
@@ -775,13 +775,13 @@ fn check_view<'p>(
     }
     let mut many = duplicating.into_iter().filter(|p| p.many);
     let first = many.next();
-    if let Some(a) = first {
-        if let Some(b) = many.find(|p| p.name != a.name) {
-            return Err(template_error(format!(
-                "view {:?} uses two many placeholders {:?} and {:?} outside y and tooltip",
-                view.id, a.name, b.name
-            )));
-        }
+    if let Some(a) = first
+        && let Some(b) = many.find(|p| p.name != a.name)
+    {
+        return Err(template_error(format!(
+            "view {:?} uses two many placeholders {:?} and {:?} outside y and tooltip",
+            view.id, a.name, b.name
+        )));
     }
     Ok(first)
 }
@@ -872,7 +872,7 @@ pub fn bind_template(
                         .entry(view.id.as_str())
                         .or_default()
                         .push(bound.id.clone());
-                    views.push(bound);
+                    views.push(*bound);
                 }
                 ViewOutcome::Skipped { id, title, reason } => skipped_views.push(SkippedView {
                     view_id: id,
