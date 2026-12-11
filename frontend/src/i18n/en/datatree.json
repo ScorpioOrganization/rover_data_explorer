@@ -14,6 +14,8 @@
     "unknownType": "unknown type",
     "enumBadge": "enum",
     "enumTitle": "Values: {{labels}}",
+    "derived": "derived",
+    "derived_hint": "Computed by RDE from other fields of this topic",
     "notes": {
       "open": "Notes of {{entry}}",
       "title": "Notes of {{entry}}",

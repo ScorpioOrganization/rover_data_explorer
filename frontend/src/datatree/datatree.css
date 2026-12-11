@@ -138,6 +138,11 @@
   border-color: var(--rde-accent);
 }
 
+/* Computed by RDE, not recorded: the border is dashed. */
+.rde-badge-derived {
+  border-style: dashed;
+}
+
 .rde-notes-button[data-warn="true"] {
   color: var(--rde-warn);
 }
