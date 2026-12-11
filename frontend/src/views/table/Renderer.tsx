@@ -56,7 +56,8 @@ const HEADER_ESTIMATE_PX = 56;
 const LEAD = new Set(["t_ns", "stamp_ns", "row", "parent_row", "idx"]);
 /** Grid track of each column kind. */
 const TRACK = {
-  time: "minmax(110px, 120px)",
+  // up to "T+00:01:40.100" (14 monospace characters) without an ellipsis
+  time: "minmax(110px, 136px)",
   index: "minmax(56px, 64px)",
   data: "minmax(110px, 1fr)",
 } as const;

@@ -265,6 +265,13 @@ test.describe.serial("v0.1: debug a drive", () => {
     expect(sinceText, "a crosshair time at the left edge").toMatch(/^T\+/);
     expect(Math.abs(clockSeconds(sinceText ?? "") - 120)).toBeLessThanOrEqual(5);
     await page.mouse.move(0, 0);
+    // the table's time column follows too, and "T+00:02:00.000" fits its column
+    const timeCell = table().getByRole("gridcell").first();
+    await expect(timeCell).toHaveText(/^T\+\d\d:\d\d:\d\d\.\d{3}$/);
+    expect(
+      await timeCell.evaluate((el) => el.scrollWidth <= el.clientWidth),
+      "since start text fits the time column",
+    ).toBe(true);
     await since.click();
     const clockText = await leftTime();
     expect(clockText, "a crosshair clock time at the left edge").toMatch(/^\d\d:/);
