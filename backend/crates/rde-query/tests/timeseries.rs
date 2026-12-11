@@ -1167,3 +1167,18 @@ fn time_bins_carry_no_sample_from_outside_the_window() {
     assert_eq!(b.num_rows(), 0);
     assert_eq!(meta(&b, meta::ROWS_IN_WINDOW), "0");
 }
+
+#[test]
+fn time_bins_of_an_on_change_field_get_no_row_at_the_window_end() {
+    let tc = state_session(&[(10.0, 1), (60.0, 2)]);
+    let mut req = ts_request(&["autonomy_manager_state.state"], (0.0, 100.0), 1000);
+    let mut x = enc("@time");
+    x.bin = Some(Bin::TimeNs(10_000_000_000));
+    req.view.encodings.x = Some(x);
+    let b = query(&tc).run(&req).unwrap();
+    let t: Vec<i64> = series(&b, "autonomy_manager_state.state")
+        .iter()
+        .map(|r| r.0)
+        .collect();
+    assert_eq!(t, vec![at(10.0), at(60.0)]);
+}

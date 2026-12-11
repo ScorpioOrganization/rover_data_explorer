@@ -560,18 +560,23 @@ fn run_group(
                 },
             )
         };
-        let rows = with_edges(
-            rows,
-            &s,
-            carried,
-            next,
-            &edges,
-            group.hold_ns,
-            |e| (prev_rt(e), end_rt(e.rt - e.t)),
-            window,
-            session_end_ns,
-            &kept_at,
-        );
+        // Time bins carry nothing from outside the window (see `Edges`).
+        let rows = if bin.is_some() {
+            rows
+        } else {
+            with_edges(
+                rows,
+                &s,
+                carried,
+                next,
+                &edges,
+                group.hold_ns,
+                |e| (prev_rt(e), end_rt(e.rt - e.t)),
+                window,
+                session_end_ns,
+                &kept_at,
+            )
+        };
         series.push((name, with_breaks(rows, mode, group.hold_ns, &keep_ends)));
     }
     Ok(GroupOut {
