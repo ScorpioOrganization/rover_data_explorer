@@ -7,6 +7,7 @@ use ts_rs::TS;
 
 use crate::condition::{Condition, Interval};
 use crate::error::ModelError;
+use crate::template::TemplateMeta;
 use crate::view::ViewSpec;
 
 /// A saved workspace (or a template, with `session_key` None).
@@ -39,6 +40,11 @@ pub struct Workspace {
     #[serde(default)]
     #[ts(type = "number")]
     pub revision: u64,
+    /// Set in template files only: what makes the workspace a template (see
+    /// `docs/templates.md`). Missing in saved workspaces; never written when None.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub template: Option<TemplateMeta>,
 }
 
 impl Workspace {
