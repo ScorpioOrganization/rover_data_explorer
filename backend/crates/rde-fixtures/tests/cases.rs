@@ -88,6 +88,9 @@ fn case_names_are_the_ones_of_the_plan() {
         "rdm_v4_strings",
         "rdm_v4_values",
         "drive_short_v3",
+        "m3_pose_gap",
+        "m3_bins",
+        "m3_v1_no_pose",
     ];
     plan.sort_unstable();
     assert_eq!(names, plan);
@@ -396,7 +399,7 @@ fn fixture_budget() {
     let files = tree(&generated_dir());
     let total: usize = files.values().map(Vec::len).sum();
     let largest = files.values().map(Vec::len).max().unwrap();
-    assert!(total < 6_000_000, "generated fixtures: {total} bytes");
+    assert!(total < 8_000_000, "generated fixtures: {total} bytes");
     assert!(largest < 1_000_000, "largest file: {largest} bytes");
 }
 
