@@ -87,6 +87,62 @@
     "time_field": {
       "title": "Time",
       "body": "The receive time of each message: when the recorder got it, with a resolution of about 100 ms. Each topic uses its own times. A view can switch a topic to the header stamp of its messages, when the message has one; the chip then says so."
+    },
+    "view_map2d": {
+      "title": "Map 2D",
+      "body": "The ground plane (x and y of the map frame) in metres with the same scale on both axes. The path of the rover is coloured by a field, a heatmap shows an aggregate per square cell, and goals, planned paths and the robot at the playhead are drawn on top. Drag inside the map to pan, scroll to zoom, or draw an area to use it as a condition."
+    },
+    "view_scatter": {
+      "title": "Scatter",
+      "body": "One point per sample: any numeric field on X and Y, colour and size by other fields, one series per value of Split by. Points of different topics are paired by the Align setting. With a bin size on X and Y the points become a heatmap of cells."
+    },
+    "view_bar": {
+      "title": "Bar chart",
+      "body": "One bar per category or per bin of a field. The height is an aggregate of the Y field (count, mean, sum and others) over the time window. Split by draws one bar per value in each group; values beyond the limit are summed as Other."
+    },
+    "view_histogram": {
+      "title": "Histogram",
+      "body": "How often values of one field occur: the field is cut into bins of equal width and each bar counts the samples of a bin in the time window. Set the bin size under Binning. Bins without samples are not drawn."
+    },
+    "view_summary": {
+      "title": "Summary",
+      "body": "Tiles with numbers for the chosen fields over the time window: minimum, maximum, mean, count and, for state fields, the time spent in each state. Choose the statistics under Summary statistics."
+    },
+    "inspector_map2d_layers": {
+      "title": "Layers",
+      "body": "What the map draws from the rover position: the Path coloured by a field, or a Heatmap with the aggregate of a field per square cell (cell size in metres). Each layer can be hidden."
+    },
+    "inspector_map2d_overlays": {
+      "title": "Overlays",
+      "body": "Extra lines and points on the map: goals as points and planned paths as lines, each from a topic of the session. They are drawn at the times of their own topic."
+    },
+    "inspector_map2d_markers": {
+      "title": "Markers",
+      "body": "Small marks on the map for the robot at the playhead, the start of the path and the base. Markers help to read the map and are not part of the data."
+    },
+    "inspector_binning": {
+      "title": "Binning",
+      "body": "Cuts a numeric field or Time into bins of equal width and aggregates the values of each bin. Pick a bin size, or leave it on automatic to get about 30 bins of a round width (1, 2 or 5 times a power of ten). Bins with fewer samples than the minimum count are left out."
+    },
+    "inspector_summary_stats": {
+      "title": "Summary statistics",
+      "body": "Which numbers a tile shows: minimum, maximum, mean, median, count and the time spent in each state. Statistics that do not fit a field, such as the mean of a text field, are not offered."
+    },
+    "builder_wizard": {
+      "title": "Guided setup",
+      "body": "Answer a few questions about what you want to see and the wizard builds the views for you: it asks for the goal, the fields and shows a preview before it adds anything. You can change every setting afterwards in the inspector."
+    },
+    "builder_templates": {
+      "title": "Templates",
+      "body": "A template is a ready made set of views and conditions with placeholders such as the rover position. Applying it binds the placeholders to fields of the open session; a view whose fields are missing is skipped and the dialog says why."
+    },
+    "panel_workspace": {
+      "title": "Workspace",
+      "body": "The views, their layout, the conditions, the time window and the playhead of a session. It is saved automatically a second after each change and restored the next time you open the session."
+    },
+    "help_tour": {
+      "title": "Tour",
+      "body": "A short walk through the main parts of the app: opening a session, the data tree, a new view, the time window, conditions, export and templates. It starts on first use and again from the Help menu."
     }
   }
 }

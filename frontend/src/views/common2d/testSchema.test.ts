@@ -31,7 +31,7 @@ describe("TEST_SCHEMA", () => {
     ]);
   });
 
-  it("marks the derived fields of robot_pose and nothing else", () => {
+  it("marks the derived fields of the pose topics and nothing else", () => {
     const derived = TEST_SCHEMA.topics.flatMap((t) =>
       [...t.fields, ...t.children.flatMap((c) => c.fields)].filter((f) => f.derived),
     );
@@ -40,6 +40,7 @@ describe("TEST_SCHEMA", () => {
       "robot_pose.pose.orientation.pitch",
       "robot_pose.pose.orientation.roll",
       "robot_pose.pose.position.speed",
+      "path_planner_set_goal.orientation.yaw",
     ]);
     expect(ctx.field("robot_pose.pose.position.speed")?.unit).toBe("m/s");
   });
@@ -48,9 +49,9 @@ describe("TEST_SCHEMA", () => {
     expect(ctx.field("robot_pose.pose.position.x")?.role).toBe("position_x");
     expect(ctx.field("path_planner_set_goal.position.y")?.role).toBe("position_y");
     expect(ctx.field("path_planner_path.poses[].pose.position.x")?.role).toBe("position_x");
-    expect(TEST_SCHEMA.topics.find((t) => t.entry === "path_planner_path")?.children[0]?.field).toBe(
-      "path_planner_path.poses[]",
-    );
+    expect(
+      TEST_SCHEMA.topics.find((t) => t.entry === "path_planner_path")?.children[0]?.field,
+    ).toBe("path_planner_path.poses[]");
   });
 
   it("has the float fields of probe without roles and signal_dbm with a unit", () => {

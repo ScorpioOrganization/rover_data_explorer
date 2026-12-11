@@ -17,7 +17,7 @@ export interface TreeNodeProps {
 
 function FieldBadges(p: { info: Extract<TreeNodeData, { kind: "field" }>["info"] }) {
   const { t } = useTranslation();
-  const { unit, enum_labels: labels } = p.info;
+  const { unit, enum_labels: labels, derived } = p.info;
   return (
     <>
       {unit !== null && unit !== "" && <span className="rde-badge rde-badge-unit">{unit}</span>}
@@ -29,6 +29,11 @@ function FieldBadges(p: { info: Extract<TreeNodeData, { kind: "field" }>["info"]
           })}
         >
           {t("datatree.enumBadge")}
+        </span>
+      )}
+      {derived && (
+        <span className="rde-badge rde-badge-derived" title={t("datatree.derived_hint")}>
+          {t("datatree.derived")}
         </span>
       )}
     </>

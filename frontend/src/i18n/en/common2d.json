@@ -1,0 +1,12 @@
+{
+  "common2d": {
+    "other": "Other",
+    "duration": {
+      "s": "{{value}} s",
+      "min": "{{m}} min",
+      "min_s": "{{m}} min {{s}} s",
+      "h": "{{h}} h",
+      "h_min": "{{h}} h {{m}} min"
+    }
+  }
+}

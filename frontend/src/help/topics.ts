@@ -1,5 +1,5 @@
 // Ids of the "?" help popovers. Each id has a title and a body in src/i18n/en/help.json under
-// help.<id with "." replaced by "_">. M3.10 extends the list.
+// help.<id with "." replaced by "_">. M3.10 added the ids of the 2D views, the builder and the tour.
 export const HELP_TOPIC_IDS = [
   "panel.datatree",
   "panel.inspector",
@@ -23,6 +23,20 @@ export const HELP_TOPIC_IDS = [
   "inspector.style",
   "inspector.export",
   "time.field",
+  "view.map2d",
+  "view.scatter",
+  "view.bar",
+  "view.histogram",
+  "view.summary",
+  "inspector.map2d_layers",
+  "inspector.map2d_overlays",
+  "inspector.map2d_markers",
+  "inspector.binning",
+  "inspector.summary_stats",
+  "builder.wizard",
+  "builder.templates",
+  "panel.workspace",
+  "help.tour",
 ] as const;
 
 export type HelpTopicId = (typeof HELP_TOPIC_IDS)[number];
