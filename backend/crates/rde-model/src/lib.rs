@@ -9,6 +9,7 @@ pub mod ingest_types;
 pub mod paths;
 pub mod query;
 pub mod schema;
+pub mod template;
 pub mod view;
 pub mod workspace;
 
@@ -24,5 +25,6 @@ pub use ingest_types::*;
 pub use paths::*;
 pub use query::*;
 pub use schema::*;
+pub use template::*;
 pub use view::*;
 pub use workspace::*;

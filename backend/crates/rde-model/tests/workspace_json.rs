@@ -62,6 +62,7 @@ fn workspace() -> Workspace {
         window: Some(Interval::new(100, 200).unwrap()),
         playhead_ns: Some(150),
         revision: 7,
+        template: None,
     }
 }
 
