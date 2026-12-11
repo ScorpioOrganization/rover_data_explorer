@@ -1,6 +1,5 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { Int32, vectorFromArray } from "apache-arrow";
 import { useState, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useSessionStore } from "../../app/stores/sessionStore";
@@ -242,7 +241,8 @@ describe("Renderer", () => {
               t_ns: i64([at(110), at(120)]),
               stamp_ns: i64([null, null]),
               row: u64([0, 1]),
-              state: vectorFromArray([2, 9], new Int32()),
+              // enums are Int64 (DuckDB BIGINT) in a query result
+              state: i64([2, 9]),
             },
             meta(2, { "rde.base_entry": "autonomy_manager_state" }),
           ),

@@ -35,7 +35,9 @@ function scalar(
   format: string,
 ): string {
   if (v === null || v === undefined) return "";
-  if (typeof v === "bigint") return String(v);
+  // Int64 and UInt64 columns (enums are Int64 too) arrive as bigint from apache-arrow
+  if (typeof v === "bigint")
+    return ty === "enum" ? formatEnum(Number(v), info?.enum_labels) : String(v);
   if (typeof v === "boolean") return v ? "true" : "false";
   if (typeof v === "number") {
     if (ty === "float") return formatFloat(v, format);

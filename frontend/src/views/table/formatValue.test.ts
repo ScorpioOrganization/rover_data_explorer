@@ -23,6 +23,15 @@ describe("formatValue", () => {
     expect(formatCell(9, state, "rdm-yaml-v3")).toBe("9");
   });
 
+  it("writes Int64 enums (bigint cells, as the server sends them) as label and number", () => {
+    expect(formatCell(BigInt(2), state, "rdm-yaml-v3")).toBe("HALT (2)");
+    expect(formatCell(BigInt(9), state, "rdm-yaml-v3")).toBe("9");
+    expect(formatCell(BigInt(-1), fieldInfo("t.n", "int"), "rdm-yaml-v3")).toBe("-1");
+    expect(formatCell(BigInt("18446744073709551615"), fieldInfo("t.n", "uint"), "x")).toBe(
+      "18446744073709551615",
+    );
+  });
+
   it("writes integers, bools, text and nulls", () => {
     expect(formatCell(BigInt(12), fieldInfo("t.n", "uint"), "rdm-yaml-v3")).toBe("12");
     expect(formatCell(true, fieldInfo("t.b", "bool"), "rdm-yaml-v3")).toBe("true");
