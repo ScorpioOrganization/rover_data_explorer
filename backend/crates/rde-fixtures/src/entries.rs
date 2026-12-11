@@ -92,7 +92,12 @@ pub fn local_start() -> NaiveDateTime {
 
 /// The rover's local time zone of the fixtures is UTC+1 (CET), so 10:00:00 local is 09:00:00 UTC.
 pub fn utc_start_s() -> i64 {
-    (local_start() - TimeDelta::hours(1)).and_utc().timestamp()
+    local_to_utc_s(local_start())
+}
+
+/// Unix time in seconds of a rover local time (UTC+1, see [`utc_start_s`]).
+pub fn local_to_utc_s(local: NaiveDateTime) -> i64 {
+    (local - TimeDelta::hours(1)).and_utc().timestamp()
 }
 
 /// The time provider of a session: receive times are multiples of [`TICK_NS`] after the start,
@@ -110,6 +115,14 @@ impl Clock {
         assert!((0..TICK_NS).contains(&offset_ns));
         Self {
             start_ns: utc_start_s() * SECOND_NS + offset_ns,
+        }
+    }
+
+    /// A clock of a session that starts at the rover local time `local` (not [`local_start`]).
+    pub fn at_local(local: NaiveDateTime, offset_ns: i64) -> Self {
+        assert!((0..TICK_NS).contains(&offset_ns));
+        Self {
+            start_ns: local_to_utc_s(local) * SECOND_NS + offset_ns,
         }
     }
 

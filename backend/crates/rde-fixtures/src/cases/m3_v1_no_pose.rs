@@ -15,7 +15,7 @@
 use chrono::NaiveDate;
 
 use crate::entries::{
-    Clock, EntryPlan, Rnd, SECOND_NS, build_entry, data_msg, float, float32, header_val, msg,
+    Clock, EntryPlan, Rnd, TICK_NS, build_entry, data_msg, float, float32, header_val, msg,
     periodic_times, text, time_val, uint,
 };
 use crate::expected::{Case, Session};
@@ -36,11 +36,7 @@ pub fn build(style: NameStyle) -> Case {
         .expect("valid date")
         .and_hms_opt(23, 20, 39)
         .expect("valid time");
-    let offset = Clock::random(&mut rnd);
-    let clock = Clock {
-        start_ns: (start_local.and_utc().timestamp() - 3600) * SECOND_NS
-            + (offset.start_ns % SECOND_NS),
-    };
+    let clock = Clock::at_local(start_local, rnd.range(0, TICK_NS));
     let mut session = Session::dir(&session_name(SESSION_INDEX, start_local, style));
     let start = clock.start_ns;
     let plan =
