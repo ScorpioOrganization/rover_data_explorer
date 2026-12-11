@@ -110,4 +110,35 @@ describe("scale", () => {
       "10:00:00",
     ]);
   });
+
+  it("clock ticks below 2 h stay every step across both DST changes", () => {
+    process.env.TZ = "Europe/Warsaw";
+    const H = 3600e9;
+    // 6 h around each change (01:00 UTC): autumn repeats 02:00-03:00 local, spring skips it
+    const changes = { autumn: Date.UTC(2026, 9, 25, 1), spring: Date.UTC(2026, 2, 29, 1) };
+    for (const [name, ms] of Object.entries(changes)) {
+      const t0 = ms * 1e6 - 3 * H;
+      const t1 = ms * 1e6 + 3 * H;
+      // 6 h over this many px: ticks at least 80 px apart give the step
+      for (const [stepS, width] of [
+        [900, 1920],
+        [1800, 960],
+        [3600, 480],
+      ] as const) {
+        const ticks = niceTicks(makeScale({ t0_ns: t0, t1_ns: t1 }, width), "clock", false, t0);
+        const at = `${name} ${stepS} s`;
+        expect(ticks[0]?.ns, at).toBe(t0);
+        expect(ticks.at(-1)?.ns, at).toBe(t1);
+        for (let k = 1; k < ticks.length; k++) {
+          expect((ticks[k] as { ns: number }).ns - (ticks[k - 1] as { ns: number }).ns, at).toBe(
+            stepS * 1e9,
+          );
+        }
+        for (const t of ticks) {
+          expect(t.label, at).toBe(formatClock(t.ns, false));
+          expect(Number(t.label.slice(3, 5)) % Math.min(60, stepS / 60), at).toBe(0);
+        }
+      }
+    }
+  });
 });

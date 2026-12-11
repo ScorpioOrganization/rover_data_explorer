@@ -40,6 +40,12 @@ const STEPS = [
 /** The largest step; longer sessions use whole multiples of it. */
 const DAY = 86400 * S;
 
+/**
+ * Local clock ticks with a step of at least this are placed on whole steps of the local clock
+ * one by one (fromWall); shorter steps divide an hour and use the zone offset at the start.
+ */
+const LOCAL_ALIGN_STEP = 7200 * S;
+
 /** Offset of the browser's time zone from UTC at `ns`, in ns (east positive). */
 function zoneOffsetNs(ns: number): number {
   return -new Date(ns / 1e6).getTimezoneOffset() * 60 * S;
@@ -61,7 +67,7 @@ function fromWall(wall: number): number | null {
  * the recorded start ctx.startNs, not the widened start of sessionWindow), in "clock" mode on
  * whole steps of the clock in UTC or in the browser's time zone ("22:14:00", with the fraction
  * for steps below 1 s). Local ticks stay on whole steps of the local clock across a change of the
- * zone offset (summer time). The step is the smallest one that keeps ticks MIN_TICK_SPACING_PX
+ * zone offset (summer time); with steps of 2 h and more the repeated autumn hour gets one tick. The step is the smallest one that keeps ticks MIN_TICK_SPACING_PX
  * apart.
  */
 export function niceTicks(
@@ -76,7 +82,7 @@ export function niceTicks(
   const steps = mode === "clock" ? [...SUB_SECOND_STEPS, ...STEPS] : STEPS;
   const step = steps.find((st) => st >= minStep) ?? Math.ceil(minStep / DAY) * DAY;
   const out: { ns: number; label: string }[] = [];
-  if (mode === "clock" && !utc) {
+  if (mode === "clock" && !utc && step >= LOCAL_ALIGN_STEP) {
     // whole steps of the local clock, each turned back into a time with its own zone offset
     const first = Math.ceil((s.t0 + zoneOffsetNs(s.t0)) / step) * step;
     for (let k = 0; ; k++) {
@@ -89,8 +95,11 @@ export function niceTicks(
     }
     return out;
   }
-  // origin: a time where a tick falls; ticks are origin + k * step
-  const offset = mode === "since_start" ? -startNs : 0;
+  // origin: a time where a tick falls; ticks are origin + k * step. Steps below 2 h divide an
+  // hour, so the zone offset at the start keeps local ticks on whole steps after a change of a
+  // whole hour too, and the repeated autumn hour keeps its ticks.
+  const offset =
+    mode === "since_start" ? -startNs : mode === "clock" && !utc ? zoneOffsetNs(s.t0) : 0;
   const first = Math.ceil((s.t0 + offset) / step) * step - offset;
   for (let k = 0; ; k++) {
     const ns = first + k * step;
