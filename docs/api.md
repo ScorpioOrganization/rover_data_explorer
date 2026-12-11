@@ -59,7 +59,7 @@ facts adds an optional `details` object next to `message`, present only where th
 | `bad_request` | 400 | the request is malformed (a path that cannot be decoded, `GET /api/v1/events` without the WebSocket upgrade) |
 | `method_not_allowed` | 405 | a known API path called with another method (`POST /api/v1/health`, `GET .../ingest`) |
 | `forbidden_host` | 403 | the `Host` header names a host outside the allowlist (see "Host allowlist") |
-| `internal` | 500 | anything else, for example a data directory that cannot be listed; the details are in the server log, the message is generic for query errors |
+| `internal` | 500 | anything else, for example a data directory that cannot be listed or a workspace that cannot be written; the message is always `internal error, the server log has the details`, the server logs the real one |
 | `ingesting` | 409 | an ingest of the session is queued or running (`DELETE .../cache`, `PUT .../workspaces/{name}`) |
 | `workspace_not_found` | 404 | the session has no saved workspace of this name |
 | `bad_workspace_name` | 400 | a workspace name outside `[A-Za-z0-9_-]{1,64}` (also an empty one) |
@@ -74,6 +74,10 @@ facts adds an optional `details` object next to `message`, present only where th
 
 The codes from `unknown_entry` down, `invalid_request` and the query `internal` come from
 `rde_query::QueryError::code`. The UI shows `errors.<code>`; `message` is for logs only.
+
+Every 5xx answer is logged once at error level with the request method and path, the code and
+the real message (which can name files of the cache dir); the body of a 5xx never carries that
+message, so no server path reaches the client.
 
 ## Endpoints
 

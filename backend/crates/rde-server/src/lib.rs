@@ -63,7 +63,8 @@ pub fn duckdb_version() -> Result<String, duckdb::Error> {
 /// Builds the application: `/api/v1/*` handlers, JSON 404 for other `/api` paths, JSON 405 for a
 /// known API path called with another method, and the web UI for everything else when a static
 /// directory is configured (a missing file under `/assets/` is a 404, any other unknown path gets
-/// `index.html`). The Host allowlist (`host_guard`) covers every route.
+/// `index.html`). The Host allowlist (`host_guard`) covers every route; every 5xx answer is logged
+/// (`error::log_server_errors`).
 pub fn router(state: AppState) -> Router {
     let app = Router::new()
         .route("/api/v1/health", get(health))
@@ -85,5 +86,7 @@ pub fn router(state: AppState) -> Router {
         state.clone(),
         host_guard::guard,
     ))
+    // Outermost: every 5xx answer is logged once, also one of a layer above.
+    .layer(middleware::from_fn(error::log_server_errors))
     .with_state(state)
 }

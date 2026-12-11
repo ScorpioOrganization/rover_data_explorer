@@ -1,9 +1,15 @@
 //! The error type of the API: a status, a stable machine readable code and a message.
 
 use axum::Json;
+use axum::extract::Request;
 use axum::http::StatusCode;
+use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 use serde::Serialize;
+
+/// The message of every 5xx answer. The real message can name files of the server (absolute
+/// paths of the cache dir); it goes to the server log only (`log_server_errors`).
+pub const INTERNAL_MESSAGE: &str = "internal error, the server log has the details";
 
 /// An API error, sent as `{"error":{"code":..,"message":..}}` with its status.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -73,7 +79,8 @@ impl ApiError {
         Self::new(StatusCode::FORBIDDEN, "forbidden_host", message)
     }
 
-    /// 500 `internal`: anything else that went wrong on the server.
+    /// 500 `internal`: anything else that went wrong on the server. The message may name server
+    /// paths: the answer carries `INTERNAL_MESSAGE` instead, the log the message.
     pub fn internal(message: impl Into<String>) -> Self {
         Self::new(StatusCode::INTERNAL_SERVER_ERROR, "internal", message)
     }
@@ -115,21 +122,15 @@ impl ApiError {
     pub fn invalid_request(message: impl Into<String>) -> Self {
         Self::new(StatusCode::BAD_REQUEST, "invalid_request", message)
     }
-
-    /// 500 `internal` with a generic message; `detail` goes to the log only.
-    pub fn internal_logged(detail: &str) -> Self {
-        tracing::error!("internal error: {detail}");
-        Self::internal("internal error, the server log has the details")
-    }
 }
 
 /// A query error: its code (`QueryError::code`) with the status of that code. `internal` is
-/// logged and answered with a generic message.
+/// answered with a generic message and logged, as every 5xx.
 impl From<rde_query::QueryError> for ApiError {
     fn from(e: rde_query::QueryError) -> Self {
         let code = e.code();
         let status = match code {
-            "internal" => return Self::internal_logged(&e.to_string()),
+            "internal" => return Self::internal(e.to_string()),
             "session_not_found" | "workspace_not_found" => StatusCode::NOT_FOUND,
             "not_ingested" | "ingesting" => StatusCode::CONFLICT,
             // unknown_entry, unknown_field, unknown_enum_label, bad_value, no_stamp, unsupported,
@@ -171,14 +172,87 @@ struct Detail<'a> {
     message: &'a str,
 }
 
+/// Code and message of a 5xx answer, kept in the response extensions for `log_server_errors`.
+#[derive(Debug, Clone)]
+struct ServerErrorDetail {
+    code: &'static str,
+    message: String,
+}
+
+/// A 4xx answer carries its message; a 5xx answer carries `INTERNAL_MESSAGE` (its message can
+/// name server paths) and keeps the real one for the log.
 impl IntoResponse for ApiError {
     fn into_response(self) -> Response {
+        let server_error = self.status.is_server_error();
         let body = Body {
             error: Detail {
                 code: self.code,
-                message: &self.message,
+                message: if server_error {
+                    INTERNAL_MESSAGE
+                } else {
+                    &self.message
+                },
             },
         };
-        (self.status, Json(body)).into_response()
+        let mut response = (self.status, Json(body)).into_response();
+        if server_error {
+            response.extensions_mut().insert(ServerErrorDetail {
+                code: self.code,
+                message: self.message,
+            });
+        }
+        response
+    }
+}
+
+/// Middleware of every route: logs each 5xx answer once at error level with the request method
+/// and path, and the code and message of its `ApiError` (`-` for a 5xx that is not one).
+pub async fn log_server_errors(request: Request, next: Next) -> Response {
+    let method = request.method().clone();
+    let path = request.uri().path().to_owned();
+    let response = next.run(request).await;
+    let status = response.status();
+    if status.is_server_error() {
+        let detail = response.extensions().get::<ServerErrorDetail>();
+        tracing::error!(
+            %method,
+            path,
+            status = status.as_u16(),
+            code = detail.map_or("-", |d| d.code),
+            "{}",
+            detail.map_or("", |d| d.message.as_str())
+        );
+    }
+    response
+}
+
+#[cfg(test)]
+mod tests {
+    use http_body_util::BodyExt;
+
+    use super::*;
+
+    async fn body(e: ApiError) -> (StatusCode, serde_json::Value) {
+        let response = e.into_response();
+        let status = response.status();
+        let bytes = response.into_body().collect().await.unwrap().to_bytes();
+        (status, serde_json::from_slice(&bytes).unwrap())
+    }
+
+    #[tokio::test]
+    async fn internal_answer_has_no_detail() {
+        let (status, json) = body(ApiError::internal("/srv/cache/x.json: denied")).await;
+        assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
+        assert_eq!(
+            json,
+            serde_json::json!({"error": {"code": "internal", "message": INTERNAL_MESSAGE}})
+        );
+    }
+
+    #[tokio::test]
+    async fn client_error_keeps_its_message() {
+        let (status, json) = body(ApiError::invalid_request("empty interval")).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert_eq!(json["error"]["message"], "empty interval");
     }
 }

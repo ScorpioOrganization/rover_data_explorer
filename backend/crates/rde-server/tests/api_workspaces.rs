@@ -210,3 +210,74 @@ async fn templates_are_sorted_by_file_name() {
         .collect();
     assert_eq!(names, ["alpha", "mid", "zeta"]);
 }
+
+/// The text the server logs while `f` runs (fmt layer, no colors), on this thread only.
+async fn logged<F: std::future::Future>(f: F) -> (F::Output, String) {
+    use std::sync::{Arc, Mutex};
+    #[derive(Clone)]
+    struct Capture(Arc<Mutex<Vec<u8>>>);
+    impl std::io::Write for Capture {
+        fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+            self.0.lock().unwrap().extend_from_slice(buf);
+            Ok(buf.len())
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+    let capture = Capture(Arc::new(Mutex::new(Vec::new())));
+    let writer = capture.clone();
+    let subscriber = tracing_subscriber::fmt()
+        .with_ansi(false)
+        .with_writer(move || writer.clone())
+        .finish();
+    let guard = tracing::subscriber::set_default(subscriber);
+    let out = f.await;
+    drop(guard);
+    let text = String::from_utf8(capture.0.lock().unwrap().clone()).unwrap();
+    (out, text)
+}
+
+#[tokio::test]
+async fn failed_workspace_read_is_logged_without_a_path_in_the_answer() {
+    let t = served();
+    let dir = t
+        .cache_dir()
+        .join("sessions")
+        .join(&t.key)
+        .join("workspaces");
+    // A directory where the file should be: reading it fails with an error other than NotFound.
+    std::fs::create_dir_all(dir.join("default.json")).unwrap();
+    let path = t.path("workspaces/default");
+    let ((status, json), log) = logged(get(&t.app, &path)).await;
+    assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR, "{json}");
+    assert_eq!(code(&json), "internal");
+    let cache = t.cache_dir().display().to_string();
+    assert!(
+        !json.to_string().contains(&cache),
+        "path sent to the client: {json}"
+    );
+    assert!(!json.to_string().contains("default.json"), "{json}");
+    // The log has the request, the code and the detail with the path.
+    assert!(log.contains("ERROR"), "{log}");
+    assert!(log.contains("GET"), "{log}");
+    assert!(log.contains(&path), "{log}");
+    assert!(log.contains("internal"), "{log}");
+    assert!(log.contains(&cache), "{log}");
+}
+
+#[tokio::test]
+async fn failed_workspace_save_is_logged() {
+    let t = served();
+    let session = t.cache_dir().join("sessions").join(&t.key);
+    // A file where the workspaces dir should be: the save cannot create it.
+    std::fs::write(session.join("workspaces"), b"").unwrap();
+    let path = t.path("workspaces/default");
+    let ws = workspace("default", Some(&t.key));
+    let ((status, json), log) = logged(send_json(&t.app, Method::PUT, &path, &ws)).await;
+    assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR, "{json}");
+    assert_eq!(code(&json), "internal");
+    assert!(log.contains("PUT"), "{log}");
+    assert!(log.contains(&path), "{log}");
+    assert!(log.contains("cannot save workspace default"), "{log}");
+}

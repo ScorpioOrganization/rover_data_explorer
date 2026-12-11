@@ -85,12 +85,14 @@ pub async fn get(
                 return Err(ApiError::workspace_not_found(&name));
             }
             Err(e) => {
-                return Err(ApiError::internal(format!("{}: {e}", file.display())));
+                return Err(ApiError::internal(format!(
+                    "cannot read workspace {}: {e}",
+                    file.display()
+                )));
             }
         };
-        let workspace = parse_workspace(&text).map_err(|e| {
-            ApiError::internal_logged(&format!("saved workspace {}: {e}", file.display()))
-        })?;
+        let workspace = parse_workspace(&text)
+            .map_err(|e| ApiError::internal(format!("saved workspace {}: {e}", file.display())))?;
         Ok(Json(workspace))
     })
     .await
@@ -139,7 +141,12 @@ pub async fn put(
                 .map_err(|e| e.error)?;
             Ok(())
         };
-        write().map_err(|e| ApiError::internal(format!("cannot save workspace {name}: {e}")))?;
+        write().map_err(|e| {
+            ApiError::internal(format!(
+                "cannot save workspace {name} in {}: {e}",
+                dir.display()
+            ))
+        })?;
         Ok(Json(workspace))
     })
     .await

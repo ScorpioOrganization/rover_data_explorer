@@ -2,6 +2,14 @@
 
 Versions of Rover Data Explorer (RDE). The plan of each milestone is in
 
+## Unreleased
+
+### Fixed
+
+- Table: enum cells show "HALT (2)" again instead of the bare number.
+- Server: every 5xx answer is logged with the request, the error code and the message; the answer
+  no longer carries server paths.
+
 ## 0.1.0 (2026-12-09)
 
 First usable release (milestone M2): debug a drive with time series, tables, events and
