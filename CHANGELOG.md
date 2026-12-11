@@ -19,6 +19,9 @@ Versions of Rover Data Explorer (RDE). The plan of each milestone is in
   from the sample before it instead of "No data in this window"; the line also runs on to the
   sample after the window, and the last value of an on change field holds to the window end. Not
   for time bins.
+- Workspace import: a time that is not a whole number of nanoseconds (or beyond the server's 64 bit
+  range) is refused with its part (view, window or playhead) and named in the import dialog,
+  instead of making every later save fail.
 
 ## 0.1.0 (2026-12-09)
 

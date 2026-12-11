@@ -188,3 +188,58 @@ describe("importWorkspace on a large file", () => {
     expect(ms).toBeLessThan(3000);
   });
 });
+
+describe("importWorkspace ns times (final review m3)", () => {
+  // small times, so a fraction of a ns is representable
+  const small = { ...testSchema, start_ns: 1000, end_ns: 2000 };
+  const read = (ws: unknown) => {
+    const r = importWorkspace(text(ws), small, KEY);
+    if (!r.ok) throw new Error(`import failed: ${r.error}`);
+    return r;
+  };
+
+  it("drops a view whose pinned time or time bin is not whole ns and says so", () => {
+    const good = specOf("timeseries", { y: [enc("vesc1_current.data")] });
+    const x = { ...enc("@time"), bin: { time_ns: 1.5 } };
+    const r = read(
+      workspace({
+        views: [
+          good,
+          {
+            ...good,
+            id: "pinned",
+            title: "Pinned",
+            time: { scope: "pinned", t0_ns: 1000.5, t1_ns: 1500 },
+          },
+          { ...specOf("timeseries", { x, y: [enc("vesc1_current.data")] }), title: "Binned" },
+        ],
+      }),
+    );
+    expect(r.workspace.views.map((v) => v.id)).toEqual([good.id]);
+    expect(r.dropped.join("\n")).toMatch(/Pinned/);
+    expect(r.dropped.join("\n")).toMatch(/Binned/);
+  });
+
+  it("drops a window or playhead that is not whole ns and says so", () => {
+    const r = read(workspace({ window: { t0_ns: 1000, t1_ns: 1500.25 }, playhead_ns: 1200.5 }));
+    expect(r.workspace.window).toBeNull();
+    expect(r.workspace.playhead_ns).toBeNull();
+    expect(r.dropped).toEqual([
+      "The time window: its times are not whole nanoseconds",
+      "The playhead: its time is not whole nanoseconds",
+    ]);
+  });
+
+  it("refuses times beyond the server's 64 bit range", () => {
+    const r = read(workspace({ playhead_ns: 2 ** 64 }));
+    expect(r.workspace.playhead_ns).toBeNull();
+    expect(r.dropped).toEqual(["The playhead: its time is not whole nanoseconds"]);
+  });
+
+  it("keeps whole ns of a real session", () => {
+    const r = ok(workspace({ window: { t0_ns: S0, t1_ns: at(60) }, playhead_ns: at(30) }));
+    expect(r.workspace.window).toEqual({ t0_ns: S0, t1_ns: at(60) });
+    expect(r.workspace.playhead_ns).toBe(at(30));
+    expect(r.dropped).toEqual([]);
+  });
+});

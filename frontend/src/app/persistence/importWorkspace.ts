@@ -76,6 +76,15 @@ function str(v: unknown): string {
 function num(v: unknown): number {
   return isNumber(v) ? v : fail();
 }
+/**
+ * A time in ns as the server reads it (an i64): a whole number below 2^63 in size. Anything else
+ * would make every save of the workspace fail with 400 invalid_request.
+ */
+const isNs = (v: unknown): v is number =>
+  typeof v === "number" && Number.isInteger(v) && Math.abs(v) < 2 ** 63;
+function ns(v: unknown): number {
+  return isNs(v) ? v : fail();
+}
 function bool(v: unknown): boolean {
   return typeof v === "boolean" ? v : fail();
 }
@@ -91,8 +100,8 @@ function list<T>(v: unknown, read: (v: unknown) => T): T[] {
 
 function interval(v: unknown): Interval {
   const o = obj(v);
-  const t0_ns = num(o.t0_ns);
-  const t1_ns = num(o.t1_ns);
+  const t0_ns = ns(o.t0_ns);
+  const t1_ns = ns(o.t1_ns);
   return t1_ns > t0_ns ? { t0_ns, t1_ns } : fail();
 }
 
@@ -101,7 +110,7 @@ function encoding(v: unknown): Encoding {
   const bin = nullable(o.bin, (b) => {
     const ob = obj(b);
     if ("width" in ob) return { width: num(ob.width) };
-    return { time_ns: num(ob.time_ns) };
+    return { time_ns: ns(ob.time_ns) };
   });
   return {
     field: str(o.field),
@@ -316,9 +325,16 @@ export function importWorkspace(
     if (w && w.t0_ns >= t0 && w.t1_ns <= t1) window = w;
   } catch (e) {
     if (!(e instanceof Unreadable)) throw e;
+    // times the server would refuse (not whole ns) are named; other unreadable windows are not
+    const o = isObject(parsed.window) ? parsed.window : {};
+    if ((isNumber(o.t0_ns) && !isNs(o.t0_ns)) || (isNumber(o.t1_ns) && !isNs(o.t1_ns))) {
+      dropped.push(i18n.t("persistence.import.droppedWindow"));
+    }
   }
   const p = parsed.playhead_ns;
-  const playhead = isNumber(p) && p >= t0 && p <= schema.end_ns ? p : null; // the window's end is outside
+  if (isNumber(p) && !isNs(p)) dropped.push(i18n.t("persistence.import.droppedPlayhead"));
+  // the window's end is outside
+  const playhead = isNs(p) && p >= t0 && p <= schema.end_ns ? p : null;
 
   const workspace: Workspace = {
     workspace_version: WORKSPACE_VERSION,

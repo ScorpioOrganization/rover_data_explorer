@@ -27,6 +27,8 @@
       "dropped": "These parts of the file could not be read and are left out:",
       "droppedView": "View {{name}}",
       "droppedCondition": "Condition {{name}}",
+      "droppedWindow": "The time window: its times are not whole nanoseconds",
+      "droppedPlayhead": "The playhead: its time is not whole nanoseconds",
       "anyway": "Import anyway",
       "cancel": "Cancel",
       "done": "Workspace imported. It replaced the workspace of this session.",
