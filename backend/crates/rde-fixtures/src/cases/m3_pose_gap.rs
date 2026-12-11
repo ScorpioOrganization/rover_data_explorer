@@ -15,7 +15,7 @@
 //! | `errors_counter` | 0 at 0 s, 2 at 55 s, 3 at 170 s |
 //! | `is_path_follower_enabled` | true at 0 s, false at 20 s, true at 30 s |
 //! | `path_planner_set_goal` | (30, 0, 0) at 10 s, (1030, 0, 0) at 130 s |
-//! | `path_planner_path` | (0, 0), (15, 0), (30, 0) at 10 s; (1005, 0), (1030, 0) at 130 s; frame `map` |
+//! | `path_planner_path` | (0, 0), (15, 0), (30, 0) at 10 s; (1005, 0), (1030, 0) at 130 s and again at 175 s; frame `map` |
 
 use crate::entries::{
     Clock, EntryPlan, Rnd, SECOND_NS, build_entry, data_msg, float, float32, header_val,
@@ -31,6 +31,9 @@ const SESSION_INDEX: u64 = 30;
 /// Seconds the session lasts (the last record is at 179.5 s).
 const DURATION_S: f64 = 180.0;
 
+// 0.707107 is the value of the task table (a 90 degree yaw rounded to six decimals), not pi or
+// FRAC_1_SQRT_2: the fixture holds the printed text.
+#[allow(clippy::approx_constant)]
 pub fn build(style: NameStyle) -> Case {
     let mut rnd = Rnd::for_case(CASE);
     let clock = Clock::random(&mut rnd);
@@ -133,13 +136,21 @@ pub fn build(style: NameStyle) -> Case {
         plan("path_planner_set_goal", "geometry_msgs/Pose").shuffled_records(&mut rnd, records),
     );
 
-    let records = [(10.0, vec![0.0, 15.0, 30.0]), (130.0, vec![1005.0, 1030.0])]
-        .into_iter()
-        .map(|(s, xs)| {
-            let t = clock.at_s(s);
-            (t, path(t, &xs))
-        })
-        .collect();
+    // The cut tail rule (decision 0015) drops a last record whose block list is shorter than
+    // in the record before it, so a file ending with the 2 pose path after the 3 pose one would
+    // lose its record at 130 s. The planner publishes the path again at 175 s (same 2 poses), which
+    // makes the 130 s record a complete record in the middle of the file.
+    let records = [
+        (10.0, vec![0.0, 15.0, 30.0]),
+        (130.0, vec![1005.0, 1030.0]),
+        (175.0, vec![1005.0, 1030.0]),
+    ]
+    .into_iter()
+    .map(|(s, xs)| {
+        let t = clock.at_s(s);
+        (t, path(t, &xs))
+    })
+    .collect();
     entries.push(plan("path_planner_path", "nav_msgs/Path").shuffled_records(&mut rnd, records));
 
     for entry in &entries {
