@@ -1105,14 +1105,15 @@ fn carried_sample_follows_the_keep_set_at_the_window_start() {
         t0_ns: at(a),
         t1_ns: at(b),
     };
-    // The window start is kept, its end is not: the previous sample only.
+    // The window start is kept, its end is not: the previous sample only, which draws nothing
+    // (no row follows it), so it is not counted.
     let b = timeseries_with_keep(&q, &req, &[keep(40.0, 70.0)]).unwrap();
     assert_eq!(
         series(&b, "autonomy_manager_state.state"),
         vec![(at(10.0), Some(1.0), Some(1.0), Some(1.0))]
     );
-    assert_eq!(meta(&b, meta::ROWS_IN_WINDOW), "1");
-    assert_eq!(meta(&b, meta::ROWS_AFTER_CONDITIONS), "1");
+    assert_eq!(meta(&b, meta::ROWS_IN_WINDOW), "0");
+    assert_eq!(meta(&b, meta::ROWS_AFTER_CONDITIONS), "0");
     // The window start is not kept: nothing is carried.
     let b = timeseries_with_keep(&q, &req, &[keep(60.0, 90.0)]).unwrap();
     assert_eq!(b.num_rows(), 0);
@@ -1181,4 +1182,76 @@ fn time_bins_of_an_on_change_field_get_no_row_at_the_window_end() {
         .map(|r| r.0)
         .collect();
     assert_eq!(t, vec![at(10.0), at(60.0)]);
+}
+
+#[test]
+fn split_of_the_same_topic_carries_the_edge_samples_of_every_split_value() {
+    // Records every 1 s, each with a "right" and a "left" device; the window lies between two.
+    let tc = build_session(600.0, vec![devices_status()], vec![]);
+    let name = "rover_can_driver_devices_status.data[].restart_counter";
+    let mut req = ts_request(&[name], (0.2, 0.8), 1000);
+    req.view.encodings.split = Some(enc("rover_can_driver_devices_status.data[].device_name"));
+    let b = query(&tc).run(&req).unwrap();
+    let rows = |split: &str| -> Vec<(i64, Option<f64>)> {
+        series(&b, &format!("{name}|{split}"))
+            .into_iter()
+            .map(|r| (r.0, r.1))
+            .collect()
+    };
+    assert_eq!(
+        rows("left"),
+        vec![(at(0.0), Some(0.0)), (at(1.0), Some(1.0))]
+    );
+    assert_eq!(
+        rows("right"),
+        vec![(at(0.0), Some(7.0)), (at(1.0), Some(8.0))]
+    );
+    // One carried sample per split value.
+    assert_eq!(meta(&b, meta::ROWS_IN_WINDOW), "2");
+    assert_eq!(meta(&b, meta::ROWS_AFTER_CONDITIONS), "2");
+}
+
+#[test]
+fn carried_sample_whose_line_breaks_before_the_next_one_is_not_counted() {
+    // Every 10 s (hold 25 s) to 100 s, then an outage to 200 s.
+    let mut t = times(0.0, 110.0, 10.0);
+    t.extend(times(200.0, 300.0, 10.0));
+    let v = vec![Some(1.0); t.len()];
+    let tc = build_session(600.0, vec![topic("vesc1_temperature", 10.0, t, v)], vec![]);
+    let b = query(&tc)
+        .run(&ts_request(
+            &["vesc1_temperature.data"],
+            (105.0, 108.0),
+            1000,
+        ))
+        .unwrap();
+    // 100 s is still valid at 105 s, but its line ends with the hold break at 125 s: nothing in
+    // the window is drawn, so the view may say "No data".
+    let rows = series(&b, "vesc1_temperature.data");
+    assert_eq!(rows[1], (at(125.0), None, None, None));
+    assert_eq!(meta(&b, meta::ROWS_IN_WINDOW), "0");
+    assert_eq!(meta(&b, meta::ROWS_AFTER_CONDITIONS), "0");
+}
+
+#[test]
+fn matched_previous_sample_left_out_by_the_keep_set_is_not_unmatched() {
+    let t = times(0.0, 600.0, 10.0);
+    let v = (0..60).map(|i| Some(f64::from(i))).collect();
+    let temperature = topic("vesc1_temperature", 10.0, t, v);
+    let mut state = on_change("autonomy_manager_state");
+    state.t_ns = vec![at(5.0)];
+    state.cols = vec![("state", Col::Enum(vec![Some(1)], vec![(1, "EXECUTE")]))];
+    let tc = build_session(600.0, vec![temperature, state], vec![]);
+    let q = query(&tc);
+    let mut req = ts_request(&["vesc1_temperature.data"], (12.0, 17.0), 1000);
+    req.view.encodings.split = Some(enc("autonomy_manager_state.state"));
+    // The window start (12 s) is not kept: the matched sample of 10 s is left out by the keep set.
+    let keep = [Interval {
+        t0_ns: at(14.0),
+        t1_ns: at(20.0),
+    }];
+    let b = timeseries_with_keep(&q, &req, &keep).unwrap();
+    assert_eq!(meta(&b, meta::UNMATCHED_SERIES), "[]");
+    assert_eq!(meta(&b, meta::ROWS_IN_WINDOW), "1");
+    assert_eq!(meta(&b, meta::ROWS_AFTER_CONDITIONS), "0");
 }

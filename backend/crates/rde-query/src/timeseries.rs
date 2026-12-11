@@ -93,14 +93,16 @@ struct EdgeSample {
     s: Option<String>,
 }
 
-/// The samples of a group next to the window (ruling R-M2-45): the last one with a value before
-/// the window start, as the events view reads it, and the first one with a value at or after
-/// the window end. They let the line of a slow or on change field cross the window from its
-/// start to its end. Not read for time bins (an aggregate of one outside sample means nothing).
+/// The samples of a group next to the window (ruling R-M2-45): the samples with a value at the
+/// last time before the window start that has one, as the events view reads it, and at the
+/// first time at or after the window end that has one, one per split value (a topic with a split
+/// of its own writes every split value in one record, at one time). They let the line of a slow
+/// or on change field cross the window from its start to its end. Not read for time bins (an
+/// aggregate of one outside sample means nothing).
 #[derive(Debug, Clone, Default)]
 struct Edges {
-    prev: Option<EdgeSample>,
-    next: Option<EdgeSample>,
+    prev: Vec<EdgeSample>,
+    next: Vec<EdgeSample>,
 }
 
 /// Where the edge samples of a group are read.
@@ -315,47 +317,70 @@ fn matched_src_sql(
     ))
 }
 
-/// The first row with a value of `src_sql` (columns of `Group::src_sql`) where `filter` holds,
-/// in `order`; rows of an unmatched split are skipped with `drop_null_split`.
-fn edge_sample(
+/// The rows with a value of `src_sql` (columns of `Group::src_sql`) where `filter` holds at the
+/// time `last` (true: the latest such time, false: the earliest), one per split value (the one
+/// first in `order` among rows of the same time), in split order; rows of an unmatched split are
+/// skipped with `drop_null_split`.
+fn edge_samples(
     ctx: &Ctx,
     src_sql: &str,
     filter: &str,
+    last: bool,
     order: &str,
     drop_null_split: bool,
-) -> Result<Option<EdgeSample>, QueryError> {
+) -> Result<Vec<EdgeSample>, QueryError> {
     let split = if drop_null_split {
         "AND s IS NOT NULL"
     } else {
         ""
     };
+    let pick = if last { "max" } else { "min" };
     let sql = format!(
-        "WITH src AS ({src_sql}) SELECT t, rt, v, s FROM src \
-         WHERE {filter} AND v IS NOT NULL {split} ORDER BY {order} LIMIT 1"
+        "WITH src AS ({src_sql}), \
+         c AS (SELECT * FROM src WHERE {filter} AND v IS NOT NULL {split}) \
+         SELECT t, rt, v, s FROM c WHERE t = (SELECT {pick}(t) FROM c) \
+         QUALIFY row_number() OVER (PARTITION BY s ORDER BY {order}) = 1 \
+         ORDER BY sk NULLS LAST, s"
     );
     let mut stmt = ctx.conn.prepare(&sql)?;
-    let mut rows = stmt.query([])?;
-    let Some(row) = rows.next()? else {
-        return Ok(None);
-    };
-    Ok(Some(EdgeSample {
-        t: row.get(0)?,
-        rt: row.get(1)?,
-        v: row.get(2)?,
-        s: row.get(3)?,
-    }))
+    let rows = stmt
+        .query_map([], |row| {
+            Ok(EdgeSample {
+                t: row.get(0)?,
+                rt: row.get(1)?,
+                v: row.get(2)?,
+                s: row.get(3)?,
+            })
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(rows)
 }
 
 /// The samples of `group` next to `window` (see `Edges`).
 fn edges(ctx: &Ctx, group: &Group, window: Interval) -> Result<Edges, QueryError> {
     let before = format!("t < {}", window.t0_ns);
     let after = format!("t >= {}", window.t1_ns);
-    const PREV: &str = "t DESC, k1 DESC, k2 DESC";
-    const NEXT: &str = "t, k1, k2";
+    // Among rows of one time: the last in file order before the window, the first after it.
+    const PREV: &str = "k1 DESC, k2 DESC";
+    const NEXT: &str = "k1, k2";
     match &group.edge_source {
         EdgeSource::Src => Ok(Edges {
-            prev: edge_sample(ctx, &group.src_sql, &before, PREV, group.drop_null_split)?,
-            next: edge_sample(ctx, &group.src_sql, &after, NEXT, group.drop_null_split)?,
+            prev: edge_samples(
+                ctx,
+                &group.src_sql,
+                &before,
+                true,
+                PREV,
+                group.drop_null_split,
+            )?,
+            next: edge_samples(
+                ctx,
+                &group.src_sql,
+                &after,
+                false,
+                NEXT,
+                group.drop_null_split,
+            )?,
         }),
         EdgeSource::Frame(frame) => {
             let FrameEdges {
@@ -363,21 +388,25 @@ fn edges(ctx: &Ctx, group: &Group, window: Interval) -> Result<Edges, QueryError
                 rf,
                 times_sql,
             } = frame.as_ref();
-            // The sample of the series' own rows, then its row of the frame over its time.
-            let at = |filter: &str, order: &str| -> Result<Option<EdgeSample>, QueryError> {
-                let Some(own) = edge_sample(ctx, times_sql, filter, order, false)? else {
-                    return Ok(None);
+            // The time of the series' own rows, then its rows of the frame over that time (one
+            // sample has one matched split value).
+            let at =
+                |filter: &str, last: bool, order: &str| -> Result<Vec<EdgeSample>, QueryError> {
+                    let own = edge_samples(ctx, times_sql, filter, last, order, false)?;
+                    let Some(own) = own.first() else {
+                        return Ok(Vec::new());
+                    };
+                    let one = Interval {
+                        t0_ns: own.t,
+                        t1_ns: own.t.saturating_add(1),
+                    };
+                    let src = matched_src_sql(ctx, spec, rf, one)?;
+                    let order = if last { "rt DESC" } else { "rt" };
+                    edge_samples(ctx, &src, "true", last, order, true)
                 };
-                let one = Interval {
-                    t0_ns: own.t,
-                    t1_ns: own.t.saturating_add(1),
-                };
-                let src = matched_src_sql(ctx, spec, rf, one)?;
-                edge_sample(ctx, &src, "true", "t DESC, rt DESC", true)
-            };
             Ok(Edges {
-                prev: at(&before, PREV)?,
-                next: at(&after, NEXT)?,
+                prev: at(&before, true, PREV)?,
+                next: at(&after, false, NEXT)?,
             })
         }
     }
@@ -411,37 +440,47 @@ fn run_group(
          kept AS (SELECT win.* FROM win {keep_join})",
         group.src_sql, window.t0_ns, window.t1_ns
     );
-    // The samples next to the window, not for time bins (see `Edges`). The one before is carried
-    // when it is still valid at the window start (on change: always; periodic: within its hold)
-    // and the window start is kept; it then counts as a row of the window.
+    // The samples next to the window, not for time bins (see `Edges`). One before is carried when
+    // it is still valid at the window start (on change: always; periodic: within its hold) and
+    // the window start is kept. It counts as a row of the window when its line reaches into the
+    // window (another row with a value follows it), or when only the keep set left it out.
     let edges = if bin.is_none() {
         edges(ctx, group, window)?
     } else {
         Edges::default()
     };
     let kept_at = |rt: i64| keep.is_none_or(|k| k.iter().any(|i| rt >= i.t0_ns && rt < i.t1_ns));
-    let valid_prev = edges
+    let valid_prev: Vec<&EdgeSample> = edges
         .prev
-        .as_ref()
-        .filter(|e| group.hold_ns.is_none_or(|h| window.t0_ns - e.t <= h));
+        .iter()
+        .filter(|e| group.hold_ns.is_none_or(|h| window.t0_ns - e.t <= h))
+        .collect();
     // The receive time of the window start on the sample's clock.
     let prev_rt = |e: &EdgeSample| window.t0_ns + (e.rt - e.t);
-    let carried = valid_prev.filter(|e| kept_at(prev_rt(e)));
+    let carried: Vec<&EdgeSample> = valid_prev
+        .iter()
+        .copied()
+        .filter(|e| kept_at(prev_rt(e)))
+        .collect();
     // The receive time of the last ns of the window on the sample's clock.
     let end_rt = |lat: i64| window.t1_ns - 1 + lat;
-    let next = edges.next.as_ref().filter(|e| kept_at(end_rt(e.rt - e.t)));
+    let next: Vec<&EdgeSample> = edges
+        .next
+        .iter()
+        .filter(|e| kept_at(end_rt(e.rt - e.t)))
+        .collect();
 
-    let rows_in_window =
-        count(ctx, &format!("{with} SELECT count(*) FROM win"))? + u64::from(valid_prev.is_some());
-    let rows_after_conditions =
-        count(ctx, &format!("{with} SELECT count(*) FROM kept"))? + u64::from(carried.is_some());
+    let in_window = count(ctx, &format!("{with} SELECT count(*) FROM win"))?;
+    // Carried samples are added below, per series, when their line reaches into the window.
+    let mut rows_in_window = in_window + (valid_prev.len() - carried.len()) as u64;
+    let mut rows_after_conditions = count(ctx, &format!("{with} SELECT count(*) FROM kept"))?;
     let null_stamp_rows = match &group.null_stamp_sql {
         Some(sql) => count(ctx, sql)?,
         None => 0,
     };
     let unmatched = group.drop_null_split
-        && carried.is_none()
-        && rows_in_window > 0
+        && valid_prev.is_empty()
+        && in_window > 0
         && count(
             ctx,
             &format!("{with} SELECT count(*) FROM win WHERE s IS NOT NULL"),
@@ -458,11 +497,11 @@ fn run_group(
     let mut splits: Vec<(Option<String>, i64)> = stmt
         .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
         .collect::<Result<_, _>>()?;
-    // The carried sample alone makes a series (its split value had no row in the window).
-    if let Some(e) = carried
-        && !splits.iter().any(|(s, _)| *s == e.s)
-    {
-        splits.push((e.s.clone(), 0));
+    // A carried sample alone makes a series (its split value had no row in the window).
+    for e in &carried {
+        if !splits.iter().any(|(s, _)| *s == e.s) {
+            splits.push((e.s.clone(), 0));
+        }
     }
 
     let keep_ends: Vec<i64> = keep.map_or_else(Vec::new, |k| k.iter().map(|i| i.t1_ns).collect());
@@ -567,8 +606,8 @@ fn run_group(
             with_edges(
                 rows,
                 &s,
-                carried,
-                next,
+                &carried,
+                &next,
                 &edges,
                 group.hold_ns,
                 |e| (prev_rt(e), end_rt(e.rt - e.t)),
@@ -577,7 +616,15 @@ fn run_group(
                 &kept_at,
             )
         };
-        series.push((name, with_breaks(rows, mode, group.hold_ns, &keep_ends)));
+        let rows = with_breaks(rows, mode, group.hold_ns, &keep_ends);
+        // A carried sample counts when a row with a value follows it (its line is drawn).
+        if rows.first().is_some_and(|r| r.edge && r.t < window.t0_ns)
+            && rows.get(1).is_some_and(|r| r.v.is_some())
+        {
+            rows_in_window += 1;
+            rows_after_conditions += 1;
+        }
+        series.push((name, rows));
     }
     Ok(GroupOut {
         rows_in_window,
@@ -599,8 +646,8 @@ fn run_group(
 fn with_edges(
     rows: Vec<Row>,
     s: &Option<String>,
-    carried: Option<&EdgeSample>,
-    next: Option<&EdgeSample>,
+    carried: &[&EdgeSample],
+    next: &[&EdgeSample],
     edges: &Edges,
     hold: Option<i64>,
     edge_rts: impl Fn(&EdgeSample) -> (i64, i64),
@@ -609,16 +656,16 @@ fn with_edges(
     kept_at: &impl Fn(i64) -> bool,
 ) -> Vec<Row> {
     let mut out = Vec::with_capacity(rows.len() + 2);
-    if let Some(e) = carried.filter(|e| e.s == *s) {
+    if let Some(e) = carried.iter().find(|e| e.s == *s) {
         out.push(Row::edge(e.t, e.v, edge_rts(e).0, e.rt - e.t));
     }
     out.extend(rows);
     let Some(last) = out.last().copied() else {
         return out;
     };
-    if let Some(e) = next.filter(|e| e.s == *s) {
+    if let Some(e) = next.iter().find(|e| e.s == *s) {
         out.push(Row::edge(e.t, e.v, edge_rts(e).1, e.rt - e.t));
-    } else if edges.next.is_none()
+    } else if edges.next.is_empty()
         && hold.is_none()
         && s.is_none()
         && window.t1_ns <= session_end_ns

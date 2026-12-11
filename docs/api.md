@@ -223,17 +223,22 @@ instead of showing "No data":
   as the events view reads it. It is sent when it is still valid at the window start (on change:
   always; periodic: no older than its hold, else the hold break would end its line before the
   window anyway) and, with Only/Exclude conditions, when the window start is kept (its receive
-  time on the sample's clock). It counts in `rde.rows_in_window` (when valid) and in
-  `rde.rows_after_conditions` (when also kept), so a window with only this sample is not "no
-  data". It makes a series of its own when its split value has no row in the window.
+  time on the sample's clock). A sent one counts in `rde.rows_in_window` and
+  `rde.rows_after_conditions` when its line reaches into the window (a row with a value follows
+  it, not a break), so a window drawn only by this sample is not "no data" and one where it draws
+  nothing is; a valid one left out by the keep set counts in `rde.rows_in_window` only (the view
+  says the conditions exclude it). It makes a series of its own when its split value has no row
+  in the window.
 - The next sample: the first sample with a value at or after the window end, at its own time,
   sent when its series has another row and the last ns of the window is kept. Not counted.
 - An on change field without split whose last sample is the last one of the session gets a row
   at the window end with that value (its value is valid until the session end), when the window
   ends at or before the session end.
-- With a split, these are the samples of the whole field (one before, one after), each in the
-  series of its own split value; a split of another topic is matched at the sample's time as
-  inside the window, an unmatched one is not sent.
+- With a split of the same topic, every split value of the record at that time (the last time
+  before the window with a value, the first one at or after its end) gets its own sample in its
+  own series (one per split value; a value missing from that record gets none). A split of
+  another topic is matched at the sample's time as inside the window, an unmatched one is not
+  sent.
 - The gap rules are unchanged: a break follows a periodic sample after its hold, also after the
   previous sample; between it and the first row of the window the keep set breaks the line as
   between any two rows.
