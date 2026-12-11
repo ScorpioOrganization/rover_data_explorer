@@ -40,6 +40,7 @@
     },
     "showAs": {
       "label": "Show as",
+      "likeTimeline": "like the timeline",
       "clock": "clock (13:21:42)",
       "sinceStart": "since start (T+00:23:41)",
       "secondsSinceStart": "seconds since start"

@@ -129,4 +129,40 @@ describe("timeStore", () => {
     blocked.useTimeStore.getState().setUtc(true);
     expect(blocked.useTimeStore.getState().utc).toBe(true);
   });
+
+  it("timeMode reads the M2 value relative as since_start", async () => {
+    vi.resetModules();
+    expect((await import("./timeStore")).useTimeStore.getState().timeMode).toBe("clock");
+    localStorage.setItem("rde.timeline.mode", "relative");
+    vi.resetModules();
+    expect((await import("./timeStore")).useTimeStore.getState().timeMode).toBe("since_start");
+    localStorage.setItem("rde.timeline.mode", "clock");
+    vi.resetModules();
+    expect((await import("./timeStore")).useTimeStore.getState().timeMode).toBe("clock");
+    localStorage.setItem("rde.timeline.mode", "bogus");
+    vi.resetModules();
+    expect((await import("./timeStore")).useTimeStore.getState().timeMode).toBe("clock");
+  });
+
+  it("setTimeMode writes relative for since_start", async () => {
+    useTimeStore.getState().setTimeMode("since_start");
+    expect(useTimeStore.getState().timeMode).toBe("since_start");
+    expect(localStorage.getItem("rde.timeline.mode")).toBe("relative");
+    useTimeStore.getState().setTimeMode("clock");
+    expect(useTimeStore.getState().timeMode).toBe("clock");
+    expect(localStorage.getItem("rde.timeline.mode")).toBe("clock");
+
+    // blocked storage: "clock", and the switch still works for this page
+    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+      throw new Error("denied");
+    });
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("denied");
+    });
+    vi.resetModules();
+    const blocked = await import("./timeStore");
+    expect(blocked.useTimeStore.getState().timeMode).toBe("clock");
+    blocked.useTimeStore.getState().setTimeMode("since_start");
+    expect(blocked.useTimeStore.getState().timeMode).toBe("since_start");
+  });
 });

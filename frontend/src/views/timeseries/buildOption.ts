@@ -8,7 +8,7 @@ import { parseResultMeta } from "../../data/resultMeta";
 import type { Interval } from "../../model/generated/Interval";
 import type { ViewSpec } from "../../model/generated/ViewSpec";
 import type { SchemaContext } from "../../model/schemaContext";
-import { formatTime } from "../../model/time";
+import { effectiveTimeFormat, formatTime, type TimeMode } from "../../model/time";
 import {
   drawnSeries,
   isOnChange,
@@ -47,6 +47,8 @@ export interface BuildArgs {
   playheadNs: number | null;
   hoverNs: number | null;
   utc: boolean;
+  /** The time mode of the timeline, for Time without a time_format of its own. */
+  mode: TimeMode;
   colors: ReturnType<typeof themeColors>;
 }
 
@@ -252,7 +254,7 @@ export function buildTimeSeriesOption(a: BuildArgs): EChartsOption {
   // Every Y on the right: the left axis stays (the overlay uses it) but is not drawn.
   const leftShown = yFields[0].length > 0 || !twoAxes;
 
-  const fmt = spec.encodings.x?.time_format ?? "clock";
+  const fmt = effectiveTimeFormat(spec.encodings.x, a.mode);
   // ECharts draws about 5 ticks: their step decides the digits of a clock label.
   const tickNs = (w.t1_ns - w.t0_ns) / 5;
   const timeText = (ns: number, stepNs: number) => formatTime(ns, fmt, ctx.startNs, a.utc, stepNs);

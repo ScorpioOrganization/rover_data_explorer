@@ -7,7 +7,7 @@ import { useViewConditionIntervals } from "../../data/useConditionIntervals";
 import { effectiveWindow, useViewData } from "../../data/useViewData";
 import type { Interval } from "../../model/generated/Interval";
 import type { ViewSpec } from "../../model/generated/ViewSpec";
-import { formatTime, sessionWindow } from "../../model/time";
+import { effectiveTimeFormat, formatTime, sessionWindow } from "../../model/time";
 import {
   chartToPng,
   optionToSvg,
@@ -80,6 +80,7 @@ export function TimeSeriesRenderer({
   const playheadNs = useTimeStore((s) => s.playheadNs);
   const hoverNs = useTimeStore((s) => s.hoverNs);
   const utc = useTimeStore((s) => s.utc);
+  const mode = useTimeStore((s) => s.timeMode);
   const { setHover, setWindow, resetWindow } = useTimeStore.getState();
 
   const session = useMemo(() => sessionWindow(ctx.startNs, ctx.endNs), [ctx]);
@@ -113,9 +114,10 @@ export function TimeSeriesRenderer({
         playheadNs: null,
         hoverNs: null,
         utc,
+        mode,
         colors,
       }),
-    [table, spec, ctx, style, highlight, keep, w0, w1, utc, colors],
+    [table, spec, ctx, style, highlight, keep, w0, w1, utc, mode, colors],
   );
   const lines = useMemo(
     () => overlayLines(playheadNs, linkedHover, colors),
@@ -248,7 +250,7 @@ export function TimeSeriesRenderer({
   if (reason && !banner) return <ViewEmptyState reason={reason} spec={spec} onChange={onChange} />;
 
   const nulls = nullStampRows(table);
-  const fmt = spec.encodings.x?.time_format ?? "clock";
+  const fmt = effectiveTimeFormat(spec.encodings.x, mode);
   const hidden = new Set(style.hidden ?? []);
   const all = table ? seriesOf(table) : [];
   const drawn = drawnSeries(all, spec);

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { S0 } from "../test/fixtures/schema";
+import type { Encoding } from "./generated/Encoding";
 import {
+  effectiveTimeFormat,
   formatClock,
   formatDateTime,
   formatDuration,
@@ -51,6 +53,33 @@ describe("time", () => {
     expect(formatDuration(s(252))).toBe("4:12");
     expect(formatDuration(s(3723))).toBe("1:02:03");
     expect(formatDuration(0)).toBe("0:00");
+  });
+
+  it("effectiveTimeFormat keeps an explicit format and else takes the mode", () => {
+    const enc = (time_format: Encoding["time_format"]): Encoding => ({
+      field: "@time",
+      aggregate: null,
+      bin: null,
+      time_format,
+      use_stamp: false,
+    });
+    expect(effectiveTimeFormat(enc(null), "clock")).toBe("clock");
+    expect(effectiveTimeFormat(enc(null), "since_start")).toBe("since_start");
+    expect(effectiveTimeFormat(null, "since_start")).toBe("since_start");
+    expect(effectiveTimeFormat(undefined, "clock")).toBe("clock");
+    expect(effectiveTimeFormat(enc("clock"), "since_start")).toBe("clock");
+    expect(effectiveTimeFormat(enc("seconds_since_start"), "clock")).toBe("seconds_since_start");
+    expect(effectiveTimeFormat(enc("since_start"), "clock")).toBe("since_start");
+  });
+
+  it("since start shows the fraction of the second for a step below 1 s", () => {
+    // whole multiples of 4 ms, so S0 + t is an exact double
+    const t = S0 + 100_348_000_000;
+    expect(formatSinceStart(t, S0, 1e6)).toBe("T+00:01:40.348");
+    expect(formatSinceStart(t, S0, s(0.5))).toBe("T+00:01:40.3");
+    expect(formatSinceStart(t, S0, s(1))).toBe("T+00:01:40");
+    expect(formatSinceStart(t, S0)).toBe("T+00:01:40");
+    expect(formatSinceStart(S0 - 248_000_000, S0, 1e6)).toBe("T-00:00:00.248");
   });
 
   it("formatTime picks the format", () => {

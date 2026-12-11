@@ -1,4 +1,5 @@
 // Text of times and durations. Times are ns since the Unix epoch (numbers, see docs/api.md).
+import type { Encoding } from "./generated/Encoding";
 import type { Interval } from "./generated/Interval";
 import type { TimeFormat } from "./generated/TimeFormat";
 
@@ -43,10 +44,18 @@ export function formatDateTime(ns: number, utc: boolean): string {
   return `${y}-${pad2(mo + 1)}-${pad2(day)} ${formatClock(ns, utc)}`;
 }
 
-/** Time since the session start, "T+00:23:41" ("T-..." before the start). */
-export function formatSinceStart(ns: number, startNs: number): string {
-  const diff = ns - startNs;
-  return `T${diff < 0 ? "-" : "+"}${hms(Math.floor(Math.abs(diff) / 1e9))}`;
+/**
+ * Time since the session start, "T+00:23:41" ("T-..." before the start). `stepNs` below 1 s adds
+ * the fraction of the second as formatClock does ("T+00:23:41.250" for a step of 1 ms); the
+ * fraction is cut towards the start, like the seconds.
+ */
+export function formatSinceStart(ns: number, startNs: number, stepNs?: number): string {
+  const diff = Math.abs(ns - startNs);
+  const text = `T${ns < startNs ? "-" : "+"}${hms(Math.floor(diff / 1e9))}`;
+  if (stepNs === undefined || !(stepNs > 0) || stepNs >= 1e9) return text;
+  const digits = Math.min(3, Math.ceil(-Math.log10(stepNs / 1e9) - 1e-9));
+  const fraction = String(Math.floor(diff / 1e6) % 1000).padStart(3, "0");
+  return `${text}.${fraction.slice(0, digits)}`;
 }
 
 /** Seconds since the session start with one decimal, "1421.0 s". */
@@ -61,6 +70,20 @@ export function formatDuration(ns: number): string {
   const m = Math.floor((total % 3600) / 60);
   const s = total % 60;
   return h > 0 ? `${h}:${pad2(m)}:${pad2(s)}` : `${m}:${pad2(s)}`;
+}
+
+/**
+ * How times read where no Time chip says otherwise: the "Since start" switch of the timeline
+ * (useTimeStore timeMode).
+ */
+export type TimeMode = "clock" | "since_start";
+
+/**
+ * The format of the Time encoding `enc`: its own time_format, else the timeline's mode (a null
+ * time_format means "like the timeline", owner decision O3).
+ */
+export function effectiveTimeFormat(enc: Encoding | null | undefined, mode: TimeMode): TimeFormat {
+  return enc?.time_format ?? mode;
 }
 
 /** A time in the given format; `stepNs` as in formatClock (used by "clock" only). */

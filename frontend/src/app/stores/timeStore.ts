@@ -2,6 +2,7 @@
 // playback, the hovered time and the clock time zone switch.
 import { create } from "zustand";
 import type { Interval } from "../../model/generated/Interval";
+import type { TimeMode } from "../../model/time";
 
 export const PLAYBACK_SPEEDS = [1, 2, 5, 10, 30, 60] as const;
 
@@ -9,6 +10,11 @@ export const PLAYBACK_SPEEDS = [1, 2, 5, 10, 30, 60] as const;
 export const MIN_WINDOW_NS = 100_000_000;
 /** localStorage key of the UTC switch ("true" or "false"). */
 const UTC_KEY = "rde.utc";
+/**
+ * localStorage key of the time mode, with the values the timeline of M2.16 wrote: "clock" (the
+ * default) or "relative" (since start, TimeMode "since_start").
+ */
+const MODE_KEY = "rde.timeline.mode";
 
 export interface TimeState {
   session: Interval | null;
@@ -19,6 +25,11 @@ export interface TimeState {
   hoverNs: number | null;
   /** Clock times in UTC instead of the browser's time zone; kept in localStorage "rde.utc". */
   utc: boolean;
+  /**
+   * How times read in the timeline and in every view without a Time format of its own (the
+   * "Since start" switch); kept in localStorage "rde.timeline.mode".
+   */
+  timeMode: TimeMode;
   init(session: Interval, window?: Interval | null, playheadNs?: number | null): void;
   /** Clamped to the session, at least 100 ms wide (widened around its middle). */
   setWindow(w: Interval): void;
@@ -33,6 +44,7 @@ export interface TimeState {
   step(dir: -1 | 1): void;
   setHover(ns: number | null): void;
   setUtc(utc: boolean): void;
+  setTimeMode(m: TimeMode): void;
 }
 
 function readUtc(): boolean {
@@ -46,6 +58,22 @@ function readUtc(): boolean {
 function writeUtc(utc: boolean): void {
   try {
     localStorage.setItem(UTC_KEY, String(utc));
+  } catch {
+    // storage blocked: the switch still works for this page
+  }
+}
+
+function readMode(): TimeMode {
+  try {
+    return localStorage.getItem(MODE_KEY) === "relative" ? "since_start" : "clock";
+  } catch {
+    return "clock"; // storage blocked: the default
+  }
+}
+
+function writeMode(mode: TimeMode): void {
+  try {
+    localStorage.setItem(MODE_KEY, mode === "since_start" ? "relative" : "clock");
   } catch {
     // storage blocked: the switch still works for this page
   }
@@ -82,6 +110,7 @@ export const useTimeStore = create<TimeState>()((set, get) => ({
   speed: 1,
   hoverNs: null,
   utc: readUtc(),
+  timeMode: readMode(),
   init(session, window, playheadNs) {
     set({
       session: { ...session },
@@ -129,5 +158,9 @@ export const useTimeStore = create<TimeState>()((set, get) => ({
   setUtc(utc) {
     writeUtc(utc);
     set({ utc });
+  },
+  setTimeMode(timeMode) {
+    writeMode(timeMode);
+    set({ timeMode });
   },
 }));

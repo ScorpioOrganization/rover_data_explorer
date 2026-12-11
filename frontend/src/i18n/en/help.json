@@ -14,7 +14,7 @@
     },
     "panel_timeline": {
       "title": "Timeline",
-      "body": "The whole session at a glance: which topics have data, states, errors and condition intervals. Drag the window to choose the time every view shows, drag the playhead or press Space to play."
+      "body": "The whole session at a glance: which topics have data, states, errors and condition intervals. Drag the window to choose the time every view shows, drag the playhead or press Space to play. The Since start switch shows times as clock time or as time since the session start, here and in every view without a Time format of its own."
     },
     "panel_sessions": {
       "title": "Sessions",

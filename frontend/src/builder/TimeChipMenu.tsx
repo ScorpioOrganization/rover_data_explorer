@@ -7,8 +7,12 @@ import type { TimeFormat } from "../model/generated/TimeFormat";
 import type { ShelfDef } from "../views/types";
 import { StampSwitch } from "./ChipMenu";
 
+/** Option value of "like the timeline": time_format null (the time mode of the timeline). */
+const LIKE_TIMELINE = "timeline";
+
 /** Show as choices of Time with their i18n keys. */
-const FORMATS: [TimeFormat, string][] = [
+const FORMATS: [TimeFormat | typeof LIKE_TIMELINE, string][] = [
+  [LIKE_TIMELINE, i18nKey.t("shelves.showAs.likeTimeline")],
   ["clock", i18nKey.t("shelves.showAs.clock")],
   ["since_start", i18nKey.t("shelves.showAs.sinceStart")],
   ["seconds_since_start", i18nKey.t("shelves.showAs.secondsSinceStart")],
@@ -28,9 +32,9 @@ function binValue(bin: Bin | null): string {
 }
 
 /**
- * The menu of a Time chip: show as (clock, since start, seconds since start), the bin when the
- * shelf bins (none, 10 s, 1 min, 5 min as `{ time_ns }`), and the header stamp switch with
- * `stamp`.
+ * The menu of a Time chip: show as (like the timeline, the default, as `time_format` null; clock,
+ * since start, seconds since start), the bin when the shelf bins (none, 10 s, 1 min, 5 min as
+ * `{ time_ns }`), and the header stamp switch with `stamp`.
  */
 export function TimeChipMenu(p: {
   encoding: Encoding;
@@ -40,10 +44,12 @@ export function TimeChipMenu(p: {
 }) {
   const { t } = useTranslation();
   const e = p.encoding;
-  const formats: SelectOption<TimeFormat>[] = FORMATS.map(([value, key]) => ({
-    value,
-    label: t(key),
-  }));
+  const formats: SelectOption<TimeFormat | typeof LIKE_TIMELINE>[] = FORMATS.map(
+    ([value, key]) => ({
+      value,
+      label: t(key),
+    }),
+  );
   const bins: SelectOption<string>[] = TIME_BINS.map(([value, key]) => ({ value, label: t(key) }));
   // a custom bin of a saved file is kept as an extra choice
   const current = binValue(e.bin);
@@ -56,9 +62,9 @@ export function TimeChipMenu(p: {
         <span>{t("shelves.showAs.label")}</span>
         <Select
           label={t("shelves.showAs.label")}
-          value={e.time_format ?? "clock"}
+          value={e.time_format ?? LIKE_TIMELINE}
           options={formats}
-          onChange={(time_format) => p.onChange({ ...e, time_format })}
+          onChange={(v) => p.onChange({ ...e, time_format: v === LIKE_TIMELINE ? null : v })}
         />
       </label>
       {p.shelf?.bin && (

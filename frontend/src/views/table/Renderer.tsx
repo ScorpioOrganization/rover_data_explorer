@@ -28,7 +28,7 @@ import { useViewData } from "../../data/useViewData";
 import type { FieldInfo } from "../../model/generated/FieldInfo";
 import type { ViewSpec } from "../../model/generated/ViewSpec";
 import type { SchemaContext } from "../../model/schemaContext";
-import { formatClock } from "../../model/time";
+import { formatClock, formatSinceStart, type TimeMode } from "../../model/time";
 import { emptyReason } from "../common/emptyReason";
 import { ViewEmptyState } from "../common/ViewEmptyState";
 import type { RendererProps } from "../types";
@@ -56,7 +56,8 @@ const HEADER_ESTIMATE_PX = 56;
 const LEAD = new Set(["t_ns", "stamp_ns", "row", "parent_row", "idx"]);
 /** Grid track of each column kind. */
 const TRACK = {
-  time: "minmax(110px, 120px)",
+  // up to "T+00:01:40.100" (14 monospace characters) without an ellipsis
+  time: "minmax(110px, 136px)",
   index: "minmax(56px, 64px)",
   data: "minmax(110px, 1fr)",
 } as const;
@@ -122,6 +123,7 @@ function buildColumns(
   entry: string,
   style: TableStyle,
   utc: boolean,
+  mode: TimeMode,
   t: (key: string) => string,
 ): Col[] {
   const names = table.schema.fields.map((f) => f.name);
@@ -132,7 +134,13 @@ function buildColumns(
     kind: "time",
     label,
     get: reader(table.getChild(id), true),
-    text: (v) => (typeof v === "number" ? formatClock(v, utc, 1e6) : ""),
+    // the time mode of the timeline (a table has no Time chip), with milliseconds
+    text: (v) =>
+      typeof v !== "number"
+        ? ""
+        : mode === "since_start"
+          ? formatSinceStart(v, ctx.startNs, 1e6)
+          : formatClock(v, utc, 1e6),
     sortable: true,
   });
   const cols: Col[] = [time("t_ns", t("table.column.time"))];
@@ -245,13 +253,14 @@ function TableGrid(p: {
   const { t } = useTranslation();
   const { table, entry, spec, ctx, onChange } = p;
   const utc = useTimeStore((s) => s.utc);
+  const mode = useTimeStore((s) => s.timeMode);
   const playheadNs = useTimeStore((s) => s.playheadNs);
   const setHover = useTimeStore((s) => s.setHover);
   const style = useMemo(() => readStyle(spec.style), [spec.style]);
 
   const cols = useMemo(
-    () => buildColumns(table, spec, ctx, entry, style, utc, t),
-    [table, spec, ctx, entry, style, utc, t],
+    () => buildColumns(table, spec, ctx, entry, style, utc, mode, t),
+    [table, spec, ctx, entry, style, utc, mode, t],
   );
   const filters = useMemo(() => columnFilters(cols, style), [cols, style]);
   const sorting: SortingState = useMemo(() => {

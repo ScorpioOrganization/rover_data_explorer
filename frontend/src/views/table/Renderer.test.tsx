@@ -408,6 +408,51 @@ describe("Renderer", () => {
     }
   });
 
+  it("time columns follow the mode", async () => {
+    mockFetch({ [QUERY]: () => arrowResponse(poseResult(3)) });
+    const { container } = show(poseSpec());
+    await waitFor(() => expect(bodyRows(container)).toHaveLength(3));
+    const cells = (i: number) =>
+      within(bodyRow(container, i))
+        .getAllByRole("gridcell")
+        .slice(0, 2)
+        .map((c) => c.textContent);
+    expect(cells(1)).toEqual([
+      formatClock(at(100.1), true, 1e6),
+      formatClock(at(100.1) - 5_000_000, true, 1e6),
+    ]);
+    // since start with milliseconds: rows 100 ms apart stay apart
+    act(() => useTimeStore.getState().setTimeMode("since_start"));
+    expect(cells(1)).toEqual(["T+00:01:40.100", "T+00:01:40.095"]);
+    expect(cells(2)[0]).toBe("T+00:01:40.200");
+    act(() => useTimeStore.getState().setTimeMode("clock"));
+    expect(cells(1)[0]).toBe(formatClock(at(100.1), true, 1e6));
+  });
+
+  it("the record drawer follows the mode", async () => {
+    const tree: RecordTree = {
+      entry: "robot_pose",
+      row: 1003,
+      t_ns: at(100.3),
+      stamp_ns: at(100.3) - 5_000_000,
+      format: "rdm-yaml-v3",
+      value: { pose: { position: { x: 3, y: 7, z: 0 } } },
+    };
+    mockFetch({
+      [QUERY]: () => arrowResponse(poseResult(10)),
+      [RECORD]: () => Response.json(tree),
+    });
+    act(() => useTimeStore.getState().setTimeMode("since_start"));
+    const { container } = show(poseSpec());
+    await waitFor(() => expect(bodyRows(container)).toHaveLength(10));
+    fireEvent.click(bodyRow(container, 3));
+    const drawer = await screen.findByRole("dialog");
+    expect(await within(drawer).findByText(/T\+00:01:40\.300/)).toBeInTheDocument();
+    expect(within(drawer).getByText(/T\+00:01:40\.295/)).toBeInTheDocument();
+    act(() => useTimeStore.getState().setTimeMode("clock"));
+    expect(within(drawer).getByText(/2023-11-14 22:15:00\.300/)).toBeInTheDocument();
+  });
+
   it("shows a child table with its element index and opens the parent record", async () => {
     const { calls } = mockFetch({
       [QUERY]: () =>

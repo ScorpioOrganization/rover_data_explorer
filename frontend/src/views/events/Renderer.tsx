@@ -7,7 +7,7 @@ import { themeColors } from "../../app/ui/themeColors";
 import { useViewConditionIntervals } from "../../data/useConditionIntervals";
 import { effectiveWindow, useViewData } from "../../data/useViewData";
 import type { ViewSpec } from "../../model/generated/ViewSpec";
-import { formatDuration, formatTime, sessionWindow } from "../../model/time";
+import { effectiveTimeFormat, formatDuration, formatTime, sessionWindow } from "../../model/time";
 import {
   chartToPng,
   optionToSvg,
@@ -62,6 +62,7 @@ export function EventsRenderer({ spec, ctx, width, height, onChange }: RendererP
   const playheadNs = useTimeStore((s) => s.playheadNs);
   const hoverNs = useTimeStore((s) => s.hoverNs);
   const utc = useTimeStore((s) => s.utc);
+  const mode = useTimeStore((s) => s.timeMode);
   const { setHover, setPlayhead } = useTimeStore.getState();
 
   const session = useMemo(() => sessionWindow(ctx.startNs, ctx.endNs), [ctx]);
@@ -103,10 +104,11 @@ export function EventsRenderer({ spec, ctx, width, height, onChange }: RendererP
         playheadNs: null,
         hoverNs: null,
         utc,
+        mode,
         colors,
         width,
       }),
-    [table, spec, ctx, style, keep, highlight, w0, w1, utc, colors, width],
+    [table, spec, ctx, style, keep, highlight, w0, w1, utc, mode, colors, width],
   );
   const lines = useMemo(
     () => overlayLines(playheadNs, linkedHover, colors),
@@ -212,7 +214,7 @@ export function EventsRenderer({ spec, ctx, width, height, onChange }: RendererP
     );
   }
 
-  const fmt = spec.encodings.x?.time_format ?? "clock";
+  const fmt = effectiveTimeFormat(spec.encodings.x, mode);
   const timeText = (ns: number) => formatTime(ns, fmt, ctx.startNs, utc, 1e6);
   /** The text of an item: lane, label and its time or interval. */
   const describe = (field: string, it: EventItem) =>
