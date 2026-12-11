@@ -27,7 +27,8 @@ export interface Bounds {
 /**
  * Pads `b` by `padFrac` (default 0.05) of its larger span on every side, then widens the axis
  * that needs it so one pixel is the same number of metres on both axes. The centre stays. A point
- * (both spans 0) becomes a span of 1 m. A box without size gives the padded bounds.
+ * (both spans 0) becomes a span of 1 m. A box without size gives the padded bounds. Bounds that
+ * are not finite (no data yet, [Infinity, -Infinity]) give a 1 m box around the origin.
  */
 export function equalScaleRanges(
   b: Bounds,
@@ -35,6 +36,7 @@ export function equalScaleRanges(
   heightPx: number,
   padFrac = 0.05,
 ): Bounds {
+  if (![...b.x, ...b.y].every(Number.isFinite)) return { x: [-0.5, 0.5], y: [-0.5, 0.5] };
   const larger = Math.max(b.x[1] - b.x[0], b.y[1] - b.y[0]);
   const pad = larger * padFrac;
   let [x0, x1] = [b.x[0] - pad, b.x[1] + pad];

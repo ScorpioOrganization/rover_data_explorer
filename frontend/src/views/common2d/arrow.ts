@@ -15,9 +15,11 @@ function column(t: Table, name: string) {
  */
 export function numCol(t: Table, name: string): (number | null)[] {
   const col = column(t, name);
-  const out: (number | null)[] = [];
-  for (const v of col as Iterable<number | bigint | null>) {
-    out.push(v === null || v === undefined ? null : Number(v));
+  const values = col.toArray() as ArrayLike<number | bigint>;
+  const out: (number | null)[] = new Array<number | null>(values.length);
+  const hasNulls = col.nullCount > 0;
+  for (let i = 0; i < out.length; i++) {
+    out[i] = hasNulls && !col.isValid(i) ? null : Number(values[i]);
   }
   return out;
 }

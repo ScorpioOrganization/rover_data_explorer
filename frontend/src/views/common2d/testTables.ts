@@ -3,9 +3,9 @@
 import { Float64, Int64, Table, Utf8, vectorFromArray, type Vector } from "apache-arrow";
 import { arrowTable } from "../../test/arrow";
 
-type Cell = number | string | bigint | null;
+type ColValue = number | string | bigint | null;
 
-function vector(values: Cell[]): Vector {
+function vector(values: ColValue[]): Vector {
   const first = values.find((v) => v !== null);
   if (typeof first === "bigint") return vectorFromArray(values as (bigint | null)[], new Int64());
   if (typeof first === "string") return vectorFromArray(values as (string | null)[], new Utf8());

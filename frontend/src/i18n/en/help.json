@@ -118,11 +118,11 @@
     },
     "inspector_map2d_markers": {
       "title": "Markers",
-      "body": "Small marks on the map for the robot at the playhead, the start of the path and the base. Markers help to read the map and are not part of the data."
+      "body": "Labelled points you place on the map by their x and y in metres, such as the Base (by default at 0, 0). They help to read the map and are not part of the data. The robot at the playhead is a separate option under Style."
     },
     "inspector_binning": {
       "title": "Binning",
-      "body": "Cuts a numeric field or Time into bins of equal width and aggregates the values of each bin. Pick a bin size, or leave it on automatic to get about 30 bins of a round width (1, 2 or 5 times a power of ten). Bins with fewer samples than the minimum count are left out."
+      "body": "Cuts a numeric field or Time into bins of equal width and aggregates the values of each bin. Pick a bin size, or leave it on automatic to get about 20 bins of a round width (1, 2 or 5 times a power of ten). Bins with fewer samples than the minimum count are left out."
     },
     "inspector_summary_stats": {
       "title": "Summary statistics",

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { equalScaleRanges, niceWidth, scaleBar } from "./scale";
+import { equalScaleRanges, niceWidth, scaleBar, type Bounds } from "./scale";
 
 describe("niceWidth", () => {
   it("rounds up to 1, 2 or 5 times a power of ten", () => {
@@ -34,6 +34,12 @@ describe("equalScaleRanges", () => {
     expect(r.x[1] - r.x[0]).toBeGreaterThan(0);
     expect(r.x[1] - r.x[0]).toBeCloseTo(r.y[1] - r.y[0]);
     expect((r.x[0] + r.x[1]) / 2).toBeCloseTo(3);
+  });
+
+  it("gives a 1 m box for bounds that are not finite", () => {
+    const empty = { x: [Infinity, -Infinity], y: [Infinity, -Infinity] } as Bounds;
+    expect(equalScaleRanges(empty, 100, 100)).toEqual({ x: [-0.5, 0.5], y: [-0.5, 0.5] });
+    expect(equalScaleRanges({ x: [0, NaN], y: [0, 1] }, 100, 100).x).toEqual([-0.5, 0.5]);
   });
 
   it("returns the padded bounds for a box without size", () => {
