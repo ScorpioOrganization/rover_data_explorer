@@ -184,4 +184,4 @@ sent to the server; clearing the site data of the browser resets them.
 | Key | Values | Meaning | Default |
 |---|---|---|---|
 | `rde.utc` | `true`, `false` | Clock times in UTC instead of the browser's time zone (UTC switch of the timeline). | `false` |
-| `rde.timeline.mode` | `clock`, `relative` | Labels of the timeline axis and the playhead time: clock time, or time since the session start (`T+00:02:00`, "Since start" switch). | `clock` |
+| `rde.timeline.mode` | `clock`, `relative` | How times read in the timeline axis, the playhead time and every view without a Time format of its own (a Time chip set to "like the timeline", table time columns, the record drawer): clock time, or time since the recorded session start (`T+00:02:00`, "Since start" switch). | `clock` |

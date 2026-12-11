@@ -101,8 +101,9 @@ Layout and builder decisions: [0010](../decisions/0010-docking-layout-shelves-bu
 ### Time
 
 - The Time field can go on any shelf (X, Y, Color, Size, Split by, Filter).
-- Its chip menu: show as clock (13:21:42), since start (T+00:23:41) or seconds since start; bin none,
-  10 s, 1 min, 5 min.
+- Its chip menu: show as like the timeline (the default: clock or since start, as the timeline's
+  "Since start" switch), clock (13:21:42), since start (T+00:23:41) or seconds since start; bin
+  none, 10 s, 1 min, 5 min.
 - With fields from one topic it uses that topic's timestamps; in a time series each series uses its
   own topic's timestamps; in other views with several topics, the base topic's. A view
   can switch a topic to its header stamp; the chip then says so.
@@ -119,7 +120,9 @@ Layout and builder decisions: [0010](../decisions/0010-docking-layout-shelves-bu
 
 ### Timeline
 
-- Axis over the whole session, clock or relative.
+- Axis over the whole session, clock or since start. The "Since start" switch also sets how times
+  read in every view without a Time format of its own; since start counts from the recorded
+  session start everywhere.
 - Lanes: data availability of the topics used by open views (gaps visible), autonomy state band,
   error and warning markers, condition intervals, voxel history validity.
 - Time window: a brush that can be moved, resized or drawn anew; every view follows it. Dragging
