@@ -246,21 +246,29 @@ test.describe.serial("v0.1: debug a drive", () => {
     });
 
     // the x axis of the time series starts at about T+00:02:00: the crosshair time at the left
-    // edge of the plot
+    // edge of the plot. Its Time has no format of its own, so it reads like the timeline: since
+    // start (switched on in step 8), then the clock.
     const plot = ts().getByTestId("timeseries-plot");
     const box = await plot.boundingBox();
     if (!box) throw new Error("no time series plot");
     const time = ts().locator(".rde-ts-tooltip-time");
-    let left: number | null = null;
-    for (let x = box.x + 1; x < box.x + box.width / 2; x += 2) {
-      await page.mouse.move(x, box.y + box.height / 2);
-      if ((await time.count()) > 0) {
-        left = clockSeconds((await time.textContent()) ?? "");
-        break;
+    const leftTime = async (): Promise<string | null> => {
+      for (let x = box.x + 1; x < box.x + box.width / 2; x += 2) {
+        await page.mouse.move(x, box.y + box.height / 2);
+        if ((await time.count()) > 0) return (await time.textContent()) ?? "";
       }
-    }
-    expect(left, "a crosshair time at the left edge").not.toBeNull();
-    expect(Math.abs((left as number) - (START_CLOCK_S + 120))).toBeLessThanOrEqual(5);
+      return null;
+    };
+    const since = page.getByRole("switch", { name: "Since start" });
+    await expect(since).toHaveAttribute("aria-checked", "true");
+    const sinceText = await leftTime();
+    expect(sinceText, "a crosshair time at the left edge").toMatch(/^T\+/);
+    expect(Math.abs(clockSeconds(sinceText ?? "") - 120)).toBeLessThanOrEqual(5);
+    await page.mouse.move(0, 0);
+    await since.click();
+    const clockText = await leftTime();
+    expect(clockText, "a crosshair clock time at the left edge").toMatch(/^\d\d:/);
+    expect(Math.abs(clockSeconds(clockText ?? "") - (START_CLOCK_S + 120))).toBeLessThanOrEqual(5);
     await page.mouse.move(0, 0);
 
     await page.getByTestId("timeline-brush").dblclick();
