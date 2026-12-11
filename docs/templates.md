@@ -47,7 +47,8 @@ A placeholder is `${name}`. It may appear only:
 - as the entry part of a FieldRef string: `${pose}.pose.position.x`;
 - as a whole entry string: `align.base` `"${radio}"`;
 - at the start of a string in `style`, with the same two forms (`"${goal}.position.x"`,
-  `"${radio}"`); other style strings (labels, ids) are kept as they are;
+  `"${radio}"`); other style strings (labels, ids) are kept as they are. A literal FieldRef in
+  `style` is not checked either, since it cannot be told from a label;
 - anywhere in a view `title`, any number of times: `"Signal ${radio}"`.
 
 Anything else is an error: a placeholder inside a path (`robot_pose.${x}`), after other text
@@ -64,10 +65,12 @@ where a field is expected.
    main table has that role. Child table fields do not count: `nav_msgs/Path` child fields have
    position roles, and a path must not bind a placeholder by role (ruling R-M3-12, N4). Matches are
    sorted by entry name; a placeholder takes the first one, a `many` placeholder takes all.
-3. Required places are the encodings `x`, `color`, `size`, `split` and `align.base`; optional
-   places are the `y` and `tooltip` items, every `style` string and the view `filters`. An unbound
+3. Required places are the encodings `x`, `color`, `size`, `split`, `align.base` and every view
+   filter; optional places are the `y` and `tooltip` items and every `style` string. An unbound
    placeholder or a missing field in a required place skips the view; the reason is the first
-   failing place in the order x, color, size, split, align. In an optional place the item is
+   failing place in the order x, color, size, split, align, filters. A view filter is required
+   because the view without it would show unfiltered data under the same title (ruling R-M3-17).
+   In an optional place the item is
    dropped and the reason listed in `partial_views`. A view whose `y` was not empty and ends up
    empty is skipped with the first dropped reason. In `style`, an array element that contains a
    failing string is removed (for example one overlay of a Map 2D); another failing string is set
@@ -82,18 +85,29 @@ where a field is expected.
    everywhere, title included. The duplicates replace the original id in `rows`, in entry order.
    A view that uses two different `many` placeholders outside `y` and `tooltip` is an error. A
    `many` placeholder with no match does not duplicate: the view is bound once with it unbound.
+   When some copies bind, each skipped copy is reported under its own id `<view id>__<entry>`;
+   when every copy is skipped, one `skipped_views` entry is reported under the template view id,
+   with the reason of the first copy (ruling R-M3-17).
+   The title is not a place that duplicates: a deliberate reading of this rule ("anywhere else"
+   means the encoding, align and style places), so a `many` placeholder used only in `y`,
+   `tooltip` and the title gives one view whose title lists the entries (see Titles below).
 6. Conditions: a workspace condition whose field is unbound or missing is dropped and listed in
-   `skipped_conditions`; a failing view filter is dropped and listed in that view's
-   `partial_views` entry. A `many` placeholder in any condition is an error.
+   `skipped_conditions`; a failing view filter skips its view (rule 3). A `many` placeholder in
+   any condition, view filters included, is an error.
 7. Errors (`ModelError::Template`, answered as `400 invalid_request` by the server): an unknown
    placeholder name, a bad or repeated placeholder name, a placeholder in a place it may not
-   stand, a `many` placeholder in a condition or two outside `y` and `tooltip`, a `session_key`
-   that is not `null`, a workspace without `template`. These errors do not depend on the session.
-8. Result (`BindResult`): `workspace.name` is the template id, `session_key` the schema's,
+   stand, a `many` placeholder in a condition or two outside `y` and `tooltip`, a view id used
+   twice, a view id starting with `<id>__` where `<id>` is a view duplicated by a `many`
+   placeholder (a copy could take it), an id of `rows` that names no view or is listed twice, a
+   `session_key` that is not `null`, a workspace without `template`. These errors do not depend
+   on the session.
+8. Result (`BindResult`): `workspace_version` is 1 (`Workspace::VERSION`), `workspace.name` is
+   the template id, `session_key` the schema's,
    `template` absent, `layout` `null`, `window` and `playhead_ns` `null`, `revision` `0`. The
    revision of a fresh workspace means nothing until it is saved: the save path of the frontend
    and server sets the revision of the workspace it replaces. Skipped ids are removed from
-   `rows`, empty rows are removed, and ids of `rows` that name no view are left out.
+   `rows` and empty rows are removed. A view that no row lists gets a row of its own after the
+   listed rows (in view order), so the layout built from `rows` shows every bound view.
 
 Titles: `${name}` becomes the bound entry; in a view that is not duplicated, a `many`
 placeholder becomes its entries joined by `, `; an unbound placeholder becomes its name.

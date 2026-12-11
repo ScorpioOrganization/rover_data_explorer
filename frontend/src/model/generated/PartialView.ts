@@ -2,7 +2,7 @@
 import type { SkipReason } from "./SkipReason";
 
 /**
- * A bound view that lost optional parts (Y or tooltip items, style parts, view filters).
+ * A bound view that lost optional parts (Y or tooltip items, style parts).
  */
 export type PartialView = { view_id: string, title: string, 
 /**

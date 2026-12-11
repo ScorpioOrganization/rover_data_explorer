@@ -785,7 +785,7 @@ fn rows_drop_skipped_views_and_empty_rows() {
             ),
         ],
         vec![],
-        &[&["v_path"], &["v_ts", "v_path"]],
+        &[&["v_path"], &["v_ts"]],
     );
     let r = bind_template(&t, &schema_of(&[("battery", None, &["voltage"])])).unwrap();
     assert_eq!(r.rows, vec![vec!["v_ts".to_string()]]);
@@ -834,4 +834,292 @@ fn template_meta_json_shape() {
     );
     let back = parse_workspace(&value.to_string()).unwrap();
     assert_eq!(back, t);
+}
+
+// ---- fix round 1 (review of M3.7, ruling R-M3-17) ----
+
+fn ping_view() -> Value {
+    let mut v = view(
+        "v_ping_path",
+        "map2d",
+        "Ping ${ping} along the path",
+        json!({
+            "x": enc("${pose}.pose.position.x"),
+            "y": [enc("${pose}.pose.position.y")],
+            "color": enc("${ping}.data")
+        }),
+    );
+    v["align"] = json!({"base": "${pose}", "method": "nearest", "tolerance_s": null});
+    v
+}
+
+fn radio_ping_tpl() -> Workspace {
+    let mut t = radio_tpl();
+    t.views.push(serde_json::from_value(ping_view()).unwrap());
+    let meta = t.template.as_mut().unwrap();
+    meta.placeholders.push(ph(
+        "ping",
+        true,
+        vec![MatchRule::EntryGlob("ping_*".into())],
+    ));
+    meta.rows = vec![vec!["v_heat".into()], vec!["v_ping_path".into()]];
+    t
+}
+
+fn skipped_ids(r: &BindResult) -> Vec<&str> {
+    r.skipped_views.iter().map(|s| s.view_id.as_str()).collect()
+}
+
+#[test]
+fn all_duplicates_skipped_report_the_template_view_id() {
+    // as m3_v1_no_pose: one link, no pose, no ping
+    let s = schema_of(&[("routerboard_base_link_2_4ghz", None, &["signal_dbm"])]);
+    let r = bind_template(&radio_ping_tpl(), &s).unwrap();
+    assert_eq!(skipped_ids(&r), vec!["v_heat", "v_ping_path"]);
+    assert!(r.skipped_views.iter().all(|v| v.reason == unbound("pose")));
+    assert_eq!(
+        r.skipped_views[0].title,
+        "Signal routerboard_base_link_2_4ghz"
+    );
+    assert!(r.workspace.views.is_empty() && r.rows.is_empty());
+}
+
+#[test]
+fn some_duplicates_skipped_keep_their_ids() {
+    let s = schema_of(&[
+        ("robot_pose", Some(POSE_STAMPED), POSE_FIELDS),
+        ("routerboard_base_link_2_4ghz", Some(LINK), &["signal_dbm"]),
+        ("routerboard_base_link_5ghz", Some(LINK), &["noise_dbm"]),
+    ]);
+    let r = bind_template(&radio_tpl(), &s).unwrap();
+    let ids: Vec<_> = r.workspace.views.iter().map(|v| v.id.as_str()).collect();
+    assert_eq!(ids, vec!["v_heat__routerboard_base_link_2_4ghz"]);
+    assert_eq!(skipped_ids(&r), vec!["v_heat__routerboard_base_link_5ghz"]);
+    assert_eq!(
+        r.skipped_views[0].reason,
+        SkipReason::MissingField {
+            field: "routerboard_base_link_5ghz.signal_dbm".into()
+        }
+    );
+    assert_eq!(
+        r.rows,
+        vec![vec!["v_heat__routerboard_base_link_2_4ghz".to_string()]]
+    );
+}
+
+#[test]
+fn title_joins_many_entries_and_keeps_unbound_names() {
+    let mut t = temp_tpl();
+    t.views[0].title = "Temps ${vesc_temp} and ${goal}".into();
+    t.template.as_mut().unwrap().placeholders.push(ph(
+        "goal",
+        false,
+        vec![MatchRule::Entry("path_planner_set_goal".into())],
+    ));
+    let s = schema_of(&[
+        ("vesc2_temperature", None, &["data"]),
+        ("vesc1_temperature", None, &["data"]),
+    ]);
+    let r = bind_template(&t, &s).unwrap();
+    assert_eq!(r.workspace.views.len(), 1);
+    assert_eq!(
+        r.workspace.views[0].title,
+        "Temps vesc1_temperature, vesc2_temperature and goal"
+    );
+}
+
+fn with_filter(field: &str) -> Workspace {
+    let mut v = path_view();
+    v["filters"] = json!([compare("f_exec", field)]);
+    tpl(
+        vec![
+            pose_ph(),
+            ph(
+                "autonomy_state",
+                false,
+                vec![MatchRule::Entry("autonomy_manager_state".into())],
+            ),
+            ph(
+                "radio",
+                true,
+                vec![MatchRule::EntryGlob("routerboard_*".into())],
+            ),
+        ],
+        vec![v],
+        vec![],
+        &[&["v_path"]],
+    )
+}
+
+#[test]
+fn failing_view_filter_skips_the_view() {
+    let s = schema_of(&[("robot_pose", Some(POSE_STAMPED), POSE_FIELDS)]);
+    let r = bind_template(&with_filter("${autonomy_state}.state"), &s).unwrap();
+    assert!(r.workspace.views.is_empty());
+    assert_eq!(skipped_ids(&r), vec!["v_path"]);
+    assert_eq!(r.skipped_views[0].reason, unbound("autonomy_state"));
+    assert!(r.partial_views.is_empty());
+    assert!(r.rows.is_empty());
+}
+
+#[test]
+fn bound_view_filter_is_kept() {
+    let s = schema_of(&[
+        ("robot_pose", Some(POSE_STAMPED), POSE_FIELDS),
+        ("autonomy_manager_state", None, &["state"]),
+    ]);
+    let r = bind_template(&with_filter("${autonomy_state}.state"), &s).unwrap();
+    let filters = &r.workspace.views[0].filters;
+    assert_eq!(filters.len(), 1);
+    assert!(matches!(
+        &filters[0].expr,
+        CondExpr::Compare { field, .. } if field == "autonomy_manager_state.state"
+    ));
+}
+
+#[test]
+fn many_placeholder_in_view_filter_is_error() {
+    assert!(matches!(
+        bind_template(&with_filter("${radio}.signal_dbm"), &two_links_schema()),
+        Err(ModelError::Template(_))
+    ));
+}
+
+#[test]
+fn list_element_refs_exist_on_list_fields_only() {
+    let mut ranges = field_json("scan", "ranges", None);
+    ranges["ty"] = json!("float_list");
+    let s = schema(vec![topic_json(
+        "scan",
+        None,
+        None,
+        vec![ranges, field_json("scan", "angle", None)],
+        vec![],
+    )]);
+    let t = tpl(
+        vec![],
+        vec![view(
+            "v_scan",
+            "timeseries",
+            "Scan",
+            json!({"y": [enc("scan.ranges[2]"), enc("scan.angle[0]")]}),
+        )],
+        vec![],
+        &[&["v_scan"]],
+    );
+    let r = bind_template(&t, &s).unwrap();
+    assert_eq!(y_fields(&r.workspace.views[0]), vec!["scan.ranges[2]"]);
+    assert_eq!(
+        r.partial_views[0].dropped,
+        vec![SkipReason::MissingField {
+            field: "scan.angle[0]".into()
+        }]
+    );
+}
+
+#[test]
+fn literal_align_base_must_be_a_topic() {
+    let mut v = view(
+        "v_ts",
+        "scatter",
+        "Battery",
+        json!({"x": enc("battery.voltage"), "y": [enc("battery.voltage")]}),
+    );
+    v["align"] = json!({"base": "robot_pose", "method": "nearest", "tolerance_s": null});
+    let t = tpl(vec![], vec![v], vec![], &[&["v_ts"]]);
+    let r = bind_template(&t, &schema_of(&[("battery", None, &["voltage"])])).unwrap();
+    assert_eq!(
+        r.skipped_views[0].reason,
+        SkipReason::MissingField {
+            field: "robot_pose".into()
+        }
+    );
+}
+
+fn is_template_error(t: &Workspace) -> bool {
+    matches!(
+        bind_template(t, &two_links_schema()),
+        Err(ModelError::Template(_))
+    )
+}
+
+#[test]
+fn placeholder_defined_twice_is_error() {
+    let t = tpl(vec![pose_ph(), pose_ph()], vec![], vec![], &[]);
+    assert!(is_template_error(&t));
+}
+
+#[test]
+fn bound_workspace_has_the_current_version() {
+    let mut t = map_tpl();
+    t.workspace_version = 7;
+    let r = bind_template(&t, &two_links_schema()).unwrap();
+    assert_eq!(r.workspace.workspace_version, Workspace::VERSION);
+}
+
+#[test]
+fn view_ids_and_rows_must_be_consistent() {
+    let battery = || {
+        view(
+            "v_ts",
+            "timeseries",
+            "B",
+            json!({"y": [enc("battery.voltage")]}),
+        )
+    };
+    // a view id twice
+    assert!(is_template_error(&tpl(
+        vec![],
+        vec![battery(), battery()],
+        vec![],
+        &[&["v_ts"]]
+    )));
+    // an id listed twice in rows
+    assert!(is_template_error(&tpl(
+        vec![],
+        vec![battery()],
+        vec![],
+        &[&["v_ts"], &["v_ts"]]
+    )));
+    // a row id that names no view
+    assert!(is_template_error(&tpl(
+        vec![],
+        vec![battery()],
+        vec![],
+        &[&["v_ts", "v_x"]]
+    )));
+    // an id that a duplicate of another view could take
+    let mut heat_twin = battery();
+    heat_twin["id"] = json!("v_heat__routerboard_base_link_5ghz");
+    let mut t = radio_tpl();
+    t.views.push(serde_json::from_value(heat_twin).unwrap());
+    t.template.as_mut().unwrap().rows[0].push("v_heat__routerboard_base_link_5ghz".into());
+    assert!(is_template_error(&t));
+}
+
+#[test]
+fn view_in_no_row_gets_a_row_of_its_own() {
+    let battery = |id: &str| {
+        view(
+            id,
+            "timeseries",
+            "B",
+            json!({"y": [enc("battery.voltage")]}),
+        )
+    };
+    let t = tpl(
+        vec![],
+        vec![battery("v_a"), battery("v_b"), battery("v_c")],
+        vec![],
+        &[&["v_b"]],
+    );
+    let r = bind_template(&t, &schema_of(&[("battery", None, &["voltage"])])).unwrap();
+    assert_eq!(
+        r.rows,
+        vec![
+            vec!["v_b".to_string()],
+            vec!["v_a".to_string()],
+            vec!["v_c".to_string()]
+        ]
+    );
 }

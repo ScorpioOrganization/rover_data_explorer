@@ -93,7 +93,7 @@ pub struct SkippedView {
     pub reason: SkipReason,
 }
 
-/// A bound view that lost optional parts (Y or tooltip items, style parts, view filters).
+/// A bound view that lost optional parts (Y or tooltip items, style parts).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub struct PartialView {
@@ -542,7 +542,8 @@ impl<'a> Binder<'a> {
         }
     }
 
-    /// Binds one view (one duplicate of a `many` view) under the id `id`.
+    /// Binds one view (one duplicate of a `many` view) under the id `id`. Required places, in
+    /// the order their failure is reported: x, color, size, split, align.base, filters.
     fn view(&self, view: &ViewSpec, id: String) -> Result<ViewOutcome, ModelError> {
         let title = self.title(&view.title)?;
         let mut first_failure: Option<SkipReason> = None;
@@ -577,6 +578,15 @@ impl<'a> Binder<'a> {
                 }
             },
         };
+        // A view filter is required too: the view without it would show unfiltered data under
+        // the same title.
+        let mut filters = Vec::new();
+        for filter in &view.filters {
+            match self.condition(filter)? {
+                Ok(bound) => filters.push(bound),
+                Err(reason) => fail(reason),
+            }
+        }
         if let Some(reason) = first_failure {
             return Ok(ViewOutcome::Skipped { id, title, reason });
         }
@@ -601,13 +611,6 @@ impl<'a> Binder<'a> {
         }
         let tooltip = optional(&e.tooltip)?;
         let (style, _) = self.style(&view.style, &mut dropped)?;
-        let mut filters = Vec::new();
-        for filter in &view.filters {
-            match self.condition(filter)? {
-                Ok(bound) => filters.push(bound),
-                Err(reason) => dropped.push(reason),
-            }
-        }
         let mut distinct: Vec<SkipReason> = Vec::new();
         for reason in dropped {
             if !distinct.contains(&reason) {
@@ -786,6 +789,45 @@ fn check_view<'p>(
     Ok(first)
 }
 
+/// View ids are unique, no id of a view can be taken by a copy of a duplicated view
+/// (`<view id>__<entry>`), and `rows` names each view at most once and no other id.
+fn check_ids(
+    template: &Workspace,
+    meta: &TemplateMeta,
+    duplicating: &[Option<&Placeholder>],
+) -> Result<(), ModelError> {
+    let mut ids = HashSet::new();
+    for view in &template.views {
+        if !ids.insert(view.id.as_str()) {
+            return Err(template_error(format!("view id {:?} used twice", view.id)));
+        }
+    }
+    for (view, dup) in template.views.iter().zip(duplicating) {
+        if dup.is_none() {
+            continue;
+        }
+        let prefix = format!("{}__", view.id);
+        if let Some(other) = template.views.iter().find(|v| v.id.starts_with(&prefix)) {
+            return Err(template_error(format!(
+                "view id {:?} may collide with a copy of the many view {:?}",
+                other.id, view.id
+            )));
+        }
+    }
+    let mut listed = HashSet::new();
+    for id in meta.rows.iter().flatten() {
+        if !ids.contains(id.as_str()) {
+            return Err(template_error(format!(
+                "rows name {id:?}, which is no view"
+            )));
+        }
+        if !listed.insert(id.as_str()) {
+            return Err(template_error(format!("rows name {id:?} twice")));
+        }
+    }
+    Ok(())
+}
+
 /// Binds a template to a session; the rules are in `docs/templates.md`.
 ///
 /// The result is a fresh workspace: `name` the template id, `session_key` the schema's,
@@ -822,6 +864,7 @@ pub fn bind_template(
     for condition in &template.conditions {
         check_condition(condition, &placeholders)?;
     }
+    check_ids(template, meta, &duplicating)?;
 
     let bindings: HashMap<&str, (&Placeholder, Vec<String>)> = meta
         .placeholders
@@ -853,10 +896,11 @@ pub fn bind_template(
                 .collect(),
             _ => vec![(None, view.id.clone())],
         };
+        let duplicated = runs.len() > 1 || runs[0].0.is_some();
+        let mut skipped = Vec::new();
         for (fixed, id) in runs {
             let run = Binder { fixed, ..binder };
-            let outcome = run.view(view, id)?;
-            match outcome {
+            match run.view(view, id)? {
                 ViewOutcome::Bound {
                     view: bound,
                     dropped,
@@ -874,13 +918,24 @@ pub fn bind_template(
                         .push(bound.id.clone());
                     views.push(*bound);
                 }
-                ViewOutcome::Skipped { id, title, reason } => skipped_views.push(SkippedView {
+                ViewOutcome::Skipped { id, title, reason } => skipped.push(SkippedView {
                     view_id: id,
                     title,
                     reason,
                 }),
             }
         }
+        if duplicated && !bound_ids.contains_key(view.id.as_str()) {
+            // Every copy was skipped: one entry under the template view id, with the reason of
+            // the first copy (ruling R-M3-17).
+            let reason = skipped.swap_remove(0).reason;
+            skipped = vec![SkippedView {
+                view_id: view.id.clone(),
+                title: binder.title(&view.title)?,
+                reason,
+            }];
+        }
+        skipped_views.extend(skipped);
     }
 
     let mut conditions = Vec::new();
@@ -895,7 +950,7 @@ pub fn bind_template(
         }
     }
 
-    let rows: Vec<Vec<String>> = meta
+    let mut rows: Vec<Vec<String>> = meta
         .rows
         .iter()
         .map(|row| {
@@ -905,6 +960,15 @@ pub fn bind_template(
         })
         .filter(|row| !row.is_empty())
         .collect();
+    // A view listed in no row gets a row of its own at the end, so no bound view is hidden.
+    let listed: HashSet<&str> = meta.rows.iter().flatten().map(String::as_str).collect();
+    for view in &template.views {
+        if !listed.contains(view.id.as_str())
+            && let Some(ids) = bound_ids.get(view.id.as_str())
+        {
+            rows.push(ids.clone());
+        }
+    }
     let bound = meta
         .placeholders
         .iter()
@@ -916,7 +980,7 @@ pub fn bind_template(
 
     Ok(BindResult {
         workspace: Workspace {
-            workspace_version: template.workspace_version,
+            workspace_version: Workspace::VERSION,
             name: meta.id.clone(),
             session_key: Some(schema.session_key.clone()),
             layout: Value::Null,
