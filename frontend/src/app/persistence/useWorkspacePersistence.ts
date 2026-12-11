@@ -276,12 +276,17 @@ function startPersistence(key: string): () => void {
     }, ms);
   };
 
-  const noteChange = () => {
+  /**
+   * A change to save. `edit`: a change of the workspace store (views, layout, conditions), not of
+   * the window or playhead, which playback moves all the time.
+   */
+  const noteChange = (edit: boolean) => {
     if (!loaded || stopped || discarded) return;
     changes += 1;
-    // a change while the question is unanswered (it was closed) asks again
-    if (conflict) askConflict();
-    else schedule(SAVE_DELAY_MS);
+    // an edit while the question is unanswered (it was closed) asks again
+    if (conflict) {
+      if (edit) askConflict();
+    } else schedule(SAVE_DELAY_MS);
   };
 
   const snapshot = (): Workspace => ({
@@ -407,14 +412,14 @@ function startPersistence(key: string): () => void {
       s.layout !== prev.layout ||
       s.conditions !== prev.conditions ||
       s.name !== prev.name;
-    if (s.dirty && (edited || !prev.dirty)) noteChange();
+    if (s.dirty && (edited || !prev.dirty)) noteChange(edited);
   });
   // Window and playhead are part of the workspace but live in the time store (M2.16).
   const unsubscribeTime = useTimeStore.subscribe((s, prev) => {
     if (!loaded || stopped) return;
     if (s.window === prev.window && s.playheadNs === prev.playheadNs) return;
     if (!store.getState().dirty) store.setState({ dirty: true });
-    else noteChange();
+    else noteChange(false);
   });
 
   // A reload or a closed tab with unsaved changes asks first.
@@ -440,7 +445,7 @@ function startPersistence(key: string): () => void {
   /** The load answered: saving on, and edits made while it ran (none saved) are saved. */
   const startSaving = () => {
     loaded = true;
-    if (store.getState().dirty) noteChange();
+    if (store.getState().dirty) noteChange(false);
   };
 
   const begin = async () => {

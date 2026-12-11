@@ -739,6 +739,30 @@ describe("workspace revision (final review I3)", () => {
     expect(server.saved?.views.map((v) => v.id)).toEqual([theirs.id]);
   });
 
+  it("a closed question is asked again on an edit, not on a playhead move", async () => {
+    const { routes, server } = revisionServer(saved({ revision: 1 }));
+    mockFetch(routes);
+    openSession();
+    renderHook(() => useWorkspacePersistence());
+    await flush();
+    savedElsewhere(server, saved({ revision: 1 }));
+    act(() => useTimeStore.getState().setPlayhead(at(170)));
+    await act(() => vi.advanceTimersByTimeAsync(SAVE_DELAY_MS));
+    await flush();
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    await flush();
+    expect(conflictDialog()).toBeNull();
+    // playback moves the playhead all the time: that must not reopen the question
+    act(() => useTimeStore.getState().setPlayhead(at(171)));
+    await flush();
+    expect(conflictDialog()).toBeNull();
+    act(() => {
+      useWorkspaceStore.getState().addView(specOf("timeseries", {}));
+    });
+    await flush();
+    expect(conflictDialog()).toHaveTextContent(CONFLICT_TEXT);
+  });
+
   it("Keep mine overwrites the saved workspace on purpose", async () => {
     const { routes, server } = revisionServer(saved({ revision: 1 }));
     const { calls } = mockFetch(routes);
