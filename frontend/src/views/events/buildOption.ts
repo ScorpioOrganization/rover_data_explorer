@@ -15,7 +15,7 @@ import i18n from "../../i18n";
 import type { Interval } from "../../model/generated/Interval";
 import type { ViewSpec } from "../../model/generated/ViewSpec";
 import type { SchemaContext } from "../../model/schemaContext";
-import { formatTime } from "../../model/time";
+import { effectiveTimeFormat, formatTime, type TimeMode } from "../../model/time";
 import { markerKind } from "../../timeline/lanes";
 import type { EChartsOption } from "../common/echarts";
 import { OVERLAY_ID, excluded, overlayLines } from "../timeseries/buildOption";
@@ -84,6 +84,8 @@ export interface BuildArgs {
   playheadNs: number | null;
   hoverNs: number | null;
   utc: boolean;
+  /** The time mode of the timeline, for Time without a time_format of its own. */
+  mode: TimeMode;
   colors: ReturnType<typeof themeColors>;
   /** Width of the view in CSS pixels; limits the lane label column. Unknown: no limit. */
   width?: number;
@@ -357,8 +359,9 @@ export function buildEventsOption(a: BuildArgs): EChartsOption {
     },
   });
 
-  // the lanes have no X field: the clock, as the time series without a time format
-  const fmt = spec.encodings.x?.time_format ?? "clock";
+  // the lanes have no X field: the time mode of the timeline, as the time series without a
+  // time format
+  const fmt = effectiveTimeFormat(spec.encodings.x, a.mode);
   // ECharts draws about 5 ticks: their step decides the digits of a clock label.
   const tickNs = (w.t1_ns - w.t0_ns) / 5;
   const timeText = (ns: number, stepNs: number) => formatTime(ns, fmt, ctx.startNs, a.utc, stepNs);

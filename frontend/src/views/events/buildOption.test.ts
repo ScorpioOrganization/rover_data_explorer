@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { Encoding } from "../../model/generated/Encoding";
 import type { Interval } from "../../model/generated/Interval";
 import type { ViewSpec } from "../../model/generated/ViewSpec";
 import { addFieldToSpec, emptyViewSpec } from "../../model/viewSpec";
@@ -53,6 +54,7 @@ function build(over: Partial<Parameters<typeof buildEventsOption>[0]> = {}) {
     playheadNs: null,
     hoverNs: null,
     utc: true,
+    mode: "clock",
     colors,
     ...over,
   });
@@ -182,5 +184,37 @@ describe("lane label column", () => {
     const unknown = build({ spec: specOf([STATE]) });
     expect(leftOf(wide.option)).toBe(leftOf(unknown.option));
     expect(labelOf(wide.option, STATE)).toContain(`{name|${STATE}}`);
+  });
+});
+
+describe("time format", () => {
+  const timeEnc = (time_format: Encoding["time_format"]): Encoding => ({
+    field: "@time",
+    aggregate: null,
+    bin: null,
+    time_format,
+    use_stamp: false,
+  });
+  type Axis = {
+    axisLabel: { formatter(v: number): string };
+    axisPointer: { label: { formatter(p: { value: unknown }): string } };
+  };
+  function texts(x: Encoding | null, mode: "clock" | "since_start") {
+    const spec = specOf(FIELDS);
+    const { option } = build({ spec: { ...spec, encodings: { ...spec.encodings, x } }, mode });
+    const axis = option.xAxis as Axis;
+    return [axis.axisLabel.formatter(at(83)), axis.axisPointer.label.formatter({ value: at(83) })];
+  }
+
+  it("Time without time_format follows the mode", () => {
+    expect(texts(null, "since_start")).toEqual(["T+00:01:23", "T+00:01:23"]);
+    expect(texts(timeEnc(null), "since_start")).toEqual(["T+00:01:23", "T+00:01:23"]);
+    expect(texts(timeEnc(null), "clock")).toEqual(["22:14:43", "22:14:43.000"]);
+  });
+
+  it("an explicit time_format wins over the mode", () => {
+    expect(texts(timeEnc("clock"), "since_start")).toEqual(["22:14:43", "22:14:43.000"]);
+    expect(texts(timeEnc("seconds_since_start"), "since_start")).toEqual(["83.0 s", "83.0 s"]);
+    expect(texts(timeEnc("since_start"), "clock")).toEqual(["T+00:01:23", "T+00:01:23"]);
   });
 });

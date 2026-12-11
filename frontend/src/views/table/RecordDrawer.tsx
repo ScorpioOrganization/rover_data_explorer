@@ -6,7 +6,7 @@ import { Drawer } from "../../app/ui/Drawer";
 import { errorText } from "../../app/ui/errorText";
 import { getRecord } from "../../data/api";
 import { asApiError } from "../../data/useViewData";
-import { formatDateTime } from "../../model/time";
+import { formatDateTime, formatSinceStart, type TimeMode } from "../../model/time";
 import { formatRecordTree } from "./formatRecord";
 import "./table.css";
 
@@ -16,8 +16,12 @@ export interface RecordRef {
   row: number;
 }
 
-/** Time with milliseconds: date, clock and ".mmm". */
-function timeText(ns: number, utc: boolean): string {
+/**
+ * Time with milliseconds in the time mode of the timeline (the drawer has no Time chip): date,
+ * clock and ".mmm", or "T+hh:mm:ss.mmm" since `startNs`.
+ */
+function timeText(ns: number, utc: boolean, mode: TimeMode, startNs: number): string {
+  if (mode === "since_start") return formatSinceStart(ns, startNs, 1e6);
   const ms = String(Math.floor(ns / 1e6) % 1000).padStart(3, "0");
   return `${formatDateTime(ns, utc)}.${ms}`;
 }
@@ -32,6 +36,7 @@ export function RecordDrawer(p: { record: RecordRef | null; onClose(): void }) {
   const key = useSessionStore((s) => s.key);
   const ctx = useSessionStore((s) => s.ctx);
   const utc = useTimeStore((s) => s.utc);
+  const timeMode = useTimeStore((s) => s.timeMode);
   const { record } = p;
   const query = useQuery({
     queryKey: ["record", key, record?.entry, record?.row],
@@ -41,6 +46,9 @@ export function RecordDrawer(p: { record: RecordRef | null; onClose(): void }) {
   });
   const tree = record ? query.data : undefined;
   const error = record ? asApiError(query.error) : null;
+  // since start counts from the recorded start, as in the views; without a schema, the clock
+  const startNs = ctx?.startNs ?? 0;
+  const mode = ctx ? timeMode : "clock";
   const lines = tree ? formatRecordTree(tree, ctx?.topic(tree.entry)) : [];
 
   return (
@@ -59,9 +67,11 @@ export function RecordDrawer(p: { record: RecordRef | null; onClose(): void }) {
       ) : (
         <>
           <div className="rde-table-drawer-times">
-            <div>{t("table.drawer.time", { time: timeText(tree.t_ns, utc) })}</div>
+            <div>{t("table.drawer.time", { time: timeText(tree.t_ns, utc, mode, startNs) })}</div>
             {tree.stamp_ns !== null && (
-              <div>{t("table.drawer.stamp", { time: timeText(tree.stamp_ns, utc) })}</div>
+              <div>
+                {t("table.drawer.stamp", { time: timeText(tree.stamp_ns, utc, mode, startNs) })}
+              </div>
             )}
           </div>
           <pre className="rde-table-record rde-mono" data-testid="record-tree">

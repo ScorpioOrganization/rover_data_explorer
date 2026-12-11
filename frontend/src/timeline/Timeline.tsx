@@ -25,30 +25,6 @@ const LANE_GAP_PX = 3;
 /** Width of the plot in px while it cannot be measured (no layout yet, tests). */
 const DEFAULT_WIDTH_PX = 1000;
 /**
- * localStorage key of the axis mode: "clock" (clock time, the default) or "relative" (time since
- * the session start).
- */
-const MODE_KEY = "rde.timeline.mode";
-
-type AxisMode = "clock" | "relative";
-
-function readMode(): AxisMode {
-  try {
-    return localStorage.getItem(MODE_KEY) === "relative" ? "relative" : "clock";
-  } catch {
-    return "clock"; // storage blocked: the default
-  }
-}
-
-function writeMode(mode: AxisMode): void {
-  try {
-    localStorage.setItem(MODE_KEY, mode);
-  } catch {
-    // storage blocked: the switch still works for this page
-  }
-}
-
-/**
  * Widgets that use Space and the arrow keys themselves (data tree, field picker, menus, sliders,
  * resize handles): a key there is not a timeline shortcut.
  */
@@ -92,10 +68,10 @@ export function Timeline() {
   // TimelineLaneDef.visible; a lane that reads another store needs a line here)
   useWorkspaceStore((s) => s.views);
   useWorkspaceStore((s) => s.conditions);
-  useSessionStore((s) => s.ctx);
+  const ctx = useSessionStore((s) => s.ctx);
   useEventLanes((s) => s.lanes);
   const events = useTimelineEventsSync();
-  const [mode, setModeState] = useState<AxisMode>(readMode);
+  const mode = useTimeStore((s) => s.timeMode);
   const [plotRef, width] = useWidth<HTMLDivElement>();
   usePlayback();
 
@@ -117,10 +93,9 @@ export function Timeline() {
   });
 
   if (!session) return null;
-  const setMode = (m: AxisMode) => {
-    setModeState(m);
-    writeMode(m);
-  };
+  // since start counts from the recorded start, as in every view (session is widened by
+  // sessionWindow)
+  const startNs = ctx?.startNs ?? session.t0_ns;
   const scale = makeScale(session, width);
   const lanes = all.filter((l) => l.visible());
   const tops: number[] = [];
@@ -136,10 +111,10 @@ export function Timeline() {
   return (
     <section className="rde-timeline" aria-label={t("timeline.title")}>
       <div className="rde-timeline-bar">
-        <PlayControls mode={mode} />
+        <PlayControls startNs={startNs} />
         <Switch
-          checked={mode === "relative"}
-          onChange={(on) => setMode(on ? "relative" : "clock")}
+          checked={mode === "since_start"}
+          onChange={(on) => time().setTimeMode(on ? "since_start" : "clock")}
           label={t("timeline.sinceStart")}
         />
         <Switch checked={utc} onChange={(on) => time().setUtc(on)} label={t("timeline.utc")} />
@@ -180,7 +155,7 @@ export function Timeline() {
               height={height}
               mode={mode}
               utc={utc}
-              startNs={session.t0_ns}
+              startNs={startNs}
             />
             {lanes.map((l, i) => (
               <g

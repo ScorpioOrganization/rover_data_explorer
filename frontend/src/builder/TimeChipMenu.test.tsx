@@ -46,6 +46,23 @@ describe("TimeChipMenu", () => {
     expect(spy.mock.lastCall?.[0].encodings.x?.time_format).toBe("since_start");
   });
 
+  it("offers Like the timeline, which sets time_format null", () => {
+    const { spy, menu } = openTimeMenu("vesc1_current.data");
+    const showAs = within(menu).getByRole("combobox", { name: "Show as" });
+    expect([...showAs.querySelectorAll("option")].map((o) => o.textContent)).toEqual([
+      "like the timeline",
+      "clock (13:21:42)",
+      "since start (T+00:23:41)",
+      "seconds since start",
+    ]);
+    // a new Time encoding has no format of its own
+    expect(showAs).toHaveValue("timeline");
+    fireEvent.change(showAs, { target: { value: "clock" } });
+    expect(spy.mock.lastCall?.[0].encodings.x?.time_format).toBe("clock");
+    fireEvent.change(showAs, { target: { value: "timeline" } });
+    expect(spy.mock.lastCall?.[0].encodings.x?.time_format).toBeNull();
+  });
+
   it("sets bin 1 min", () => {
     const { spy, menu } = openTimeMenu("vesc1_current.data");
     const bin = within(menu).getByRole("combobox", { name: "Bin" });

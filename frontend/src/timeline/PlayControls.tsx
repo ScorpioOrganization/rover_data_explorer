@@ -6,13 +6,16 @@ import { formatTime } from "../model/time";
 
 type Speed = TimeState["speed"];
 
-/** Play / pause, speed 1x to 60x and the playhead time in the axis mode of the timeline. */
-export function PlayControls(p: { mode: "clock" | "relative" }) {
+/**
+ * Play / pause, speed 1x to 60x and the playhead time in the time mode of the store; since start
+ * counts from `startNs` (the recorded start, ctx.startNs).
+ */
+export function PlayControls(p: { startNs: number }) {
   const { t } = useTranslation();
   const playing = useTimeStore((s) => s.playing);
   const speed = useTimeStore((s) => s.speed);
   const playheadNs = useTimeStore((s) => s.playheadNs);
-  const session = useTimeStore((s) => s.session);
+  const mode = useTimeStore((s) => s.timeMode);
   const utc = useTimeStore((s) => s.utc);
   const time = useTimeStore.getState;
 
@@ -21,9 +24,7 @@ export function PlayControls(p: { mode: "clock" | "relative" }) {
     label: t("timeline.speedOption", { speed: s }),
   }));
   const label =
-    playheadNs === null || session === null
-      ? t("timeline.noPlayhead")
-      : formatTime(playheadNs, p.mode === "relative" ? "since_start" : "clock", session.t0_ns, utc);
+    playheadNs === null ? t("timeline.noPlayhead") : formatTime(playheadNs, mode, p.startNs, utc);
 
   return (
     <div className="rde-timeline-play">

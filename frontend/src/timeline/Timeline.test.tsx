@@ -16,6 +16,7 @@ import { createQueryClient } from "../data/queryClient";
 import i18n from "../i18n";
 import type { Condition } from "../model/generated/Condition";
 import { makeSchemaContext } from "../model/schemaContext";
+import { sessionWindow } from "../model/time";
 import { addFieldToSpec, emptyViewSpec } from "../model/viewSpec";
 import { arrowResponse, arrowTable, f64, i64, u32, u64, utf8 } from "../test/arrow";
 import { mockFetch, type FetchCall } from "../test/fetchMock";
@@ -334,6 +335,36 @@ describe("Timeline", () => {
     );
     fireEvent.click(screen.getByRole("switch", { name: t("timeline.utc") }));
     expect(useTimeStore.getState().utc).toBe(true);
+  });
+
+  it("the Since start switch sets the store's time mode", async () => {
+    routes();
+    renderTimeline();
+    const sinceStart = await screen.findByRole("switch", { name: t("timeline.sinceStart") });
+    fireEvent.click(sinceStart);
+    expect(useTimeStore.getState().timeMode).toBe("since_start");
+    fireEvent.click(sinceStart);
+    expect(useTimeStore.getState().timeMode).toBe("clock");
+    // the store drives the switch: a change elsewhere shows here
+    act(() => useTimeStore.getState().setTimeMode("since_start"));
+    expect(sinceStart).toHaveAttribute("aria-checked", "true");
+  });
+
+  it("counts since start from the recorded start, not the widened session", async () => {
+    routes();
+    // a start that is not a multiple of 512 ns, opened as WorkspaceScreen does
+    const start = S0 + 768;
+    const schema = { ...testSchema, start_ns: start, end_ns: start + 600e9 };
+    useSessionStore.setState({ schema, ctx: makeSchemaContext(schema) });
+    useTimeStore.getState().init(sessionWindow(start, start + 600e9));
+    useTimeStore.getState().setTimeMode("since_start");
+    // 256 ns before the recorded start, inside the widened session
+    act(() => useTimeStore.getState().setPlayhead(start - 256));
+    renderTimeline();
+    expect(await screen.findByTitle(t("timeline.playhead"))).toHaveTextContent("T-00:00:00");
+    act(() => useTimeStore.getState().setPlayhead(start));
+    expect(screen.getByTitle(t("timeline.playhead"))).toHaveTextContent("T+00:00:00");
+    expect(within(screen.getByTestId("timeline-axis")).getByText("T+00:02:00")).toBeVisible();
   });
 
   it("drags the playhead and resets the window on a double click", async () => {

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { formatClock } from "../model/time";
+import { formatClock, formatSinceStart, sessionWindow } from "../model/time";
 import { S0, at } from "../test/fixtures/schema";
 import { makeScale, niceTicks } from "./scale";
 
@@ -26,9 +26,9 @@ describe("scale", () => {
     expect(Number.isFinite(empty.t(10))).toBe(true);
   });
 
-  it("ticks in relative mode read T+mm:ss", () => {
+  it("ticks in since start mode read T+mm:ss", () => {
     // 600 s over 600 px: ticks at least 80 px apart, so every 2 minutes
-    const ticks = niceTicks(makeScale(session, 600), "relative", false, S0);
+    const ticks = niceTicks(makeScale(session, 600), "since_start", false, S0);
     expect(ticks.map((t) => t.label)).toEqual([
       "T+00:00:00",
       "T+00:02:00",
@@ -39,7 +39,7 @@ describe("scale", () => {
     ]);
     expect(ticks.map((t) => t.ns)).toEqual([0, 120, 240, 360, 480, 600].map(at));
     // a wider axis gets a finer step
-    const fine = niceTicks(makeScale(session, 6000), "relative", true, S0);
+    const fine = niceTicks(makeScale(session, 6000), "since_start", true, S0);
     expect(fine[1]?.label).toBe("T+00:00:10");
   });
 
@@ -65,6 +65,49 @@ describe("scale", () => {
       "22:13:20.0",
       "22:13:20.2",
       "22:13:20.4",
+    ]);
+  });
+
+  it("since start ticks count from ctx.startNs, not the widened session start", () => {
+    // a recorded start that is not a multiple of 512 ns (an exact double near 1.7e18)
+    const start = S0 + 768;
+    const widened = sessionWindow(start, start + 600e9);
+    expect(widened.t0_ns).not.toBe(start);
+    const ticks = niceTicks(makeScale(widened, 600), "since_start", false, start);
+    expect(ticks[0]).toEqual({ ns: start, label: "T+00:00:00" });
+    for (const [k, t] of ticks.entries()) {
+      expect(t.ns - start).toBe(k * 120e9);
+      expect(t.label).toBe(formatSinceStart(t.ns, start));
+    }
+  });
+
+  it("2 h clock ticks stay on whole local hours across a DST change", () => {
+    // Warsaw leaves summer time on 2026-10-25 at 01:00 UTC (03:00 CEST becomes 02:00 CET)
+    process.env.TZ = "Europe/Warsaw";
+    const t0 = Date.UTC(2026, 9, 24, 20) * 1e6; // 22:00 CEST
+    const t1 = Date.UTC(2026, 9, 25, 8) * 1e6; // 09:00 CET
+    // 12 h over 600 px: ticks at least 80 px apart, so every 2 hours
+    const ticks = niceTicks(makeScale({ t0_ns: t0, t1_ns: t1 }, 600), "clock", false, t0);
+    expect(ticks.map((t) => t.label)).toEqual([
+      "22:00:00",
+      "00:00:00",
+      "02:00:00",
+      "04:00:00",
+      "06:00:00",
+      "08:00:00",
+    ]);
+    for (const t of ticks) expect(t.label).toBe(formatClock(t.ns, false));
+    // the spring change skips 02:00 local: no tick claims a time the clock never showed
+    const s0 = Date.UTC(2026, 2, 28, 21) * 1e6; // 22:00 CET
+    const s1 = Date.UTC(2026, 2, 29, 9) * 1e6; // 11:00 CEST
+    const spring = niceTicks(makeScale({ t0_ns: s0, t1_ns: s1 }, 600), "clock", false, s0);
+    expect(spring.map((t) => t.label)).toEqual([
+      "22:00:00",
+      "00:00:00",
+      "04:00:00",
+      "06:00:00",
+      "08:00:00",
+      "10:00:00",
     ]);
   });
 });

@@ -1,4 +1,5 @@
 // The time axis row of the timeline: tick lines and labels over the whole session.
+import type { TimeMode } from "../model/time";
 import { niceTicks, type TimeScale } from "./scale";
 
 /** Labels start this far (px) right of their tick. */
@@ -6,13 +7,14 @@ const LABEL_DX = 3;
 
 /**
  * Ticks of `scale` with clock labels (UTC or local, by `utc`) or "T+hh:mm:ss" since `startNs`
- * (mode "relative"); tick lines run `height` px down, over the lanes too.
+ * (mode "since_start", the recorded start ctx.startNs); tick lines run `height` px down, over the
+ * lanes too.
  */
 export function Axis(p: {
   scale: TimeScale;
   axisHeight: number;
   height: number;
-  mode: "clock" | "relative";
+  mode: TimeMode;
   utc: boolean;
   startNs: number;
 }) {
