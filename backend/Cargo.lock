@@ -1645,6 +1645,7 @@ dependencies = [
  "clap",
  "hex",
  "rand_chacha 0.10.0",
+ "rde-formats",
  "serde",
  "serde_json",
  "sha2",

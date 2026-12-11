@@ -16,6 +16,9 @@ mod cut_plain;
 mod cut_zst;
 mod drive_short_v3;
 mod header_only;
+mod m3_bins;
+mod m3_pose_gap;
+mod m3_v1_no_pose;
 mod mixed_versions;
 mod names;
 mod rdm_v4_complete;
@@ -70,6 +73,9 @@ registry! {
         cut_zst,
         drive_short_v3,
         header_only,
+        m3_bins,
+        m3_pose_gap,
+        m3_v1_no_pose,
         mixed_versions,
         names,
         rdm_v4_complete,
