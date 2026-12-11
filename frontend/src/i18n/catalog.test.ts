@@ -68,6 +68,7 @@ const API_ERROR_CODES = [
   "internal",
   "ingesting",
   "workspace_not_found",
+  "workspace_conflict",
   "bad_workspace_name",
   "unsupported_version",
   "unknown_entry",

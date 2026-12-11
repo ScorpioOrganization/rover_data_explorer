@@ -46,6 +46,11 @@ Layout and builder decisions: [0010](../decisions/0010-docking-layout-shelves-bu
 
 - Panes are resizable; views can be tabbed, split, moved, duplicated, closed. The arrangement is
   part of the workspace and is saved with it.
+- The workspace (views, layout, conditions, window and playhead) is saved one second after each
+  change. When another tab or window saved the same session's workspace meanwhile, the save is
+  refused (docs/api.md, revision) and a dialog says "This workspace was changed in another tab or
+  window." with **Load theirs** (the saved copy replaces the unsaved changes here) and **Keep
+  mine** (this workspace is saved over theirs); nothing is saved until one is chosen.
 - Clicking a view selects it; the inspector follows the selection.
 - Every view header has a title, a "?" popover explaining the view, and a menu (duplicate, export,
   close, reset).

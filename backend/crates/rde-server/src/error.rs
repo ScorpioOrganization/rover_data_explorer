@@ -11,12 +11,14 @@ use serde::Serialize;
 /// paths of the cache dir); it goes to the server log only (`log_server_errors`).
 pub const INTERNAL_MESSAGE: &str = "internal error, the server log has the details";
 
-/// An API error, sent as `{"error":{"code":..,"message":..}}` with its status.
+/// An API error, sent as `{"error":{"code":..,"message":..}}` with its status, plus `details`
+/// for a code that defines machine readable facts.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ApiError {
     pub status: StatusCode,
     pub code: &'static str,
     pub message: String,
+    pub details: Option<serde_json::Value>,
 }
 
 impl ApiError {
@@ -25,6 +27,7 @@ impl ApiError {
             status,
             code,
             message: message.into(),
+            details: None,
         }
     }
 
@@ -103,6 +106,21 @@ impl ApiError {
         )
     }
 
+    /// 409 `workspace_conflict`: the saved workspace is not at the revision the PUT was based on
+    /// (another tab or window saved it meanwhile); `details` is `{"revision": <saved>}`.
+    pub fn workspace_conflict(name: &str, saved: u64, based_on: u64) -> Self {
+        let mut e = Self::new(
+            StatusCode::CONFLICT,
+            "workspace_conflict",
+            format!(
+                "the saved workspace {name:?} is at revision {saved}, the request was based on \
+                 {based_on}"
+            ),
+        );
+        e.details = Some(serde_json::json!({ "revision": saved }));
+        e
+    }
+
     /// 400 `bad_workspace_name`: a workspace name outside `[A-Za-z0-9_-]{1,64}`.
     pub fn bad_workspace_name(name: &str) -> Self {
         Self::new(
@@ -170,6 +188,8 @@ struct Body<'a> {
 struct Detail<'a> {
     code: &'a str,
     message: &'a str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    details: Option<&'a serde_json::Value>,
 }
 
 /// Code and message of a 5xx answer, kept in the response extensions for `log_server_errors`.
@@ -192,6 +212,7 @@ impl IntoResponse for ApiError {
                 } else {
                     &self.message
                 },
+                details: self.details.as_ref(),
             },
         };
         let mut response = (self.status, Json(body)).into_response();

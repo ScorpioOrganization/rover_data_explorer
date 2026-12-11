@@ -72,6 +72,7 @@ function workspace(extra: Partial<Workspace> = {}): Workspace {
     conditions: [],
     window: null,
     playhead_ns: null,
+    revision: 0,
     ...extra,
   };
 }

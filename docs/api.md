@@ -48,7 +48,8 @@ Every failing request answers with the status code of the failure and a JSON bod
 
 `code` is a stable identifier the UI translates (`errors.<code>`); `message` is an English
 sentence for logs and developers and is not shown to the user. A code that has machine readable
-facts adds an optional `details` object next to `message`, present only where the code defines it.
+facts adds an optional `details` object next to `message`, present only where the code defines it
+(today `workspace_conflict`).
 
 | code | status | when |
 |---|---|---|
@@ -62,6 +63,7 @@ facts adds an optional `details` object next to `message`, present only where th
 | `internal` | 500 | anything else, for example a data directory that cannot be listed or a workspace that cannot be written; the message is always `internal error, the server log has the details`, the server logs the real one |
 | `ingesting` | 409 | an ingest of the session is queued or running (`DELETE .../cache`, `PUT .../workspaces/{name}`) |
 | `workspace_not_found` | 404 | the session has no saved workspace of this name |
+| `workspace_conflict` | 409 | `PUT .../workspaces/{name}` based on a revision other than the saved one (another tab or window saved it meanwhile); `details` is `{"revision": <saved revision>}` |
 | `bad_workspace_name` | 400 | a workspace name outside `[A-Za-z0-9_-]{1,64}` (also an empty one) |
 | `unsupported_version` | 400 | a workspace (or a view in it) of another `workspace_version` or `spec_version` |
 | `invalid_request` | 400 | a body that is not the expected JSON, a missing or malformed query parameter, an empty or reversed interval (`t1 <= t0`, also in a body), a `pixel_width` outside 1 to 10000, a value out of range (`bins`, `limit`), or settings that do not fit together |
@@ -99,7 +101,7 @@ Every path is below `/api/v1`. Bodies are JSON (`Content-Type: application/json`
 | `GET /sessions/{key}/timeline-events?t0&t1` | | `200` Arrow IPC stream | see "Query endpoints" |
 | `POST /sessions/{key}/export` | `ExportRequest` | `200` the file, as an attachment | see "Export" |
 | `GET /sessions/{key}/workspaces/{name}` | | `200 Workspace` | `session_not_found`, `not_ingested`, `stale`, `bad_workspace_name`, `workspace_not_found` |
-| `PUT /sessions/{key}/workspaces/{name}` | `Workspace` | `200 Workspace` (the saved one) | `session_not_found`, `not_ingested`, `stale`, `ingesting`, `bad_workspace_name`, `unsupported_version`, `invalid_request` |
+| `PUT /sessions/{key}/workspaces/{name}` | `Workspace` | `200 Workspace` (the saved one, with its new `revision`) | `session_not_found`, `not_ingested`, `stale`, `ingesting`, `workspace_conflict`, `bad_workspace_name`, `unsupported_version`, `invalid_request` |
 | `GET /templates` | | `200 [Workspace]` | `internal` |
 | `GET /events` | WebSocket upgrade | one text message per `EventMessage` | `bad_request` |
 
@@ -248,7 +250,8 @@ cache removes it. Ingesting the session again keeps its saved workspaces (they m
 cache, see [cache.md](cache.md)). `<name>` is 1 to 64 characters of `[A-Za-z0-9_-]` (`400 bad_workspace_name`,
 checked before any file name is built); the autosave is `default`.
 
-- `GET .../workspaces/{name}`: the workspace, `404 workspace_not_found` when none is saved.
+- `GET .../workspaces/{name}`: the workspace with its `revision`, `404 workspace_not_found` when
+  none is saved.
 - `PUT .../workspaces/{name}`: the body is a `Workspace` whose `name` is the one of the path
   (`400 invalid_request` otherwise); `workspace_version` and the `spec_version` of each view must
   be 1 (`400 unsupported_version`), the window and the pinned intervals of the views must not be
@@ -256,6 +259,18 @@ checked before any file name is built); the autosave is `default`.
   queued or running the answer is `409 ingesting` (the ingest replaces the cache dir at its end). The server writes it to a temp file
   in the same folder and renames it, so a reader never sees half a file, and answers the saved
   workspace.
+- Revision: `Workspace.revision` (a `u64`) is owned by the server. The saved file carries it, and
+  GET answers it. A PUT sends the revision it was based on: the one its GET or its last PUT
+  answered, `0` (or no `revision`) when it saw no saved workspace. Under one server wide lock the
+  server compares it with the saved revision (`0` when there is no file, and for a file saved by
+  RDE 0.1.0, which has no `revision`; no migration is needed); on a mismatch it writes nothing
+  and answers `409 workspace_conflict` with `details: {"revision": <saved>}`, else it saves the
+  workspace as revision saved + 1 and answers it. So two tabs that saved from the same revision
+  cannot both win: the second learns of the first. To overwrite on purpose a client PUTs again
+  based on the revision of `details`. Templates and exported files carry `revision: 0`; it means
+  nothing there. The web UI stops its autosave of the session on `workspace_conflict` and asks
+  the user to load the saved copy or keep theirs (it never retries it); `409 ingesting`,
+  `not_ingested` and `stale` stay retried as before, told apart by the code.
 - `GET /templates`: the `*.json` files of `templates_dir` (`docs/configuration.md`) that parse as
   workspaces, sorted by file name, read on every request; a file that does not parse is left out
   with a log warning, a missing folder gives `[]`.

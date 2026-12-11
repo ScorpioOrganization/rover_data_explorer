@@ -1,6 +1,8 @@
 //! Saved workspaces of a session: `<cache>/sessions/<key>/workspaces/<name>.json`.
 
 use std::io::Write;
+use std::path::Path;
+use std::sync::Mutex;
 
 use axum::Json;
 use axum::body::Bytes;
@@ -17,6 +19,24 @@ use crate::state::AppState;
 
 /// Longest workspace name.
 const MAX_NAME_LEN: usize = 64;
+
+/// Held while a PUT compares the saved revision and writes the new file, so two PUTs based on
+/// the same revision cannot both pass the compare. Saves are rare and small: one lock for all.
+static SAVE: Mutex<()> = Mutex::new(());
+
+/// The revision of the saved workspace `file`: 0 when there is none, when it has no `revision`
+/// (saved by RDE 0.1.0) or cannot be read as JSON (so a deliberate save can replace it).
+fn saved_revision(file: &Path) -> Result<u64, std::io::Error> {
+    let text = match std::fs::read_to_string(file) {
+        Ok(text) => text,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(0),
+        Err(e) => return Err(e),
+    };
+    Ok(serde_json::from_str::<serde_json::Value>(&text)
+        .ok()
+        .and_then(|v| v.get("revision").and_then(serde_json::Value::as_u64))
+        .unwrap_or(0))
+}
 
 /// Whether `name` is a valid workspace name: 1 to 64 characters of `[A-Za-z0-9_-]`.
 pub fn valid_workspace_name(name: &str) -> bool {
@@ -99,8 +119,10 @@ pub async fn get(
 }
 
 /// `PUT /api/v1/sessions/{key}/workspaces/{name}`: saves the workspace (its `name` must be the
-/// one of the path) and answers it. Written to a temp file in the same dir and renamed. `409
-/// ingesting` while an ingest of the key is queued or running.
+/// one of the path) and answers it with its new revision. Its `revision` is the one it was based
+/// on: when the saved workspace is at another one (0 for none) the answer is `409
+/// workspace_conflict` and nothing is written. Written to a temp file in the same dir and
+/// renamed. `409 ingesting` while an ingest of the key is queued or running.
 pub async fn put(
     _principal: Principal,
     State(state): State<AppState>,
@@ -129,7 +151,23 @@ pub async fn put(
         return Err(ApiError::ingesting(&key.0));
     }
     blocking(move || {
+        let mut workspace = workspace;
         let dir = state.cache.session(&key).workspaces_dir();
+        let file = dir.join(format!("{name}.json"));
+        let _save = SAVE
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let saved = saved_revision(&file).map_err(|e| {
+            ApiError::internal(format!("cannot read workspace {}: {e}", file.display()))
+        })?;
+        if workspace.revision != saved {
+            return Err(ApiError::workspace_conflict(
+                &name,
+                saved,
+                workspace.revision,
+            ));
+        }
+        workspace.revision = saved + 1;
         let json = serde_json::to_vec_pretty(&workspace)
             .map_err(|e| ApiError::internal(format!("workspace {name}: {e}")))?;
         let write = || -> std::io::Result<()> {
@@ -137,8 +175,7 @@ pub async fn put(
             let mut temp = tempfile::NamedTempFile::new_in(&dir)?;
             temp.write_all(&json)?;
             temp.as_file().sync_all()?;
-            temp.persist(dir.join(format!("{name}.json")))
-                .map_err(|e| e.error)?;
+            temp.persist(&file).map_err(|e| e.error)?;
             Ok(())
         };
         write().map_err(|e| {

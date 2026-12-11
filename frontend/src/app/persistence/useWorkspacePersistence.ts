@@ -1,6 +1,8 @@
 // Autosave of the workspace (session effect "persistence", see register.ts): on session open the
 // saved workspace "default" is loaded, or the workspace starts empty; every later change of the
-// views, layout, conditions, window or playhead is saved one second after the last change.
+// views, layout, conditions, window or playhead is saved one second after the last change. Every
+// PUT carries the revision of the saved workspace it is based on; when another tab or window saved
+// meanwhile the server answers 409 workspace_conflict, saving stops and ConflictDialog asks.
 import { useLayoutEffect } from "react";
 import { ApiError, getWorkspace, putWorkspace } from "../../data/api";
 import i18n from "../../i18n";
@@ -10,6 +12,7 @@ import { useTimeStore } from "../stores/timeStore";
 import { DEFAULT_WORKSPACE, useWorkspaceStore } from "../stores/workspaceStore";
 import { errorText } from "../ui/errorText";
 import { showToast } from "../ui/Toast";
+import { openConflictDialog } from "./ConflictDialog";
 import { keepWorkspaceValid } from "./importWorkspace";
 
 export { DEFAULT_WORKSPACE };
@@ -23,6 +26,33 @@ export const SAVE_DELAY_MS = 1000;
 export const INGEST_RETRY_MS = 5000;
 /** Longest wait between two tries of a pending save, in ms (the wait doubles up to this). */
 export const PENDING_RETRY_MAX_MS = 60_000;
+
+/**
+ * The revision of the saved workspace "default" per session key, as the server answered it last
+ * (GET or PUT); 0 when none is saved. Every PUT of that key sends it (useWorkspacePersistence).
+ */
+const revisions = new Map<string, number>();
+
+/** PUTs `ws` as the workspace "default" of `key`, based on the revision known for `key`. */
+async function putDefault(key: string, ws: Workspace): Promise<void> {
+  const answer = await putWorkspace(key, DEFAULT_WORKSPACE, { ...ws, revision: revisionOf(key) });
+  revisions.set(key, answer.revision);
+}
+
+function revisionOf(key: string): number {
+  return revisions.get(key) ?? 0;
+}
+
+/** 409 workspace_conflict: the saved workspace moved on since this page saw it. */
+function isConflict(e: unknown): e is ApiError {
+  return e instanceof ApiError && e.code === "workspace_conflict";
+}
+
+/** The saved revision a workspace_conflict answer names, else null. */
+function conflictRevision(e: ApiError): number | null {
+  const r = e.details?.revision;
+  return typeof r === "number" && Number.isSafeInteger(r) && r >= 0 ? r : null;
+}
 
 /** The session key whose first load has answered (loaded, none saved, or failed), else null. */
 let settledKey: string | null = null;
@@ -45,6 +75,11 @@ interface PendingSave {
   delay: number;
   /** The failure toast was shown, so success says so too. */
   told: boolean;
+  /**
+   * The server refused it with workspace_conflict: kept without retries until a reopen of the
+   * key asks the user (ConflictDialog) or the cache is removed (forgetWorkspace).
+   */
+  conflict: boolean;
 }
 
 /** Pending saves by session key; lost on a page reload (beforeunload asks first). */
@@ -70,6 +105,7 @@ function keepPending(key: string, ws: Workspace, after: Promise<void> | null): v
     timer: null,
     delay: INGEST_RETRY_MS,
     told: older?.told ?? false,
+    conflict: false,
   };
   pending.set(key, entry);
   if (!unloadGuard) {
@@ -79,7 +115,7 @@ function keepPending(key: string, ws: Workspace, after: Promise<void> | null): v
   const attempt = () => {
     entry.timer = null;
     if (pending.get(key) !== entry) return;
-    putWorkspace(key, DEFAULT_WORKSPACE, ws).then(
+    putDefault(key, ws).then(
       () => {
         if (pending.get(key) !== entry) return;
         pending.delete(key);
@@ -87,6 +123,12 @@ function keepPending(key: string, ws: Workspace, after: Promise<void> | null): v
       },
       (e: unknown) => {
         if (pending.get(key) !== entry) return;
+        if (isConflict(e)) {
+          // another tab or window saved meanwhile: no retry, the reopen of the key asks
+          entry.conflict = true;
+          showToast(i18n.t("persistence.closeSaveConflict"), "warn");
+          return;
+        }
         if (isPermanent(e)) {
           // the server will never take it (session gone, request refused): stop and say so
           pending.delete(key);
@@ -106,7 +148,11 @@ function keepPending(key: string, ws: Workspace, after: Promise<void> | null): v
   else attempt();
 }
 
-/** A 4xx answer other than 409 (ingesting): trying the same request again cannot help. */
+/**
+ * A 4xx answer other than 409 (ingesting, not_ingested, stale: an ingest or a commit of the
+ * cache may still end it): trying the same request again cannot help. 409 workspace_conflict is
+ * handled before (isConflict) and never retried.
+ */
 function isPermanent(e: unknown): boolean {
   return e instanceof ApiError && e.status >= 400 && e.status < 500 && e.status !== 409;
 }
@@ -120,8 +166,11 @@ function takePending(key: string): PendingSave | null {
   return entry;
 }
 
-/** The visit of the open session, for the import (workspaceSavingOff, turnSavingOn). */
-let active: { key: string; savingOff(): boolean; turnOn(): void } | null = null;
+/**
+ * The visit of the open session, for the import (workspaceSavingOff, turnSavingOn) and the cache
+ * removal (forgetWorkspace: discard).
+ */
+let active: { key: string; savingOff(): boolean; turnOn(): void; discard(): void } | null = null;
 
 /**
  * True when the open session `key` has answered its load but saving is off (the saved workspace
@@ -140,10 +189,23 @@ export function turnSavingOn(key: string): void {
   if (active !== null && active.key === key) active.turnOn();
 }
 
-/** Drops every pending save and its retries (tests). */
+/**
+ * Forgets what this page keeps for session `key`: its pending save (retries stop) and the revision
+ * of its saved workspace. Called after "Remove from cache" removed the cache and with it the saved
+ * workspaces, so an unsaved close-save does not come back after the next ingest.
+ */
+export function forgetWorkspace(key: string): void {
+  // the open visit of `key` saves nothing more, also not when it closes right after
+  if (active !== null && active.key === key) active.discard();
+  takePending(key);
+  revisions.delete(key);
+}
+
+/** Drops every pending save and its retries, and every known revision (tests). */
 export function forgetPendingSaves(): void {
   for (const entry of pending.values()) if (entry.timer) clearTimeout(entry.timer);
   pending.clear();
+  revisions.clear();
   settledKey = null;
 }
 
@@ -169,6 +231,9 @@ function resetWorkspace(): void {
  * read turns saving off for this visit, so the saved workspace is not overwritten by one that
  * never saw it. Changes not saved when the session closes are kept per session key and retried
  * (keepPending); a reopen of that key PUTs them before it loads, so they win over the server copy.
+ * A 409 workspace_conflict (another tab or window saved since) is not retried: saving stops and
+ * ConflictDialog asks "Load theirs" (GET and load, unsaved changes here are dropped) or "Keep
+ * mine" (PUT based on the revision the server named, overwriting theirs on purpose).
  */
 export function useWorkspacePersistence(): void {
   const key = useSessionStore((s) => s.key);
@@ -194,6 +259,14 @@ function startPersistence(key: string): () => void {
   let changes = 0;
   /** Error code of the failure shown last; the same failure again shows no new toast. */
   let failing: string | null = null;
+  /** A save was refused with workspace_conflict: nothing is saved until the user chooses. */
+  let conflict = false;
+  /** The saved revision the conflict named (Keep mine saves based on it), null: unknown. */
+  let conflictAt: number | null = null;
+  /** Closes the open ConflictDialog, null while none is open. */
+  let closeDialog: (() => void) | null = null;
+  /** The cache of the session was removed: nothing of this visit is saved any more. */
+  let discarded = false;
 
   const schedule = (ms: number) => {
     if (timer !== null) clearTimeout(timer);
@@ -204,9 +277,11 @@ function startPersistence(key: string): () => void {
   };
 
   const noteChange = () => {
-    if (!loaded || stopped) return;
+    if (!loaded || stopped || discarded) return;
     changes += 1;
-    schedule(SAVE_DELAY_MS);
+    // a change while the question is unanswered (it was closed) asks again
+    if (conflict) askConflict();
+    else schedule(SAVE_DELAY_MS);
   };
 
   const snapshot = (): Workspace => ({
@@ -223,6 +298,7 @@ function startPersistence(key: string): () => void {
   };
 
   const save = async (): Promise<void> => {
+    if (discarded) return;
     if (running) {
       again = true;
       return;
@@ -231,11 +307,15 @@ function startPersistence(key: string): () => void {
     const ws = snapshot();
     const attempt = (async () => {
       try {
-        await putWorkspace(key, DEFAULT_WORKSPACE, ws);
+        await putDefault(key, ws);
         failing = null;
         if (!stopped && changes === startedAt) store.getState().markSaved();
       } catch (e) {
         if (stopped) return; // the stop function already sent the newest state
+        if (isConflict(e)) {
+          enterConflict(e);
+          return;
+        }
         report(e);
         if (e instanceof ApiError && e.code === "ingesting") schedule(INGEST_RETRY_MS);
       }
@@ -243,10 +323,82 @@ function startPersistence(key: string): () => void {
     running = attempt;
     await attempt;
     running = null;
-    if (again && !stopped) {
+    if (again && !stopped && !conflict) {
       again = false;
       schedule(SAVE_DELAY_MS);
     }
+  };
+
+  /** Saving stops (no retry, a scheduled save is dropped) and the user is asked. */
+  const enterConflict = (e: ApiError) => {
+    conflict = true;
+    conflictAt = conflictRevision(e);
+    again = false;
+    if (timer !== null) clearTimeout(timer);
+    timer = null;
+    askConflict();
+  };
+
+  const askConflict = () => {
+    if (closeDialog !== null || stopped) return;
+    closeDialog = openConflictDialog({
+      onLoadTheirs: () => {
+        closeDialog = null;
+        void loadTheirs();
+      },
+      onKeepMine: () => {
+        closeDialog = null;
+        void keepMine();
+      },
+      onClose: () => {
+        closeDialog = null;
+      },
+    });
+  };
+
+  /** Load theirs: the saved workspace replaces the one here (its unsaved changes are dropped). */
+  const loadTheirs = async () => {
+    let ws: Workspace | null;
+    try {
+      ws = await getWorkspace(key, DEFAULT_WORKSPACE);
+    } catch (e) {
+      if (stopped) return;
+      showToast(i18n.t("persistence.loadFailed", { reason: errorText(e) }), "error");
+      askConflict();
+      return;
+    }
+    if (stopped) return;
+    revisions.set(key, ws?.revision ?? 0);
+    conflict = false;
+    // the load sets window and playhead: not a change of this page
+    loaded = false;
+    if (ws === null) {
+      resetWorkspace();
+    } else if (!loadInto(ws)) {
+      return; // unreadable: saving stays off for this visit, as after a first load like it
+    }
+    loaded = true;
+    store.getState().markSaved();
+  };
+
+  /** Keep mine: saved over theirs, based on the revision the conflict named (else a GET). */
+  const keepMine = async () => {
+    let revision = conflictAt;
+    if (revision === null) {
+      try {
+        revision = (await getWorkspace(key, DEFAULT_WORKSPACE))?.revision ?? 0;
+      } catch (e) {
+        if (stopped) return;
+        showToast(i18n.t("persistence.saveFailed", { reason: errorText(e) }), "error");
+        askConflict();
+        return;
+      }
+    }
+    if (stopped) return;
+    revisions.set(key, revision);
+    conflict = false;
+    failing = null;
+    await save();
   };
 
   const unsubscribeWorkspace = store.subscribe((s, prev) => {
@@ -267,7 +419,7 @@ function startPersistence(key: string): () => void {
 
   // A reload or a closed tab with unsaved changes asks first.
   const onBeforeUnload = (e: BeforeUnloadEvent) => {
-    if (loaded && (store.getState().dirty || running)) e.preventDefault();
+    if (loaded && !discarded && (store.getState().dirty || running)) e.preventDefault();
   };
   window.addEventListener("beforeunload", onBeforeUnload);
 
@@ -299,10 +451,22 @@ function startPersistence(key: string): () => void {
       try {
         // after the previous visit's save in flight, so the server gets them in order
         if (taken.after) await taken.after.catch(() => {});
-        await putWorkspace(key, DEFAULT_WORKSPACE, carried);
-      } catch {
+        await putDefault(key, carried);
+      } catch (e) {
         if (stopped) {
           keepPending(key, carried, null);
+          return;
+        }
+        if (isConflict(e)) {
+          // saved elsewhere since they were left: show them and ask which to keep
+          settledKey = key;
+          if (!loadInto(carried)) {
+            keepPending(key, carried, null);
+            return;
+          }
+          loaded = true;
+          store.setState({ dirty: true });
+          enterConflict(e);
           return;
         }
         // not saved yet: work on them here, the autosave keeps trying
@@ -327,6 +491,7 @@ function startPersistence(key: string): () => void {
     }
     if (stopped) return;
     settledKey = key;
+    revisions.set(key, ws?.revision ?? 0);
     // a saved workspace that cannot be loaded keeps saving off, like a failed GET
     if (ws && !loadInto(ws)) return;
     startSaving();
@@ -341,6 +506,13 @@ function startPersistence(key: string): () => void {
       takePending(key);
       startSaving();
     },
+    discard: () => {
+      discarded = true;
+      if (timer !== null) clearTimeout(timer);
+      timer = null;
+      closeDialog?.();
+      closeDialog = null;
+    },
   };
   active = control;
 
@@ -352,9 +524,11 @@ function startPersistence(key: string): () => void {
     unsubscribeTime();
     window.removeEventListener("beforeunload", onBeforeUnload);
     if (timer !== null) clearTimeout(timer);
+    closeDialog?.();
+    closeDialog = null;
     // Leaving the session with changes not saved yet: keep them and send them, after a save in
     // flight, until the server takes them.
-    if (loaded && store.getState().dirty) keepPending(key, snapshot(), running);
+    if (loaded && !discarded && store.getState().dirty) keepPending(key, snapshot(), running);
     // the next session starts from an empty store, so nothing of this one queries its key
     resetWorkspace();
   };

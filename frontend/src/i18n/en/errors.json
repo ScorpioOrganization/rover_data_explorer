@@ -10,6 +10,7 @@
     "internal": "Something went wrong on the server. Its log has the details.",
     "ingesting": "This session is being ingested right now. Wait until the ingest has finished.",
     "workspace_not_found": "There is no saved workspace with this name.",
+    "workspace_conflict": "This workspace was changed in another tab or window.",
     "bad_workspace_name": "This workspace name is not allowed. Use letters, digits, dashes and underscores.",
     "unsupported_version": "This file was made by another version of Rover Data Explorer and cannot be read.",
     "unknown_entry": "A topic used here is not in this session.",

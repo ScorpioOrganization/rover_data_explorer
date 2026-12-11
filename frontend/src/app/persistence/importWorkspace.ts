@@ -329,6 +329,8 @@ export function importWorkspace(
     conditions,
     window,
     playhead_ns: playhead,
+    // the revision of the file is not the one of this session: the autosave sets that
+    revision: 0,
   };
 
   const known = (entry: string) => ctx.topic(entry) !== undefined;

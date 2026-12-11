@@ -7,9 +7,16 @@ import type { SessionSummary } from "../../model/generated/SessionSummary";
 import { FakeSocket, sendIngestEvent } from "../../test/fakeSocket";
 import { mockFetch, type FetchCall } from "../../test/fetchMock";
 import { summary } from "../../test/fixtures/sessions";
+import { forgetWorkspace } from "../persistence/useWorkspacePersistence";
 import { useSessionStore } from "../stores/sessionStore";
 import { SessionPicker } from "./SessionPicker";
 import { useIngestFeed } from "./useSessions";
+
+// the picker drops what the page keeps for a removed session (final review m1)
+vi.mock("../persistence/useWorkspacePersistence", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../persistence/useWorkspacePersistence")>()),
+  forgetWorkspace: vi.fn(),
+}));
 
 const t = (key: string, opts: Record<string, unknown> = {}) => i18n.t(key, opts);
 const initialSession = useSessionStore.getState();
@@ -425,6 +432,8 @@ describe("SessionPicker", () => {
     await waitFor(() => expect(count(calls, "DELETE", "/api/v1/sessions/a-1/cache")).toBe(1));
     await waitFor(() => expect(count(calls, "GET", "/api/v1/sessions")).toBe(2));
     expect(screen.queryByRole("dialog")).toBeNull();
+    // its pending close-save and saved revision are forgotten too
+    expect(vi.mocked(forgetWorkspace)).toHaveBeenCalledWith("a-1");
   });
 
   it("expands warnings", async () => {

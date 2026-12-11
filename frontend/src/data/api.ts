@@ -23,11 +23,14 @@ const BASE = "/api/v1";
 export class ApiError extends Error {
   status: number;
   code: string;
-  constructor(status: number, code: string, message: string) {
+  /** `error.details` of the body: machine readable facts of some codes (docs/api.md "Errors"). */
+  details: Record<string, unknown> | undefined;
+  constructor(status: number, code: string, message: string, details?: Record<string, unknown>) {
     super(message);
     this.name = "ApiError";
     this.status = status;
     this.code = code;
+    this.details = details;
   }
 }
 
@@ -45,14 +48,21 @@ function isAbort(e: unknown): boolean {
 async function errorOf(response: Response): Promise<ApiError> {
   let code = "unknown";
   let message = `HTTP ${response.status}`;
+  let details: Record<string, unknown> | undefined;
   try {
-    const body = (await response.json()) as { error?: { code?: unknown; message?: unknown } };
+    const body = (await response.json()) as {
+      error?: { code?: unknown; message?: unknown; details?: unknown };
+    };
     if (typeof body.error?.code === "string") code = body.error.code;
     if (typeof body.error?.message === "string") message = body.error.message;
+    const d = body.error?.details;
+    if (typeof d === "object" && d !== null && !Array.isArray(d)) {
+      details = d as Record<string, unknown>;
+    }
   } catch {
     // not JSON: keep "unknown"
   }
-  return new ApiError(response.status, code, message);
+  return new ApiError(response.status, code, message, details);
 }
 
 /** fetch with the API error rules: non 2xx -> ApiError, network failure -> ApiError "network". */

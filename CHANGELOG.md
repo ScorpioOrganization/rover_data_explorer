@@ -9,6 +9,12 @@ Versions of Rover Data Explorer (RDE). The plan of each milestone is in
 - Table: enum cells show "HALT (2)" again instead of the bare number.
 - Server: every 5xx answer is logged with the request, the error code and the message; the answer
   no longer carries server paths.
+- Workspace: a second tab or window on the same session no longer overwrites the saved workspace
+  with its stale copy (for example after a playhead move). Saved workspaces carry a revision; a
+  save based on an old one is refused, and the tab asks "Load theirs" or "Keep mine". Workspaces
+  saved by 0.1.0 read as revision 0.
+- Workspace: "Remove from cache" also drops unsaved changes of that session kept by the page, so
+  they no longer come back after the next ingest.
 
 ## 0.1.0 (2026-12-09)
 

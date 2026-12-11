@@ -42,6 +42,7 @@ function workspace(): Workspace {
     conditions: [],
     window,
     playhead_ns: null,
+    revision: 0,
   };
 }
 
@@ -67,6 +68,22 @@ describe("api", () => {
     expect(err).toBeInstanceOf(ApiError);
     expect((err as ApiError).status).toBe(400);
     expect((err as ApiError).code).toBe("unknown_field");
+  });
+
+  it("keeps the details of an error body", async () => {
+    mockFetch({
+      [`PUT ${base}/workspaces/default`]: () =>
+        Response.json(
+          { error: { code: "workspace_conflict", message: "m", details: { revision: 3 } } },
+          { status: 409 },
+        ),
+    });
+    const err = await putWorkspace(KEY, "default", workspace()).catch((e: unknown) => e);
+    expect((err as ApiError).code).toBe("workspace_conflict");
+    expect((err as ApiError).details).toEqual({ revision: 3 });
+    mockFetch({ [`POST ${base}/query`]: () => apiErrorResponse(400, "unknown_field") });
+    const plain = await queryView(KEY, request()).catch((e: unknown) => e);
+    expect((plain as ApiError).details).toBeUndefined();
   });
 
   it("gives code unknown for an error without a JSON body", async () => {

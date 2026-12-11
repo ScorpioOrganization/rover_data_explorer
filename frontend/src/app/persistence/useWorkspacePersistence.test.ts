@@ -1,5 +1,5 @@
 import { QueryClientProvider } from "@tanstack/react-query";
-import { act, render, renderHook } from "@testing-library/react";
+import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import { createElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createQueryClient } from "../../data/queryClient";
@@ -18,6 +18,7 @@ import {
   PENDING_RETRY_MAX_MS,
   SAVE_DELAY_MS,
   forgetPendingSaves,
+  forgetWorkspace,
   turnSavingOn,
   useWorkspacePersistence,
   workspaceLoaded,
@@ -43,6 +44,7 @@ function saved(extra: Partial<Workspace> = {}): Workspace {
     conditions: [],
     window: { t0_ns: at(100), t1_ns: at(200) },
     playhead_ns: at(150),
+    revision: 0,
     ...extra,
   };
 }
@@ -73,6 +75,7 @@ beforeEach(() => {
   useTimeStore.getState().init({ t0_ns: S0, t1_ns: at(600) + 1 });
   document.querySelector(".rde-toasts")?.remove();
   forgetPendingSaves();
+  document.body.innerHTML = "";
 });
 
 afterEach(() => {
@@ -618,5 +621,265 @@ describe("useWorkspacePersistence fix round 2", () => {
     await flush();
     expect(puts(calls)).toHaveLength(1);
     expect((puts(calls)[0]?.body as Workspace).views.map((v) => v.id)).toEqual([view.id]);
+  });
+});
+
+/**
+ * A server that keeps one saved workspace with its revision, as rde-server does: GET answers it
+ * (404 without one), PUT compares the revision of the body with the saved one (409
+ * workspace_conflict on a mismatch) and answers the saved workspace with the next revision.
+ */
+function revisionServer(start: Workspace | null) {
+  const server = { saved: start };
+  const routes = {
+    [`GET ${PATH}`]: () =>
+      server.saved ? Response.json(server.saved) : apiErrorResponse(404, "workspace_not_found"),
+    [`PUT ${PATH}`]: (c: FetchCall) => {
+      const ws = c.body as Workspace;
+      const current = server.saved?.revision ?? 0;
+      if (ws.revision !== current) {
+        return Response.json(
+          {
+            error: { code: "workspace_conflict", message: "test", details: { revision: current } },
+          },
+          { status: 409 },
+        );
+      }
+      server.saved = { ...ws, revision: current + 1 };
+      return Response.json(server.saved);
+    },
+  };
+  return { server, routes };
+}
+
+/** Another tab saves `ws` over the server copy (the next revision). */
+function savedElsewhere(server: { saved: Workspace | null }, ws: Workspace) {
+  server.saved = { ...ws, revision: (server.saved?.revision ?? 0) + 1 };
+}
+
+const CONFLICT_TEXT = "This workspace was changed in another tab or window.";
+const conflictDialog = () => screen.queryByRole("dialog");
+
+describe("workspace revision (final review I3)", () => {
+  it("puts the revision it loaded and then the one each save answers", async () => {
+    const { routes } = revisionServer(saved({ revision: 4 }));
+    const { calls } = mockFetch(routes);
+    openSession();
+    renderHook(() => useWorkspacePersistence());
+    await flush();
+    act(() => useTimeStore.getState().setPlayhead(at(170)));
+    await act(() => vi.advanceTimersByTimeAsync(SAVE_DELAY_MS));
+    await flush();
+    act(() => useTimeStore.getState().setPlayhead(at(171)));
+    await act(() => vi.advanceTimersByTimeAsync(SAVE_DELAY_MS));
+    await flush();
+    expect(puts(calls).map((c) => (c.body as Workspace).revision)).toEqual([4, 5]);
+    expect(useWorkspaceStore.getState().dirty).toBe(false);
+  });
+
+  it("puts revision 0 when the session has no saved workspace", async () => {
+    const { routes, server } = revisionServer(null);
+    const { calls } = mockFetch(routes);
+    openSession();
+    renderHook(() => useWorkspacePersistence());
+    await flush();
+    act(() => {
+      useWorkspaceStore.getState().addView(specOf("timeseries", {}));
+    });
+    await act(() => vi.advanceTimersByTimeAsync(SAVE_DELAY_MS));
+    await flush();
+    expect((puts(calls)[0]?.body as Workspace).revision).toBe(0);
+    expect(server.saved?.revision).toBe(1);
+  });
+
+  it("stops saving on a conflict and asks, without retrying", async () => {
+    const { routes, server } = revisionServer(saved({ revision: 1 }));
+    const { calls } = mockFetch(routes);
+    openSession();
+    renderHook(() => useWorkspacePersistence());
+    await flush();
+    savedElsewhere(server, saved({ views: [], revision: 1 }));
+    act(() => useTimeStore.getState().setPlayhead(at(170)));
+    await act(() => vi.advanceTimersByTimeAsync(SAVE_DELAY_MS));
+    await flush();
+    expect(puts(calls)).toHaveLength(1);
+    expect(conflictDialog()).toHaveTextContent(CONFLICT_TEXT);
+    // the other tab's copy is kept: no retry, no save of later changes
+    act(() => {
+      useWorkspaceStore.getState().addView(specOf("timeseries", {}));
+    });
+    await act(() => vi.advanceTimersByTimeAsync(5 * PENDING_RETRY_MAX_MS));
+    await flush();
+    expect(puts(calls)).toHaveLength(1);
+    expect(server.saved?.views).toEqual([]);
+    expect(useWorkspaceStore.getState().dirty).toBe(true);
+  });
+
+  it("Load theirs loads the saved workspace and saves on from its revision", async () => {
+    const { routes, server } = revisionServer(saved({ revision: 1 }));
+    const { calls } = mockFetch(routes);
+    openSession();
+    renderHook(() => useWorkspacePersistence());
+    await flush();
+    const theirs = specOf("table", { y: [enc("vesc1_current.data")] });
+    savedElsewhere(server, saved({ views: [theirs], revision: 1 }));
+    act(() => useTimeStore.getState().setPlayhead(at(170)));
+    await act(() => vi.advanceTimersByTimeAsync(SAVE_DELAY_MS));
+    await flush();
+    fireEvent.click(screen.getByRole("button", { name: "Load theirs" }));
+    await flush();
+    expect(conflictDialog()).toBeNull();
+    expect(Object.keys(useWorkspaceStore.getState().views)).toEqual([theirs.id]);
+    expect(useWorkspaceStore.getState().dirty).toBe(false);
+    act(() => useTimeStore.getState().setPlayhead(at(180)));
+    await act(() => vi.advanceTimersByTimeAsync(SAVE_DELAY_MS));
+    await flush();
+    expect((puts(calls).at(-1)?.body as Workspace).revision).toBe(2);
+    expect(server.saved?.revision).toBe(3);
+    expect(server.saved?.views.map((v) => v.id)).toEqual([theirs.id]);
+  });
+
+  it("Keep mine overwrites the saved workspace on purpose", async () => {
+    const { routes, server } = revisionServer(saved({ revision: 1 }));
+    const { calls } = mockFetch(routes);
+    openSession();
+    renderHook(() => useWorkspacePersistence());
+    await flush();
+    savedElsewhere(server, saved({ views: [], revision: 1 }));
+    const mine = specOf("timeseries", {});
+    act(() => {
+      useWorkspaceStore.getState().addView(mine);
+    });
+    await act(() => vi.advanceTimersByTimeAsync(SAVE_DELAY_MS));
+    await flush();
+    expect(conflictDialog()).not.toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Keep mine" }));
+    await flush();
+    expect(conflictDialog()).toBeNull();
+    expect(puts(calls)).toHaveLength(2);
+    expect((puts(calls)[1]?.body as Workspace).revision).toBe(2);
+    expect(server.saved?.revision).toBe(3);
+    expect(server.saved?.views.map((v) => v.id)).toContain(mine.id);
+    expect(useWorkspaceStore.getState().dirty).toBe(false);
+    // saving goes on
+    act(() => useTimeStore.getState().setPlayhead(at(180)));
+    await act(() => vi.advanceTimersByTimeAsync(SAVE_DELAY_MS));
+    await flush();
+    expect(server.saved?.revision).toBe(4);
+  });
+
+  it("keeps a close-save that conflicts without retrying, and the reopen asks", async () => {
+    const { routes, server } = revisionServer(saved({ revision: 1 }));
+    const { calls } = mockFetch(routes);
+    openSession();
+    const first = renderHook(() => useWorkspacePersistence());
+    await flush();
+    const mine = specOf("timeseries", {});
+    act(() => {
+      useWorkspaceStore.getState().addView(mine);
+    });
+    savedElsewhere(server, saved({ views: [], revision: 1 }));
+    first.unmount();
+    await flush();
+    expect(puts(calls)).toHaveLength(1);
+    await act(() => vi.advanceTimersByTimeAsync(5 * PENDING_RETRY_MAX_MS));
+    await flush();
+    expect(puts(calls)).toHaveLength(1);
+    // still unsaved: leaving the page asks
+    const event = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+    // the reopen tries once more, then shows the left changes and asks
+    renderHook(() => useWorkspacePersistence());
+    await flush();
+    expect(puts(calls)).toHaveLength(2);
+    expect(conflictDialog()).toHaveTextContent(CONFLICT_TEXT);
+    expect(Object.keys(useWorkspaceStore.getState().views)).toContain(mine.id);
+    fireEvent.click(screen.getByRole("button", { name: "Keep mine" }));
+    await flush();
+    expect(server.saved?.views.map((v) => v.id)).toContain(mine.id);
+  });
+
+  it("an import is saved with the revision of the open session", async () => {
+    const { routes } = revisionServer(saved({ revision: 6 }));
+    const { calls } = mockFetch(routes);
+    openSession();
+    renderHook(() => useWorkspacePersistence());
+    await flush();
+    act(() => {
+      useWorkspaceStore.getState().load(saved({ views: [], revision: 0 }));
+      useWorkspaceStore.setState({ dirty: true });
+    });
+    await act(() => vi.advanceTimersByTimeAsync(SAVE_DELAY_MS));
+    await flush();
+    expect((puts(calls)[0]?.body as Workspace).revision).toBe(6);
+  });
+});
+
+describe("Remove from cache (final review m1)", () => {
+  it("drops the pending close-save of the removed session", async () => {
+    const { calls } = mockFetch({
+      [`GET ${PATH}`]: () => apiErrorResponse(404, "workspace_not_found"),
+      [`PUT ${PATH}`]: () => apiErrorResponse(409, "not_ingested"),
+    });
+    openSession();
+    const first = renderHook(() => useWorkspacePersistence());
+    await flush();
+    act(() => {
+      useWorkspaceStore.getState().addView(specOf("timeseries", {}));
+    });
+    first.unmount();
+    await flush();
+    expect(puts(calls)).toHaveLength(1);
+    forgetWorkspace(KEY);
+    await act(() => vi.advanceTimersByTimeAsync(5 * PENDING_RETRY_MAX_MS));
+    await flush();
+    expect(puts(calls)).toHaveLength(1);
+    const event = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(false);
+  });
+
+  it("forgets the revision of the removed session", async () => {
+    const { routes, server } = revisionServer(saved({ revision: 3 }));
+    const { calls } = mockFetch(routes);
+    openSession();
+    const first = renderHook(() => useWorkspacePersistence());
+    await flush();
+    first.unmount();
+    forgetWorkspace(KEY);
+    // the cache (and the saved workspace) is gone, then the session is ingested again
+    server.saved = null;
+    renderHook(() => useWorkspacePersistence());
+    await flush();
+    act(() => {
+      useWorkspaceStore.getState().addView(specOf("timeseries", {}));
+    });
+    await act(() => vi.advanceTimersByTimeAsync(SAVE_DELAY_MS));
+    await flush();
+    expect((puts(calls).at(-1)?.body as Workspace).revision).toBe(0);
+    expect((server.saved as Workspace | null)?.revision).toBe(1);
+  });
+
+  it("drops the unsaved changes of the open session whose cache is removed", async () => {
+    const { calls } = mockFetch({
+      [`GET ${PATH}`]: () => apiErrorResponse(404, "workspace_not_found"),
+      [`PUT ${PATH}`]: () => apiErrorResponse(409, "not_ingested"),
+    });
+    openSession();
+    const hook = renderHook(() => useWorkspacePersistence());
+    await flush();
+    act(() => {
+      useWorkspaceStore.getState().addView(specOf("timeseries", {}));
+    });
+    // the picker removes the cache, then the session closes (React runs the cleanup later)
+    forgetWorkspace(KEY);
+    hook.unmount();
+    await act(() => vi.advanceTimersByTimeAsync(5 * PENDING_RETRY_MAX_MS));
+    await flush();
+    expect(puts(calls)).toHaveLength(0);
+    const event = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(false);
   });
 });

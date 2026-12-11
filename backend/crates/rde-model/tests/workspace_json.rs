@@ -61,6 +61,7 @@ fn workspace() -> Workspace {
         ],
         window: Some(Interval::new(100, 200).unwrap()),
         playhead_ns: Some(150),
+        revision: 7,
     }
 }
 
@@ -80,6 +81,8 @@ fn workspace_template_reads_defaults() {
     assert!(w.conditions.is_empty());
     assert_eq!(w.window, None);
     assert_eq!(w.playhead_ns, None);
+    // a file saved before workspaces had a revision reads as revision 0
+    assert_eq!(w.revision, 0);
 }
 
 #[test]

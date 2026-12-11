@@ -33,6 +33,12 @@ pub struct Workspace {
     #[serde(default)]
     #[ts(type = "number | null")]
     pub playhead_ns: Option<i64>,
+    /// Revision of a saved workspace, owned by the server: a GET answers the saved one (0 for a
+    /// file saved before workspaces had one), a PUT sends the revision it was based on (0: no
+    /// saved workspace seen) and gets the new one back. 0 in templates and exported files.
+    #[serde(default)]
+    #[ts(type = "number")]
+    pub revision: u64,
 }
 
 impl Workspace {

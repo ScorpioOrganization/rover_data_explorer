@@ -22,4 +22,10 @@ session_key: string | null,
 /**
  * The dockview serialized layout.
  */
-layout: unknown, views: Array<ViewSpec>, conditions: Array<Condition>, window: Interval | null, playhead_ns: number | null, };
+layout: unknown, views: Array<ViewSpec>, conditions: Array<Condition>, window: Interval | null, playhead_ns: number | null, 
+/**
+ * Revision of a saved workspace, owned by the server: a GET answers the saved one (0 for a
+ * file saved before workspaces had one), a PUT sends the revision it was based on (0: no
+ * saved workspace seen) and gets the new one back. 0 in templates and exported files.
+ */
+revision: number, };

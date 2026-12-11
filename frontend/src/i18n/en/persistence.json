@@ -6,6 +6,14 @@
     "closeSaveFailed": "The changes of the session you left are not saved yet. {{reason}} They are kept while this page is open and saved as soon as the server takes them.",
     "closeSaveRefused": "The changes of the session you left could not be saved, and the server will not take them. {{reason}} They are given up.",
     "pendingSaved": "The changes of the session you left are saved now.",
+    "closeSaveConflict": "The workspace of the session you left was changed in another tab or window, so your changes there are not saved. They are kept while this page is open; open that session again to choose which to keep.",
+    "conflict": {
+      "title": "Workspace changed elsewhere",
+      "text": "This workspace was changed in another tab or window.",
+      "choice": "Saving is off until you choose. Load theirs replaces your unsaved changes here with the saved workspace; Keep mine saves this workspace over theirs.",
+      "loadTheirs": "Load theirs",
+      "keepMine": "Keep mine"
+    },
     "export": {
       "workspace": "Export workspace (JSON)",
       "noView": "Select a view to export it."

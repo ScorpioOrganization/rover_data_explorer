@@ -160,6 +160,8 @@ export const useWorkspaceStore = create<WorkspaceState>()((set, get) => {
         conditions,
         window: time.window,
         playhead_ns: time.playheadNs,
+        // the saved revision is the persistence's business (useWorkspacePersistence)
+        revision: 0,
       };
     },
     markSaved() {

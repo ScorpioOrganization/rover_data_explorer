@@ -29,17 +29,25 @@ fn workspace(name: &str, key: Option<&str>) -> Value {
     })
 }
 
+/// `ws` with `revision` set.
+fn at_revision(ws: &Value, revision: u64) -> Value {
+    let mut ws = ws.clone();
+    ws["revision"] = json!(revision);
+    ws
+}
+
 #[tokio::test]
 async fn workspace_put_then_get() {
     let t = served();
     let ws = workspace("default", Some(&t.key));
     let path = t.path("workspaces/default");
+    // No revision in the body: based on "no saved workspace", saved as revision 1.
     let (status, json) = send_json(&t.app, Method::PUT, &path, &ws).await;
     assert_eq!(status, StatusCode::OK, "{json}");
-    assert_eq!(json, ws);
+    assert_eq!(json, at_revision(&ws, 1));
     let (status, json) = get(&t.app, &path).await;
     assert_eq!(status, StatusCode::OK, "{json}");
-    assert_eq!(json, ws);
+    assert_eq!(json, at_revision(&ws, 1));
     // Stored as <cache>/sessions/<key>/workspaces/default.json, no temp file left.
     let dir = t
         .cache_dir()
@@ -51,12 +59,70 @@ async fn workspace_put_then_get() {
         .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
         .collect();
     assert_eq!(names, ["default.json"]);
-    // A second PUT replaces it.
-    let mut changed = ws.clone();
+    let on_disk: Value =
+        serde_json::from_slice(&std::fs::read(dir.join("default.json")).unwrap()).unwrap();
+    assert_eq!(on_disk["revision"], json!(1));
+    // A second PUT based on revision 1 replaces it as revision 2.
+    let mut changed = at_revision(&ws, 1);
     changed["playhead_ns"] = json!(at(3.0));
-    let (status, _) = send_json(&t.app, Method::PUT, &path, &changed).await;
-    assert_eq!(status, StatusCode::OK);
-    assert_eq!(get(&t.app, &path).await.1, changed);
+    let (status, json) = send_json(&t.app, Method::PUT, &path, &changed).await;
+    assert_eq!(status, StatusCode::OK, "{json}");
+    assert_eq!(json, at_revision(&changed, 2));
+    assert_eq!(get(&t.app, &path).await.1, at_revision(&changed, 2));
+}
+
+#[tokio::test]
+async fn two_puts_from_the_same_revision_conflict() {
+    let t = served();
+    let path = t.path("workspaces/default");
+    let ws = at_revision(&workspace("default", Some(&t.key)), 0);
+    let (status, json) = send_json(&t.app, Method::PUT, &path, &ws).await;
+    assert_eq!(status, StatusCode::OK, "{json}");
+    // A second tab that also saw no saved workspace (revision 0).
+    let mut other = ws.clone();
+    other["playhead_ns"] = json!(at(4.0));
+    let (status, json) = send_json(&t.app, Method::PUT, &path, &other).await;
+    assert_eq!(status, StatusCode::CONFLICT, "{json}");
+    assert_eq!(code(&json), "workspace_conflict");
+    // The answer names the saved revision, so the client can overwrite it on purpose.
+    assert_eq!(json["error"]["details"], json!({"revision": 1}));
+    // The first save is kept.
+    assert_eq!(get(&t.app, &path).await.1, at_revision(&ws, 1));
+    // A revision ahead of the saved one, or one of a workspace that is gone, conflicts too.
+    let (status, json) = send_json(&t.app, Method::PUT, &path, &at_revision(&ws, 5)).await;
+    assert_eq!(status, StatusCode::CONFLICT, "{json}");
+    assert_eq!(code(&json), "workspace_conflict");
+    let other_path = t.path("workspaces/other");
+    let ws_other = at_revision(&workspace("other", Some(&t.key)), 3);
+    let (status, json) = send_json(&t.app, Method::PUT, &other_path, &ws_other).await;
+    assert_eq!(status, StatusCode::CONFLICT, "{json}");
+    assert_eq!(code(&json), "workspace_conflict");
+    assert_eq!(json["error"]["details"], json!({"revision": 0}));
+    // Other errors have no details.
+    let (_, json) = get(&t.app, &t.path("workspaces/nothing")).await;
+    assert!(json["error"].get("details").is_none(), "{json}");
+}
+
+#[tokio::test]
+async fn workspace_saved_without_revision_reads_as_revision_0() {
+    let t = served();
+    let dir = t
+        .cache_dir()
+        .join("sessions")
+        .join(&t.key)
+        .join("workspaces");
+    std::fs::create_dir_all(&dir).unwrap();
+    // A file of RDE 0.1.0: no revision field.
+    let legacy = workspace("default", Some(&t.key));
+    std::fs::write(dir.join("default.json"), legacy.to_string()).unwrap();
+    let path = t.path("workspaces/default");
+    let (status, json) = get(&t.app, &path).await;
+    assert_eq!(status, StatusCode::OK, "{json}");
+    assert_eq!(json["revision"], json!(0));
+    // Saved from what was read: revision 1.
+    let (status, json) = send_json(&t.app, Method::PUT, &path, &json).await;
+    assert_eq!(status, StatusCode::OK, "{json}");
+    assert_eq!(json["revision"], json!(1));
 }
 
 #[tokio::test]
@@ -178,7 +244,7 @@ async fn templates_lists_valid_files_only() {
     let t = served_session_with(10.0, Vec::new(), Vec::new(), move |c| c.templates_dir = dir);
     let (status, json) = get(&t.app, "/api/v1/templates").await;
     assert_eq!(status, StatusCode::OK, "{json}");
-    assert_eq!(json, json!([workspace("a", None)]));
+    assert_eq!(json, json!([at_revision(&workspace("a", None), 0)]));
 
     let missing = templates.path().join("missing");
     let t = served_session_with(10.0, Vec::new(), Vec::new(), move |c| {
@@ -279,5 +345,6 @@ async fn failed_workspace_save_is_logged() {
     assert_eq!(code(&json), "internal");
     assert!(log.contains("PUT"), "{log}");
     assert!(log.contains(&path), "{log}");
-    assert!(log.contains("cannot save workspace default"), "{log}");
+    assert!(log.contains("internal"), "{log}");
+    assert!(log.contains(&t.cache_dir().display().to_string()), "{log}");
 }

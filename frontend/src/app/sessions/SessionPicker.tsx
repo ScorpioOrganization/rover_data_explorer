@@ -5,6 +5,7 @@ import { getHealth, removeFromCache, startIngest } from "../../data/api";
 import { subscribeIngest } from "../../data/events";
 import { i18nKey } from "../../i18n/keys";
 import type { SessionSummary } from "../../model/generated/SessionSummary";
+import { forgetWorkspace } from "../persistence/useWorkspacePersistence";
 import { useSessionStore } from "../stores/sessionStore";
 import { Button, Dialog, errorText, TextInput, useToast } from "../ui";
 import { SessionRow } from "./SessionRow";
@@ -120,6 +121,8 @@ export function SessionPicker(p: { onOpen(key: string): void }) {
     try {
       await removeFromCache(s.key);
       if (useSessionStore.getState().key === s.key) useSessionStore.getState().close();
+      // the saved workspaces are gone: a close-save still pending must not bring one back
+      forgetWorkspace(s.key);
     } catch (e) {
       toast.show(errorText(e), "error");
     }

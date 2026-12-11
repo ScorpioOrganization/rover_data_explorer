@@ -76,6 +76,7 @@ describe("WorkspaceScreen", () => {
           conditions: [],
           window,
           playhead_ns: at(150),
+          revision: 0,
         });
       }, []);
     });
