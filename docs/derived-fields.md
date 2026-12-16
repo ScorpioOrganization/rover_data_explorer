@@ -44,7 +44,8 @@ divided by the time between them. It is null, never a guess, when there is nothi
 - at the first position;
 - when the time between the two positions is longer than the hold of the topic (2.5 median intervals
   for a periodic topic). The rover may have driven anywhere during such a silence, and a jump of the
-  position after it would show as a speed spike;
+  position after it would show as a speed spike. An on change topic holds its value until the next
+  sample, so it has no such limit (`robot_pose`, the only entry with a speed, is periodic);
 - when the time did not move forward.
 
 A row without a finite x and y has no speed, and the next row is compared with the last row that has
