@@ -5,8 +5,8 @@ mod common;
 use common::{align, align_nearest, cond_exclude_eq, map2d, req, req_with, scatter};
 use rde_model::{Bin, ExportFormat, FieldRef, Interval};
 use rde_query::test_support::{
-    Col, at, build_session, col_f64, col_i64, col_str, col_u32, enc, meta, null_stamps, on_change,
-    open_fixture, open_fixture_with, periodic, start_ns, win,
+    Col, TestCache, at, build_session, col_f64, col_i64, col_str, col_u32, enc, meta, null_stamps,
+    on_change, open_fixture, open_fixture_with, periodic, start_ns, win,
 };
 use rde_query::{QueryError, QueryOptions, SessionQuery};
 use serde_json::json;
@@ -96,6 +96,63 @@ fn map2d_color_base_drops_samples_outside_pose_tolerance() {
     assert_eq!(meta(&b, "rde.rows_after_conditions"), "60");
     assert_eq!(meta(&b, "rde.unmatched_series"), "[]"); // pose matched on some rows
     assert_eq!(meta(&b, "rde.null_stamp_rows"), "{}");
+}
+
+#[test]
+fn a_base_of_another_topic_still_breaks_at_the_pose_gap() {
+    let (q, w, _) = gap_session();
+    // Base = the on change state topic (0, 10, 50, 130, 170 s), which has no hold of its own:
+    // the pose is silent from 59 to 120 s.
+    let spec = map2d(PX, PY, Some("autonomy_manager_state.state"), None);
+    let b = q.run(&req(spec, w)).unwrap();
+    assert_eq!(meta(&b, "rde.base_entry"), "autonomy_manager_state");
+    assert_eq!(segment_sizes(&col_u32(&b, "segment")), [3, 2]);
+}
+
+/// A pose at 1 Hz that is silent from 10 to 14 s, and `radio` every 3 s from 0 to 24 s.
+fn short_silence() -> TestCache {
+    let mut pose = periodic("pose", 1.0);
+    let seconds: Vec<f64> = (0..=10).chain(14..=24).map(f64::from).collect();
+    pose.t_ns = seconds.iter().map(|s| at(*s)).collect();
+    pose.cols = vec![
+        ("x", Col::F64(seconds.iter().map(|s| Some(*s)).collect())),
+        ("y", Col::F64(vec![Some(0.0); seconds.len()])),
+    ];
+    let mut radio = periodic("radio", 3.0);
+    radio.t_ns = (0..9).map(|i| at(f64::from(i) * 3.0)).collect();
+    radio.cols = vec![("v", Col::F64(vec![Some(1.0); 9]))];
+    let mut flag = on_change("flag");
+    flag.t_ns = vec![at(0.0), at(4.0), at(5.0)];
+    flag.cols = vec![(
+        "data",
+        Col::Bool(vec![Some(false), Some(true), Some(false)]),
+    )];
+    build_session(25.0, vec![pose, radio, flag], vec![])
+}
+
+#[test]
+fn a_silence_of_the_pose_breaks_the_path_though_every_base_row_matches() {
+    let tc = short_silence();
+    let q = SessionQuery::open(&tc.cache).unwrap();
+    // The radio row at 12 s takes the pose of 10 s, the one at 15 s a pose after the silence.
+    for align in [align_nearest("radio"), align("radio")] {
+        let spec = map2d("pose.x", "pose.y", Some("radio.v"), align);
+        let b = q.run(&req(spec, sec(0.0, 25.0))).unwrap();
+        assert_eq!(col_f64(&b, "x")[4], Some(10.0));
+        assert_eq!(segment_sizes(&col_u32(&b, "segment")), [5, 4]);
+    }
+}
+
+#[test]
+fn excluded_time_without_a_base_row_breaks_the_path() {
+    let tc = short_silence();
+    let q = SessionQuery::open(&tc.cache).unwrap();
+    let spec = map2d("pose.x", "pose.y", Some("radio.v"), align_nearest("radio"));
+    // Excludes [4, 5) s, between the radio rows at 3 and 6 s.
+    let c = cond_exclude_eq("flag.data", json!(true));
+    let b = q.run(&req_with(spec, sec(0.0, 25.0), vec![c])).unwrap();
+    assert_eq!(meta(&b, "rde.rows_after_conditions"), "9");
+    assert_eq!(segment_sizes(&col_u32(&b, "segment")), [2, 3, 4]);
 }
 
 #[test]

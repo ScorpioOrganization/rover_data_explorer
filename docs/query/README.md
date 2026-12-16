@@ -1,9 +1,9 @@
 # Query results
 
 What `POST /api/v1/sessions/{key}/query` computes for each view kind. Every result is one Arrow
-record batch; the columns of each kind are listed here and in
-[interfaces.md](../interfaces.md), "Query result layouts". The same rows, without
-point and bin limits, come out of the export ([api.md](../api.md), "Export").
+record batch; its columns are in the document of the kind (table below) and in
+[interfaces.md](../interfaces.md), "Query result layouts". The export gives the data
+at full resolution, for a time series in a layout of its own ([api.md](../api.md), "Export").
 
 | Kind | Result | Described in |
 |---|---|---|
@@ -32,4 +32,4 @@ The keys are in the schema metadata of the batch; every value is a string.
 | `rde.unmatched_series` | JSON array of the fields (or series) that found no value within the tolerance |
 | `rde.bucket_ns` | width of the buckets of a downsampled time series, else `0` |
 
-NaN and infinity are null in every result.
+NaN and infinity are null in the results of views; the export of a table keeps them.

@@ -293,7 +293,8 @@ pub(crate) fn build_frame(
 ///
 /// A wider window than needed does no harm (rows are windowed on their own), so this takes every
 /// topic of the view that can run on stamps. A topic without stamps adds nothing here; the
-/// query itself reports `NoStamp`, and an unknown one `UnknownEntry`.
+/// query itself reports `NoStamp` when it needs them (a time series does for every series, its
+/// export only for the base topic), and `UnknownEntry` for an unknown one.
 pub(crate) fn keep_window(ctx: &Ctx, req: &QueryRequest) -> Result<Interval, QueryError> {
     let window = effective_window(req)?;
     let spec = &req.view;

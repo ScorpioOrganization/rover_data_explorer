@@ -267,6 +267,19 @@ fn export_on_stamps_keeps_base_rows_near_the_window_edges() {
 }
 
 #[test]
+fn export_on_stamps_with_a_condition_takes_a_second_topic_without_stamps() {
+    let tc = session();
+    let q = query(&tc);
+    let mut req = request(ViewKind::TimeSeries, &[CURRENT, TEMP], (0.0, 300.0));
+    let mut x = enc(FieldRef::TIME);
+    x.use_stamp = true;
+    req.view.encodings.x = Some(x);
+    req.conditions = vec![only(STATE, json!("HALT"))];
+    // Only the base topic runs on stamps in the aligned frame of the export.
+    assert_eq!(t_column(&csv(&q, &req)).len(), 120);
+}
+
+#[test]
 fn time_series_export_ignores_a_spec_base() {
     let tc = session();
     let q = query(&tc);

@@ -5,16 +5,17 @@ use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 
 use arrow::array::{Array, ArrayRef, AsArray, Float64Array, Int64Array, StringArray, UInt32Array};
-use arrow::compute::{cast, concat_batches};
+use arrow::compute::cast;
 use arrow::datatypes::{DataType, Field, Float64Type, Int64Type, Schema};
 use arrow::record_batch::RecordBatch;
-use rde_model::{ColumnType, Encoding, FieldRef, Interval, QueryRequest};
+use rde_model::{AlignMethod, ColumnType, Encoding, FieldRef, Interval, QueryRequest, ViewSpec};
 
+use crate::align::tolerance_ns;
 use crate::fields::ResolvedField;
 use crate::frame::{Frame, Source, build_frame};
 use crate::run::{effective_window, kind_name};
 use crate::session::{Ctx, ident};
-use crate::table::{count, result_metadata};
+use crate::table::{count, query_batch, result_metadata};
 use crate::timeseries::null_stamp_sql;
 use crate::{QueryError, hold, intervals, meta};
 
@@ -45,7 +46,7 @@ pub(crate) fn points(
     for column in &frame.columns {
         check_number(&column.field)?;
     }
-    let rows = query(ctx, &frame.sql)?;
+    let rows = query_batch(ctx, &frame.sql, HashMap::new())?;
     let n = rows.num_rows();
 
     let t_ns = int64(&rows, "t_ns")?;
@@ -76,7 +77,6 @@ pub(crate) fn points(
     let y = value(Some(y))?;
     let color = value(e.color.as_ref())?;
     let size = value(e.size.as_ref())?;
-    let split = split_labels(&rows, &frame)?;
     let parent = match rows.column_by_name("parent_row") {
         Some(_) => Some(int64(&rows, "parent_row")?),
         None => None,
@@ -89,6 +89,9 @@ pub(crate) fn points(
         .iter()
         .find(|t| t.entry == frame.base_entry)
         .and_then(|t| hold::hold_ns(&t.timing));
+    let silences = silences(ctx, &spec, &frame, window)?;
+    // The keep interval a receive time lies in.
+    let interval = |rt: i64| keep.as_ref().map(|k| k.partition_point(|i| i.t1_ns <= rt));
     let mut after_conditions = 0u64;
     let mut kept: Vec<(usize, u32)> = Vec::new();
     let mut segment = 0u32;
@@ -112,7 +115,13 @@ pub(crate) fn points(
             let other_message = parent
                 .as_ref()
                 .is_some_and(|p| p.value(i) != p.value(previous));
-            if dropped || silent || other_message {
+            let (from, to) = (t_ns.value(previous), t_ns.value(i));
+            let position_silent = silences
+                .get(silences.partition_point(|s| *s < from))
+                .is_some_and(|s| *s < to);
+            // Excluded time lies between the two, with or without a row in it.
+            let excluded = interval(rt_ns.value(previous)) != interval(rt_ns.value(i));
+            if dropped || silent || position_silent || excluded || other_message {
                 segment += 1;
             }
         }
@@ -127,6 +136,8 @@ pub(crate) fn points(
     if downsampled {
         thin(&mut kept, total.div_ceil(max));
     }
+
+    let split = split_labels(&rows, &frame, &kept)?;
 
     let unmatched: Vec<&str> = frame
         .columns
@@ -170,11 +181,7 @@ pub(crate) fn points(
         pick(&y),
         pick(&color),
         pick(&size),
-        Arc::new(
-            kept.iter()
-                .map(|&(i, _)| split.as_ref().and_then(|s| s[i].as_deref()))
-                .collect::<StringArray>(),
-        ),
+        Arc::new(split),
         Arc::new(
             kept.iter()
                 .map(|&(i, _)| Some(t_ns.value(i)))
@@ -193,6 +200,59 @@ pub(crate) fn points(
     ])
     .with_metadata(metadata);
     Ok(RecordBatch::try_new(Arc::new(schema), columns)?)
+}
+
+/// Where the path must break because a matched X or Y topic is silent for longer than its hold: a
+/// time `s` per silence, sorted. The base rows up to `s` take a sample from before the silence, the
+/// later ones a sample from after it. Without this a base of another topic (which has its own
+/// hold, or none) would draw a line across the silence.
+fn silences(
+    ctx: &Ctx,
+    spec: &ViewSpec,
+    frame: &Frame,
+    window: Interval,
+) -> Result<Vec<i64>, QueryError> {
+    let e = &spec.encodings;
+    let align = spec.align.as_ref();
+    // Nearest switches to the next sample after the middle, the other methods at that sample.
+    let last_before = match align.map(|a| a.method) {
+        Some(AlignMethod::Nearest) => "\"t\" + (\"next\" - \"t\") // 2",
+        _ => "\"next\" - 1",
+    };
+    let mut entries: Vec<&str> = Vec::new();
+    let mut out = Vec::new();
+    for c in &frame.columns {
+        let f = &c.field;
+        let position = e.x.iter().chain(&e.y).any(|enc| enc.field == f.field);
+        if !c.matched || !position || entries.contains(&f.entry.as_str()) {
+            continue;
+        }
+        let Some(hold) = hold::hold_ns(&f.timing) else {
+            continue;
+        };
+        entries.push(&f.entry);
+        // A sample farther than the tolerance from the window matches no row of it.
+        let margin = tolerance_ns(align, f).map_or(hold, |tol| tol.max(hold));
+        let time = if frame.stamp_entries.contains(&f.entry) {
+            "\"stamp_ns\""
+        } else {
+            "\"t_ns\""
+        };
+        let sql = format!(
+            "SELECT {last_before} FROM (SELECT {time} AS \"t\", \
+             lead({time}) OVER (ORDER BY {time}) AS \"next\" FROM {} \
+             WHERE {time} >= {} AND {time} <= {}) WHERE \"next\" - \"t\" > {hold}",
+            ident(&f.entry),
+            window.t0_ns.saturating_sub(margin),
+            window.t1_ns.saturating_add(margin)
+        );
+        let mut stmt = ctx.conn.prepare(&sql)?;
+        for s in stmt.query_map([], |r| r.get::<_, i64>(0))? {
+            out.push(s?);
+        }
+    }
+    out.sort_unstable();
+    Ok(out)
 }
 
 /// Keeps every `k`-th row of each segment, from its first one, and its last row: a thinned line
@@ -230,15 +290,6 @@ fn check_number(field: &ResolvedField) -> Result<(), QueryError> {
     }
 }
 
-/// The rows of `sql` as one batch, in its order.
-fn query(ctx: &Ctx, sql: &str) -> Result<RecordBatch, QueryError> {
-    let mut stmt = ctx.conn.prepare(sql)?;
-    let arrow = stmt.query_arrow([])?;
-    let schema = arrow.get_schema();
-    let batches: Vec<RecordBatch> = arrow.collect();
-    Ok(concat_batches(&schema, &batches)?)
-}
-
 fn column<'a>(rows: &'a RecordBatch, name: &str) -> Result<&'a ArrayRef, QueryError> {
     Ok(rows.column(rows.schema().index_of(name)?))
 }
@@ -249,14 +300,15 @@ fn int64(rows: &RecordBatch, name: &str) -> Result<Int64Array, QueryError> {
     Ok(values.as_primitive::<Int64Type>().clone())
 }
 
-/// The text of the split value of each row: the enum label, `true`/`false`, the text, or the
-/// number; null without a value (an unmatched split). None without a split.
+/// The text of the split value of each `kept` row: the enum label, `true`/`false`, the text, or
+/// the number; null without a split or without a value (an unmatched split).
 fn split_labels(
     rows: &RecordBatch,
     frame: &Frame,
-) -> Result<Option<Vec<Option<String>>>, QueryError> {
+    kept: &[(usize, u32)],
+) -> Result<StringArray, QueryError> {
     let Some(split) = &frame.split else {
-        return Ok(None);
+        return Ok(StringArray::new_null(kept.len()));
     };
     let text = cast(column(rows, "split")?, &DataType::Utf8)?;
     let text = text.as_string::<i32>();
@@ -268,11 +320,13 @@ fn split_labels(
         .flatten()
         .map(|(value, label)| (value.to_string(), label.as_str()))
         .collect();
-    Ok(Some(
-        text.iter()
-            .map(|t| t.map(|t| labels.get(t).copied().unwrap_or(t).to_string()))
-            .collect(),
-    ))
+    Ok(kept
+        .iter()
+        .map(|&(i, _)| {
+            let t = text.is_valid(i).then(|| text.value(i))?;
+            Some(labels.get(t).copied().unwrap_or(t))
+        })
+        .collect())
 }
 
 /// Field -> rows received in the window that are left out because the field runs on stamps and

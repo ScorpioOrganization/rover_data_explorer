@@ -261,8 +261,9 @@ its status, never a cut file after a `200`. The errors are those of `POST .../qu
 - Columns: a time series is the wide frame aligned on the default base topic (`t_ns`, `time_utc`
   as RFC 3339 UTC with 9 fraction digits, one column per Y field, then the tooltip fields, then
   `split`); a table gives every row of its query with the Table column names; events give the
-  Events layout rows. Every enum column is followed by `<column>.label` (empty or null for a value
-  without a label).
+  Events layout rows. In these, every enum column is followed by `<column>.label` (empty or null for a
+  value without a label); the points of Map2d and Scatter give an enum on X, Y, color or size as its
+  code and the split as its label.
 - CSV: header line, `,`, `\n`, null as an empty field, RFC 4180 quoting, floats in shortest round
   trip form, `nan`, `inf`, `-inf`; an integral float is written without `.0` (`5`), so spreadsheets
   and pandas may read a column of such values as integers. List and struct columns are JSON text.
@@ -270,8 +271,8 @@ its status, never a cut file after a `200`. The errors are those of `POST .../qu
   (`5.0`), non finite floats as the strings `nan`, `inf`, `-inf`, lists as arrays.
 - Parquet: zstd.
 - Rows of a series on header stamps whose stamp is null are left out without a count (ruling
-  R-M2-3): a file has no metadata channel, the view shows the count. A time series on stamps
-  evaluates the conditions over the window widened by the stamp latency of its series and of the
+  R-M2-3): a file has no metadata channel, the view shows the count. A time series, Map2d or Scatter
+  on stamps evaluates the conditions over the window widened by the stamp latency of its series and of the
   base topic, so base rows near the window edges keep their conditions.
 - File name (`rde_query::export_file_name`): `<session name>_<title, or the kind when the title is
   empty>.<csv|json|parquet>`, `:` of the session name replaced by `-`, every other character
