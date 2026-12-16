@@ -8,6 +8,7 @@ import { SHORTCUTS } from "../keyboard";
 import { useMenuItems } from "../menus";
 import { Dialog } from "../ui";
 import { HeaderMenu } from "./HeaderMenu";
+import "./shell.css";
 
 type HelpDialog = "shortcuts" | "about";
 
@@ -50,28 +51,36 @@ export function comboText(combo: string, t: T, mac = isMac()): string {
     .join("+");
 }
 
+/** The shortcuts of keyboard.ts with their names (this dialog and the help sheet). */
+export function ShortcutsTable() {
+  const { t } = useTranslation();
+  return (
+    <table className="rde-shortcuts">
+      <thead>
+        <tr>
+          <th scope="col">{t("app.help.shortcut")}</th>
+          <th scope="col">{t("app.help.action")}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {SHORTCUTS.map((s) => (
+          <tr key={s.combo}>
+            <td>
+              <kbd>{comboText(s.combo, t)}</kbd>
+            </td>
+            <td>{t(s.label)}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
 function ShortcutsDialog(p: { onClose(): void }) {
   const { t } = useTranslation();
   return (
     <Dialog open onClose={p.onClose} title={t("app.help.shortcuts")}>
-      <table className="rde-shortcuts">
-        <thead>
-          <tr>
-            <th scope="col">{t("app.help.shortcut")}</th>
-            <th scope="col">{t("app.help.action")}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {SHORTCUTS.map((s) => (
-            <tr key={s.combo}>
-              <td>
-                <kbd>{comboText(s.combo, t)}</kbd>
-              </td>
-              <td>{t(s.label)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <ShortcutsTable />
     </Dialog>
   );
 }

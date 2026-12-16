@@ -1,0 +1,40 @@
+import { useEffect, useId, useRef } from "react";
+import { useTranslation } from "react-i18next";
+import { ShortcutsTable } from "../app/shell/HelpMenu";
+import { Button, Drawer } from "../app/ui";
+import { HELP_SECTIONS, sectionKeys, type HelpSectionId } from "./sections";
+import { useHelpStore } from "./store";
+import "./help.css";
+
+/** The help side sheet with its seven sections; the page stays usable next to it. */
+export function HelpSheet() {
+  const { t } = useTranslation();
+  const open = useHelpStore((s) => s.sheetOpen);
+  const { closeSheet, startTour } = useHelpStore.getState();
+  return (
+    <Drawer open={open} onClose={closeSheet} title={t("help.sheet.title")}>
+      <Button onClick={startTour}>{t("help.sheet.startTour")}</Button>
+      {HELP_SECTIONS.map((id) => (
+        <Section key={id} id={id} />
+      ))}
+    </Drawer>
+  );
+}
+
+function Section({ id }: { id: HelpSectionId }) {
+  const { t } = useTranslation();
+  const titleId = useId();
+  const root = useRef<HTMLElement>(null);
+  const asked = useHelpStore((s) => s.section === id);
+  const { title, body } = sectionKeys(id);
+  useEffect(() => {
+    if (asked) root.current?.scrollIntoView({ block: "start" });
+  }, [asked]);
+  return (
+    <section ref={root} aria-labelledby={titleId} className="rde-help-section">
+      <h3 id={titleId}>{t(title)}</h3>
+      <p>{t(body)}</p>
+      {id === "shortcuts" && <ShortcutsTable />}
+    </section>
+  );
+}
