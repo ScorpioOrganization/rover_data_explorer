@@ -20,6 +20,7 @@ use rde_model::{SessionSchema, SessionWarning, TopicNote};
 use rde_schema::{Registry, Semantics};
 
 use crate::cache::{CACHE_VERSION, CacheDir, INGEST_VERSION, SessionCache, Staging};
+use crate::derive::append_derived;
 use crate::entry::{EntryOutcome, RunCtx, read_entry};
 use crate::error::IngestError;
 use crate::events::{EventRow, gap_rows, write_events};
@@ -495,6 +496,11 @@ fn finalize(
             events.extend(history.events);
         }
 
+        append_derived(
+            &outcome.work.table_path(&entry),
+            &mut topic,
+            &opts.semantics,
+        )?;
         move_tree(&outcome.work.dir, &staging.cache.dir)?;
         topics.push(topic);
         reports.push(EntryReport {

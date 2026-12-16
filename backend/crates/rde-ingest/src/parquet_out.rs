@@ -15,6 +15,13 @@ pub(crate) fn parquet_err(e: impl std::fmt::Display) -> IngestError {
     IngestError::Parquet(e.to_string())
 }
 
+/// How every table file of the cache is written.
+pub(crate) fn writer_properties() -> WriterProperties {
+    WriterProperties::builder()
+        .set_compression(Compression::ZSTD(ZstdLevel::default()))
+        .build()
+}
+
 /// The open table files of one entry below `cache` (`tables/<table>.parquet`).
 pub(crate) struct TableWriters {
     cache: SessionCache,
@@ -39,12 +46,12 @@ impl TableWriters {
                 if let Some(parent) = path.parent() {
                     std::fs::create_dir_all(parent)?;
                 }
-                let props = WriterProperties::builder()
-                    .set_compression(Compression::ZSTD(ZstdLevel::default()))
-                    .build();
-                let writer =
-                    ArrowWriter::try_new(File::create(&path)?, batch.schema(), Some(props))
-                        .map_err(parquet_err)?;
+                let writer = ArrowWriter::try_new(
+                    File::create(&path)?,
+                    batch.schema(),
+                    Some(writer_properties()),
+                )
+                .map_err(parquet_err)?;
                 self.writers.entry(table.to_string()).or_insert(writer)
             }
         };

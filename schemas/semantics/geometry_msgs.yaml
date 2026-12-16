@@ -13,3 +13,10 @@ types:
       - { name: pitch, from: [pose.orientation], kind: pitch_from_quaternion, unit: rad }
       - { name: roll, from: [pose.orientation], kind: roll_from_quaternion, unit: rad }
       - { name: speed, from: [pose.position], kind: speed_from_position, unit: m/s }   # from position change over time
+  geometry_msgs/Pose:   # a pose without a header (entries path_planner_set_goal, path_planner_closest_reachable_goal)
+    fields:
+      position.x: { unit: m, role: position_x }
+      position.y: { unit: m, role: position_y }
+      position.z: { unit: m, role: position_z }
+    derived:   # a goal is a single pose, so its heading is of use but not its speed
+      - { name: yaw, from: [orientation], kind: yaw_from_quaternion, unit: rad }

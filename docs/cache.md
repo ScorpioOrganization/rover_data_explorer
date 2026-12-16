@@ -239,3 +239,4 @@ constant and its row.
 |---|---|---|
 | 1 | M1.12 | first cache layout |
 | 2 | M1 final fixes | `data_len` of voxel streams has role `voxel_stream`; topic note `extra_fields`; `std_msgs/Empty` found by the recorder's placeholder field in v1 (no placeholder column); `file` in `report.json` entries; caches of earlier versions of a session are removed; canonical `source_path`; `fingerprinted_at` in `meta.json` |
+| 3 | M3.2 | derived columns yaw, pitch, roll, speed ([derived-fields.md](derived-fields.md)); position roles of `geometry_msgs/Pose` and of the poses of `nav_msgs/Path`; units of `scorpio_interfaces/RouterboardLink` |
