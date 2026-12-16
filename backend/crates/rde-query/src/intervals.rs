@@ -86,3 +86,9 @@ pub fn drop_shorter_than(a: &[Interval], min_ns: i64) -> Vec<Interval> {
 pub fn total_ns(a: &[Interval]) -> i64 {
     a.iter().map(Interval::len_ns).sum()
 }
+
+/// Whether `t_ns` lies in one of the intervals.
+pub fn contains(a: &[Interval], t_ns: i64) -> bool {
+    let i = a.partition_point(|x| x.t1_ns <= t_ns);
+    a.get(i).is_some_and(|x| x.t0_ns <= t_ns)
+}

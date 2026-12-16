@@ -253,6 +253,9 @@ pub(crate) fn aligned_frame(
         };
         select.push(format!("{expr} AS {alias}"));
     }
+    if source.child {
+        select.push(format!("{BT}.\"k1\" AS \"parent_row\""));
+    }
     let sql = format!(
         "WITH {} SELECT {} FROM {BT}{joins} ORDER BY {BT}.\"t_ns\", {BT}.\"k1\", {BT}.\"k2\"",
         with.join(", "),
@@ -272,5 +275,6 @@ pub(crate) fn aligned_frame(
         base_entry: base.to_string(),
         columns,
         split: split.cloned(),
+        stamp_entries: stamp_entries.to_vec(),
     })
 }

@@ -6,6 +6,7 @@
 
 mod align;
 mod availability;
+mod bins;
 mod conditions;
 mod events;
 mod export;
@@ -14,9 +15,11 @@ mod frame;
 pub mod hold;
 pub mod intervals;
 pub mod meta;
+mod points;
 mod records;
 mod run;
 mod session;
+mod summary;
 mod table;
 #[cfg(feature = "test-support")]
 pub mod test_support;

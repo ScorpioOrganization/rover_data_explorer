@@ -188,6 +188,8 @@ Source -> StreamDecoder -> RecordFormat -> flatten (rde-model + rde-schema) -> A
 - Time series downsampling (per series): for a request of N pixels, buckets of the time window return min, max,
   first and last per bucket (spikes stay visible); raw rows when the window holds few enough.
 - Binning for heatmaps and histograms, aggregation (mean, min, max, count, median).
+- What each view kind returns, with its rules and metadata, is in [query/README.md](query/README.md);
+  the columns ingest derives (yaw, pitch, roll, speed) are in [derived-fields.md](derived-fields.md).
 - Conditions: `field op value` with "holds for at least N s", evaluated with sample and hold
   semantics using each topic's timing class and hold (see "Topic timing" in the spec), result as
   time intervals.

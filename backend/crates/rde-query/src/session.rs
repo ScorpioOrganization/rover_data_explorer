@@ -21,6 +21,10 @@ pub struct QueryOptions {
     /// Most rows of a Table result and most markers of one Events marker lane (Config
     /// `query_max_table_rows`, default 100 000).
     pub max_table_rows: u32,
+    /// Most rows of a Map2d or Scatter point result before it is thinned (default 20 000).
+    pub max_points_2d: u32,
+    /// Most cells or bars of a binned result before its bins are made wider (default 20 000).
+    pub max_bins: u32,
     /// DuckDB worker threads; 0 = min(available cores, 4).
     pub duckdb_threads: usize,
     /// DuckDB memory limit in MiB (default 2048); above it DuckDB spills to its temp directory.
@@ -32,6 +36,8 @@ impl Default for QueryOptions {
         Self {
             max_points_per_series: 5000,
             max_table_rows: 100_000,
+            max_points_2d: 20_000,
+            max_bins: 20_000,
             duckdb_threads: 0,
             duckdb_memory_limit_mib: 2048,
         }

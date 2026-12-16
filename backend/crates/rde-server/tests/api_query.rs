@@ -385,10 +385,10 @@ async fn export_error_is_json_not_200() {
 }
 
 #[tokio::test]
-async fn kinds_of_m3_are_400_unsupported() {
+async fn kinds_of_later_milestones_are_400_unsupported() {
     let t = served();
     let mut body = ts(&["vesc1_current.data"]);
-    body["view"]["kind"] = serde_json::to_value(ViewKind::Map2d).unwrap();
+    body["view"]["kind"] = serde_json::to_value(ViewKind::Scene3d).unwrap();
     let (status, json) = send_json(&t.app, Method::POST, &t.path("query"), &body).await;
     assert_eq!(status, StatusCode::BAD_REQUEST, "{json}");
     assert_eq!(code(&json), "unsupported");

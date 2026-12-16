@@ -15,7 +15,7 @@ use rde_model::{
 use crate::fields::{ResolvedField, resolve};
 use crate::frame::{BASE, Source, build_frame, intervals_sql, x_uses_stamp};
 use crate::run::effective_window;
-use crate::session::{Ctx, ident, literal};
+use crate::session::{Ctx, literal};
 use crate::{QueryError, hold, intervals, meta};
 
 /// One output row of a series: time, value, bucket min and max (all null for a break). Samples
@@ -198,7 +198,7 @@ fn floor_div_sql(x: &str, n: i64) -> String {
 }
 
 /// Count of the rows of `source` received in the window whose stamp time `t` is null.
-fn null_stamp_sql(source: &Source, t: &str, window: Interval) -> String {
+pub(crate) fn null_stamp_sql(source: &Source, t: &str, window: Interval) -> String {
     format!(
         "SELECT count(*) FROM {} WHERE {BASE}.\"t_ns\" >= {} AND {BASE}.\"t_ns\" < {} AND {t} IS NULL",
         source.from_sql, window.t0_ns, window.t1_ns
@@ -737,71 +737,6 @@ fn y_field(enc: &Encoding) -> Result<&str, QueryError> {
     Ok(&enc.field)
 }
 
-/// The window to evaluate the keep set over for `req` (ruling R-M2-15): the effective window,
-/// widened on both sides by the largest `|t_ns - stamp_ns|` of the rows of the series that run
-/// on stamps (as far as their stamp is in the window), and of the rows of the default base
-/// entry when it runs on stamps (the base of the export's frame, M2.6). Rows are windowed on the
-/// plotted time (the stamp) but the keep set is in receive time, so a row near a window edge can
-/// have its receive time outside the window and would lose its keep interval. Without
-/// `use_stamp` the window itself.
-pub(crate) fn keep_window(ctx: &Ctx, req: &QueryRequest) -> Result<Interval, QueryError> {
-    let window = effective_window(req)?;
-    let enc = &req.view.encodings;
-    let stamp_all = x_uses_stamp(&req.view);
-    let mut margin = 0i64;
-    // The base runs on stamps with an @time X on stamps or a use_stamp encoding of one of its
-    // fields (as `build_frame` decides). A base without stamps adds nothing here; the frame
-    // reports NoStamp.
-    if let Some(base) = req.view.default_base_entry(ctx.schema) {
-        let has_stamp = ctx
-            .schema
-            .topics
-            .iter()
-            .any(|t| t.entry == base && t.has_stamp);
-        let prefix = format!("{base}.");
-        let base_on_stamps = stamp_all
-            || enc
-                .x
-                .iter()
-                .chain(&enc.y)
-                .chain(&enc.color)
-                .chain(&enc.size)
-                .chain(&enc.split)
-                .chain(&enc.tooltip)
-                .any(|e| e.use_stamp && e.field.starts_with(&prefix));
-        if has_stamp && base_on_stamps {
-            let sql = format!(
-                "SELECT coalesce(max(abs(\"t_ns\" - \"stamp_ns\")), 0) FROM {} \
-                 WHERE \"stamp_ns\" >= {} AND \"stamp_ns\" < {}",
-                ident(&base),
-                window.t0_ns,
-                window.t1_ns
-            );
-            let m: i64 = ctx.conn.query_row(&sql, [], |r| r.get(0))?;
-            margin = margin.max(m);
-        }
-    }
-    for y in enc.y.iter().chain(&enc.tooltip) {
-        if !(y.use_stamp || stamp_all) {
-            continue;
-        }
-        let rf = resolve(ctx, y_field(y)?)?;
-        let source = Source::of(&[&rf], true)?;
-        let t = source.time(&rf, true)?;
-        let sql = format!(
-            "SELECT coalesce(max(abs({BASE}.\"t_ns\" - {t})), 0) FROM {} \
-             WHERE {t} >= {} AND {t} < {}",
-            source.from_sql, window.t0_ns, window.t1_ns
-        );
-        let m: i64 = ctx.conn.query_row(&sql, [], |r| r.get(0))?;
-        margin = margin.max(m);
-    }
-    Ok(Interval {
-        t0_ns: window.t0_ns.saturating_sub(margin),
-        t1_ns: window.t1_ns.saturating_add(margin),
-    })
-}
-
 /// The time series of `req` with the keep set `keep` (None: no Only/Exclude condition).
 pub(crate) fn timeseries(
     ctx: &Ctx,
@@ -830,7 +765,7 @@ pub(crate) fn timeseries(
     }
     let stamp_all = x_uses_stamp(&req.view);
     // Not clipped to the window: rows are windowed on the plotted time, the keep set is in receive
-    // time (see `keep_window`).
+    // time (see `frame::keep_window`).
     let keep: Option<Vec<Interval>> = keep.map(|k| intervals::normalize(k.to_vec()));
 
     let split = match &enc.split {
