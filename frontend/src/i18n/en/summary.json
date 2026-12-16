@@ -1,0 +1,22 @@
+{
+  "summary": {
+    "label": "Summary",
+    "not_in_session": "Not in this session",
+    "no_value": "No value in the time window",
+    "window": "Time window: {{length}}",
+    "percent": "{{value}} %",
+    "refuse": {
+      "time": "A summary shows fields, not the time itself. The time window applies to every tile."
+    },
+    "stats": {
+      "section": "Summary statistics",
+      "all": "default"
+    },
+    "style": {
+      "section": "Style",
+      "title": "Title",
+      "columns": "Tiles per row",
+      "auto": "auto"
+    }
+  }
+}
