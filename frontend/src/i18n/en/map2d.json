@@ -7,8 +7,11 @@
     "scale": "{{value}} {{unit}}",
     "robot": "Robot",
     "downsampled": "Showing {{shown}} of {{total}} points.",
-    "bins_raised": "Cells are {{x}} {{unitX}} by {{y}} {{unitY}}: smaller ones would be too many to show.",
-    "no_pose_at_playhead": "No pose of the robot at the playhead.",
+    "bins_raised": "Cells are {{size}}: smaller ones would be too many to show.",
+    "min_count_hides_all_one": "No cell has {{count}} sample, the minimum to be shown.",
+    "min_count_hides_all_other": "No cell has {{count}} samples, the minimum to be shown.",
+    "no_pose_at_playhead": "No pose of the robot at the playhead in this time window.",
+    "playhead_outside": "The playhead is outside the time window of this view: no robot or planned path is shown.",
     "layer_failed": "Could not load {{layer}}: {{error}}",
     "empty": {
       "no_position": "This session has no topic with a position to draw on a map."

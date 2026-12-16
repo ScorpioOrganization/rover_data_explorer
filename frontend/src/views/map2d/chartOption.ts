@@ -5,10 +5,11 @@ import type { themeColors } from "../../app/ui/themeColors";
 import { AGGREGATES } from "../../builder/ChipMenu";
 import i18n from "../../i18n";
 import { isTime } from "../../model/fieldRef";
+import type { Encoding } from "../../model/generated/Encoding";
 import type { ViewSpec } from "../../model/generated/ViewSpec";
 import type { SchemaContext } from "../../model/schemaContext";
 import type { EChartsOption } from "../common/echarts";
-import { VIRIDIS, cellsFromTable, numCol, type Bounds, type Cell } from "../common2d";
+import { VIRIDIS, cellsFromTable, numCol, tableMeta, type Bounds, type Cell } from "../common2d";
 import { formatNumber, formatValue } from "../timeseries/format";
 import { latestPolyline, pathSeriesData, pointColumns } from "./pathSeries";
 import type { RobotPose } from "./robot";
@@ -108,14 +109,15 @@ export function dataBounds(main: Table, overlays: Table[], markers: Map2dMarker[
 }
 
 /**
- * The range to show inside `full` for the range the user zoomed to: the same width in metres and
- * the same centre, moved inside, with the shape of `full` so both axes keep one scale. Without a
- * zoom `full`.
+ * The range to show inside `full` for the range the user zoomed to: the same centre, moved
+ * inside, and the shape of `full`, so both axes keep one scale. The larger part of the two axes
+ * counts: a zoom out that stops at the edge of one axis goes on with the other. Without a zoom
+ * `full`.
  */
 export function keepZoom(zoom: Bounds | null, full: Bounds): Bounds {
   if (!zoom) return full;
   const span = (r: [number, number]) => r[1] - r[0];
-  const f = Math.min(1, span(zoom.x) / span(full.x));
+  const f = Math.min(1, Math.max(span(zoom.x) / span(full.x), span(zoom.y) / span(full.y)));
   const fit = (z: [number, number], all: [number, number]): [number, number] => {
     const size = f * span(all);
     const from = Math.min(Math.max((z[0] + z[1] - size) / 2, all[0]), all[1] - size);
@@ -145,8 +147,18 @@ const boolText = (b: boolean) =>
 
 /** A Tooltip field with the result of its own query (layers.ts tooltipSpecs). */
 export interface TooltipTable {
-  field: string;
+  encoding: Encoding;
   table: Table | null;
+}
+
+/** Whether row `index` of both point results is the same sample of the same base topic. */
+function sameRow(a: Table, b: Table, index: number): boolean {
+  const time = pointColumns(a).t[index];
+  return (
+    tableMeta(a, "rde.base_entry") === tableMeta(b, "rde.base_entry") &&
+    typeof time === "number" &&
+    pointColumns(b).t[index] === time
+  );
 }
 
 /**
@@ -178,33 +190,36 @@ export function readoutLines(
     if (y && typeof py === "number") fieldLine(y.field, py);
     if (color && !isTime(color.field) && typeof pc === "number") fieldLine(color.field, pc);
     for (const tip of tips) {
-      if (!tip.table || isBinnedTable(tip.table) || tip.table.numRows !== t.numRows) continue;
-      const v = numCol(tip.table, "color")[index];
-      if (typeof v === "number") fieldLine(tip.field, v);
+      if (!tip.table || isBinnedTable(tip.table) || !sameRow(t, tip.table, index)) continue;
+      const v = pointColumns(tip.table).color[index];
+      if (typeof v === "number") fieldLine(tip.encoding.field, v);
     }
     return lines;
   }
 
   const cell = cellsOf(t, style)[index];
   if (!cell) return lines;
-  const aggregated = (field: string, v: number) => {
-    const enc =
-      [color, ...spec.encodings.tooltip].find((e) => e?.field === field)?.aggregate ?? "mean";
-    if (enc === "count") return;
+  const aggregated = (encoding: Encoding, v: number) => {
+    const field = encoding.field;
+    const enc = encoding.aggregate ?? "mean";
     const key = AGGREGATES.find(([id]) => id === enc)?.[1];
     // the mean, median or sum of states is a number, not a state
     const type = ctx.field(field)?.ty;
     const state = type === "enum" || type === "bool";
     const isValue = !state || !["mean", "median", "sum"].includes(enc);
-    const value = isValue ? text(field, v) : formatNumber(v);
+    const value = isValue && enc !== "count" ? text(field, v) : formatNumber(v);
     const aggregate = key ? i18n.t(key) : enc;
     lines.push(i18n.t("map2d.tooltip.value", { aggregate, field, value }));
   };
-  if (color) aggregated(color.field, cell.value);
+  // a count as colour is the line with the number of samples below
+  if (color && color.aggregate !== "count") aggregated(color, cell.value);
   for (const tip of tips) {
     if (!tip.table || !isBinnedTable(tip.table)) continue;
-    const same = cellsFromTable(tip.table).find((c) => c.x0 === cell.x0 && c.y0 === cell.y0);
-    if (same) aggregated(tip.field, same.value);
+    const same = cellsFromTable(tip.table).find(
+      // the ends too: the server may have enlarged the cells of one query only
+      (c) => c.x0 === cell.x0 && c.x1 === cell.x1 && c.y0 === cell.y0 && c.y1 === cell.y1,
+    );
+    if (same) aggregated(tip.encoding, same.value);
   }
   lines.push(i18n.t("map2d.tooltip.count", { count: cell.count }));
   const range = (field: string | undefined, from: number | null, to: number | null) => {

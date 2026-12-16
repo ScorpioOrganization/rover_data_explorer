@@ -41,8 +41,8 @@ import {
   zoomTo,
   type LoadedOverlay,
 } from "./chartOption";
-import { defaults } from "./defaults";
-import { layerSpecs, tooltipSpecs } from "./layers";
+import { accepts, defaults } from "./defaults";
+import { layerSpecs, overlayLayerId, tooltipSpecs } from "./layers";
 import { effectiveOverlays } from "./overlays";
 import { robotAt } from "./robot";
 import { DEFAULT_MARKERS, readStyle } from "./style";
@@ -90,7 +90,19 @@ export function Map2dRenderer({ spec, ctx, width, height, onChange }: RendererPr
           },
     [ready, spec],
   );
-  const { table, meta, error } = useViewData(asked);
+  const { table, meta, error, loading } = useViewData(asked);
+  // The previous result stays on screen while the next one loads; until then it is drawn with the
+  // encodings it was asked with, so old numbers never get a new name and unit.
+  const [asOf, setAsOf] = useState({ table, encodings: spec.encodings });
+  if ((!loading || table !== asOf.table) && asOf.encodings !== spec.encodings) {
+    setAsOf({ table, encodings: spec.encodings });
+  } else if (table !== asOf.table) {
+    setAsOf({ ...asOf, table });
+  }
+  const drawn = useMemo<ViewSpec>(
+    () => ({ ...spec, encodings: asOf.encodings }),
+    [spec, asOf.encodings],
+  );
 
   const layers = useMemo(() => (ready ? layerSpecs(spec, ctx).slice(1) : []), [ready, spec, ctx]);
   const tipLayers = useMemo(() => (ready ? tooltipSpecs(spec, ctx) : []), [ready, spec, ctx]);
@@ -116,13 +128,14 @@ export function Map2dRenderer({ spec, ctx, width, height, onChange }: RendererPr
   const overlays = useMemo<LoadedOverlay[]>(
     () =>
       effectiveOverlays(spec, ctx).flatMap((overlay, color) => {
-        const loaded = layers.some((l) => l.id === overlay.id) && results[overlay.id]?.table;
+        const id = overlayLayerId(overlay.id);
+        const loaded = layers.some((l) => l.id === id) && results[id]?.table;
         return loaded ? [{ overlay, color, table: loaded }] : [];
       }),
     [spec, ctx, layers, results],
   );
   const tips = useMemo(
-    () => tipLayers.map((l) => ({ field: l.field, table: results[l.id]?.table ?? null })),
+    () => tipLayers.map((l) => ({ encoding: l.encoding, table: results[l.id]?.table ?? null })),
     [tipLayers, results],
   );
 
@@ -143,18 +156,20 @@ export function Map2dRenderer({ spec, ctx, width, height, onChange }: RendererPr
       ),
     [table, overlays, markers, plotWidth, plotHeight],
   );
-  // What the user zoomed to; null shows everything.
-  const [zoom, setZoom] = useState<Bounds | null>(null);
+  // What the user zoomed to, with the fields of the axes it belongs to; null shows everything.
+  const [zoomState, setZoom] = useState<{ range: Bounds; x?: string; y?: string } | null>(null);
+  const zoom =
+    zoomState && zoomState.x === x?.field && zoomState.y === y?.field ? zoomState.range : null;
   const range = useMemo(() => keepZoom(zoom, full), [zoom, full]);
 
-  const timeFormat = effectiveTimeFormat(spec.encodings.color, mode);
+  const timeFormat = effectiveTimeFormat(drawn.encodings.color, mode);
   const option = useMemo(
     () =>
       buildMapOption({
         table,
         overlays,
         tips,
-        spec,
+        spec: drawn,
         ctx,
         style,
         markers,
@@ -163,24 +178,27 @@ export function Map2dRenderer({ spec, ctx, width, height, onChange }: RendererPr
         colors,
         timeText: (ns) => formatTime(ns, timeFormat, ctx.startNs, utc),
       }),
-    [table, overlays, tips, spec, ctx, style, markers, full, height, colors, timeFormat, utc],
+    [table, overlays, tips, drawn, ctx, style, markers, full, height, colors, timeFormat, utc],
   );
 
+  // The layers hold the time window of the view only: outside it nothing is known of the robot.
+  const window = globalWindow ? effectiveWindow(spec, globalWindow) : null;
+  const outside =
+    playheadNs !== null &&
+    window !== null &&
+    (playheadNs < window.t0_ns || playheadNs > window.t1_ns);
   const robotTable = layers.some((l) => l.id === "robot") ? results.robot?.table : null;
   const hold = ctx.holdS((x && entryOf(x.field)) ?? "");
   const robot = useMemo(
     () =>
-      robotTable && playheadNs !== null
+      robotTable && playheadNs !== null && !outside
         ? robotAt(robotTable, playheadNs, hold === null ? Infinity : hold * 1e9)
         : null,
-    [robotTable, playheadNs, hold],
+    [robotTable, playheadNs, outside, hold],
   );
   // Without a playhead the planned path is the newest one of the window.
-  const windowEnd = globalWindow ? effectiveWindow(spec, globalWindow).t1_ns : ctx.endNs;
-  const moving = useMemo(
-    () => playheadSeries(overlays, robot, playheadNs ?? windowEnd),
-    [overlays, robot, playheadNs, windowEnd],
-  );
+  const planNs = outside ? -Infinity : (playheadNs ?? window?.t1_ns ?? ctx.endNs);
+  const moving = useMemo(() => playheadSeries(overlays, robot, planNs), [overlays, robot, planNs]);
 
   const chartEl = useRef<HTMLDivElement>(null);
   const chart = useECharts(chartEl, option, {
@@ -194,7 +212,15 @@ export function Map2dRenderer({ spec, ctx, width, height, onChange }: RendererPr
         return [at(z?.start ?? 0), at(z?.end ?? 100)] as [number, number];
       };
       const everything = list.every((z) => (z.start ?? 0) <= 0 && (z.end ?? 100) >= 100);
-      setZoom(everything ? null : { x: part(list[0], full.x), y: part(list[1], full.y) });
+      if (everything) {
+        setZoom(null);
+        return;
+      }
+      // ECharts zooms the axes one by one and stops each at its own edge, which breaks the one
+      // scale: the chart gets the range the rest of the view works with.
+      const next = keepZoom({ x: part(list[0], full.x), y: part(list[1], full.y) }, full);
+      setZoom({ range: next, x: x?.field, y: y?.field });
+      chart.current?.setOption({ dataZoom: zoomTo(next) } as EChartsOption);
     },
   });
 
@@ -271,7 +297,8 @@ export function Map2dRenderer({ spec, ctx, width, height, onChange }: RendererPr
     onUp.current = (e) => {
       const p = locate(e);
       setDrag(null);
-      if (!drag || !x || !y) return;
+      // without the brush (the view became empty) the mouse has no place on the map
+      if (!drag || !x || !y || !brushEl.current) return;
       if (Math.abs(p.x - drag.x0) < MIN_DRAG_PX && Math.abs(p.y - drag.y0) < MIN_DRAG_PX) return;
       setArea({
         range: { x: [toX(drag.x0), toX(p.x)], y: [toY(p.y), toY(drag.y0)] },
@@ -294,6 +321,11 @@ export function Map2dRenderer({ spec, ctx, width, height, onChange }: RendererPr
     };
   }, [dragging]);
 
+  const cellCount = useMemo(
+    () => (table && isBinnedTable(table) ? cellsOf(table, style).length : null),
+    [table, style],
+  );
+
   const reason =
     emptyReason(spec, ctx, meta, table?.numRows ?? 0, error) ??
     (ready ? null : ({ kind: "no_fields" } as const));
@@ -311,17 +343,23 @@ export function Map2dRenderer({ spec, ctx, width, height, onChange }: RendererPr
     );
   }
 
-  const binned = table !== null && isBinnedTable(table);
   const notes: string[] = [];
   if (table && meta?.downsampled) {
     notes.push(t("map2d.downsampled", { shown: table.numRows, total: meta.totalRows }));
   }
   const [unitX, unitY] = [unitOf(x?.field, ctx), unitOf(y?.field, ctx)];
   if (table && tableMeta(table, "rde.bins_raised") === "true") {
-    const size = (key: string) => formatNumber(Number(tableMeta(table, key)));
-    notes.push(
-      t("map2d.bins_raised", { x: size("rde.bin_x"), y: size("rde.bin_y"), unitX, unitY }),
-    );
+    // an axis of categories has no cell size
+    const sizes = [
+      [tableMeta(table, "rde.bin_x"), unitX],
+      [tableMeta(table, "rde.bin_y"), unitY],
+    ]
+      .filter(([size]) => size)
+      .map(([size, unit]) => `${formatNumber(Number(size))} ${unit}`.trim());
+    notes.push(t("map2d.bins_raised", { size: sizes.join(" x ") }));
+  }
+  if (table && table.numRows > 0 && cellCount === 0) {
+    notes.push(t("map2d.min_count_hides_all", { count: style.min_count ?? 1 }));
   }
   const nulls = nullStampRows(table);
   if (nulls.count > 0) {
@@ -329,20 +367,23 @@ export function Map2dRenderer({ spec, ctx, width, height, onChange }: RendererPr
       t("timeseries.nullStampRows", { count: nulls.count, series: nulls.series.join(", ") }),
     );
   }
-  if (robotTable && playheadNs !== null && !robot) notes.push(t("map2d.no_pose_at_playhead"));
-  for (const l of [...layers, ...tipLayers]) {
-    const failed = results[l.id]?.error;
-    if (failed) {
-      const overlay = effectiveOverlays(spec, ctx).find((o) => o.id === l.id)?.label;
-      const name = "field" in l ? l.field : (overlay ?? t("map2d.robot"));
-      notes.push(t("map2d.layer_failed", { layer: name, error: errorText(failed) }));
-    }
+  if (robotTable && playheadNs !== null && !robot) {
+    notes.push(outside ? t("map2d.playhead_outside") : t("map2d.no_pose_at_playhead"));
   }
+  const failed = (id: string, name: string) => {
+    const error = results[id]?.error;
+    if (error) notes.push(t("map2d.layer_failed", { layer: name, error: errorText(error) }));
+  };
+  for (const l of layers) {
+    const overlay = effectiveOverlays(spec, ctx).find((o) => overlayLayerId(o.id) === l.id);
+    failed(l.id, overlay?.label ?? t("map2d.robot"));
+  }
+  for (const l of tipLayers) failed(l.id, l.encoding.field);
 
   const bar = scaleBar(perPixel);
   const pixels = (r: Bounds) => ({
-    left: GRID.left + (r.x[0] - range.x[0]) / perPixel,
-    top: GRID.top + (range.y[1] - r.y[1]) / perPixel,
+    left: (r.x[0] - range.x[0]) / perPixel,
+    top: (range.y[1] - r.y[1]) / perPixel,
     width: (r.x[1] - r.x[0]) / perPixel,
     height: (r.y[1] - r.y[0]) / perPixel,
   });
@@ -353,15 +394,17 @@ export function Map2dRenderer({ spec, ctx, width, height, onChange }: RendererPr
         y: sorted(toY(drag.y0), toY(drag.y1)),
       }
     : shownArea && { x: sorted(...shownArea.x), y: sorted(...shownArea.y) };
-  // An area is about where the rover is, not about the poses of a path message.
-  const canSelect = table !== null && x !== null && !isChildField(x.field);
+  // An area is about where the rover is: X and Y of one topic (the server refuses two), and not
+  // the poses of a path message.
+  const canSelect =
+    table !== null && x !== null && !isChildField(x.field) && accepts(spec.encodings, ctx);
 
   return (
     <div
       className="rde-map"
       data-testid="map2d"
-      data-cell-count={table && binned ? cellsOf(table, style).length : undefined}
-      data-point-count={table && !binned ? table.numRows : undefined}
+      data-cell-count={cellCount ?? undefined}
+      data-point-count={table && cellCount === null ? table.numRows : undefined}
       onDoubleClick={(e) => {
         if (!chartEl.current?.contains(e.target as Node)) return;
         chart.current?.dispatchAction({
@@ -375,7 +418,14 @@ export function Map2dRenderer({ spec, ctx, width, height, onChange }: RendererPr
       <div className="rde-map-moving">
         <div ref={movingEl} className="rde-map-chart" data-testid="map2d-moving" />
       </div>
-      {rectangle && <div className="rde-map-area" style={pixels(rectangle)} />}
+      {rectangle && (
+        <div
+          className="rde-map-plot"
+          style={{ left: GRID.left, top: GRID.top, width: plotWidth, height: plotHeight }}
+        >
+          <div className="rde-map-area" style={pixels(rectangle)} />
+        </div>
+      )}
       {selecting && (
         <div
           ref={brushEl}

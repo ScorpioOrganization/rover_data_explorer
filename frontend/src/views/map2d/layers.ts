@@ -20,6 +20,9 @@ const plain = (field: string, use_stamp = false): Encoding => ({
   use_stamp,
 });
 
+/** Layer id of an overlay; the prefix keeps an overlay named "robot" apart from the robot. */
+export const overlayLayerId = (id: string) => `overlay:${id}`;
+
 /**
  * Points of X and Y as context for the map: one topic, no bins. It shows what that topic said,
  * so the conditions of the view and the workspace do not hide it.
@@ -61,29 +64,60 @@ export function layerSpecs(spec: ViewSpec, ctx: SchemaContext): Layer[] {
   }
   for (const o of effectiveOverlays(spec, ctx)) {
     if (!o.visible || !ctx.field(o.x) || !ctx.field(o.y)) continue;
-    layers.push({ id: o.id, spec: contextSpec(spec, plain(o.x), plain(o.y), null) });
+    layers.push({
+      id: overlayLayerId(o.id),
+      spec: contextSpec(spec, plain(o.x), plain(o.y), null),
+    });
   }
   return layers;
 }
 
+export interface TooltipLayer extends Layer {
+  /** The encoding of the Tooltip shelf the query reads. */
+  encoding: Encoding;
+}
+
 /**
  * One query per Tooltip field: the same view with the field as its colour. A result of points or
- * cells has no columns for the Tooltip shelf; with the same base topic these queries give the same
- * rows (or cells), so the tooltip can read the value at the row under the mouse.
+ * cells has no columns for the Tooltip shelf; with the same base topic on the same times these
+ * queries give the same rows (or cells), so the tooltip can read the value at the row under the
+ * mouse. The colour of the view goes to `size`, which keeps its topic in the query.
  */
-export function tooltipSpecs(spec: ViewSpec, ctx: SchemaContext): (Layer & { field: string })[] {
+export function tooltipSpecs(full: ViewSpec, ctx: SchemaContext): TooltipLayer[] {
+  // a map has one Y; more of them would count for the default base topic
+  const spec = { ...full, encodings: { ...full.encodings, y: full.encodings.y.slice(0, 1) } };
+  const e = spec.encodings;
   const base = baseEntry(spec, ctx);
   if (base === null) return [];
   const { method, tolerance_s } = spec.align ?? { method: "previous", tolerance_s: null };
-  return spec.encodings.tooltip
-    .filter((e) => !isTime(e.field) && ctx.field(e.field) !== undefined)
-    .map((e) => ({
-      id: `tooltip:${e.field}`,
-      field: e.field,
-      spec: {
-        ...spec,
-        encodings: { ...spec.encodings, color: e, size: null, split: null, tooltip: [] },
-        align: { base, method, tolerance_s },
-      },
-    }));
+
+  // The topics the main query reads on header stamps: one encoding of a field it uses is enough.
+  const used = [e.x, ...e.y, e.color, e.size, e.split].filter((enc) => enc !== null);
+  const stamped = new Set(
+    [...used, ...e.tooltip]
+      .filter((enc) => enc.use_stamp && used.some((u) => u.field === enc.field))
+      .map((enc) => entryOf(enc.field)),
+  );
+  const onMainTimes = (enc: Encoding): Encoding =>
+    isTime(enc.field) ? enc : { ...enc, use_stamp: stamped.has(entryOf(enc.field)) };
+
+  const layers = new Map<string, TooltipLayer>();
+  for (const encoding of e.tooltip) {
+    if (isTime(encoding.field) || ctx.field(encoding.field) === undefined) continue;
+    const id = `tooltip:${encoding.aggregate ?? ""}:${encoding.field}`;
+    const encodings = {
+      x: e.x && onMainTimes(e.x),
+      y: e.y.map(onMainTimes),
+      color: onMainTimes(encoding),
+      size: e.color && onMainTimes({ ...e.color, aggregate: null }),
+      split: null,
+      tooltip: [],
+    };
+    layers.set(id, {
+      id,
+      encoding,
+      spec: { ...spec, encodings, align: { base, method, tolerance_s } },
+    });
+  }
+  return [...layers.values()];
 }

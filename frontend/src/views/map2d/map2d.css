@@ -26,10 +26,16 @@
   cursor: crosshair;
 }
 
-.rde-map-area {
+/* The plot area: an area larger than the zoomed part ends at its edges. */
+.rde-map-plot {
   position: absolute;
   z-index: 1;
+  overflow: hidden;
   pointer-events: none;
+}
+
+.rde-map-area {
+  position: absolute;
   border: 1px solid var(--rde-accent);
   background: color-mix(in srgb, var(--rde-accent) 20%, transparent);
 }

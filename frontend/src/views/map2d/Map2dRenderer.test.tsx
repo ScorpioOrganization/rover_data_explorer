@@ -310,6 +310,113 @@ describe("Map2dRenderer", () => {
     await waitFor(() => expect(axis("map2d-moving")).toMatchObject({ min: 4.5, max: 15.5 }));
   });
 
+  it("keeps one scale when a zoom out stops at an edge of one axis", async () => {
+    serve(cells(), points());
+    show(pathSpec());
+    await waitFor(() => expect(seriesData("main")).toHaveLength(3));
+    const chart = echarts.getInstanceByDom(screen.getByTestId("map2d-chart"));
+    const zoomed = () =>
+      (chart?.getOption().dataZoom as { start: number; end: number }[]).map((z) => [
+        Math.round(z.start),
+        Math.round(z.end),
+      ]);
+    // the wheel at the right edge: X cannot grow to the left, Y can
+    act(() => {
+      chart?.dispatchAction({
+        type: "dataZoom",
+        batch: [
+          { dataZoomId: "zoomX", start: 0, end: 20 },
+          { dataZoomId: "zoomY", start: 30, end: 70 },
+        ],
+      });
+    });
+    await waitFor(() =>
+      expect(zoomed()).toEqual([
+        [0, 40],
+        [30, 70],
+      ]),
+    );
+    const top = echarts.getInstanceByDom(screen.getByTestId("map2d-moving"))?.getOption();
+    const x = (top?.xAxis as { min: number; max: number }[])[0];
+    expect(x?.min).toBeCloseTo(-1, 6);
+    expect(x?.max).toBeCloseTo(7.8, 6);
+  });
+
+  it("forgets the zoom when an axis becomes another field", async () => {
+    serve(cells(), points());
+    const spec = pathSpec();
+    const { update } = show(spec);
+    await waitFor(() => expect(seriesData("main")).toHaveLength(3));
+    act(() => {
+      echarts.getInstanceByDom(screen.getByTestId("map2d-chart"))?.dispatchAction({
+        type: "dataZoom",
+        batch: ["zoomX", "zoomY"].map((dataZoomId) => ({ dataZoomId, start: 25, end: 75 })),
+      });
+    });
+    const min = () => {
+      const o = echarts.getInstanceByDom(screen.getByTestId("map2d-moving"))?.getOption();
+      return (o?.xAxis as { min: number }[])[0]?.min;
+    };
+    await waitFor(() => expect(min()).toBe(4.5));
+    const e = spec.encodings;
+    const z = e.x && { ...e.x, field: "robot_pose.pose.position.z" };
+    update({ ...spec, encodings: { ...e, x: z } });
+    await waitFor(() => expect(min()).toBe(-1));
+  });
+
+  it("outside its time window the view draws no robot and says why", async () => {
+    serve(cells(), points());
+    const spec = pathSpec();
+    const time = { scope: "pinned" as const, t0_ns: at(0), t1_ns: at(60) };
+    show({ ...spec, time });
+    act(() => useTimeStore.getState().setPlayhead(at(1)));
+    await waitFor(() => expect(seriesData("robot", "map2d-moving")).toHaveLength(1));
+    act(() => useTimeStore.getState().setPlayhead(at(90)));
+    await waitFor(() => expect(seriesData("robot", "map2d-moving")).toEqual([]));
+    expect(screen.getByText(/playhead is outside the time window/i)).toBeInTheDocument();
+    expect(screen.queryByText(/no pose/i)).toBeNull();
+  });
+
+  it("offers no area for X and Y of two topics", async () => {
+    serve(cells(), points());
+    const spec = pathSpec();
+    const e = spec.encodings;
+    const y = e.y.map((enc) => ({ ...enc, field: "path_planner_set_goal.position.y" }));
+    show({ ...spec, encodings: { ...e, y } });
+    await waitFor(() => expect(root()).toHaveAttribute("data-point-count", "3"));
+    expect(screen.queryByRole("button", { name: "Select area" })).toBeNull();
+  });
+
+  it("says when the minimum count hides every cell", async () => {
+    serve(cells(), points());
+    show(heatSpec({ min_count: 50 }));
+    expect(await screen.findByText(/no cell has 50 samples/i)).toBeInTheDocument();
+  });
+
+  it("keeps the old colour name until the new colour is here", async () => {
+    let release: () => void = () => {};
+    const gate = new Promise<void>((done) => (release = done));
+    mockFetch({
+      [QUERY]: async (call) => {
+        const color = (call.body as { view: ViewSpec }).view.encodings.color?.field;
+        if (color === "ping_2_4_ghz.data") await gate;
+        return arrowResponse(points());
+      },
+    });
+    const spec = addFieldToSpec(pathSpec(), "vesc1_current.data", "color");
+    const { update } = show(spec);
+    await waitFor(() => expect(seriesData("main")).toHaveLength(3));
+    const bar = () => {
+      const o = echarts.getInstanceByDom(screen.getByTestId("map2d-chart"))?.getOption();
+      return (o?.visualMap as { text: string[] }[])[0]?.text[0];
+    };
+    expect(bar()).toBe("2 A");
+    update(addFieldToSpec(spec, "ping_2_4_ghz.data", "color"));
+    expect(bar()).toBe("2 A");
+    act(() => release());
+    await waitFor(() => expect(bar()).toBe("2 ms"));
+  });
+
   it("names an overlay that cannot be loaded and keeps the map", async () => {
     mockFetch({
       [QUERY]: (call) =>
