@@ -16,6 +16,7 @@ import {
   type EChartsOption,
 } from "../common/echarts";
 import { emptyReason } from "../common/emptyReason";
+import { nullStampRows } from "../common/nullStamps";
 import { ViewEmptyState } from "../common/ViewEmptyState";
 import type { RendererProps } from "../types";
 import { useRegisterViewHandle, type ViewHandle } from "../viewHandles";
@@ -38,29 +39,6 @@ const EMPTY_TABLE = new Table();
 const MIN_DRAG_PX = 4;
 /** Distance of the tooltip from the mouse pointer, CSS pixels. */
 const TOOLTIP_OFFSET_PX = 12;
-
-/** rde.null_stamp_rows of a result: rows left out per series because their stamp is null. */
-function nullStampRows(table: Table | null): { count: number; series: string[] } {
-  const text = table?.schema.metadata.get("rde.null_stamp_rows");
-  if (!text) return { count: 0, series: [] };
-  try {
-    const parsed: unknown = JSON.parse(text);
-    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
-      return { count: 0, series: [] };
-    }
-    let count = 0;
-    const series: string[] = [];
-    for (const [name, n] of Object.entries(parsed)) {
-      if (typeof n === "number" && n > 0) {
-        count += n;
-        series.push(name);
-      }
-    }
-    return { count, series };
-  } catch {
-    return { count: 0, series: [] };
-  }
-}
 
 /**
  * Draws a time series view: the chart, the crosshair tooltip (the previous sample of every series

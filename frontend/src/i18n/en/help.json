@@ -110,11 +110,11 @@
     },
     "inspector_map2d_layers": {
       "title": "Layers",
-      "body": "What the map draws from the rover position: the Path coloured by a field, or a Heatmap with the aggregate of a field per square cell (cell size in metres). Each layer can be hidden."
+      "body": "What the map draws from the rover position: the Path coloured by a field, or a Heatmap with the aggregate of a field per square cell (cell size in metres)."
     },
     "inspector_map2d_overlays": {
       "title": "Overlays",
-      "body": "Extra lines and points on the map: goals as points and planned paths as lines, each from a topic of the session. They are drawn at the times of their own topic."
+      "body": "Extra lines and points on the map: goals as points and planned paths as lines, each from a topic of the session. Goals are those of the time window, a planned path is the newest one at the playhead. Conditions do not hide them."
     },
     "inspector_map2d_markers": {
       "title": "Markers",

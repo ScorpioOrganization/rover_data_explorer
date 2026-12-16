@@ -1,0 +1,116 @@
+/* The map view: the chart with its notices, the area buttons and the scale bar on top. */
+.rde-map {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  user-select: none;
+}
+
+.rde-map-chart {
+  position: absolute;
+  inset: 0;
+}
+
+/* The robot and the planned path; the mouse goes to the chart below. */
+.rde-map-moving {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.rde-map-brush {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  cursor: crosshair;
+}
+
+.rde-map-area {
+  position: absolute;
+  z-index: 1;
+  pointer-events: none;
+  border: 1px solid var(--rde-accent);
+  background: color-mix(in srgb, var(--rde-accent) 20%, transparent);
+}
+
+.rde-map-tools {
+  position: absolute;
+  z-index: 2;
+  top: 4px;
+  right: 8px;
+  display: flex;
+  gap: 0.3rem;
+}
+
+.rde-map-tools .rde-button[aria-pressed="true"] {
+  border-color: var(--rde-accent);
+}
+
+.rde-map-notes {
+  position: absolute;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  pointer-events: none;
+}
+
+.rde-map-notes > * {
+  pointer-events: auto;
+}
+
+.rde-map-note {
+  padding: 0.1rem 0.4rem;
+  font-size: 0.8rem;
+  pointer-events: none;
+  color: var(--rde-text);
+  background: color-mix(in srgb, var(--rde-bg) 80%, transparent);
+}
+
+.rde-map-scale {
+  position: absolute;
+  z-index: 1;
+  pointer-events: none;
+  text-align: center;
+  font-size: 0.75rem;
+  color: var(--rde-text);
+  border-bottom: 2px solid var(--rde-text);
+}
+
+.rde-map-empty {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.rde-map-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.rde-map-form-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.rde-map-form-inline {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.rde-map-form-inline .rde-input {
+  min-width: 0;
+  flex: 1;
+}
+
+.rde-map-check {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  overflow-wrap: anywhere;
+}

@@ -62,4 +62,17 @@ describe("describe", () => {
       'rover_can_driver_devices_status.data[].device_name == "vesc1"',
     );
   });
+
+  it("names an area by its bounds", () => {
+    const c = cond({
+      type: "in_area",
+      x: "robot_pose.pose.position.x",
+      y: "robot_pose.pose.position.y",
+      x0: -1.23456,
+      x1: 10,
+      y0: 0,
+      y1: 4.5,
+    });
+    expect(describeCondition(c, ctx)).toBe("Rover inside area (x -1.23 to 10, y 0 to 4.5)");
+  });
 });

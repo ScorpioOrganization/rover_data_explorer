@@ -1,0 +1,58 @@
+{
+  "map2d": {
+    "label": "Map 2D",
+    "add_as_condition": "Add as condition",
+    "select_area": "Select area",
+    "clear_area": "Clear area",
+    "scale": "{{value}} {{unit}}",
+    "robot": "Robot",
+    "downsampled": "Showing {{shown}} of {{total}} points.",
+    "bins_raised": "Cells are {{x}} {{unitX}} by {{y}} {{unitY}}: smaller ones would be too many to show.",
+    "no_pose_at_playhead": "No pose of the robot at the playhead.",
+    "layer_failed": "Could not load {{layer}}: {{error}}",
+    "empty": {
+      "no_position": "This session has no topic with a position to draw on a map."
+    },
+    "refuse": {
+      "axis": "The X and Y of a map are number fields.",
+      "color": "A map is coloured by a number, an enum, a true or false field or Time.",
+      "value": "A map shows numbers, enums and true or false fields here."
+    },
+    "tooltip": {
+      "value": "{{aggregate}} of {{field}}: {{value}}",
+      "field": "{{field}}: {{value}}",
+      "range": "{{field}}: {{from}} to {{to}} {{unit}}",
+      "count_one": "{{count}} sample",
+      "count_other": "{{count}} samples"
+    },
+    "layers": {
+      "section": "Layers",
+      "draw_as": "Draw as",
+      "path": "Path",
+      "heatmap": "Heatmap",
+      "cell_size": "Cell size (m)",
+      "aggregation": "Aggregation",
+      "min_count": "Minimum samples per cell"
+    },
+    "overlays": {
+      "section": "Overlays",
+      "none": "No other topic of this session has a position."
+    },
+    "markers": {
+      "section": "Markers",
+      "label": "Label of marker {{n}}",
+      "x": "X of marker {{n}}",
+      "y": "Y of marker {{n}}",
+      "add": "Add marker",
+      "remove": "Remove marker {{n}}"
+    },
+    "style": {
+      "section": "Style",
+      "title": "Title",
+      "robot": "Show the robot at the playhead",
+      "color_min": "Colour min",
+      "color_max": "Colour max",
+      "auto": "auto"
+    }
+  }
+}
