@@ -5,6 +5,8 @@ types:
   nav_msgs/Path:
     fields:
       poses: { role: path }   # a list of PoseStamped drawn as a line on the map
+      poses[].pose.position.x: { unit: m, role: position_x }   # fields of the child table of poses
+      poses[].pose.position.y: { unit: m, role: position_y }
   nav_msgs/Odometry:   # filtered odometry (entry odometry_filtered): pose in the odom frame, body twist
     fields:
       pose.pose.position.x: { unit: m, role: position_x }

@@ -27,7 +27,7 @@ pub const CACHE_VERSION: u32 = 1;
 
 /// Raised by one by every task that changes what the cache content means (see the "Ingest
 /// versions" table of `docs/cache.md`). A session ingested with another version is stale.
-pub const INGEST_VERSION: u32 = 2;
+pub const INGEST_VERSION: u32 = 3;
 
 const SESSIONS: &str = "sessions";
 const TMP_MARK: &str = ".tmp-";

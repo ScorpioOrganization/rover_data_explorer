@@ -2,6 +2,7 @@
 
 mod archive;
 pub mod cache;
+mod derive;
 mod entry;
 pub mod error;
 pub mod events;
