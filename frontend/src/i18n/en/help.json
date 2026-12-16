@@ -143,6 +143,75 @@
     "help_tour": {
       "title": "Tour",
       "body": "A short walk through the main parts of the app: opening a session, the data tree, a new view, the time window, conditions, export and templates. It starts on first use and again from the Help menu."
+    },
+    "tour": {
+      "count": "{{n}} / {{total}}",
+      "back": "Back",
+      "next": "Next",
+      "done": "Done",
+      "skip": "Skip the tour",
+      "sessions": {
+        "title": "Open a session",
+        "body": "Sessions lists the recordings of the data folder. Open one to see its data. To try the app without a recording of your own, open the sample: a synthetic sample session, generated for this tour and not recorded on the rover."
+      },
+      "tree": {
+        "title": "Find a field",
+        "body": "The data tree holds every topic of the session with its fields. Type in the search box (Ctrl+K) to filter it. Double click a field to add it to the selected view, or drag it onto a shelf of the inspector."
+      },
+      "newview": {
+        "title": "Add a view",
+        "body": "New view adds an empty view that you fill with fields. The arrow next to it has more ways to start, such as the guided setup, which asks what you want to see and builds the view for you."
+      },
+      "timeline": {
+        "title": "Choose the time",
+        "body": "The timeline shows the whole session. Drag the window to choose the time that every view shows, and drag the playhead to look at one moment. Space plays and pauses."
+      },
+      "conditions": {
+        "title": "Filter by conditions",
+        "body": "A condition marks the times when a field meets a test, such as speed above 0.5. It can highlight those times in every view, keep only them, or leave them out."
+      },
+      "export": {
+        "title": "Export a view",
+        "body": "Export saves the selected view as an image, or its data in the current time window as CSV or JSON. It can also save the whole workspace as a file and import one."
+      },
+      "templates": {
+        "title": "Start from a template",
+        "body": "A template replaces your views with a ready made set of views and conditions for a common question; when you have views, you are asked first. Views whose fields are missing in the session are skipped, with the reason."
+      }
+    },
+    "sheet": {
+      "title": "Help",
+      "startTour": "Start the tour"
+    },
+    "section": {
+      "getting_started": {
+        "title": "Getting started",
+        "body": "1. Open a session from the Sessions list. The first time, the session is ingested into a fast cache, which can take a while; the data folder itself is never changed.\n2. Find a field in the data tree and double click it, or add a view with New view.\n3. Choose the time window on the timeline and move the playhead.\n\nThe views, conditions and time window are saved automatically and come back when you open the session again. The ? buttons explain each part of the app."
+      },
+      "building_view": {
+        "title": "Building a view",
+        "body": "Click a view to select it; the inspector shows its settings. Drag fields from the data tree onto the shelves: X and Y place the data, Color and Size style it, Split by draws one series per value, and Tooltip adds fields shown on hover.\n\nThe mark decides how the data is drawn, for example as a line, a table or a map. Show me offers the marks that fit the fields on the shelves. When a view is empty, it says why."
+      },
+      "time_alignment": {
+        "title": "Time and alignment",
+        "body": "Topics are recorded at different times. A time series draws each topic at its own times, so nothing has to be paired. Other views, such as a map coloured by a field of another topic, need a value of each topic for the same moment. Align on sets how:\n\nThe base topic gives the times. For each of them, a value of every other topic (a matched topic) is looked up.\nPrevious takes the last sample at or before that time.\nNearest takes the closest sample, before or after it.\nLinear blends the samples before and after it; fields that are not numbers take the previous sample.\n\nThe tolerance is how far a sample may be from the base time. By default it is the hold of the matched topic: how long one of its values counts as current, 2.5 times its usual interval for a topic sent at a steady rate, and until the next sample for a topic sent only when its value changes. Beyond the tolerance the value stays empty; it is never invented."
+      },
+      "conditions": {
+        "title": "Conditions",
+        "body": "A condition is a test on a field, such as speed > 0.5, with an optional minimum duration. The condition bar applies it to all views: Highlight marks the matching times, Only these times keeps them, Exclude these times removes them.\n\nConditions on the Filter shelf apply to one view only, and a view can opt out of the condition bar there. The chip of a condition shows how many intervals match and how long they are together."
+      },
+      "exporting": {
+        "title": "Exporting",
+        "body": "Export in the header, or in the menu of a view, saves the view. PNG and SVG save the picture. CSV and JSON save the data for the current time window at full resolution, even where the picture shows fewer points.\n\nThe Export menu in the header also saves the whole workspace (views, conditions and time window) as a file, and imports one, for example from another session; it replaces the workspace you have open."
+      },
+      "shortcuts": {
+        "title": "Keyboard shortcuts",
+        "body": "Shortcuts do not act while you type in a text field, except Ctrl+K and Esc."
+      },
+      "about_data": {
+        "title": "About the data",
+        "body": "Time is the receive time: when the recorder got a message. It has a resolution of about 100 ms and can be up to 0.1 s late. Many messages also carry a header stamp, set by their sender, which is more precise; a view can use it instead.\n\nOlder recordings (recorder formats v1 to v3) store decimal numbers with 6 decimals, so values below 0.000001 read as 0. Files of format v1 do not name the message types; the types are guessed from the fields.\n\nWhen a recording was cut off, for example by a power loss, the last record can be incomplete. It is then dropped, and the session shows a warning."
+      }
     }
   }
 }

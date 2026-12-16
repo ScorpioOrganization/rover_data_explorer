@@ -1,0 +1,94 @@
+/* The tour and the help sheet. Colours come from the variables of src/app/theme.css only. */
+
+/* Above the page, drawers (30) and dialogs (40), below menus and popovers (50). The page under it
+   stays usable: only the card takes pointer events. */
+.rde-tour {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  pointer-events: none;
+}
+
+.rde-tour-dim {
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--rde-bg) 60%, transparent);
+}
+
+.rde-tour-ring {
+  position: absolute;
+  box-sizing: border-box;
+  border: 2px solid var(--rde-accent);
+  border-radius: 6px;
+  box-shadow: 0 0 0 200vmax color-mix(in srgb, var(--rde-bg) 60%, transparent);
+}
+
+.rde-tour-card {
+  position: absolute;
+  box-sizing: border-box;
+  width: min(22rem, calc(100vw - 24px));
+  padding: 0.75rem;
+  color: var(--rde-text);
+  background: var(--rde-panel);
+  border: 1px solid var(--rde-accent);
+  border-radius: 6px;
+  outline: none;
+  pointer-events: auto;
+}
+
+.rde-tour-card[data-placement="center"] {
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+}
+
+.rde-tour-card > header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.rde-tour-card h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.rde-tour-count {
+  flex: none;
+  font-size: 0.8rem;
+  opacity: 0.8;
+}
+
+.rde-tour-card > p {
+  margin: 0.5rem 0 0.75rem;
+  font-size: 0.85rem;
+  line-height: 1.45;
+}
+
+.rde-tour-card > footer {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.rde-tour-card > footer > :first-child {
+  margin-right: auto;
+}
+
+.rde-help-section {
+  margin-top: 1.25rem;
+}
+
+.rde-help-section > h3 {
+  margin: 0 0 0.35rem;
+  font-size: 0.95rem;
+  color: var(--rde-accent);
+}
+
+.rde-help-section > p {
+  margin: 0 0 0.5rem;
+  font-size: 0.85rem;
+  line-height: 1.5;
+  /* Paragraphs of a section text are separated by line breaks in help.json. */
+  white-space: pre-line;
+}
