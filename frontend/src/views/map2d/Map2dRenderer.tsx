@@ -182,11 +182,11 @@ export function Map2dRenderer({ spec, ctx, width, height, onChange }: RendererPr
   );
 
   // The layers hold the time window of the view only: outside it nothing is known of the robot.
-  const window = globalWindow ? effectiveWindow(spec, globalWindow) : null;
+  const viewWindow = globalWindow ? effectiveWindow(spec, globalWindow) : null;
   const outside =
     playheadNs !== null &&
-    window !== null &&
-    (playheadNs < window.t0_ns || playheadNs > window.t1_ns);
+    viewWindow !== null &&
+    (playheadNs < viewWindow.t0_ns || playheadNs > viewWindow.t1_ns);
   const robotTable = layers.some((l) => l.id === "robot") ? results.robot?.table : null;
   const hold = ctx.holdS((x && entryOf(x.field)) ?? "");
   const robot = useMemo(
@@ -197,7 +197,7 @@ export function Map2dRenderer({ spec, ctx, width, height, onChange }: RendererPr
     [robotTable, playheadNs, outside, hold],
   );
   // Without a playhead the planned path is the newest one of the window.
-  const planNs = outside ? -Infinity : (playheadNs ?? window?.t1_ns ?? ctx.endNs);
+  const planNs = outside ? -Infinity : (playheadNs ?? viewWindow?.t1_ns ?? ctx.endNs);
   const moving = useMemo(() => playheadSeries(overlays, robot, planNs), [overlays, robot, planNs]);
 
   const chartEl = useRef<HTMLDivElement>(null);
@@ -211,16 +211,18 @@ export function Map2dRenderer({ spec, ctx, width, height, onChange }: RendererPr
         const at = (percent: number) => all[0] + (percent / 100) * (all[1] - all[0]);
         return [at(z?.start ?? 0), at(z?.end ?? 100)] as [number, number];
       };
-      const everything = list.every((z) => (z.start ?? 0) <= 0 && (z.end ?? 100) >= 100);
-      if (everything) {
-        setZoom(null);
-        return;
-      }
+      const asked: Bounds = { x: part(list[0], full.x), y: part(list[1], full.y) };
+      const next = keepZoom(asked, full);
+      // the larger part of the two axes counts, so one axis at its full length is the whole map
+      const whole = list.some((z) => (z.start ?? 0) <= 0 && (z.end ?? 100) >= 100);
+      setZoom(whole ? null : { range: next, x: x?.field, y: y?.field });
       // ECharts zooms the axes one by one and stops each at its own edge, which breaks the one
-      // scale: the chart gets the range the rest of the view works with.
-      const next = keepZoom({ x: part(list[0], full.x), y: part(list[1], full.y) }, full);
-      setZoom({ range: next, x: x?.field, y: y?.field });
-      chart.current?.setOption({ dataZoom: zoomTo(next) } as EChartsOption);
+      // scale: the chart then gets the range the rest of the view works with.
+      const slack = 1e-6 * (full.x[1] - full.x[0]);
+      const moved = (["x", "y"] as const).some((k) =>
+        next[k].some((v, end) => Math.abs(v - (asked[k][end] ?? v)) > slack),
+      );
+      if (moved) chart.current?.setOption({ dataZoom: zoomTo(next) } as EChartsOption);
     },
   });
 

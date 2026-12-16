@@ -342,6 +342,45 @@ describe("Map2dRenderer", () => {
     expect(x?.max).toBeCloseTo(7.8, 6);
   });
 
+  it("a zoom out that ends at the whole map is no zoom", async () => {
+    let table = points();
+    mockFetch({ [QUERY]: () => arrowResponse(table) });
+    const spec = pathSpec();
+    const { update } = show(spec);
+    await waitFor(() => expect(seriesData("main")).toHaveLength(3));
+    // X stopped at its edge, Y shows everything
+    act(() => {
+      echarts.getInstanceByDom(screen.getByTestId("map2d-chart"))?.dispatchAction({
+        type: "dataZoom",
+        batch: [
+          { dataZoomId: "zoomX", start: 0, end: 20 },
+          { dataZoomId: "zoomY", start: 0, end: 100 },
+        ],
+      });
+    });
+    // a larger map later: all of it is shown
+    const t_ns = [ns(0), ns(1), ns(2)];
+    const none = [null, null, null];
+    table = makeTable(
+      {
+        x: [0, 10, 200],
+        y: [0, 0, 0],
+        color: none,
+        size: none,
+        split: none,
+        t_ns,
+        segment: [0, 0, 0],
+      },
+      base(3, { "rde.total_rows": "3" }),
+    );
+    update(addFieldToSpec(spec, "vesc1_current.data", "color"));
+    const max = () => {
+      const o = echarts.getInstanceByDom(screen.getByTestId("map2d-moving"))?.getOption();
+      return (o?.xAxis as { max: number }[])[0]?.max;
+    };
+    await waitFor(() => expect(max()).toBeCloseTo(210, 6));
+  });
+
   it("forgets the zoom when an axis becomes another field", async () => {
     serve(cells(), points());
     const spec = pathSpec();
