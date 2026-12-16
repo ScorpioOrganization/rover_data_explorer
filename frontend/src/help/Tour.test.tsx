@@ -1,5 +1,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
+import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { Dialog } from "../app/ui";
 import i18n from "../i18n";
 import { hasSeenTour } from "./firstRun";
 import { useHelpStore } from "./store";
@@ -27,6 +29,7 @@ beforeEach(() => {
 afterEach(() => {
   document.querySelectorAll("[data-tour]").forEach((el) => el.remove());
   vi.useRealTimers();
+  vi.restoreAllMocks();
 });
 
 describe("Tour", () => {
@@ -43,11 +46,14 @@ describe("Tour", () => {
     expect(card).toHaveTextContent("1 / 7");
     expect(card).toHaveTextContent(t(TOUR_STEPS[0]?.bodyKey ?? ""));
     expect(card).toHaveAttribute("data-placement", "anchor");
-    // below the anchor
-    expect(parseFloat(card.style.top)).toBeGreaterThanOrEqual(40);
-    const ring = screen.getByTestId("tour-ring");
-    expect(parseFloat(ring.style.left)).toBeLessThanOrEqual(100);
-    expect(parseFloat(ring.style.width)).toBeGreaterThanOrEqual(80);
+    // the ring stands 4 px out, the card 12 px below it
+    expect(card).toHaveStyle({ left: "96px", top: "56px" });
+    expect(screen.getByTestId("tour-ring")).toHaveStyle({
+      left: "96px",
+      top: "6px",
+      width: "88px",
+      height: "38px",
+    });
   });
 
   it("centers the card when the anchor is missing", () => {
@@ -122,5 +128,70 @@ describe("Tour", () => {
     expect(screen.getByRole("dialog")).toHaveFocus();
     act(() => useHelpStore.getState().endTour());
     expect(opener).toHaveFocus();
+  });
+
+  it("makes room for a menu that the step tells to open", () => {
+    vi.useFakeTimers();
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(350);
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(170);
+    addAnchor("sessions", { x: 100, y: 10, width: 80, height: 30 });
+    render(<Tour />);
+    start();
+    const card = screen.getByRole("dialog");
+    const menu = document.createElement("div");
+    menu.className = "rde-popover";
+    menu.getBoundingClientRect = () => new DOMRect(100, 44, 200, 90);
+    document.body.append(menu);
+    act(() => vi.advanceTimersByTime(250));
+    // below the menu, which ends at 134
+    expect(parseFloat(card.style.top)).toBeGreaterThanOrEqual(134);
+    menu.remove();
+    act(() => vi.advanceTimersByTime(250));
+    expect(card).toHaveStyle({ top: "56px" });
+    // a popover somewhere else does not move it
+    menu.getBoundingClientRect = () => new DOMRect(700, 500, 200, 90);
+    document.body.append(menu);
+    act(() => vi.advanceTimersByTime(250));
+    expect(card).toHaveStyle({ top: "56px" });
+    menu.remove();
+  });
+
+  it("stops looking for its anchor when it ends", () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    render(<Tour />);
+    start();
+    expect(vi.getTimerCount()).toBe(1);
+    act(() => useHelpStore.getState().endTour());
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("Esc closes an open dialog first, and works with blocked storage", () => {
+    vi.stubGlobal("localStorage", {
+      setItem: () => {
+        throw new DOMException("denied", "SecurityError");
+      },
+    });
+    function Page() {
+      const [open, setOpen] = useState(false);
+      return (
+        <>
+          <button type="button" onClick={() => setOpen(true)}>
+            opener
+          </button>
+          <Dialog open={open} onClose={() => setOpen(false)} title="Other">
+            content
+          </Dialog>
+          <Tour />
+        </>
+      );
+    }
+    render(<Page />);
+    start();
+    fireEvent.click(screen.getByRole("button", { name: "opener" }));
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    expect(screen.queryByRole("dialog", { name: "Other" })).toBeNull();
+    expect(screen.getByRole("dialog", { name: title(0) })).toBeInTheDocument();
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 });

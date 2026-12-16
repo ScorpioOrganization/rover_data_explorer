@@ -25,10 +25,12 @@ function Section({ id }: { id: HelpSectionId }) {
   const { t } = useTranslation();
   const titleId = useId();
   const root = useRef<HTMLElement>(null);
-  const asked = useHelpStore((s) => s.section === id);
+  // the number of the request for this section, 0 when another one (or none) was asked for
+  const asked = useHelpStore((s) => (s.section === id ? s.sheetRequest : 0));
   const { title, body } = sectionKeys(id);
   useEffect(() => {
-    if (asked) root.current?.scrollIntoView({ block: "start" });
+    const el: Partial<HTMLElement> | null = root.current;
+    if (asked > 0) el?.scrollIntoView?.({ block: "start" }); // jsdom has none
   }, [asked]);
   return (
     <section ref={root} aria-labelledby={titleId} className="rde-help-section">

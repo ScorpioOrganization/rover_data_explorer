@@ -9,6 +9,8 @@ interface HelpState {
   sheetOpen: boolean;
   /** The section the sheet was opened at, null for the top. */
   section: HelpSectionId | null;
+  /** Counts the calls of openSheet, so that asking for the same section again scrolls again. */
+  sheetRequest: number;
   /** Index in TOUR_STEPS, null while no tour runs. */
   tourStep: number | null;
   openSheet(section?: HelpSectionId): void;
@@ -26,8 +28,10 @@ interface HelpState {
 export const useHelpStore = create<HelpState>()((set, get) => ({
   sheetOpen: false,
   section: null,
+  sheetRequest: 0,
   tourStep: null,
-  openSheet: (section) => set({ sheetOpen: true, section: section ?? null }),
+  openSheet: (section) =>
+    set((s) => ({ sheetOpen: true, section: section ?? null, sheetRequest: s.sheetRequest + 1 })),
   closeSheet: () => set({ sheetOpen: false, section: null }),
   toggleSheet: () => (get().sheetOpen ? get().closeSheet() : get().openSheet()),
   startTour: () => set({ sheetOpen: false, section: null, tourStep: 0 }),

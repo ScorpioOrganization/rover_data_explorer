@@ -172,11 +172,11 @@
       },
       "export": {
         "title": "Export a view",
-        "body": "Export saves the selected view as an image, or its data as CSV or JSON, for the current time window."
+        "body": "Export saves the selected view as an image, or its data in the current time window as CSV or JSON. It can also save the whole workspace as a file and import one."
       },
       "templates": {
         "title": "Start from a template",
-        "body": "A template adds a ready made set of views and conditions for a common question. Views whose fields are missing in the session are skipped, with the reason."
+        "body": "A template replaces your views with a ready made set of views and conditions for a common question; when you have views, you are asked first. Views whose fields are missing in the session are skipped, with the reason."
       }
     },
     "sheet": {
@@ -202,7 +202,7 @@
       },
       "exporting": {
         "title": "Exporting",
-        "body": "Export in the header, or in the menu of a view, saves the view. PNG and SVG save the picture. CSV and JSON save the data for the current time window at full resolution, even where the picture shows fewer points."
+        "body": "Export in the header, or in the menu of a view, saves the view. PNG and SVG save the picture. CSV and JSON save the data for the current time window at full resolution, even where the picture shows fewer points.\n\nThe Export menu in the header also saves the whole workspace (views, conditions and time window) as a file, and imports one, for example from another session; it replaces the workspace you have open."
       },
       "shortcuts": {
         "title": "Keyboard shortcuts",

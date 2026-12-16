@@ -17,6 +17,21 @@ interface Layout {
   card: { left: number; top: number };
 }
 
+const overlap = (a: Box, b: Box) =>
+  a.left < b.left + b.width &&
+  b.left < a.left + a.width &&
+  a.top < b.top + b.height &&
+  b.top < a.top + a.height;
+
+/** The smallest box around `boxes`. */
+function around(boxes: Box[]): Box {
+  const left = Math.min(...boxes.map((b) => b.left));
+  const top = Math.min(...boxes.map((b) => b.top));
+  const right = Math.max(...boxes.map((b) => b.left + b.width));
+  const bottom = Math.max(...boxes.map((b) => b.top + b.height));
+  return { left, top, width: right - left, height: bottom - top };
+}
+
 function layoutFor(anchor: string, card: HTMLElement): Layout | null {
   const el = document.querySelector(`[data-tour="${anchor}"]`);
   const r = el?.getBoundingClientRect();
@@ -29,7 +44,13 @@ function layoutFor(anchor: string, card: HTMLElement): Layout | null {
   };
   const own = { width: card.offsetWidth, height: card.offsetHeight };
   const view = { width: window.innerWidth, height: window.innerHeight };
-  return { ring, card: placeCard(ring, own, view) };
+  const usual = placeCard(ring, own, view);
+  // A step can tell to open a menu, which opens where the card is: the card then goes next to both.
+  const covering = [...document.querySelectorAll(".rde-popover")]
+    .map((p) => p.getBoundingClientRect())
+    .filter((p) => overlap(p, { ...usual, ...own }));
+  if (covering.length === 0) return { ring, card: usual };
+  return { ring, card: placeCard(around([ring, ...covering]), own, view) };
 }
 
 const same = (a: Layout | null, b: Layout | null) => JSON.stringify(a) === JSON.stringify(b);

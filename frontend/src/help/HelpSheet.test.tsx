@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { SHORTCUTS } from "../app/keyboard";
 import { comboText } from "../app/shell/HelpMenu";
 import i18n from "../i18n";
@@ -12,6 +12,10 @@ const t = (key: string) => i18n.t(key);
 beforeEach(() => {
   localStorage.clear();
   useHelpStore.setState({ sheetOpen: false, section: null, tourStep: null });
+});
+
+afterEach(() => {
+  Reflect.deleteProperty(Element.prototype, "scrollIntoView");
 });
 
 const open = (section?: Parameters<ReturnType<typeof useHelpStore.getState>["openSheet"]>[0]) =>
@@ -76,14 +80,24 @@ describe("HelpSheet", () => {
 
   it("scrolls to the section it was opened at", () => {
     const scrolled: Element[] = [];
-    Element.prototype.scrollIntoView = vi.fn(function (this: Element) {
+    // jsdom has no scrollIntoView
+    Element.prototype.scrollIntoView = function (this: Element) {
       scrolled.push(this);
-    });
+    };
     render(<HelpSheet />);
     open("exporting");
     expect(scrolled).toEqual([region("exporting")]);
     open("conditions");
     expect(scrolled.at(-1)).toBe(region("conditions"));
+    // asked again after the reader scrolled away
+    open("conditions");
+    expect(scrolled).toHaveLength(3);
+  });
+
+  it("opens at a section where scrolling is not available", () => {
+    render(<HelpSheet />);
+    expect(() => open("exporting")).not.toThrow();
+    expect(region("exporting")).toBeInTheDocument();
   });
 
   it("starts the tour", () => {
