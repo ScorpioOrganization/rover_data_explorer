@@ -10,7 +10,8 @@
 //! - Map2d, Scatter, Bar, Histogram, Summary: the rows of the view without its point and bin
 //!   limits.
 //!
-//! Every enum column is followed by `<column>.label`. CSV and JSON stream batch by batch through
+//! Every enum column of a time series, table or events is followed by `<column>.label`. CSV and
+//! JSON stream batch by batch through
 //! the arrow writers; Parquet (zstd) is written to an unnamed temp file in `<cache_dir>/tmp/`
 //! first, then copied to the output.
 

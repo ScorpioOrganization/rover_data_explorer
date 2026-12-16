@@ -37,7 +37,9 @@ one before a point when, since the point before it,
 - another message began (child tables only).
 
 So a path never jumps over a silence of a periodic pose topic, whatever topic gives the rows, and each
-message of a planned path is a line of its own.
+message of a planned path is a line of its own. The align method `linear` is the exception by choice:
+it computes positions between the samples around a silence as far as the tolerance reaches, and those
+points are joined.
 
 ## Point limit
 
