@@ -109,10 +109,12 @@ export function useViewData(spec: ViewSpec): {
   // or whose session closed, must not keep showing the previous result.
   const table = enabled ? (query.data ?? null) : null;
   const meta = useMemo(() => (table ? parseResultMeta(table) : null), [table]);
+  // one object per error, so it can be a dependency of an effect
+  const error = useMemo(() => asApiError(query.error), [query.error]);
   return {
     table,
     meta,
     loading: enabled && query.isFetching,
-    error: enabled ? asApiError(query.error) : null,
+    error: enabled ? error : null,
   };
 }

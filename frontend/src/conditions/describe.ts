@@ -61,13 +61,13 @@ export function describeCondition(c: Condition, ctx: SchemaContext | null): stri
   let text: string;
   const e = c.expr;
   if (e.type === "in_area") {
+    // the bounds come from a drag on a map: more than centimetres says nothing
+    const cm = (v: number) => Number(v.toFixed(2));
     text = i18n.t("conditions.describe.inArea", {
-      x: e.x,
-      y: e.y,
-      x0: e.x0,
-      x1: e.x1,
-      y0: e.y0,
-      y1: e.y1,
+      x0: cm(e.x0),
+      x1: cm(e.x1),
+      y0: cm(e.y0),
+      y1: cm(e.y1),
     });
   } else {
     const time = isTime(e.field);

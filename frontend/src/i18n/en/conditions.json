@@ -32,7 +32,7 @@
       "compare": "{{field}} {{op}} {{value}}",
       "changed": "{{field}} changed (marks {{seconds}} s)",
       "minDuration": "{{text}} for at least {{seconds}} s",
-      "inArea": "{{x}}, {{y}} inside x {{x0}} to {{x1}}, y {{y0}} to {{y1}}",
+      "inArea": "Rover inside area (x {{x0}} to {{x1}}, y {{y0}} to {{y1}})",
       "null": "nothing"
     },
     "form": {

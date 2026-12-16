@@ -15,7 +15,7 @@ export const ANY_STEP = "any";
 export const NUMERIC_BIN_TYPES = new Set(["float", "int", "uint"]);
 
 /** The aggregations in menu order with their i18n keys. */
-const AGGREGATES: [Aggregate, string][] = [
+export const AGGREGATES: [Aggregate, string][] = [
   ["mean", i18nKey.t("shelves.aggregate.mean")],
   ["min", i18nKey.t("shelves.aggregate.min")],
   ["max", i18nKey.t("shelves.aggregate.max")],
