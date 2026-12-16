@@ -72,7 +72,7 @@ facts adds an optional `details` object next to `message`, present only where th
 | `unknown_enum_label` | 400 | a condition names a label the enum field does not have |
 | `bad_value` | 400 | a condition value of the wrong type for its field |
 | `no_stamp` | 400 | `use_stamp` on a topic without header stamps |
-| `unsupported` | 400 | a view kind or feature of a later milestone (for example a `map2d` query in M2) |
+| `unsupported` | 400 | a view kind or feature of a later milestone (for example a `scene3d` query before M6) |
 
 The codes from `unknown_entry` down, `invalid_request` and the query `internal` come from
 `rde_query::QueryError::code`. The UI shows `errors.<code>`; `message` is for logs only.
@@ -254,7 +254,8 @@ filename="<name>"` and the content type `text/csv; charset=utf-8`, `application/
 `<cache_dir>/tmp/` first and sends it only when it is complete, so any error is a JSON error with
 its status, never a cut file after a `200`. The errors are those of `POST .../query`.
 
-- Kinds: TimeSeries, Table and Events; other kinds are `400 unsupported`.
+- Kinds: TimeSeries, Table, Events, Map2d and Scatter; other kinds are `400 unsupported`.
+- Map2d and Scatter: the columns of their points without the point limit ([query/points.md](query/points.md)).
 - Full resolution: no downsampling and no row cap; `pixel_width` is ignored (any value passes).
   The conditions apply as in the view.
 - Columns: a time series is the wide frame aligned on the default base topic (`t_ns`, `time_utc`

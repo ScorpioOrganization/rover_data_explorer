@@ -4,7 +4,9 @@ use arrow::record_batch::RecordBatch;
 use rde_model::{Condition, Interval, QueryRequest, TimeScope, ViewKind};
 
 use crate::session::Ctx;
-use crate::{QueryError, align, conditions, events, table, timeseries};
+use crate::{
+    QueryError, align, bins, conditions, events, frame, points, summary, table, timeseries,
+};
 
 /// The workspace conditions of the request (unless the view ignores them) and the view's own
 /// filters, enabled ones only.
@@ -58,10 +60,15 @@ pub(crate) fn checked_keep(
     if conds.is_empty() {
         return Ok(None);
     }
-    // A time series on stamps needs the keep set over a window widened by the stamp latency.
+    // A view on stamps needs the keep set over a window widened by the stamp latency; the other
+    // kinds read receive times only.
     let keep_window = match req.view.kind {
-        ViewKind::TimeSeries => timeseries::keep_window(ctx, req)?,
-        _ => window,
+        ViewKind::TimeSeries
+        | ViewKind::Map2d
+        | ViewKind::Scatter
+        | ViewKind::Bar
+        | ViewKind::Histogram => frame::keep_window(ctx, req)?,
+        ViewKind::Table | ViewKind::Events | ViewKind::Summary | ViewKind::Scene3d => window,
     };
     conditions::keep_intervals(ctx, &conds, keep_window)
 }
@@ -73,9 +80,33 @@ pub(crate) fn run(ctx: &Ctx, req: &QueryRequest) -> Result<RecordBatch, QueryErr
         ViewKind::TimeSeries => timeseries::timeseries(ctx, req, keep),
         ViewKind::Table => table::table(ctx, req, keep),
         ViewKind::Events => events::events(ctx, req, keep),
-        other => Err(QueryError::Unsupported(format!(
-            "{} arrives in M3",
-            kind_name(other)
+        ViewKind::Map2d
+        | ViewKind::Scatter
+        | ViewKind::Bar
+        | ViewKind::Histogram
+        | ViewKind::Summary => two_d(ctx, req, keep),
+        ViewKind::Scene3d => Err(QueryError::Unsupported(format!(
+            "{} arrives in M6",
+            kind_name(req.view.kind)
         ))),
+    }
+}
+
+/// The kinds whose whole result is one batch computed in memory, for `run` and the export: a
+/// Map2d or Scatter with a bin on X or Y is binned, else it is points.
+pub(crate) fn two_d(
+    ctx: &Ctx,
+    req: &QueryRequest,
+    keep: Option<&[Interval]>,
+) -> Result<RecordBatch, QueryError> {
+    let enc = &req.view.encodings;
+    match req.view.kind {
+        ViewKind::Summary => summary::summary(ctx, req, keep),
+        ViewKind::Map2d | ViewKind::Scatter
+            if enc.x.iter().chain(enc.y.first()).all(|e| e.bin.is_none()) =>
+        {
+            points::points(ctx, req, keep)
+        }
+        _ => bins::bins(ctx, req, keep),
     }
 }

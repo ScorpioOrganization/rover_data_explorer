@@ -229,10 +229,10 @@ fn later_kinds_are_unsupported_and_conditions_apply() {
     let tc = build_session(600.0, vec![vesc1_current(3)], vec![]);
     let q = SessionQuery::open(&tc.cache).unwrap();
     let mut req = ts_request(&["vesc1_current.data"], (0.0, 600.0), 1000);
-    req.view.kind = rde_model::ViewKind::Summary;
+    req.view.kind = rde_model::ViewKind::Scene3d;
     let e = q.run(&req).unwrap_err();
     assert!(
-        matches!(&e, QueryError::Unsupported(t) if t == "summary arrives in M3"),
+        matches!(&e, QueryError::Unsupported(t) if t == "scene3d arrives in M6"),
         "{e:?}"
     );
     let mut req = ts_request(&["vesc1_current.data"], (0.0, 600.0), 1000);

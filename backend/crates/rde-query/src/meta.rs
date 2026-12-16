@@ -16,8 +16,17 @@ pub const UNMATCHED_SERIES: &str = "rde.unmatched_series";
 pub const BUCKET_NS: &str = "rde.bucket_ns";
 /// Table: "true" when the rows were capped.
 pub const TRUNCATED: &str = "rde.truncated";
-/// Table: rows before the cap.
+/// Table, Map2d and Scatter points: rows before the cap.
 pub const TOTAL_ROWS: &str = "rde.total_rows";
-/// TimeSeries with `use_stamp`: JSON object series name -> rows of the window (by receive time)
+/// TimeSeries (by series name) and the 2D kinds (by field) with `use_stamp`: JSON object name ->
+/// rows of the window (by receive time)
 /// left out because their `stamp_ns` is null (ruling R-M2-3); "{}" if none.
 pub const NULL_STAMP_ROWS: &str = "rde.null_stamp_rows";
+/// Binned results: JSON of the bin of the x axis (M3.4).
+pub const BIN_X: &str = "rde.bin_x";
+/// Binned results: JSON of the bin of the y axis (M3.4).
+pub const BIN_Y: &str = "rde.bin_y";
+/// Binned results: "true" when the bins were made wider to stay below `max_bins` (M3.4).
+pub const BINS_RAISED: &str = "rde.bins_raised";
+/// Summary: JSON array of the fields the session does not have (M3.5).
+pub const MISSING_FIELDS: &str = "rde.missing_fields";

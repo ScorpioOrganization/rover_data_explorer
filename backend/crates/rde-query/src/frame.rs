@@ -1,10 +1,11 @@
 //! Frames (one row per base sample in a window) and the SQL pieces shared by the query kinds.
 
-use rde_model::{FieldRef, Interval, ViewSpec};
+use rde_model::{FieldRef, Interval, QueryRequest, ViewSpec};
 
 use crate::QueryError;
 use crate::align;
 use crate::fields::{ResolvedField, resolve};
+use crate::run::effective_window;
 use crate::session::{Ctx, ident};
 
 /// One row per base sample in the window.
@@ -13,11 +14,14 @@ use crate::session::{Ctx, ident};
 pub(crate) struct Frame {
     /// `SELECT t_ns, rt_ns, "c0", "c1", ... [, split] ... ORDER BY t_ns`; the split column is
     /// `"split"`. `t_ns` is the time of the base rows (the header stamp on a stamped topic),
-    /// `rt_ns` their receive time, which conditions and the keep set use.
+    /// `rt_ns` their receive time, which conditions and the keep set use. A child table base
+    /// adds `"parent_row"`, the message each row belongs to.
     pub sql: String,
     pub base_entry: String,
     pub columns: Vec<FrameColumn>,
     pub split: Option<ResolvedField>,
+    /// The topics whose time is `stamp_ns`: their rows with a null stamp are left out.
+    pub stamp_entries: Vec<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -236,7 +240,8 @@ pub(crate) fn build_frame(
         );
     }
 
-    let use_stamp = !stamp_entries(spec, &all, entry).is_empty();
+    let stamps = stamp_entries(spec, &all, entry);
+    let use_stamp = !stamps.is_empty();
     let source = Source::of(&all, use_stamp)?;
     let t = source.time(all[0], use_stamp)?;
     let mut select = vec![
@@ -259,6 +264,9 @@ pub(crate) fn build_frame(
     if let Some(s) = &split {
         select.push(format!("{} AS \"split\"", source.column(s)));
     }
+    if source.child {
+        select.push(format!("{BASE}.\"parent_row\" AS \"parent_row\""));
+    }
     let [k1, k2] = source.order_keys();
     let sql = format!(
         "SELECT {} FROM {} WHERE {t} >= {} AND {t} < {} ORDER BY {t}, {k1}, {k2}",
@@ -272,5 +280,58 @@ pub(crate) fn build_frame(
         base_entry: entry.to_string(),
         columns,
         split,
+        stamp_entries: stamps,
+    })
+}
+
+/// The window to evaluate the keep set over for a view built on frames or series (rulings
+/// R-M2-15, R-M2-19, R-M2-21): the effective window, widened on both sides by the largest
+/// `|t_ns - stamp_ns|` of the topics that run on stamps (over their rows with the stamp in the
+/// window). Rows are windowed on the plotted time (the stamp) but the keep set is in receive
+/// time, so a row near a window edge can have its receive time outside the window and would lose
+/// its keep interval. Without `use_stamp` the window itself.
+///
+/// A wider window than needed does no harm (rows are windowed on their own), so this takes every
+/// topic of the view that can run on stamps. A topic without stamps adds nothing here; the
+/// query itself reports `NoStamp`, and an unknown one `UnknownEntry`.
+pub(crate) fn keep_window(ctx: &Ctx, req: &QueryRequest) -> Result<Interval, QueryError> {
+    let window = effective_window(req)?;
+    let spec = &req.view;
+    let e = &spec.encodings;
+    let on_stamps = x_uses_stamp(spec);
+    let mut entries: Vec<String> =
+        e.x.iter()
+            .chain(&e.y)
+            .chain(&e.color)
+            .chain(&e.size)
+            .chain(&e.split)
+            .chain(&e.tooltip)
+            .filter(|enc| enc.field != FieldRef::TIME && (enc.use_stamp || on_stamps))
+            .filter_map(|enc| FieldRef::parse(&enc.field).ok())
+            .map(|field| field.entry)
+            .collect();
+    if on_stamps {
+        entries.extend(spec.align.as_ref().map(|a| a.base.clone()));
+    }
+    entries.sort();
+    entries.dedup();
+    let mut margin = 0i64;
+    for topic in &ctx.schema.topics {
+        if !topic.has_stamp || !entries.contains(&topic.entry) {
+            continue;
+        }
+        let sql = format!(
+            "SELECT coalesce(max(abs(\"t_ns\" - \"stamp_ns\")), 0) FROM {} \
+             WHERE \"stamp_ns\" >= {} AND \"stamp_ns\" < {}",
+            ident(&topic.entry),
+            window.t0_ns,
+            window.t1_ns
+        );
+        let m: i64 = ctx.conn.query_row(&sql, [], |r| r.get(0))?;
+        margin = margin.max(m);
+    }
+    Ok(Interval {
+        t0_ns: window.t0_ns.saturating_sub(margin),
+        t1_ns: window.t1_ns.saturating_add(margin),
     })
 }

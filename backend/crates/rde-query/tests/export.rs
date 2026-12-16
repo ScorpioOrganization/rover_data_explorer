@@ -1,11 +1,7 @@
 //! Export of a view's data at full resolution (M2.6).
 
 use std::fs::File;
-use std::sync::Arc;
 
-use arrow::array::{Array, ArrayRef, Int64Array};
-use arrow::record_batch::RecordBatch;
-use parquet::arrow::ArrowWriter;
 use parquet::arrow::arrow_reader::ParquetRecordBatchReaderBuilder;
 use parquet::basic::Compression;
 use rde_model::{
@@ -213,34 +209,6 @@ fn export_on_stamps_matches_the_keep_set_on_receive_time() {
     assert_eq!(t.len(), 120);
     assert_eq!(t[0], at(175.0));
     assert!(t.iter().all(|t| (at(175.0)..at(235.0)).contains(t)));
-}
-
-/// Sets `stamp_ns` of the given rows of a main table to null (as a message without a usable
-/// header stamp would leave it).
-fn null_stamps(cache: &rde_ingest::SessionCache, entry: &str, rows: &[usize]) {
-    let path = cache.table_path(entry);
-    let reader = ParquetRecordBatchReaderBuilder::try_new(File::open(&path).unwrap())
-        .unwrap()
-        .build()
-        .unwrap();
-    let batches: Vec<RecordBatch> = reader.map(Result::unwrap).collect();
-    let batch = arrow::compute::concat_batches(&batches[0].schema(), &batches).unwrap();
-    let i = batch.schema().index_of("stamp_ns").unwrap();
-    let old = batch
-        .column(i)
-        .as_any()
-        .downcast_ref::<Int64Array>()
-        .unwrap();
-    let new: Int64Array = (0..old.len())
-        .map(|r| (!rows.contains(&r) && old.is_valid(r)).then(|| old.value(r)))
-        .collect();
-    let mut columns: Vec<ArrayRef> = batch.columns().to_vec();
-    columns[i] = Arc::new(new);
-    let batch = RecordBatch::try_new(batch.schema(), columns).unwrap();
-    let mut writer =
-        ArrowWriter::try_new(File::create(&path).unwrap(), batch.schema(), None).unwrap();
-    writer.write(&batch).unwrap();
-    writer.close().unwrap();
 }
 
 #[test]
@@ -548,10 +516,10 @@ fn events_export_applies_conditions() {
 }
 
 #[test]
-fn export_of_an_m3_kind_is_unsupported() {
+fn export_of_a_later_kind_is_unsupported() {
     let tc = session();
     let q = query(&tc);
-    let req = request(ViewKind::Scatter, &[CURRENT], (0.0, 20.0));
+    let req = request(ViewKind::Scene3d, &[CURRENT], (0.0, 20.0));
     let err = q
         .export(&req, ExportFormat::Csv, &mut Vec::new())
         .unwrap_err();

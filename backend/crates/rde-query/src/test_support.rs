@@ -14,6 +14,7 @@ use arrow::array::{
 use arrow::datatypes::{DataType, Field, Schema};
 use arrow::record_batch::RecordBatch;
 use parquet::arrow::ArrowWriter;
+use parquet::arrow::arrow_reader::ParquetRecordBatchReaderBuilder;
 use parquet::basic::{Compression, ZstdLevel};
 use parquet::file::properties::WriterProperties;
 use rde_formats::SourceKind;
@@ -28,7 +29,7 @@ use rde_model::{
 use rde_schema::{Registry, ResolvedBy, Semantics};
 
 use crate::frame::build_frame;
-use crate::session::{SessionQuery, ident};
+use crate::session::{QueryOptions, SessionQuery, ident};
 use crate::{QueryError, meta as meta_keys};
 
 /// Session start of the hand made sessions (ns).
@@ -387,6 +388,34 @@ pub fn build_session_in(
     cache
 }
 
+/// Sets `stamp_ns` of the given rows of a main table to null (as a message without a usable
+/// header stamp would leave it).
+pub fn null_stamps(cache: &SessionCache, entry: &str, rows: &[usize]) {
+    let path = cache.table_path(entry);
+    let reader = ParquetRecordBatchReaderBuilder::try_new(File::open(&path).unwrap())
+        .unwrap()
+        .build()
+        .unwrap();
+    let batches: Vec<RecordBatch> = reader.map(Result::unwrap).collect();
+    let batch = arrow::compute::concat_batches(&batches[0].schema(), &batches).unwrap();
+    let i = batch.schema().index_of("stamp_ns").unwrap();
+    let old = batch
+        .column(i)
+        .as_any()
+        .downcast_ref::<Int64Array>()
+        .unwrap();
+    let new: Int64Array = (0..old.len())
+        .map(|r| (!rows.contains(&r) && old.is_valid(r)).then(|| old.value(r)))
+        .collect();
+    let mut columns: Vec<ArrayRef> = batch.columns().to_vec();
+    columns[i] = Arc::new(new);
+    let batch = RecordBatch::try_new(batch.schema(), columns).unwrap();
+    let mut writer =
+        ArrowWriter::try_new(File::create(&path).unwrap(), batch.schema(), None).unwrap();
+    writer.write(&batch).unwrap();
+    writer.close().unwrap();
+}
+
 /// The crate internal time series with a hand made keep set (no conditions needed).
 pub fn timeseries_with_keep(
     q: &SessionQuery,
@@ -558,6 +587,11 @@ static FIXTURES: OnceLock<Mutex<(tempfile::TempDir, HashMap<String, SessionCache
 /// repository's message definitions and semantics, `TimingConfig::default()`) into a temp cache
 /// kept for the test process, once per case, and opens it.
 pub fn open_fixture(case: &str) -> SessionQuery {
+    open_fixture_with(case, QueryOptions::default())
+}
+
+/// `open_fixture` with other limits (the cache of the case is shared).
+pub fn open_fixture_with(case: &str, opts: QueryOptions) -> SessionQuery {
     let lock = FIXTURES
         .get_or_init(|| Mutex::new((tempfile::tempdir().expect("temp dir"), HashMap::new())));
     let cache = {
@@ -594,7 +628,7 @@ pub fn open_fixture(case: &str) -> SessionQuery {
             }
         }
     };
-    SessionQuery::open(&cache).expect("open fixture session")
+    SessionQuery::open_with(&cache, opts).expect("open fixture session")
 }
 
 /// `start_ns` of the session's schema.

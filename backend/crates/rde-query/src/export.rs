@@ -7,6 +7,8 @@
 //!   The keep set is matched on each row's receive time (`rt_ns`, ruling R-M2-15), which is not
 //!   exported. On stamps, rows with a null stamp are left out (R-M2-3).
 //! - Table: every row of the Table query. Events: the rows of the Events layout.
+//! - Map2d, Scatter, Bar, Histogram, Summary: the rows of the view without its point and bin
+//!   limits.
 //!
 //! Every enum column is followed by `<column>.label`. CSV and JSON stream batch by batch through
 //! the arrow writers; Parquet (zstd) is written to an unnamed temp file in `<cache_dir>/tmp/`
@@ -35,8 +37,8 @@ use rde_model::{
 use crate::QueryError;
 use crate::events::events_rows;
 use crate::frame::build_frame;
-use crate::run::{checked_keep, effective_window, kind_name};
-use crate::session::Ctx;
+use crate::run::{self, checked_keep, effective_window, kind_name};
+use crate::session::{Ctx, QueryOptions};
 use crate::table::table_plan;
 
 /// One output column, made from a column of the query batch (by index).
@@ -140,12 +142,7 @@ fn keep_rows(batch: &RecordBatch, rt: usize, keep: &[Interval]) -> Result<Record
     let mask: BooleanArray = rt
         .as_primitive::<Int64Type>()
         .iter()
-        .map(|t| {
-            Some(t.is_some_and(|t| {
-                let i = keep.partition_point(|k| k.t1_ns <= t);
-                keep.get(i).is_some_and(|k| k.t0_ns <= t)
-            }))
-        })
+        .map(|t| Some(t.is_some_and(|t| crate::intervals::contains(keep, t))))
         .collect();
     Ok(filter_record_batch(batch, &mask)?)
 }
@@ -456,7 +453,36 @@ fn events(
     format: ExportFormat,
     out: &mut dyn Write,
 ) -> Result<(), QueryError> {
-    let batch = events_rows(ctx, req, keep, None)?;
+    write_batch(ctx, &events_rows(ctx, req, keep, None)?, format, out)
+}
+
+/// The points, bins or summary of a view without their limits.
+fn two_d(
+    ctx: &Ctx,
+    req: &QueryRequest,
+    keep: Option<&[Interval]>,
+    format: ExportFormat,
+    out: &mut dyn Write,
+) -> Result<(), QueryError> {
+    let opts = QueryOptions {
+        max_points_2d: u32::MAX,
+        max_bins: u32::MAX,
+        ..ctx.opts.clone()
+    };
+    let full = Ctx {
+        opts: &opts,
+        ..*ctx
+    };
+    write_batch(ctx, &run::two_d(&full, req, keep)?, format, out)
+}
+
+/// Writes every column of `batch` under its own name.
+fn write_batch(
+    ctx: &Ctx,
+    batch: &RecordBatch,
+    format: ExportFormat,
+    out: &mut dyn Write,
+) -> Result<(), QueryError> {
     let outs: Vec<Out> = batch
         .schema()
         .fields()
@@ -468,7 +494,7 @@ fn events(
         })
         .collect();
     let schema = out_schema(&batch.schema(), &outs);
-    let shaped = shape(&batch, &outs, &schema)?;
+    let shaped = shape(batch, &outs, &schema)?;
     write_all(ctx, format, &schema, std::iter::once(Ok(shaped)), out)
 }
 
@@ -479,12 +505,9 @@ pub(crate) fn export(
     out: &mut dyn Write,
 ) -> Result<(), QueryError> {
     let kind = req.view.kind;
-    if !matches!(
-        kind,
-        ViewKind::TimeSeries | ViewKind::Table | ViewKind::Events
-    ) {
+    if kind == ViewKind::Scene3d {
         return Err(QueryError::Unsupported(format!(
-            "export of {} arrives in M3",
+            "export of {} arrives in M6",
             kind_name(kind)
         )));
     }
@@ -494,7 +517,8 @@ pub(crate) fn export(
     match kind {
         ViewKind::TimeSeries => timeseries(ctx, req, window, keep, format, out),
         ViewKind::Table => table(ctx, req, keep, format, out),
-        _ => events(ctx, req, keep, format, out),
+        ViewKind::Events => events(ctx, req, keep, format, out),
+        _ => two_d(ctx, req, keep, format, out),
     }
 }
 
