@@ -1,0 +1,23 @@
+/* Forms in the inspector of the 2D views. */
+.rde-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.rde-form-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.rde-form-inline {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.rde-form-inline .rde-input {
+  min-width: 0;
+  flex: 1;
+}

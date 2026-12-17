@@ -4,6 +4,7 @@ export { VIRIDIS, categoricalColor, categoryIndex } from "./colors";
 export { equalScaleRanges, niceWidth, scaleBar, type Bounds } from "./scale";
 export { cellsFromTable, splitName, type Cell } from "./cells";
 export { formatDurationS } from "./duration";
+export { binsRaisedNote } from "./binSize";
 export { colorBar, colorValue, onScale } from "./colorScale";
 export { drawCell, type RenderItem } from "./drawCell";
 export { isBinnedTable, pointColumns, type PointColumns } from "./points";

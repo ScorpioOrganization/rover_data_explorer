@@ -19,18 +19,19 @@ import {
 import { useLayerResults } from "../common/layerQueries";
 import { emptyReason } from "../common/emptyReason";
 import { nullStampRows } from "../common/nullStamps";
+import { useAsOf } from "../common/useAsOf";
 import { ViewEmptyState } from "../common/ViewEmptyState";
+import { ViewNotes } from "../common/ViewNotes";
 import {
+  binsRaisedNote,
   equalScaleRanges,
   isBinnedTable,
   scaleBar,
-  tableMeta,
   tooltipSpecs,
   unitOf,
   type Bounds,
 } from "../common2d";
 
-import { formatNumber } from "../timeseries/format";
 import type { RendererProps } from "../types";
 import { useRegisterViewHandle, type ViewHandle } from "../viewHandles";
 import { areaCondition } from "./area";
@@ -81,16 +82,8 @@ export function Map2dRenderer({ spec, ctx, width, height, onChange }: RendererPr
   const { table, meta, error, loading } = useViewData(asked);
   // The previous result stays on screen while the next one loads; until then it is drawn with the
   // encodings it was asked with, so old numbers never get a new name and unit.
-  const [asOf, setAsOf] = useState({ table, encodings: spec.encodings });
-  if ((!loading || table !== asOf.table) && asOf.encodings !== spec.encodings) {
-    setAsOf({ table, encodings: spec.encodings });
-  } else if (table !== asOf.table) {
-    setAsOf({ ...asOf, table });
-  }
-  const drawn = useMemo<ViewSpec>(
-    () => ({ ...spec, encodings: asOf.encodings }),
-    [spec, asOf.encodings],
-  );
+  const encodings = useAsOf(table, loading, spec.encodings);
+  const drawn = useMemo<ViewSpec>(() => ({ ...spec, encodings }), [spec, encodings]);
 
   const layers = useMemo(() => (ready ? layerSpecs(spec, ctx).slice(1) : []), [ready, spec, ctx]);
   const tipLayers = useMemo(() => (ready ? tooltipSpecs(spec, ctx) : []), [ready, spec, ctx]);
@@ -319,7 +312,7 @@ export function Map2dRenderer({ spec, ctx, width, height, onChange }: RendererPr
     return (
       <div className="rde-map-empty" data-testid="map2d">
         <ViewEmptyState reason={reason} spec={spec} onChange={onChange} />
-        {noPosition && <div className="rde-map-note">{t("map2d.empty.no_position")}</div>}
+        {noPosition && <div className="rde-view-note">{t("map2d.empty.no_position")}</div>}
       </div>
     );
   }
@@ -328,17 +321,8 @@ export function Map2dRenderer({ spec, ctx, width, height, onChange }: RendererPr
   if (table && meta?.downsampled) {
     notes.push(t("map2d.downsampled", { shown: table.numRows, total: meta.totalRows }));
   }
-  const [unitX, unitY] = [unitOf(x?.field, ctx), unitOf(y?.field, ctx)];
-  if (table && tableMeta(table, "rde.bins_raised") === "true") {
-    // an axis of categories has no cell size
-    const sizes = [
-      [tableMeta(table, "rde.bin_x"), unitX],
-      [tableMeta(table, "rde.bin_y"), unitY],
-    ]
-      .filter(([size]) => size)
-      .map(([size, unit]) => `${formatNumber(Number(size))} ${unit}`.trim());
-    notes.push(t("map2d.bins_raised", { size: sizes.join(" x ") }));
-  }
+  const raised = table && binsRaisedNote(table, drawn, ctx, t);
+  if (raised) notes.push(raised);
   if (table && table.numRows > 0 && cellCount === 0) {
     notes.push(t("map2d.min_count_hides_all", { count: style.min_count ?? 1 }));
   }
@@ -420,17 +404,13 @@ export function Map2dRenderer({ spec, ctx, width, height, onChange }: RendererPr
           }}
         />
       )}
-      <div
-        className="rde-map-notes"
+      <ViewNotes
+        reason={reason}
+        notes={notes}
+        spec={spec}
+        onChange={onChange}
         style={{ left: GRID.left + 4, top: GRID.top + 4, right: GRID.right + 4 }}
-      >
-        {reason && <ViewEmptyState reason={reason} spec={spec} onChange={onChange} />}
-        {notes.map((note) => (
-          <div key={note} className="rde-map-note">
-            {note}
-          </div>
-        ))}
-      </div>
+      />
       {canSelect && (
         <div className="rde-map-tools">
           {shownArea && (
@@ -458,7 +438,7 @@ export function Map2dRenderer({ spec, ctx, width, height, onChange }: RendererPr
           data-testid="map2d-scale"
           style={{ left: GRID.left + 10, bottom: GRID.bottom + 10, width: bar.px }}
         >
-          {t("map2d.scale", { value: bar.metres, unit: unitX })}
+          {t("map2d.scale", { value: bar.metres, unit: unitOf(x?.field, ctx) })}
         </div>
       )}
     </div>

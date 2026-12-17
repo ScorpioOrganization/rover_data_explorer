@@ -1,0 +1,22 @@
+/* Notices on top of a chart; the mouse goes to the chart below. */
+.rde-view-notes {
+  position: absolute;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  pointer-events: none;
+}
+
+.rde-view-notes > * {
+  pointer-events: auto;
+}
+
+.rde-view-note {
+  padding: 0.1rem 0.4rem;
+  font-size: 0.8rem;
+  pointer-events: none;
+  color: var(--rde-text);
+  background: color-mix(in srgb, var(--rde-bg) 80%, transparent);
+}
