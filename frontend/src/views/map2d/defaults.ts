@@ -25,21 +25,27 @@ export function positionOf(fields: FieldInfo[]): { x: string; y: string } | null
 const PREFERRED = "robot_pose";
 
 /**
+ * The topics with a position in their main table, robot_pose first. The positions in the message
+ * list of a nav_msgs/Path do not count: they are planned, the rover was not there.
+ */
+export function positionTopics(ctx: SchemaContext): string[] {
+  return ctx.schema.topics
+    .filter((t) => positionOf(t.fields) !== null)
+    .map((t) => t.entry)
+    .sort((a, b) => Number(b === PREFERRED) - Number(a === PREFERRED));
+}
+
+/**
  * The path of the first topic whose main table has a position (robot_pose first), coloured by
  * Time. A session without one gives a map without fields.
  */
 export function defaults(ctx: SchemaContext): ViewSpec {
   const spec = emptyViewSpec("map2d");
-  const topics = [...ctx.schema.topics].sort(
-    (a, b) => Number(b.entry === PREFERRED) - Number(a.entry === PREFERRED),
-  );
-  for (const topic of topics) {
-    const p = positionOf(topic.fields);
-    if (!p) continue;
-    const path = addFieldToSpec(addFieldToSpec(spec, p.x, "x"), p.y, "y");
-    return keepAlignValid(addFieldToSpec(path, TIME_FIELD, "color"), ctx);
-  }
-  return spec;
+  const [entry] = positionTopics(ctx);
+  const p = positionOf((entry !== undefined && ctx.topic(entry)?.fields) || []);
+  if (!p) return spec;
+  const path = addFieldToSpec(addFieldToSpec(spec, p.x, "x"), p.y, "y");
+  return keepAlignValid(addFieldToSpec(path, TIME_FIELD, "color"), ctx);
 }
 
 /** True when X and the first Y are number fields of one topic. */
