@@ -235,9 +235,10 @@ step, because the dev containers have no Docker socket; CI runs it in the job `e
 `./dev pnpm install --frozen-lockfile`, builds `docker/Dockerfile` as `rde:e2e`, starts the stack of
 `docker/compose.e2e.yml` (project `rde-e2e`, no published port, so it does not clash with `./run.sh`
 or `./run.sh dev`) and stops it again; the exit code is Playwright's. The app gets
-`fixtures/generated/drive_short_v3` as its read only data folder ([fixtures.md](fixtures.md), "The
-e2e session") and a fresh cache on a tmpfs. Every test file starts by removing the cache of that
-session, so each browser starts from "not ingested". Failures leave a screenshot, the page as an
+the generated cases `drive_short_v3`, `m3_pose_gap` and `m3_v1_no_pose` as its read only data folder
+([fixtures.md](fixtures.md), "The e2e sessions"), the sample session, the templates of the checkout
+and a fresh cache on a tmpfs. The tests start by removing the cache of the session they use, so each
+browser starts from "not ingested". Failures leave a screenshot, the page as an
 accessibility tree (`error-context.md`) and a trace in `frontend/test-results/` (gitignored); the
 log of the app is printed. The server, the browsers (`timezoneId`) and both containers run in UTC
 with the locale `en-US`, so times in the UI are the same on every machine.
@@ -341,7 +342,7 @@ once the repository is pushed to GitHub. Every action is pinned by commit SHA, t
 |---|---|---|
 | `check` | `./dev check` passes (all rules, lints, type checks and tests of the section above, including `tests/run/run_sh_test.sh`), and `tests/run/run_ps1_test.ps1` passes in the pinned PowerShell container. | `./dev check`; the PowerShell test with the command in the header of `tests/run/run_ps1_test.ps1` (it needs `docker`, so it cannot be a `./dev check` step) |
 | `image` | `docker/Dockerfile` builds for `linux/amd64` and `linux/arm64`; the amd64 image started with `--network none --tmpfs /cache` answers `/api/v1/health` and serves the UI; `rde-server --version` runs in the arm64 image and the arm64 image answers `/api/v1/health` under QEMU (no binary links `libduckdb` yet, so the arm64 `libduckdb` is proven from task M1.15 on, when `rde-server` first links duckdb; a local arm64 run needs no arm64 machine, only QEMU binfmt). | `docker build -f docker/Dockerfile -t rde:local .` and `./run.sh`; an arm64 build or run needs QEMU binfmt on the host |
-| `e2e` | `./docker/e2e.sh` passes: the Playwright tests of `frontend/e2e/` in Chromium and Firefox against the release image with `fixtures/generated/drive_short_v3` (section "End to end tests"). A failed run keeps `frontend/test-results/` (screenshots, traces) as the artifact `e2e-test-results` for 14 days. | `./docker/e2e.sh` |
+| `e2e` | `./docker/e2e.sh` passes: the Playwright tests of `frontend/e2e/` in Chromium and Firefox against the release image with generated fixtures (section "End to end tests"). A failed run keeps `frontend/test-results/` (screenshots, traces) as the artifact `e2e-test-results` for 14 days. | `./docker/e2e.sh` |
 | `bindings` | The TypeScript types in `frontend/src/model/generated` are what `./dev cargo test -p rde-model export_bindings` generates: no changed file (`git diff --exit-code`) and no new untracked file (`git status --porcelain` is empty). It turns on by itself when `backend/crates/rde-model/src/api.rs` exists (task M1.8); before that its steps are skipped and the job is green. | `./dev cargo test -p rde-model export_bindings`, then `git status --short frontend/src/model/generated` shows nothing |
 
 The `image` job builds with `docker/build-push-action` (the `docker buildx build` command with the
