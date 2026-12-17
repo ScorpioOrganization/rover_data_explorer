@@ -1,0 +1,88 @@
+/* Guided setup. Colours come from the variables of src/app/theme.css only. */
+.rde-wizard {
+  width: min(40rem, 90vw);
+}
+
+.rde-wizard-heading {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-bottom: 0.6rem;
+}
+
+.rde-wizard-heading h3 {
+  margin: 0;
+  font-size: 0.95rem;
+  outline: none;
+}
+
+.rde-wizard-progress {
+  margin-left: auto;
+  font-size: 0.75rem;
+  opacity: 0.8;
+}
+
+.rde-wizard-goals,
+.rde-wizard-axes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: 0.5rem;
+}
+
+.rde-wizard-goal {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.6rem;
+  color: var(--rde-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  background: transparent;
+  border: 1px solid var(--rde-border);
+  border-radius: 6px;
+}
+
+.rde-wizard-goal:not(:disabled):hover,
+.rde-wizard-goal[aria-pressed="true"] {
+  border-color: var(--rde-accent);
+}
+
+.rde-wizard-goal:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.rde-wizard-hint {
+  display: block;
+  font-size: 0.8rem;
+  opacity: 0.8;
+}
+
+.rde-wizard-axis,
+.rde-wizard-none,
+.rde-wizard-sentence {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.rde-wizard-axis {
+  min-height: 1.5rem;
+}
+
+.rde-wizard-chosen {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rde-wizard-preview {
+  position: relative;
+  align-self: center;
+  max-width: 100%;
+  overflow: hidden;
+  border: 1px solid var(--rde-border);
+}
