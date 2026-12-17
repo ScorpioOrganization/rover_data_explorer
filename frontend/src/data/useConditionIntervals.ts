@@ -74,14 +74,14 @@ export function useConditionIntervals(): ConditionIntervals {
 
 /**
  * The conditions in effect for a view (enabled workspace conditions unless the view ignores
- * them, then its enabled filters) over the view's window.
+ * them, then its enabled filters) over the view's window. Nothing is asked with `ask` false.
  */
-export function useViewConditionIntervals(spec: ViewSpec): ConditionIntervals {
+export function useViewConditionIntervals(spec: ViewSpec, ask = true): ConditionIntervals {
   const workspace = useWorkspaceConditions(spec.ignore_workspace_conditions);
   const filters = spec.filters;
   const conditions = useMemo(
-    () => [...workspace, ...filters.filter((c) => c.enabled)],
-    [workspace, filters],
+    () => (ask ? [...workspace, ...filters.filter((c) => c.enabled)] : []),
+    [ask, workspace, filters],
   );
   return useIntervals(conditions, useViewWindow(spec));
 }

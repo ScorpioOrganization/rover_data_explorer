@@ -68,7 +68,7 @@ facts adds an optional `details` object next to `message`, present only where th
 | `bad_workspace_name` | 400 | a workspace name outside `[A-Za-z0-9_-]{1,64}` (also an empty one) |
 | `unsupported_version` | 400 | a workspace (or a view in it) of another `workspace_version` or `spec_version` |
 | `invalid_request` | 400 | a body that is not the expected JSON, a missing or malformed query parameter, an empty or reversed interval (`t1 <= t0`, also in a body), a `pixel_width` outside 1 to 10000, a value out of range (`bins`, `limit`), or settings that do not fit together |
-| `unknown_entry` | 400 | an entry (topic) the session does not have |
+| `unknown_entry` | 400 | an entry (topic) the session does not have. This code and the next three belong to one condition when it causes them: `/query` and `/conditions` then answer 200 and name it (see "Query endpoints") |
 | `unknown_field` | 400 | a field the session does not have |
 | `unknown_enum_label` | 400 | a condition names a label the enum field does not have |
 | `bad_value` | 400 | a condition value of the wrong type for its field |
@@ -261,7 +261,9 @@ instead of showing "No data":
 filename="<name>"` and the content type `text/csv; charset=utf-8`, `application/json` or
 `application/vnd.apache.parquet`. The server writes the file to an unnamed temp file in
 `<cache_dir>/tmp/` first and sends it only when it is complete, so any error is a JSON error with
-its status, never a cut file after a `200`. The errors are those of `POST .../query`.
+its status, never a cut file after a `200`. The errors are those of `POST .../query`, and those of an
+Only or Exclude condition that cannot be evaluated, which a query only lists in
+`rde.failed_conditions`.
 
 - Kinds: TimeSeries, Table, Events, Map2d and Scatter; other kinds are `400 unsupported`.
 - Map2d and Scatter: the columns of their points without the point limit ([query/points.md](query/points.md)).

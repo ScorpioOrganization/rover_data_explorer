@@ -42,8 +42,11 @@ export function FilterShelf(p: {
     if (d !== undefined) setSerial((n) => n + 1);
   };
   const spec = p.spec;
-  // for the errors; the request is the one of the bands of the view
-  const evaluated = useViewConditionIntervals(spec);
+  // for the errors of the chips; the request of the bands, in the views that draw them
+  const evaluated = useViewConditionIntervals(
+    spec,
+    spec.filters.some((c) => c.enabled),
+  );
 
   const setFilter = (i: number, c: Condition) =>
     p.onChange({ ...spec, filters: spec.filters.map((f, j) => (j === i ? c : f)) });

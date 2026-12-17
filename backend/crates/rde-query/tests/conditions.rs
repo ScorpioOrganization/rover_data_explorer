@@ -99,7 +99,6 @@ fn highlight(field: &str, op: CondOp, value: Value) -> Condition {
     cond("c1", field, op, value, CondMode::Highlight)
 }
 
-/// The intervals of the only condition `cond` in `window`.
 /// The intervals of one condition, or its own error.
 fn eval(
     q: &SessionQuery,

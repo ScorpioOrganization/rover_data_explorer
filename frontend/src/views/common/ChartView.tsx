@@ -8,6 +8,7 @@ import type { ResultMeta } from "../../data/resultMeta";
 import { useViewData } from "../../data/useViewData";
 import type { ViewSpec } from "../../model/generated/ViewSpec";
 import type { SchemaContext } from "../../model/schemaContext";
+import { NO_ENCODINGS } from "../../model/viewSpec";
 import {
   binsRaisedNote,
   isBinnedTable,
@@ -36,8 +37,6 @@ export type DrawChart = (
   time: TimeDisplay,
   view: { height: number; tips: TooltipTable[] },
 ) => EChartsOption;
-
-const NO_ENCODINGS = { x: null, y: [], color: null, size: null, split: null, tooltip: [] };
 
 /**
  * A view that is one chart of one result (scatter, bar, histogram): queries, notices, empty states

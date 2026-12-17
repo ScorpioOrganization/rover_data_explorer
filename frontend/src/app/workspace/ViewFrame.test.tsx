@@ -3,12 +3,14 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FIELD_MIME } from "../../datatree/drag";
 import { createQueryClient } from "../../data/queryClient";
+import type { QueryRequest } from "../../model/generated/QueryRequest";
 import type { ViewSpec } from "../../model/generated/ViewSpec";
 import { makeSchemaContext } from "../../model/schemaContext";
 import { addFieldToSpec, emptyViewSpec } from "../../model/viewSpec";
 import { arrowResponse, arrowTable, f64, i64, utf8 } from "../../test/arrow";
 import { mockFetch } from "../../test/fetchMock";
 import { S0, at, testSchema } from "../../test/fixtures/schema";
+import { barType } from "../../views/bar";
 import { dataExporters } from "../../views/exporters";
 import { registerView } from "../../views/registry";
 import { timeSeriesType } from "../../views/timeseries";
@@ -207,6 +209,42 @@ describe("ViewFrame", () => {
     );
     table = answer("[]");
     act(() => ws().updateView(id, (s) => addFieldToSpec(s, "vesc1_temperature.data")));
+    await waitFor(() => expect(document.querySelector("[data-conditions-failed]")).toBeNull());
+  });
+
+  it("a view that asks other encodings than its own shows the marker of that query", async () => {
+    const table = arrowTable(
+      { series: utf8(["a"]), t_ns: i64([S0]), v: f64([1]) },
+      { "rde.kind": "bar", "rde.rows_in_window": "1", "rde.failed_conditions": '["c1"]' },
+    );
+    const { calls } = mockFetch({
+      [`POST /api/v1/sessions/${KEY}/query`]: () => arrowResponse(table),
+    });
+    registerView({ ...barType, Renderer: TestRenderer });
+    const enc = (field: string) => ({
+      field,
+      aggregate: null,
+      bin: null,
+      time_format: null,
+      use_stamp: false,
+    });
+    const bar = emptyViewSpec("bar");
+    const y = [enc("vesc1_current.data"), enc("vesc1_temperature.data")];
+    const id = show({
+      ...bar,
+      encodings: {
+        ...bar.encodings,
+        x: enc("@time"),
+        y,
+        split: enc("autonomy_manager_state.state"),
+      },
+    });
+    expect(await screen.findByText("1 condition failed")).toBeInTheDocument();
+    // the server refuses several Y with a Split, so that query is never sent
+    const views = calls.map((c) => (c.body as QueryRequest).view);
+    expect(views.map((v) => v.encodings.split)).toEqual([null]);
+    // without X the view asks for nothing, and the old marker goes
+    act(() => ws().updateView(id, (s) => ({ ...s, encodings: { ...s.encodings, x: null } })));
     await waitFor(() => expect(document.querySelector("[data-conditions-failed]")).toBeNull());
   });
 

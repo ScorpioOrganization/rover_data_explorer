@@ -5,7 +5,8 @@
       "svg": "SVG image",
       "csv": "CSV data",
       "json": "JSON data",
-      "failed": "The export did not work. Try again, or choose another format."
+      "failed": "The export did not work. Try again, or choose another format.",
+      "failedCondition": "Not exported: a condition of this view could not be evaluated, so the file would show rows you wanted to leave out. Correct or disable the red condition and export again."
     },
     "menu": {
       "open": "View menu",

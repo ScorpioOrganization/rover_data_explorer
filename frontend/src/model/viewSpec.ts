@@ -1,6 +1,7 @@
 // Helpers on ViewSpec. specFieldRefs, specEntries, encodingEntries and defaultBaseEntry follow the
 // Rust methods of rde_model::ViewSpec (field_refs, entries, encoding_entries, default_base_entry).
 import type { Encoding } from "./generated/Encoding";
+import type { Encodings } from "./generated/Encodings";
 import type { SessionSchema } from "./generated/SessionSchema";
 import type { ViewKind } from "./generated/ViewKind";
 import type { ViewSpec } from "./generated/ViewSpec";
@@ -28,6 +29,16 @@ export function emptyViewSpec(kind: ViewKind = "timeseries"): ViewSpec {
     style: {},
   };
 }
+
+/** No field on any shelf: a view with them asks the server for nothing (useViewData). */
+export const NO_ENCODINGS: Encodings = {
+  x: null,
+  y: [],
+  color: null,
+  size: null,
+  split: null,
+  tooltip: [],
+};
 
 /** The encodings in shelf order: x, y.., color, size, split, tooltip... */
 function encodingFields(spec: ViewSpec): string[] {

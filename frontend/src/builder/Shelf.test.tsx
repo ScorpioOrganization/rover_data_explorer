@@ -1,7 +1,8 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useTimeStore } from "../app/stores/timeStore";
+import { useWorkspaceStore } from "../app/stores/workspaceStore";
 import { FIELD_MIME } from "../datatree/drag";
 import type { Condition } from "../model/generated/Condition";
 import type { ViewSpec } from "../model/generated/ViewSpec";
@@ -158,6 +159,23 @@ describe("Shelf", () => {
     const chip = screen.getByTestId("condition-f1");
     await waitFor(() => expect(chip).toHaveAttribute("data-error", "bad_value"));
     expect(within(chip).getByRole("status")).toHaveTextContent("A value in this setting");
+  });
+
+  it("asks the server for nothing as long as the view has no enabled filter", async () => {
+    const { calls } = mockFetch({});
+    const all = { t0_ns: S0, t1_ns: at(600) };
+    useTimeStore.getState().init(all, all);
+    const { addCondition } = useWorkspaceStore.getState();
+    addCondition({
+      id: "c1",
+      expr: { type: "compare", field: "vesc1_current.data", op: ">", value: 1 },
+      min_duration_s: null,
+      mode: "only",
+      enabled: true,
+    });
+    show("filter", specOf("timeseries", {}));
+    await act(() => new Promise((done) => setTimeout(done, 20)));
+    expect(calls).toEqual([]);
   });
 
   it("switches Ignore workspace conditions", () => {

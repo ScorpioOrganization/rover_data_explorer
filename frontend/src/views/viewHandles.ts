@@ -37,3 +37,15 @@ export function reportViewWidth(viewId: string, width: number): void {
 export function viewWidth(viewId: string): number {
   return widths.get(viewId) ?? DEFAULT_VIEW_WIDTH;
 }
+
+const failed = new Map<string, string[]>();
+
+/** The view frame reports the conditions its result was made without, for the exports. */
+export function reportFailedConditions(viewId: string, ids: string[]): void {
+  failed.set(viewId, ids);
+}
+
+/** The conditions last reported as failed for the view. */
+export function failedConditions(viewId: string): string[] {
+  return failed.get(viewId) ?? [];
+}

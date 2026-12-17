@@ -13,7 +13,7 @@ import { i18nKey } from "../i18n/keys";
 import type { ViewSpec } from "../model/generated/ViewSpec";
 import { getViewType } from "./registry";
 import type { ExportContext, Exporter } from "./types";
-import { getViewHandle, viewWidth } from "./viewHandles";
+import { failedConditions, getViewHandle, viewWidth } from "./viewHandles";
 
 /** File name of an image: title or kind, characters outside [A-Za-z0-9._-] as "_" (as the server). */
 export function imageFileName(spec: ViewSpec, ext: "png" | "svg"): string {
@@ -93,6 +93,17 @@ function exportContext(viewId: string): ExportContext<ViewSpec> | null {
 }
 
 /**
+ * True when an Only or Exclude condition of the view could not be evaluated: a file cannot carry
+ * the marker of the header, so it must not look complete. A Highlight removes no rows.
+ */
+function leavesOutCondition(c: ExportContext<ViewSpec>): boolean {
+  const failed = failedConditions(c.spec.id);
+  return [...c.conditions, ...c.spec.filters].some(
+    (cond) => cond.enabled && cond.mode !== "highlight" && failed.includes(cond.id),
+  );
+}
+
+/**
  * Runs an exporter of the view's type with the view as it is now (its window and the enabled
  * workspace conditions). A failure shows an error toast (one that is not an ApiError is also
  * logged with console.error); the promise does not reject.
@@ -105,6 +116,10 @@ export async function runExporter(
     const c = exportContext(viewId);
     const exporter = c && getViewType(c.spec.kind)?.exporters.find((e) => e.id === exporterId);
     if (!c || !exporter) throw new Error(`no ${exporterId} export for view ${viewId}`);
+    if (leavesOutCondition(c)) {
+      showToast(i18n.t("views.export.failedCondition"), "error");
+      return;
+    }
     await exporter.run(c);
   } catch (e) {
     if (e instanceof ApiError) {

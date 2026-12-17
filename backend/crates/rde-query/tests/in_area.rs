@@ -3,10 +3,10 @@
 mod common;
 
 use common::{align, map2d, req_with};
-use rde_model::{CondExpr, CondMode, Condition, ConditionError, Interval};
+use rde_model::{CondExpr, CondMode, Condition, ConditionError, Interval, ViewKind};
 use rde_query::SessionQuery;
 use rde_query::test_support::{
-    ChildSpec, Col, at, build_session, on_change, open_fixture, periodic, start_ns, win,
+    ChildSpec, Col, at, build_session, meta, on_change, open_fixture, periodic, start_ns, win,
 };
 
 const PX: &str = "robot_pose.pose.position.x";
@@ -184,4 +184,37 @@ fn a_message_is_inside_when_one_of_its_points_is() {
     );
     let r = q.conditions(&[c], w).unwrap();
     assert_eq!(seconds(&r[0].intervals, at(0.0)), [(0.0, 4.0), (8.0, 10.0)]);
+}
+
+#[test]
+fn an_area_over_two_lists_is_refused_the_same_way_by_every_mode() {
+    let list = |field| ChildSpec {
+        field,
+        parent_row: vec![0],
+        cols: vec![("v", Col::F64(vec![Some(1.0)]))],
+    };
+    let mut path = on_change("path");
+    path.t_ns = vec![at(0.0)];
+    path.cols = vec![("seq", Col::I64(vec![Some(1)]))];
+    path.children = vec![list("a"), list("b")];
+    let tc = build_session(10.0, vec![path], vec![]);
+    let q = SessionQuery::open(&tc.cache).unwrap();
+    let window = Interval {
+        t0_ns: at(0.0),
+        t1_ns: at(10.0),
+    };
+    for mode in [CondMode::Only, CondMode::Exclude, CondMode::Highlight] {
+        let c = Condition {
+            mode,
+            ..in_rect("path.a[].v", "path.b[].v", [0.0, 1.0, 0.0, 1.0], None)
+        };
+        let results = q.conditions(std::slice::from_ref(&c), window).unwrap();
+        assert!(results[0].error.is_some(), "{mode:?}");
+        let mut spec = map2d("path.seq", "path.seq", None, None);
+        spec.kind = ViewKind::TimeSeries;
+        spec.encodings.x = None;
+        let batch = q.run(&req_with(spec, window, vec![c.clone()])).unwrap();
+        let failed = format!("[\"{}\"]", c.id);
+        assert_eq!(meta(&batch, "rde.failed_conditions"), failed, "{mode:?}");
+    }
 }

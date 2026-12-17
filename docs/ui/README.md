@@ -117,6 +117,10 @@ Layout and builder decisions: [0010](../decisions/0010-docking-layout-shelves-bu
 
 - Chips `field op value [for at least N s]` with a mode: Highlight, Only these times, Exclude these
   times; the chip shows the number of intervals and their total length.
+- A condition the server cannot evaluate (a field the session lacks, a wrong value) has a red chip
+  whose tooltip says why, on the Filter shelf too. The others keep working. A view drawn without
+  it says "1 condition failed" in its header, and its exports (images and data) are refused until
+  the condition is corrected or disabled; a failed Highlight refuses nothing.
 - "+ Condition" form: field (searchable), operator, value (enum fields offer their names), minimum
   duration.
 - Brushing an area on a map offers "Add as condition" (rover inside the area).

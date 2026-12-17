@@ -10,7 +10,7 @@
     },
     "panel_conditions": {
       "title": "Conditions",
-      "body": "A condition marks the times when a field meets a test, for example speed > 0.5 for at least 2 s. Highlight shows those times in every view, Only these times keeps them and Exclude these times removes them. The chip shows how many intervals match and their total length."
+      "body": "A condition marks the times when a field meets a test, for example speed > 0.5 for at least 2 s. Highlight shows those times in every view, Only these times keeps them and Exclude these times removes them. The chip shows how many intervals match and their total length; a red chip could not be evaluated, and its tooltip says why."
     },
     "panel_timeline": {
       "title": "Timeline",
@@ -198,7 +198,7 @@
       },
       "conditions": {
         "title": "Conditions",
-        "body": "A condition is a test on a field, such as speed > 0.5, with an optional minimum duration. The condition bar applies it to all views: Highlight marks the matching times, Only these times keeps them, Exclude these times removes them.\n\nConditions on the Filter shelf apply to one view only, and a view can opt out of the condition bar there. The chip of a condition shows how many intervals match and how long they are together."
+        "body": "A condition is a test on a field, such as speed > 0.5, with an optional minimum duration. The condition bar applies it to all views: Highlight marks the matching times, Only these times keeps them, Exclude these times removes them.\n\nConditions on the Filter shelf apply to one view only, and a view can opt out of the condition bar there. The chip of a condition shows how many intervals match and how long they are together.\n\nA red chip is a condition that could not be evaluated, for example because the session does not have its field. The other conditions keep working, and every view that was drawn without the broken one says so in its header. Such a view is not exported until the condition is corrected or disabled, unless it only highlights."
       },
       "exporting": {
         "title": "Exporting",

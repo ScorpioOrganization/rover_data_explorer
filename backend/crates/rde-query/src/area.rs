@@ -25,6 +25,8 @@ pub(crate) fn prepare(ctx: &Ctx, x: &str, y: &str, rect: [f64; 4]) -> Result<Are
     }
     check_number(&x)?;
     check_number(&y)?;
+    // two lists of the topic have no common rows
+    Source::of(&[&x, &y], false)?;
     if rect.iter().any(|v| !v.is_finite()) {
         return invalid("area_bounds_not_finite");
     }

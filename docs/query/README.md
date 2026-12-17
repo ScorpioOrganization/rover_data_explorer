@@ -29,6 +29,7 @@ The keys are in the schema metadata of the batch; every value is a string.
 | `rde.base_entry` | the topic whose samples give the rows, empty for a time series |
 | `rde.rows_in_window` | source rows in the window |
 | `rde.rows_after_conditions` | source rows left by the conditions |
+| `rde.failed_conditions` | JSON array of the ids of the conditions (and filters of the view) that could not be evaluated, in request order; the result was made without them |
 | `rde.unmatched_series` | JSON array of the fields (or series) that found no value within the tolerance |
 | `rde.bucket_ns` | width of the buckets of a downsampled time series, else `0` |
 

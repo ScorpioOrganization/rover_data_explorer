@@ -7,18 +7,7 @@ import { ChartView } from "../common/ChartView";
 import { tooltipSpecs } from "../common2d";
 import type { RendererProps } from "../types";
 import { scatterOption } from "./chartOption";
-import { isBinned } from "./defaults";
-
-/**
- * The spec to query: none without X or Y, cells without Split and Size (cells of several split
- * values would cover each other).
- */
-function askedSpec(spec: ViewSpec): ViewSpec | null {
-  const e = spec.encodings;
-  if (!e.x || e.y.length === 0) return null;
-  if (!isBinned(spec) || (!e.split && !e.size)) return spec;
-  return { ...spec, encodings: { ...e, split: null, size: null } };
-}
+import { askedSpec } from "./defaults";
 
 /** Draws a scatter: one point per record of the base topic, or the cells of a binned view. */
 export function ScatterRenderer(p: RendererProps<ViewSpec>) {

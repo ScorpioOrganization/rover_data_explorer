@@ -4,7 +4,7 @@ import { i18nKey } from "../../i18n/keys";
 import type { ViewSpec } from "../../model/generated/ViewSpec";
 import { hasValue, isCategorical, isNumeric } from "../common2d";
 import type { ShelfDef, ViewType } from "../types";
-import { accepts, defaults, isDrawable } from "./defaults";
+import { accepts, askedSpec, defaults, isDrawable } from "./defaults";
 import { scatterExporters } from "./exporters";
 import { ScatterInspector } from "./ScatterInspector";
 import { ScatterRenderer } from "./ScatterRenderer";
@@ -63,4 +63,5 @@ export const scatterType: ViewType<ViewSpec> = {
   Inspector: ScatterInspector,
   Renderer: ScatterRenderer,
   exporters: scatterExporters,
+  asked: askedSpec,
 };

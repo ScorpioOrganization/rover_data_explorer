@@ -4,7 +4,7 @@ import { i18nKey } from "../../i18n/keys";
 import type { ViewSpec } from "../../model/generated/ViewSpec";
 import { hasValue } from "../common2d";
 import type { ShelfDef, ViewType } from "../types";
-import { accepts, defaults } from "./defaults";
+import { accepts, askedSpec, defaults } from "./defaults";
 import { histogramExporters } from "./exporters";
 import { HistogramInspector } from "./HistogramInspector";
 import { HistogramRenderer } from "./HistogramRenderer";
@@ -32,4 +32,5 @@ export const histogramType: ViewType<ViewSpec> = {
   Inspector: HistogramInspector,
   Renderer: HistogramRenderer,
   exporters: histogramExporters,
+  asked: askedSpec,
 };
