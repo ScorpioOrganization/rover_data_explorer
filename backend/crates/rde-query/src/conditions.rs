@@ -17,7 +17,7 @@ use serde_json::Value;
 use crate::QueryError;
 use crate::fields::{ResolvedField, resolve};
 use crate::session::{Ctx, ident};
-use crate::{hold, intervals};
+use crate::{area, hold, intervals};
 
 /// One value of a sample or of a condition target. Integers of every width fit in i128.
 #[derive(Debug, Clone, PartialEq)]
@@ -351,16 +351,19 @@ pub(crate) fn condition_intervals(
     ctx: &Ctx,
     cond: &Condition,
 ) -> Result<Vec<Interval>, QueryError> {
-    let (field, op, value) = match &cond.expr {
-        CondExpr::Compare { field, op, value } => (field, *op, value),
-        CondExpr::InArea { .. } => {
-            return Err(QueryError::Unsupported("in_area arrives in M3".into()));
+    let (field, ivs) = match &cond.expr {
+        CondExpr::Compare { field, op, value } if field == FieldRef::TIME => {
+            (field, time_intervals(ctx, *op, value)?)
         }
-    };
-    let ivs = if field == FieldRef::TIME {
-        time_intervals(ctx, op, value)?
-    } else {
-        field_intervals(ctx, field, op, value)?
+        CondExpr::Compare { field, op, value } => (field, field_intervals(ctx, field, *op, value)?),
+        CondExpr::InArea {
+            x,
+            y,
+            x0,
+            x1,
+            y0,
+            y1,
+        } => (x, area::eval(ctx, x, y, [*x0, *x1, *y0, *y1])?),
     };
     match cond.min_duration_s {
         None => Ok(ivs),

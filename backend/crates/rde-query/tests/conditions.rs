@@ -578,26 +578,3 @@ fn view_can_ignore_workspace_conditions() {
     assert!(series(&b, CURRENT).iter().all(|r| r.1.is_none()));
     assert_eq!(rows_meta(&b).1, 0);
 }
-
-#[test]
-fn in_area_is_unsupported_in_m2() {
-    let tc = session();
-    let c = Condition {
-        id: "a1".to_string(),
-        expr: CondExpr::InArea {
-            x: "odom.pose.position.x".to_string(),
-            y: "odom.pose.position.y".to_string(),
-            x0: 0.0,
-            x1: 1.0,
-            y0: 0.0,
-            y1: 1.0,
-        },
-        min_duration_s: None,
-        mode: CondMode::Only,
-        enabled: true,
-    };
-    let err = query(&tc).conditions(&[c], whole()).unwrap_err();
-    assert!(matches!(err, QueryError::Unsupported(_)), "{err:?}");
-    assert_eq!(err.code(), "unsupported");
-    assert_eq!(err.to_string(), "unsupported: in_area arrives in M3");
-}

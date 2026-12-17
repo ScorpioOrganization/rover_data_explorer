@@ -14,8 +14,8 @@ at full resolution, for a time series in a layout of its own ([api.md](../api.md
 | `summary` | one row per field and statistic | [summary.md](summary.md) |
 | `scene3d` | not a query of this endpoint yet (M6), answers `unsupported` | |
 
-Conditions always decide on the receive time of a row (the one on an area of the map arrives with
-M3.6, `conditions-area.md`). Derived fields such as the yaw of a pose are ordinary columns
+Conditions always decide on the receive time of a row (also the one
+on an [area of the map](conditions-area.md)). Derived fields such as the yaw of a pose are ordinary columns
 ([derived-fields.md](../derived-fields.md)).
 
 ## Metadata of every result
