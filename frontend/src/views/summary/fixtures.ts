@@ -27,7 +27,12 @@ export const STATE_ROWS: Row[] = [
   [STATE, "time_in_state", 80, "CANCEL"],
 ];
 
-export function summaryTable(rows: Row[], missing: string[] = [], inWindow = 365): Table {
+export function summaryTable(
+  rows: Row[],
+  missing: string[] = [],
+  inWindow = 365,
+  kept = inWindow,
+): Table {
   return makeTable(
     {
       field: rows.map((r) => r[0]),
@@ -40,7 +45,7 @@ export function summaryTable(rows: Row[], missing: string[] = [], inWindow = 365
       "rde.downsampled": "false",
       "rde.base_entry": "",
       "rde.rows_in_window": String(inWindow),
-      "rde.rows_after_conditions": String(inWindow),
+      "rde.rows_after_conditions": String(kept),
       "rde.unmatched_series": "[]",
       "rde.bucket_ns": "0",
       "rde.missing_fields": missing.join(","),

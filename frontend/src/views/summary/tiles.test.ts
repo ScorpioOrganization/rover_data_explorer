@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import i18n from "../../i18n";
+import type { Aggregate } from "../../model/generated/Aggregate";
+import { categoricalColor } from "../common2d";
 import {
   CURRENT,
   CURRENT_ROWS,
@@ -11,6 +13,7 @@ import {
   summaryTable,
 } from "./fixtures";
 import { tilesToSvg } from "./svg";
+import { fit, textWidth, wrap } from "./textFit";
 import { tilesFromTable } from "./tiles";
 
 const t = i18n.t;
@@ -89,13 +92,37 @@ describe("tilesFromTable", () => {
     ]);
   });
 
-  it("leaves out a value that is null", () => {
+  it("a field without a record in the window has no statistics, a count asked for is 0", () => {
     const table = summaryTable([
       [CURRENT, "min", null],
+      [CURRENT, "max", null],
+      [CURRENT, "mean", null],
+      [CURRENT, "count", 0],
       [CURRENT, "count", 0],
     ]);
-    const [tile] = tilesFromTable(table, summarySpec([CURRENT]), ctx, 180);
-    expect(tile?.stats.map((s) => s.stat)).toEqual(["count"]);
+    const tiles = tilesFromTable(table, summarySpec([CURRENT], [CURRENT, "count"]), ctx, 180);
+    expect(tiles.map((x) => x.stats.map((s) => s.text))).toEqual([[], ["0"]]);
+  });
+
+  it("default statistics never take the row of the next tile of the field", () => {
+    const stats = (rows: Parameters<typeof summaryTable>[0], ...y: [string, Aggregate?][]) =>
+      tilesFromTable(summaryTable(rows), summarySpec(...y), ctx, 180).map((x) => [
+        ...x.stats.map((s) => s.stat),
+        ...x.states.map((s) => s.label),
+      ]);
+    const all = ["min", "max", "mean", "count"];
+    const median: [string, string, number] = [CURRENT, "median", 15];
+    expect(stats([...CURRENT_ROWS, median], [CURRENT], [CURRENT, "median"])).toEqual([
+      all,
+      ["median"],
+    ]);
+    expect(
+      stats([...CURRENT_ROWS, median, ...CURRENT_ROWS], [CURRENT], [CURRENT, "median"], [CURRENT]),
+    ).toEqual([all, ["median"], all]);
+    expect(stats([...STATE_ROWS, [STATE, "last", 4]], [STATE], [STATE, "last"])).toEqual([
+      ["count", "IDLE", "EXECUTE", "FINISH", "CANCEL"],
+      ["last"],
+    ]);
   });
 });
 
@@ -125,7 +152,7 @@ describe("tilesToSvg", () => {
       Number(r.getAttribute("width")),
     );
     expect(widths).toHaveLength(4);
-    expect((widths[1] ?? 0) / (widths[0] ?? 1)).toBeCloseTo(8, 0);
+    expect((widths[1] ?? 0) / (widths[0] ?? 1)).toBeCloseTo(44.4 / 5.6, 1);
   });
 
   it("puts the tiles in the columns asked for and escapes names", () => {
@@ -141,7 +168,62 @@ describe("tilesToSvg", () => {
     expect(svg(odd).documentElement.textContent).toContain('a <b> & "c"');
   });
 
+  it("colours a state as the view does, also a negative code", () => {
+    const root = document.documentElement.style;
+    for (const i of [1, 2, 3, 4, 5, 6, 7, 8]) root.setProperty(`--rde-c${i}`, `#00000${i}`);
+    const state = { label: "LOST", code: -1, seconds: 90, percent: 50 };
+    const [fill] = [...svg([{ ...tiles[1]!, states: [state] }]).querySelectorAll("[data-state]")];
+    expect(categoricalColor(-1)).toBe("var(--rde-c8)");
+    expect(fill?.getAttribute("fill")).toBe("#000008");
+    document.documentElement.removeAttribute("style");
+  });
+
+  it("keeps long texts inside the tile and apart from each other", () => {
+    const long = "AUTONOMOUS_NAVIGATION_WITH_OBSTACLE_AVOIDANCE (7)";
+    const state = { label: long, code: 1, seconds: 45_296, percent: 100 };
+    const odd = [
+      { ...tiles[0]!, title: "W".repeat(60), stats: [{ stat: "last", value: 7, text: long }] },
+      { ...tiles[0]!, stats: [...tiles[0]!.stats, { stat: "last", value: 7, text: long }] },
+      { ...tiles[1]!, states: [state] },
+    ];
+    for (const tile of svg(odd, { columns: 3 }).querySelectorAll("g")) {
+      const width = Number(tile.querySelector("rect")?.getAttribute("width"));
+      const boxes = [...tile.querySelectorAll("text")].map((el) => {
+        const size = Number(el.getAttribute("font-size") ?? 12);
+        const length = textWidth(el.textContent ?? "", size, el.hasAttribute("font-weight"));
+        const x = Number(el.getAttribute("x"));
+        const end = el.getAttribute("text-anchor") === "end";
+        return { y: el.getAttribute("y"), from: end ? x - length : x, to: end ? x : x + length };
+      });
+      for (const [i, a] of boxes.entries()) {
+        expect(a.from).toBeGreaterThanOrEqual(0);
+        expect(a.to).toBeLessThanOrEqual(width);
+        for (const b of boxes.slice(i + 1)) {
+          if (a.y === b.y) expect(a.to <= b.from || b.to <= a.from).toBe(true);
+        }
+      }
+    }
+  });
+
+  it("drops characters an XML file cannot hold", () => {
+    const text = svg([{ ...tiles[0]!, title: "a\u0000b\u001bc\ud800d" }]).documentElement
+      .textContent;
+    expect(text).toContain("abcd");
+  });
+
   it("is a file of its own: no CSS variables", () => {
     expect(tilesToSvg(tiles, t)).not.toContain("var(");
+  });
+});
+
+describe("textFit", () => {
+  it("cuts and wraps between characters, never inside one", () => {
+    const rovers = "\u{1F916}".repeat(10);
+    expect(fit(rovers, 60, 12)).toMatch(/^(\u{1F916})+\.\.\.$/u);
+    expect(fit("short", 200, 12)).toBe("short");
+    const lines = wrap(rovers, 40, 12);
+    expect(lines.length).toBeGreaterThan(1);
+    expect(lines.join("")).toBe(rovers);
+    for (const line of lines) expect(textWidth(line, 12)).toBeLessThanOrEqual(40);
   });
 });

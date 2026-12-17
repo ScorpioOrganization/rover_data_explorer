@@ -1,7 +1,9 @@
 // The tiles as an SVG file: text and boxes with the colours written out, so it needs no CSS.
 import type { TFunction } from "i18next";
 import { themeColors } from "../../app/ui/themeColors";
+import { categoryIndex } from "../common2d";
 import { stateText, statName } from "./labels";
+import { fit, textWidth, wrap } from "./textFit";
 import type { Tile } from "./tiles";
 
 const TILE = 270;
@@ -9,14 +11,23 @@ const GAP = 12;
 const PAD = 12;
 const LINE = 18;
 const BAR = 14;
-/** Characters of 12 px text that fit next to each other in a tile, and in a state name. */
-const TITLE_CHARS = 36;
-const STATE_CHARS = 18;
+/** Space for the text of a tile, between two texts of a line, and for a percentage. */
+const FULL = TILE - 2 * PAD;
+const SPACE = 8;
+const PERCENT = 52;
+/** Font sizes: of the text, and of a single value (smaller for a long one, then in lines). */
+const FONT = 12;
+const BIG = 26;
+const BIG_MIN = 14;
+
+/** Characters an XML 1.0 file cannot hold, even escaped: controls and halves of a pair. */
+// eslint-disable-next-line no-control-regex
+const ILLEGAL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\ud800-\udfff\ufffe\uffff]/gu;
 
 const escape = (s: string) =>
-  s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c] ?? c);
-
-const shorten = (s: string, max: number) => (s.length > max ? `${s.slice(0, max - 3)}...` : s);
+  s
+    .replace(ILLEGAL, "")
+    .replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c] ?? c);
 
 function text(x: number, y: number, s: string, attrs = ""): string {
   return `<text x="${x}" y="${y}" ${attrs}>${escape(s)}</text>`;
@@ -30,8 +41,8 @@ function drawTile(tile: Tile, t: TFunction): { body: string; height: number } {
   const out: string[] = [];
   const right = TILE - PAD;
   let y = PAD + 12;
-  for (let i = 0; i < tile.title.length; i += TITLE_CHARS) {
-    out.push(text(PAD, y, tile.title.slice(i, i + TITLE_CHARS), 'font-weight="bold"'));
+  for (const line of wrap(tile.title, FULL, FONT, true)) {
+    out.push(text(PAD, y, line, 'font-weight="bold"'));
     y += LINE;
   }
   const only = tile.stats.length === 1 && tile.states.length === 0 ? tile.stats[0] : undefined;
@@ -42,24 +53,30 @@ function drawTile(tile: Tile, t: TFunction): { body: string; height: number } {
     out.push(text(PAD, y, t("summary.no_value")));
     y += LINE;
   } else if (only) {
-    out.push(text(PAD, y + 16, only.text, 'font-size="26"'));
-    out.push(text(PAD, y + 36, statName(only.stat, t)));
-    y += 36 + LINE;
+    const fits = Math.floor((BIG * FULL) / textWidth(only.text, BIG));
+    const size = Math.max(BIG_MIN, Math.min(BIG, fits));
+    y += 16;
+    for (const line of wrap(only.text, FULL, size)) {
+      out.push(text(PAD, y, line, `font-size="${size}"`));
+      y += LINE;
+    }
+    out.push(text(PAD, y + 2, statName(only.stat, t)));
+    y += 2 + LINE;
   } else {
     for (const s of tile.stats) {
-      out.push(text(PAD, y, statName(s.stat, t)), text(right, y, s.text, END));
+      const name = statName(s.stat, t);
+      const value = fit(s.text, FULL - textWidth(name, FONT) - SPACE, FONT);
+      out.push(text(PAD, y, name), text(right, y, value, END));
       y += LINE;
     }
   }
   if (tile.states.length > 0) {
-    const n = Math.max(1, colors.categorical.length);
-    const color = (code: number) => colors.categorical[Math.abs(code) % n] ?? colors.text;
-    const full = TILE - 2 * PAD;
+    const color = (code: number) => colors.categorical[categoryIndex(code)] ?? colors.text;
     const bar = `y="${y - 8}" height="${BAR}"`;
-    out.push(`<rect x="${PAD}" width="${full}" ${bar} fill="${colors.bg}"/>`);
+    out.push(`<rect x="${PAD}" width="${FULL}" ${bar} fill="${colors.bg}"/>`);
     let x = PAD;
     for (const s of tile.states) {
-      const width = Math.min(PAD + full - x, (full * s.percent) / 100);
+      const width = Math.min(PAD + FULL - x, (FULL * s.percent) / 100);
       out.push(
         `<rect data-state="" x="${x}" width="${width.toFixed(2)}" ${bar} fill="${color(s.code)}"/>`,
       );
@@ -68,10 +85,12 @@ function drawTile(tile: Tile, t: TFunction): { body: string; height: number } {
     y += BAR + 10;
     for (const s of tile.states) {
       const { time, percent } = stateText(s, t);
+      const labelX = PAD + 16;
+      const labelWidth = right - PERCENT - textWidth(time, FONT) - SPACE - labelX;
       out.push(
         `<rect x="${PAD}" y="${y - 9}" width="10" height="10" fill="${color(s.code)}"/>`,
-        text(PAD + 16, y, shorten(s.label, STATE_CHARS)),
-        text(right - 52, y, time, END),
+        text(labelX, y, fit(s.label, labelWidth, FONT)),
+        text(right - PERCENT, y, time, END),
         text(right, y, percent, END),
       );
       y += LINE;
@@ -111,7 +130,7 @@ export function tilesToSvg(
   const width = GAP + columns * (TILE + GAP);
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${top}" ` +
-    `viewBox="0 0 ${width} ${top}" font-family="system-ui, sans-serif" font-size="12" ` +
+    `viewBox="0 0 ${width} ${top}" font-family="system-ui, sans-serif" font-size="${FONT}" ` +
     `fill="${colors.text}"><rect width="100%" height="100%" fill="${colors.bg}"/>${out.join("")}</svg>`
   );
 }
@@ -129,7 +148,9 @@ export async function svgToPng(svg: string): Promise<Blob> {
     const canvas = document.createElement("canvas");
     canvas.width = image.naturalWidth * PNG_SCALE;
     canvas.height = image.naturalHeight * PNG_SCALE;
-    canvas.getContext("2d")?.drawImage(image, 0, 0, canvas.width, canvas.height);
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("no canvas to draw the summary on");
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
     return await new Promise((done, fail) =>
       canvas.toBlob((b) => (b ? done(b) : fail(new Error("no PNG of the summary"))), "image/png"),
     );

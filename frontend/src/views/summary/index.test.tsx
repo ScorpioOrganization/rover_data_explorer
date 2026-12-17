@@ -31,7 +31,7 @@ describe("summaryType", () => {
 
   it("reads only a whole number of columns", () => {
     expect(readStyle({ columns: 3, other: 1 })).toEqual({ columns: 3 });
-    for (const columns of [0, 2.5, "3", -1, null]) expect(readStyle({ columns })).toEqual({});
+    for (const columns of [0, 2.5, "3", -1, 1000, null]) expect(readStyle({ columns })).toEqual({});
   });
 });
 

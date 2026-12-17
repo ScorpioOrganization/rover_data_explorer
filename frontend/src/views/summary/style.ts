@@ -6,7 +6,11 @@ export interface SummaryStyle {
   columns?: number;
 }
 
-export const validColumns = (n: unknown): n is number => Number.isInteger(n) && (n as number) > 0;
+/** More tiles per row than this leave no room for their text. */
+const MAX_COLUMNS = 12;
+
+export const validColumns = (n: unknown): n is number =>
+  Number.isInteger(n) && (n as number) >= 1 && (n as number) <= MAX_COLUMNS;
 
 /** The style of a spec with only well typed keys (null reads as {}). */
 export function readStyle(style: ViewSpec["style"] | null | undefined): SummaryStyle {

@@ -2,6 +2,7 @@
 // one tile per Y field.
 import type { Table } from "apache-arrow";
 import i18n from "../../i18n";
+import type { Aggregate } from "../../model/generated/Aggregate";
 import type { ViewSpec } from "../../model/generated/ViewSpec";
 import type { SchemaContext } from "../../model/schemaContext";
 import { numCol, strCol, tableMeta } from "../common2d";
@@ -20,6 +21,8 @@ export interface TileState {
 export interface Tile {
   field: string;
   title: string;
+  /** The one statistic asked for; null: the default ones. */
+  aggregate: Aggregate | null;
   unit: string | null;
   /** In the order of the result; `text` is the value with its unit or state name. */
   stats: { stat: string; value: number; text: string }[];
@@ -52,10 +55,26 @@ function stateCode(label: string, field: string, ctx: SchemaContext): number {
   return Number.isInteger(n) ? n : 0;
 }
 
+/** The statistics of a field without an aggregate, by its type. */
+function defaultStats(field: string, ctx: SchemaContext): string[] {
+  switch (ctx.field(field)?.ty) {
+    case "enum":
+    case "bool":
+      return ["count", TIME_IN_STATE];
+    case "text":
+    case "text_list":
+    case "float_list":
+    case "int_list":
+      return ["count"];
+    default:
+      return ["min", "max", "mean", "count"];
+  }
+}
+
 /**
  * One tile per Y item of the spec, in order. `windowS` is the length of the time window, the
  * whole of the percentages. An item with an aggregate takes one row of its field, one without
- * takes its statistics, so the same field can have several tiles.
+ * takes the rows of its default statistics, each once, so the same field can have several tiles.
  */
 export function tilesFromTable(
   t: Table,
@@ -75,27 +94,37 @@ export function tilesFromTable(
     const tile: Tile = {
       field,
       title: seriesLabel({ field, split: null }, ctx),
+      aggregate,
       unit: ctx.field(field)?.unit ?? null,
       stats: [],
       states: [],
       missing: missing.has(field),
     };
     const rows = left.get(field) ?? [];
+    const own = aggregate ? [aggregate] : defaultStats(field, ctx);
+    const isBool = ctx.field(field)?.ty === "bool";
     const seen = new Set<string>();
     while (rows.length > 0 && !(aggregate && seen.size === 1)) {
       const row = rows[0] as number;
       const [stat, value, label] = [stats[row] ?? "", values[row], labels[row] ?? ""];
-      // a statistic the tile has already: the rows of the next tile of this field
-      if (seen.has(`${stat} ${label}`)) break;
+      // a row of the next tile of this field
+      if (!own.includes(stat) || seen.has(`${stat} ${label}`)) break;
       seen.add(`${stat} ${label}`);
       rows.shift();
       if (value === null || value === undefined || !Number.isFinite(value)) continue;
       if (stat === TIME_IN_STATE) {
         const percent = windowS > 0 ? Math.round((value / windowS) * 1000) / 10 : 0;
-        tile.states.push({ label, code: stateCode(label, field, ctx), seconds: value, percent });
+        const code = stateCode(label, field, ctx);
+        const name = isBool ? boolText(code === 1) : label;
+        tile.states.push({ label: name, code, seconds: value, percent });
       } else {
         tile.stats.push({ stat, value, text: statText(stat, value, field, ctx) });
       }
+    }
+    // no record in the window: a lone "count 0" says less than "no value"
+    const [first] = tile.stats;
+    if (!aggregate && tile.stats.length === 1 && first?.stat === "count" && first.value === 0) {
+      tile.stats = [];
     }
     return tile;
   });
