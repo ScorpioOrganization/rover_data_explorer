@@ -44,10 +44,11 @@ export function readoutLines(
   const { x, color } = spec.encodings;
   const y = spec.encodings.y[0];
   const lines: string[] = [];
+  const nameOf = (field: string) => (isTime(field) ? i18n.t("common2d.time") : field);
   const text = (field: string, v: number) =>
     isTime(field) ? timeText(v) : formatValue(v, field, ctx, boolText);
   const fieldLine = (field: string, v: number) =>
-    lines.push(i18n.t("common2d.tooltip.field", { field, value: text(field, v) }));
+    lines.push(i18n.t("common2d.tooltip.field", { field: nameOf(field), value: text(field, v) }));
 
   if (!isBinnedTable(t)) {
     const c = pointColumns(t);
@@ -75,7 +76,7 @@ export function readoutLines(
     const isValue = !isState(field, ctx) || !["mean", "median", "sum"].includes(enc);
     const value = isValue && enc !== "count" ? text(field, v) : formatNumber(v);
     const aggregate = key ? i18n.t(key) : enc;
-    lines.push(i18n.t("common2d.tooltip.value", { aggregate, field, value }));
+    lines.push(i18n.t("common2d.tooltip.value", { aggregate, field: nameOf(field), value }));
   };
   // a count as colour is the line with the number of samples below
   if (color && color.aggregate !== "count") aggregated(color, cell.value);
@@ -97,7 +98,7 @@ export function readoutLines(
     }
     const [unit, end] = isTime(field) ? ["", timeText] : [unitOf(field, ctx), formatNumber];
     const ends = { from: end(from), to: end(to), unit };
-    lines.push(i18n.t("common2d.tooltip.range", { field, ...ends }).trim());
+    lines.push(i18n.t("common2d.tooltip.range", { field: nameOf(field), ...ends }).trim());
   };
   range(x?.field, cell.x0, cell.x1);
   range(y?.field, cell.y0, cell.y1);

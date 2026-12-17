@@ -20,6 +20,8 @@
       "color_min": "Colour min",
       "color_max": "Colour max",
       "auto": "auto"
-    }
+    },
+    "bin_of": "Bin of {{field}}",
+    "time": "Time"
   }
 }

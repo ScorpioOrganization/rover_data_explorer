@@ -1,3 +1,4 @@
+import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { Select, type SelectOption } from "../app/ui/Select";
 import { i18nKey } from "../i18n/keys";
@@ -27,8 +28,17 @@ const TIME_BINS: [string, string][] = [
 ];
 
 /** The option value of a Time bin: its seconds, "none" without a time bin. */
-function binValue(bin: Bin | null): string {
+export function timeBinValue(bin: Bin | null): string {
   return bin && "time_ns" in bin ? String(bin.time_ns / 1e9) : "none";
+}
+
+/** The choices of a Time bin; a custom one of a saved file is kept as an extra choice. */
+export function timeBinOptions(bin: Bin | null, t: TFunction): SelectOption<string>[] {
+  const options = TIME_BINS.map(([value, key]) => ({ value, label: t(key) }));
+  const current = timeBinValue(bin);
+  if (!options.some((o) => o.value === current))
+    options.push({ value: current, label: t("shelves.bin.seconds", { seconds: current }) });
+  return options;
 }
 
 /**
@@ -50,11 +60,6 @@ export function TimeChipMenu(p: {
       label: t(key),
     }),
   );
-  const bins: SelectOption<string>[] = TIME_BINS.map(([value, key]) => ({ value, label: t(key) }));
-  // a custom bin of a saved file is kept as an extra choice
-  const current = binValue(e.bin);
-  if (!bins.some((b) => b.value === current))
-    bins.push({ value: current, label: t("shelves.bin.seconds", { seconds: current }) });
 
   return (
     <div className="rde-chip-menu-body">
@@ -72,8 +77,8 @@ export function TimeChipMenu(p: {
           <span>{t("shelves.bin.label")}</span>
           <Select
             label={t("shelves.bin.label")}
-            value={current}
-            options={bins}
+            value={timeBinValue(e.bin)}
+            options={timeBinOptions(e.bin, t)}
             onChange={(v) =>
               p.onChange({ ...e, bin: v === "none" ? null : { time_ns: Number(v) * 1e9 } })
             }
