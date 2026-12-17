@@ -16,13 +16,22 @@ export function ScatterInspector({ spec, ctx, onChange }: InspectorProps<ViewSpe
   const { t } = useTranslation();
   const e = spec.encodings;
   const style = readStyle(spec.style);
+  // without any bin the view draws points again, so the only one stays while its width is typed
+  const only = !(e.x?.bin && e.y[0]?.bin);
   const row = (encoding: Encoding | null | undefined, set: (next: Encoding) => void) => {
     if (!encoding) return null;
     const time = isTime(encoding.field);
     // an enum or a bool has one cell per value
     if (!time && !isNumeric(encoding.field, ctx)) return null;
     const name = time ? t("common2d.time") : encoding.field;
-    return <BinningRow name={name} encoding={encoding} onChange={set} />;
+    return (
+      <BinningRow
+        name={name}
+        encoding={encoding}
+        required={only && encoding.bin !== null}
+        onChange={set}
+      />
+    );
   };
   return (
     <>

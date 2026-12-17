@@ -102,8 +102,16 @@ describe("scatterOption", () => {
 
   it("names the axes with the unit and does not force zero onto them", () => {
     const o = option(points([{}]), specOf({ x: PING, y: CURRENT }), ctx, i18n.t, utc);
-    expect([o.xAxis.name, o.yAxis.name]).toEqual(["data (ms)", "data (A)"]);
+    expect([o.xAxis.name, o.yAxis.name]).toEqual([`${PING} (ms)`, `${CURRENT} (A)`]);
     expect(o.xAxis).toMatchObject({ type: "value", scale: true });
+    const errors = option(
+      points([{}]),
+      specOf({ x: "errors_counter.data", y: PING }),
+      ctx,
+      i18n.t,
+      utc,
+    );
+    expect(errors.xAxis.name).toBe("Errors");
   });
 
   it("shows the states of an enum axis by name", () => {
@@ -127,6 +135,17 @@ describe("scatterOption", () => {
       ["b", "#000002", [0, 7]],
     ]);
     expect(o.legend).toMatchObject({ show: true, data: ["a", "b"] });
+  });
+
+  it("leaves out a point that is no number", () => {
+    const o = option(
+      points([{ x: NaN }, { x: 1 }]),
+      specOf({ x: PING, y: CURRENT }),
+      ctx,
+      i18n.t,
+      utc,
+    );
+    expect(o.series[0]?.data.map((d) => d[0])).toEqual([1]);
   });
 
   it("maps Size to 4..16 px", () => {

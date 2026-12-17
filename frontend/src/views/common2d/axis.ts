@@ -45,7 +45,7 @@ export function fieldAxis(a: {
   const { encoding, ctx, colors, time } = a;
   const field = encoding?.field;
   const unit = unitOf(field, ctx);
-  const name = field?.split(".").at(-1) ?? "";
+  const name = field === undefined ? "" : (ctx.field(field)?.label ?? field);
   const common = {
     name: unit ? `${name} (${unit})` : name,
     nameLocation: "middle" as const,

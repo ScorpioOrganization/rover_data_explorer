@@ -122,6 +122,17 @@ describe("ScatterRenderer", () => {
     expect(await screen.findByText(/split and size/i)).toBeInTheDocument();
   });
 
+  it("asks for the Tooltip fields of cells without Split and Size of the view", async () => {
+    let s = addFieldToSpec(addFieldToSpec(spec, STATE, "split"), PING, "tooltip");
+    s = { ...s, encodings: { ...s.encodings, x: { ...s.encodings.x!, bin: { width: 5 } } } };
+    const { calls } = show(s);
+    await waitFor(() => expect(calls).toHaveLength(2));
+    for (const c of calls) {
+      const { encodings } = (c.body as QueryRequest).view;
+      expect(encodings).toMatchObject({ split: null, size: null });
+    }
+  });
+
   it("exports the chart as svg", async () => {
     show(spec);
     await waitFor(() => expect(chartOf()?.getOption().series).toHaveLength(1));
@@ -178,6 +189,29 @@ describe("ScatterInspector", () => {
     expect(changed()?.encodings.x?.bin).toEqual({ time_ns: 10e9 });
     fireEvent.change(form.getByRole("spinbutton"), { target: { value: "2.5" } });
     expect(changed()?.encodings.y[0]?.bin).toEqual({ width: 2.5 });
+  });
+
+  it("keeps the cells while a new width is typed", () => {
+    const one: ViewSpec = {
+      ...spec,
+      encodings: { ...spec.encodings, x: { ...spec.encodings.x!, bin: { width: 5 } } },
+    };
+    const changed = inspect(one);
+    const width = screen.getByRole("spinbutton", { name: new RegExp(PING) });
+    fireEvent.change(width, { target: { value: "" } });
+    expect(changed()).toBeUndefined();
+    expect(width).toHaveValue(null);
+    fireEvent.change(width, { target: { value: "20" } });
+    expect(changed()?.encodings.x?.bin).toEqual({ width: 20 });
+  });
+
+  it("an empty width is automatic when the other axis has a bin", () => {
+    const x = { ...spec.encodings.x!, bin: { width: 5 } };
+    const y = [{ ...spec.encodings.y[0]!, bin: { width: 2 } }];
+    const changed = inspect({ ...spec, encodings: { ...spec.encodings, x, y } });
+    const width = screen.getByRole("spinbutton", { name: new RegExp(PING) });
+    fireEvent.change(width, { target: { value: "" } });
+    expect(changed()?.encodings.x?.bin).toBeNull();
   });
 
   it("hides the binning of points and sets the point size", () => {

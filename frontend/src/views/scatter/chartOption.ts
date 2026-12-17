@@ -86,6 +86,7 @@ function pointSeries(
   for (let i = 0; i < t.numRows; i++) {
     const [px, py] = [c.x[i], c.y[i]];
     if (typeof px !== "number" || typeof py !== "number") continue;
+    if (!Number.isFinite(px) || !Number.isFinite(py)) continue;
     const key = splits[i] ?? null;
     const row = [
       axisValue(x?.field, px),

@@ -8,15 +8,24 @@ import { isTime } from "../../model/fieldRef";
 import type { Encoding } from "../../model/generated/Encoding";
 import "./formFields.css";
 
-/** A bin width as typed; empty is automatic, other text than a number above 0 changes nothing. */
-function WidthField(p: { label: string; encoding: Encoding; onChange(next: Encoding): void }) {
+/**
+ * A bin width as typed; empty is automatic (nothing yet when the width is `required`), other text
+ * than a number above 0 changes nothing.
+ */
+function WidthField(p: {
+  label: string;
+  encoding: Encoding;
+  required: boolean;
+  onChange(next: Encoding): void;
+}) {
   const { t } = useTranslation();
   const { bin } = p.encoding;
   const width = bin && "width" in bin ? bin.width : null;
   const [typed, setTyped] = useState(String(width ?? ""));
   const n = typed.trim() === "" ? null : Number(typed);
   // the width changed elsewhere (undo, the menu of the chip): show it
-  const shown = (n === null || n > 0) && n !== width ? String(width ?? "") : typed;
+  const typing = n === null ? p.required : !(n > 0);
+  const shown = n !== width && !typing ? String(width ?? "") : typed;
   return (
     <TextInput
       type="number"
@@ -28,8 +37,9 @@ function WidthField(p: { label: string; encoding: Encoding; onChange(next: Encod
       onChange={(text) => {
         setTyped(text);
         const next = Number(text);
-        if (text.trim() === "") p.onChange({ ...p.encoding, bin: null });
-        else if (next > 0) p.onChange({ ...p.encoding, bin: { width: next } });
+        if (text.trim() === "") {
+          if (!p.required) p.onChange({ ...p.encoding, bin: null });
+        } else if (next > 0) p.onChange({ ...p.encoding, bin: { width: next } });
       }}
     />
   );
@@ -39,6 +49,8 @@ function WidthField(p: { label: string; encoding: Encoding; onChange(next: Encod
 export function BinningRow(p: {
   name: string;
   encoding: Encoding;
+  /** The view needs this bin: an empty width keeps the last one. */
+  required?: boolean;
   onChange(next: Encoding): void;
 }) {
   const { t } = useTranslation();
@@ -57,7 +69,12 @@ export function BinningRow(p: {
           }
         />
       ) : (
-        <WidthField label={label} encoding={encoding} onChange={p.onChange} />
+        <WidthField
+          label={label}
+          encoding={encoding}
+          required={p.required ?? false}
+          onChange={p.onChange}
+        />
       )}
     </label>
   );
