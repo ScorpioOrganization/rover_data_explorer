@@ -212,6 +212,15 @@ describe("Timeline", () => {
     expect(markers.map((m) => m.getAttribute("data-kind"))).toEqual(["error", "warn"]);
   });
 
+  it("names the list element of a counter marker", async () => {
+    const lane = "counter:rover_can_driver_devices_status.data[].restart_counter@mast";
+    routes({ events: [{ lane, t0: at(426), t1: at(426), label: "+1", value: 1 }] });
+    renderTimeline();
+    const marker = await screen.findByTestId("marker-0");
+    expect(marker.getAttribute("data-kind")).toBe("other");
+    expect(marker.querySelector("title")?.textContent).toBe("restart_counter (mast) +1");
+  });
+
   it("hides the autonomy lane when the session has no such lane", async () => {
     routes({ events: STATE_ROWS.slice(2) });
     renderTimeline();

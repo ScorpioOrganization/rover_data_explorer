@@ -297,6 +297,7 @@ fn child_table_for_message_array() {
     let info = &out.topic.children[0];
     assert_eq!(info.table, name);
     assert_eq!(info.field, "rover_can_driver_devices_status.data[]");
+    assert_eq!(info.element_key.as_deref(), Some("device_name"));
     let counter = field(
         &info.fields,
         "rover_can_driver_devices_status.data[].restart_counter",
@@ -1249,4 +1250,95 @@ fn empty_message_placeholder_is_dropped() {
     );
     assert!(note(&out.topic.notes, "extra_fields").is_none());
     assert!(note(&out.topic.notes, "value_did_not_fit").is_none());
+}
+
+#[test]
+fn a_child_table_knows_its_position_and_element_key() {
+    let registry = custom_registry(&[
+        (
+            "t/Outer",
+            "int32 a\nt/Elem[] list\nt/Box box\nint32 z\nt/Elem[] last",
+        ),
+        ("t/Box", "t/Elem[] inner\nint32 n"),
+        ("t/Elem", "float64 v\nt/Leaf[] leaves\nint32 id"),
+        ("t/Leaf", "float64 w"),
+    ]);
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(
+        dir.path().join("t.yaml"),
+        "# t\ntypes:\n  t/Elem: { element_key: id }\n  t/Leaf: { element_key: w }\n",
+    )
+    .unwrap();
+    let semantics = Semantics::load(dir.path()).unwrap();
+    let out = Flattener::new("o", resolved("t/Outer"), &registry, &semantics).finish();
+    let got: Vec<(&str, u32, Option<&str>)> = out
+        .topic
+        .children
+        .iter()
+        .map(|c| (c.field.as_str(), c.position, c.element_key.as_deref()))
+        .collect();
+    // A key that is no text or integer field (t/Leaf.w) names no element.
+    assert_eq!(
+        got,
+        [
+            ("o.list[]", 1, Some("id")),
+            ("o.list[].leaves[]", 1, None),
+            ("o.box.inner[]", 0, Some("id")),
+            ("o.box.inner[].leaves[]", 1, None),
+            ("o.last[]", 4, Some("id")),
+            ("o.last[].leaves[]", 1, None),
+        ]
+    );
+}
+
+#[test]
+fn an_inferred_child_table_has_its_place_among_the_sorted_fields() {
+    let (registry, semantics) = vendored();
+    let mut f = Flattener::new("odd", unresolved(), registry, semantics);
+    f.push(&rec(
+        1,
+        map(vec![
+            ("z", Value::Int(1)),
+            ("items", Value::List(vec![map(vec![("k", Value::Int(1))])])),
+            ("a", Value::Int(2)),
+        ]),
+    ));
+    let child = &f.finish().topic.children[0];
+    assert_eq!((child.position, child.element_key.as_deref()), (1, None));
+}
+
+/// An `element_key` that names no field or type is ignored at run time, so it is caught here.
+#[test]
+fn every_shipped_element_key_is_a_field_that_can_name_an_element() {
+    let dir = repo_root().join("schemas/semantics");
+    let (registry, semantics) = vendored();
+    let mut seen = 0;
+    for file in std::fs::read_dir(dir).unwrap() {
+        let path = file.unwrap().path();
+        let text = std::fs::read_to_string(&path).unwrap();
+        seen += text.matches("element_key:").count();
+    }
+    let mut checked = 0;
+    for ty in registry.types() {
+        let Some(key) = semantics.element_key(&ty.full_name) else {
+            continue;
+        };
+        checked += 1;
+        let mut types: Vec<_> = registry.types().cloned().collect();
+        let list = format!("{}[] data", ty.full_name);
+        types.push(parse_msg("t/List", &list, "test.msg").unwrap());
+        let outer = Registry::from_types(types).unwrap();
+        let out = Flattener::new("o", resolved("t/List"), &outer, semantics).finish();
+        assert_eq!(
+            out.topic.children[0].element_key.as_deref(),
+            Some(key),
+            "{}",
+            ty.full_name
+        );
+    }
+    assert!(seen > 0);
+    assert_eq!(
+        checked, seen,
+        "an element_key of a type that does not exist"
+    );
 }

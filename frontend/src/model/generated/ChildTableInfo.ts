@@ -8,4 +8,14 @@ export type ChildTableInfo = {
 /**
  * `<entry>__<field>`.
  */
-table: string, field: string, fields: Array<FieldInfo>, };
+table: string, field: string, fields: Array<FieldInfo>, 
+/**
+ * Index of the list among the fields of its object, in the order of the message definition
+ * (inferred types: in the sorted order of the fields).
+ */
+position?: number, 
+/**
+ * Column that tells the elements apart (`element_key` of the semantics); `None`: the list
+ * index does.
+ */
+element_key?: string, };

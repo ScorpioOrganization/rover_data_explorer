@@ -213,6 +213,7 @@ fn event(
         entry: entry.into(),
         kind,
         field: field.map(Into::into),
+        element: (kind == EventKind::Counter).then(|| "dev".to_string()),
         t0_ns: t0,
         t1_ns: t0 + 5,
         label: "x".into(),
@@ -242,6 +243,7 @@ fn events_parquet_schema_exact() {
         ("t1_ns", DataType::Int64, false),
         ("label", DataType::Utf8, false),
         ("value", DataType::Int64, true),
+        ("element", DataType::Utf8, true),
     ];
     assert_eq!(schema.fields().len(), want.len());
     for (f, (name, ty, nullable)) in schema.fields().iter().zip(want) {
@@ -267,6 +269,9 @@ fn events_parquet_schema_exact() {
     let value = b.column(6).as_any().downcast_ref::<Int64Array>().unwrap();
     assert_eq!(value.value(1), -4);
     assert!(value.is_null(2));
+    let element = b.column(7).as_any().downcast_ref::<StringArray>().unwrap();
+    assert_eq!(element.value(1), "dev");
+    assert!(element.is_null(0) && element.is_null(2) && element.is_null(3));
 }
 
 #[test]
@@ -275,5 +280,5 @@ fn empty_events_file_has_the_schema() {
     let path = dir.path().join("events.parquet");
     write_events(&path, &[]).unwrap();
     let builder = ParquetRecordBatchReaderBuilder::try_new(File::open(&path).unwrap()).unwrap();
-    assert_eq!(builder.schema().fields().len(), 7);
+    assert_eq!(builder.schema().fields().len(), 8);
 }

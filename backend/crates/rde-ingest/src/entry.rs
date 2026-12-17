@@ -233,7 +233,7 @@ impl<'c, 'a> EntrySink<'c, 'a> {
             self.voxel_field = Some(field);
             self.history = Some(VoxelHistory::default());
         }
-        // The extractor needs the main table's fields before the first batch is drained: a
+        // The extractor needs the fields of every table before the first batch is drained: a
         // probe Flattener plans them (from the same first records when the type is unknown).
         let mut probe = Flattener::new(
             &self.entry,
@@ -246,7 +246,7 @@ impl<'c, 'a> EntrySink<'c, 'a> {
                 probe.push(record);
             }
         }
-        let fields = probe.finish().topic.fields;
+        let planned = probe.finish().topic;
         let flattener = Flattener::new(
             &self.entry,
             resolution.clone(),
@@ -256,7 +256,8 @@ impl<'c, 'a> EntrySink<'c, 'a> {
         self.phase = Phase::Ready(Box::new(Ready {
             resolution,
             flattener,
-            extractor: EventExtractor::new(&self.entry, &fields),
+            extractor: EventExtractor::new(&self.entry, &planned.fields)
+                .with_children(&planned.children),
         }));
         for mut record in waiting {
             if let Some(voxel) = &mut self.voxel {
@@ -468,8 +469,8 @@ impl RecordSink for EntrySink<'_, '_> {
     }
 }
 
-/// One batch of a table of the entry: the main table also feeds the event extractor and the
-/// stamp offsets.
+/// One batch of a table of the entry: it also feeds the event extractor, the main table the
+/// stamp offsets too.
 fn write_batch(
     entry: &str,
     extractor: &mut EventExtractor,
@@ -492,6 +493,8 @@ fn write_batch(
                 }
             }
         }
+    } else {
+        extractor.consume_child(table, batch);
     }
     tables.write(table, batch)
 }

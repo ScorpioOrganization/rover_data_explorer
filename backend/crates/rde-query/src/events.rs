@@ -323,7 +323,8 @@ pub(crate) fn events_rows(
         seen.push(&y.field);
         let rf = resolve(ctx, &y.field)?;
         if rf.child {
-            // events.parquet has no state or counter rows of child table fields either (M1.11).
+            // A child table field has many values per message, so it has no single lane. The events of
+            // its elements come from events.parquet (M3.25).
             return Err(QueryError::Unsupported(format!(
                 "{}: events of child table fields",
                 rf.field

@@ -367,3 +367,14 @@ fn unit_spellings_are_canonical() {
         }
     }
 }
+
+#[test]
+fn element_key_is_read_from_the_type() {
+    let s = sem();
+    assert_eq!(
+        s.element_key("scorpio_interfaces/CbHeartbeatStatus"),
+        Some("device_name")
+    );
+    assert_eq!(s.element_key("geometry_msgs/PoseStamped"), None);
+    assert_eq!(s.element_key("no_such/Type"), None);
+}

@@ -67,3 +67,21 @@ export function markerKind(lane: string): "error" | "warn" | "other" {
   if (m?.[1] === "warnings_counter") return "warn";
   return "other";
 }
+
+/**
+ * The name of a timeline event lane (`<kind>:<field>`, `<kind>:<field>@<element>` or
+ * `<kind>:<entry>`) for the reader: the field reference or entry, and for an element of a list
+ * `<field label> (<element>)`. Without a label the last part of the field path stands for it.
+ */
+export function eventLaneLabel(
+  lane: string,
+  labelOf: (field: string) => string | null | undefined = () => null,
+): string {
+  const name = lane.slice(lane.indexOf(":") + 1);
+  // Field references hold no "@"; an element key may.
+  const at = name.indexOf("@");
+  if (at < 0) return name;
+  const field = name.slice(0, at);
+  const label = labelOf(field) ?? field.slice(field.lastIndexOf(".") + 1);
+  return `${label} (${name.slice(at + 1)})`;
+}

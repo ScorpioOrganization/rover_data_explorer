@@ -186,12 +186,98 @@ fn record_tree_keeps_field_info_order_next_to_arrays() {
     let tc = build_session(600.0, vec![t], vec![]);
     let q = SessionQuery::open(&tc.cache).unwrap();
     let tree = q.record_tree("o", 0).unwrap();
-    // schema.json does not say where an array sits among the fields of its object, so the
-    // array follows them.
+    // The test cache puts a child table after the fields (position 2).
     assert_eq!(keys(&tree.value), vec!["b", "a", "list"]);
     assert_eq!(keys(&tree.value["a"]), vec!["y", "x"]);
     let text = serde_json::to_string(&tree.value).unwrap();
     assert_eq!(text, r#"{"b":1,"a":{"y":2,"x":3},"list":[{"v":4}]}"#);
+}
+
+/// Sets the position of a child table in schema.json.
+fn set_position(tc: &TestCache, field: &str, position: u32) {
+    use rde_model::SessionSchema;
+
+    let path = tc.cache.schema_path();
+    let mut schema: SessionSchema =
+        serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    let child = schema.topics[0]
+        .children
+        .iter_mut()
+        .find(|c| c.field == field)
+        .unwrap();
+    child.position = position;
+    std::fs::write(&path, serde_json::to_string(&schema).unwrap()).unwrap();
+}
+
+#[test]
+fn record_tree_places_a_child_array_at_its_position() {
+    let list = |field| ChildSpec {
+        field,
+        parent_row: vec![0],
+        cols: vec![("v", Col::I64(vec![Some(4)]))],
+    };
+    let mut t = periodic("o", 1.0);
+    t.t_ns = vec![at(0.0)];
+    // The message: first[], a { y, inner[], x }, null_one, list[], b.
+    t.cols = vec![
+        ("a.y", Col::I64(vec![Some(2)])),
+        ("a.x", Col::I64(vec![Some(3)])),
+        ("null_one", Col::I64(vec![None])),
+        ("b", Col::I64(vec![Some(1)])),
+    ];
+    t.children = vec![list("first"), list("a.inner"), list("list")];
+    let tc = build_session(600.0, vec![t], vec![]);
+    set_position(&tc, "o.first[]", 0);
+    set_position(&tc, "o.a.inner[]", 1);
+    set_position(&tc, "o.list[]", 3);
+    let q = SessionQuery::open(&tc.cache).unwrap();
+    let tree = q.record_tree("o", 0).unwrap();
+    // `null_one` is left out, and still counts as the field before the list.
+    assert_eq!(keys(&tree.value), vec!["first", "a", "list", "b"]);
+    assert_eq!(keys(&tree.value["a"]), vec!["y", "inner", "x"]);
+}
+
+#[test]
+fn an_object_that_holds_only_a_list_does_not_move_the_lists_after_it() {
+    let list = |field| ChildSpec {
+        field,
+        parent_row: vec![0],
+        cols: vec![("v", Col::I64(vec![Some(4)]))],
+    };
+    let mut t = periodic("o", 1.0);
+    t.t_ns = vec![at(0.0)];
+    // The message: a, joints { data[] }, hosts[], b, tail { data[] }.
+    t.cols = vec![
+        ("a", Col::I64(vec![Some(1)])),
+        ("b", Col::I64(vec![Some(2)])),
+    ];
+    t.children = vec![list("joints.data"), list("hosts"), list("tail.data")];
+    let tc = build_session(600.0, vec![t], vec![]);
+    set_position(&tc, "o.joints.data[]", 0);
+    set_position(&tc, "o.hosts[]", 2);
+    set_position(&tc, "o.tail.data[]", 0);
+    let q = SessionQuery::open(&tc.cache).unwrap();
+    let tree = q.record_tree("o", 0).unwrap();
+    assert_eq!(keys(&tree.value), vec!["a", "joints", "hosts", "b", "tail"]);
+}
+
+#[test]
+fn record_tree_places_a_second_level_array_at_its_position() {
+    let mut t = periodic("o", 1.0);
+    t.t_ns = vec![at(0.0)];
+    t.cols = vec![("n", Col::I64(vec![Some(2)]))];
+    t.children = vec![ChildSpec {
+        field: "a",
+        parent_row: vec![0, 0],
+        cols: vec![("k", Col::I64(vec![Some(1), Some(2)]))],
+    }];
+    let tc = build_session(600.0, vec![t], vec![]);
+    add_second_level_child(&tc);
+    let q = SessionQuery::open(&tc.cache).unwrap();
+    let tree = q.record_tree("o", 0).unwrap();
+    // `o.a[].b[]` has position 0: before `k`.
+    assert_eq!(keys(&tree.value["a"][0]), vec!["b", "k"]);
+    assert_eq!(keys(&tree.value["a"][1]), vec!["b", "k"]);
 }
 
 #[test]
@@ -265,6 +351,8 @@ fn add_second_level_child(tc: &TestCache) {
             max: None,
             null_count: 0,
         }],
+        position: 0,
+        element_key: None,
     });
     std::fs::write(&path, serde_json::to_string(&schema).unwrap()).unwrap();
 }
