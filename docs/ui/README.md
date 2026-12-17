@@ -80,12 +80,15 @@ Layout and builder decisions: [0010](../decisions/0010-docking-layout-shelves-bu
   level conditions), Tooltip. A chip has an x to remove it and a small menu (aggregation, show as,
   bin).
 - **Show me**: a row of marks, each enabled when the fields on the shelves fit it (for example
-  Heatmap when X and Y are positions or Time and Color is numeric).
+  Heatmap when X and Y are positions or Time and Color is numeric). The Mark list offers every
+  mark; it drops the fields the new mark does not draw. Heatmap gives positions cells of 2 m, Time
+  bins of one minute and two plain numbers bins of a 20th of the range of X.
 - **Align on**: base topic, method (previous, nearest, linear), tolerance in seconds (default:
   each matched topic's hold, shown), and a short explanation of the effect. Shown whenever values
   of several topics must pair (scatter, map, table, color, split). A time series with fields from
   several topics shows "each series on its own times" instead and the align settings only for a
   split by a field of another topic ([0013](../decisions/0013-time-series-own-times.md)).
+  Events and Summary read every field on its own times and never show it.
 - **Style**: title, axis labels, colour scale, bin size, ranges.
 - **Export**: PNG, SVG, CSV, JSON of this view.
 

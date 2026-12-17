@@ -33,9 +33,12 @@ const METHODS: { id: AlignMethod; name: string; explain: string }[] = [
   },
 ];
 
-/** True when the inspector shows Align on: fields of several topics, not an events view. */
+/** The kinds that read every field on the times of its own topic. */
+const OWN_TIMES = new Set<ViewSpec["kind"]>(["events", "summary"]);
+
+/** True when the inspector shows Align on: fields of several topics that the view pairs. */
 export function showsAlign(spec: ViewSpec): boolean {
-  return spec.kind !== "events" && needsAlign(spec);
+  return !OWN_TIMES.has(spec.kind) && needsAlign(spec);
 }
 
 /**

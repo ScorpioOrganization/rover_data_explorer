@@ -5,7 +5,7 @@ import type { ViewSpec } from "../model/generated/ViewSpec";
 import { enc, openTestSession, specOf, testCtx, testViewType } from "../test/viewTypes";
 import { registerView } from "../views/registry";
 import { timeSeriesType } from "../views/timeseries";
-import { AlignSection, defaultToleranceText } from "./AlignSection";
+import { AlignSection, defaultToleranceText, showsAlign } from "./AlignSection";
 
 registerView(timeSeriesType);
 registerView(testViewType("scatter", "scatter", (e) => e.x !== null && e.y.length > 0));
@@ -108,5 +108,12 @@ describe("AlignSection", () => {
       "placeholder",
       "default: vesc1_current 1.25 s",
     );
+  });
+
+  it("is not shown for views that read every field on its own times", () => {
+    const y = [enc("vesc1_current.data"), enc("autonomy_manager_state.state")];
+    expect(showsAlign(specOf("summary", { y }))).toBe(false);
+    expect(showsAlign(specOf("events", { y }))).toBe(false);
+    expect(showsAlign(specOf("bar", { y }))).toBe(true);
   });
 });
