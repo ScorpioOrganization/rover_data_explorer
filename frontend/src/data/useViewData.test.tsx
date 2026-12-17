@@ -179,4 +179,16 @@ describe("useViewData", () => {
     expect(hook.current.error?.code).toBe("unknown_field");
     expect(hook.current.loading).toBe(false);
   });
+
+  it("gives the same error object at every render", async () => {
+    // 200 with a body that is no Arrow stream: an error of the client side, not an ApiError
+    mockFetch({ [QUERY]: () => new Response(new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8, 9])) });
+    const spec = currentSpec();
+    const { result: hook, rerender } = render(spec);
+    await waitFor(() => expect(hook.current.error).not.toBeNull(), { timeout: 5000 });
+    const first = hook.current.error;
+    expect(first?.code).toBe("unknown");
+    rerender({ spec });
+    expect(hook.current.error).toBe(first);
+  });
 });

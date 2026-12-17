@@ -2,11 +2,13 @@ import type { EChartsOption } from "echarts";
 import { CustomChart, LineChart, ScatterChart } from "echarts/charts";
 import {
   AxisPointerComponent,
+  DataZoomInsideComponent,
   GridComponent,
   LegendComponent,
   MarkAreaComponent,
   MarkLineComponent,
   TooltipComponent,
+  VisualMapContinuousComponent,
 } from "echarts/components";
 import * as echarts from "echarts/core";
 import type { ECharts } from "echarts/core";
@@ -25,6 +27,8 @@ echarts.use([
   LegendComponent,
   MarkLineComponent,
   MarkAreaComponent,
+  DataZoomInsideComponent,
+  VisualMapContinuousComponent,
   CanvasRenderer,
   SVGRenderer,
 ]);
@@ -129,6 +133,22 @@ export async function chartToPng(chart: ECharts): Promise<Blob> {
     backgroundColor: bg || undefined,
   });
   return dataUrlToBlob(url);
+}
+
+/** Renders an option that is not on the page as chartToPng does, for a view made of layers. */
+export async function optionToPng(
+  option: EChartsOption,
+  width: number,
+  height: number,
+): Promise<Blob> {
+  const el = document.createElement("div");
+  const chart = echarts.init(el, undefined, { renderer: "canvas", width, height });
+  try {
+    chart.setOption({ ...option, animation: false });
+    return await chartToPng(chart);
+  } finally {
+    chart.dispose();
+  }
 }
 
 /** Renders an option without the page (ECharts server side SVG renderer) to an SVG file. */
