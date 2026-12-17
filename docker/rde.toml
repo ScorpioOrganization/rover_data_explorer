@@ -55,6 +55,14 @@
 # Profile small: 20000.
 # max_table_rows = 100000
 
+# Most points of one Map 2D or Scatter layer sent to the browser; more are thinned out. At least 1.
+# Profile small: 5000.
+# max_points_2d = 20000
+
+# Most cells of a heatmap or bars of a histogram in one result; when there would be more, the bins
+# are made wider until they fit. At least 1. Profile small: 5000.
+# max_bins = 20000
+
 # Threads of the query engine (DuckDB) per open session; 0 means the number of cores, at most 4.
 # Profile small: 2.
 # duckdb_threads = 0

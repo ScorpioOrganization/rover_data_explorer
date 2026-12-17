@@ -69,6 +69,7 @@ const API_ERROR_CODES = [
   "ingesting",
   "workspace_not_found",
   "workspace_conflict",
+  "template_not_found",
   "bad_workspace_name",
   "unsupported_version",
   "unknown_entry",

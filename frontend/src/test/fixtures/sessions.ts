@@ -17,6 +17,7 @@ export function summary(over: Partial<SessionSummary> = {}): SessionSummary {
     contains_zst: false,
     topic_count: 12,
     has_voxels: true,
+    is_sample: false,
     ...over,
   };
 }

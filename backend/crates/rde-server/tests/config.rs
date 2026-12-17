@@ -306,6 +306,27 @@ fn m2_query_keys_follow_profile() {
 }
 
 #[test]
+fn limits_of_the_2d_queries() {
+    let c = load_file("[query]\nmax_points_2d = 7\nmax_bins = 8\n", &[]).unwrap();
+    assert_eq!((c.query_max_points_2d, c.query_max_bins), (7, 8));
+    let env = [
+        ("RDE_QUERY__MAX_POINTS_2D", "9"),
+        ("RDE_QUERY__MAX_BINS", "10"),
+    ];
+    let c = load_file("", &env).unwrap();
+    assert_eq!((c.query_max_points_2d, c.query_max_bins), (9, 10));
+    let opts = rde_server::queries::query_options(&c);
+    assert_eq!((opts.max_points_2d, opts.max_bins), (9, 10));
+    for key in ["max_points_2d", "max_bins"] {
+        let err = load_file(&format!("[query]\n{key} = 0\n"), &[]).unwrap_err();
+        assert!(
+            matches!(err, ConfigError::Invalid { key: ref k, .. } if *k == format!("query.{key}")),
+            "{err:?}"
+        );
+    }
+}
+
+#[test]
 fn allowed_hosts_from_env_and_toml() {
     assert!(load_file("", &[]).unwrap().allowed_hosts.is_empty());
     let c = load_file("allowed_hosts = [\"app\"]\n", &[]).unwrap();

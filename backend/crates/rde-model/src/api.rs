@@ -34,6 +34,9 @@ pub struct SessionSummary {
     pub contains_zst: Option<bool>,
     pub topic_count: Option<u32>,
     pub has_voxels: Option<bool>,
+    /// The synthetic sample session of the image, not a session of the data dir.
+    #[serde(default)]
+    pub is_sample: bool,
 }
 
 /// A message of the events WebSocket.

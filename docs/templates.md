@@ -119,6 +119,21 @@ order found) and `skipped_conditions` (`condition_id`, `reason`). A reason is
 `{"type": "unbound", "placeholder": .., "label_key": ..}` or
 `{"type": "missing_field", "field": ..}`.
 
+## Binding API
+
+`POST /api/v1/sessions/{key}/templates/{id}/bind` binds the template file
+`<templates_dir>/<id>.json` to an ingested session and answers `200` with the `BindResult`
+described above. The request needs no body. Nothing is saved: the client opens the workspace of
+the result and its normal save keeps it.
+
+| Answer | When |
+|---|---|
+| `404 template_not_found` | `<id>` is not `[a-z][a-z0-9_]{0,63}`, there is no such file, or it does not parse (the server log says why) |
+| `404 session_not_found`, `409 not_ingested`, `409 stale` | as for `GET .../schema`; checked before the template |
+| `400 invalid_request` | the file breaks a rule of this page (the message names it) |
+
+The file is read on every request, so an edited template counts at once.
+
 ## Example
 
 ```json

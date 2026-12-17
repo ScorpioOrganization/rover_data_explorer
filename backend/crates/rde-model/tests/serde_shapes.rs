@@ -117,9 +117,11 @@ fn summary_roundtrips() {
         contains_zst: Some(true),
         topic_count: Some(3),
         has_voxels: None,
+        is_sample: true,
     };
     let v = js(&s);
     assert_eq!(v["kind"], json!("dir"));
     assert_eq!(v["status"], json!({"type": "ingested"}));
+    assert_eq!(v["is_sample"], json!(true));
     assert_eq!(serde_json::from_value::<SessionSummary>(v).unwrap(), s);
 }
