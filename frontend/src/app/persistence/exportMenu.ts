@@ -1,5 +1,6 @@
 // The header Export menu: the exporters of the selected view, then "Export workspace (JSON)" and
 // "Import workspace".
+import { openReplaceConfirm, replacedContent } from "../../builder/templates/ReplaceConfirm";
 import { queryClient } from "../../data/queryClient";
 import i18n from "../../i18n";
 import { i18nKey } from "../../i18n/keys";
@@ -81,8 +82,9 @@ function errorMessage(r: Extract<ImportResult, { ok: false }>): string {
 
 /**
  * Imports a workspace file into the open session: a file that does not fit (missing topics,
- * conditions on them, unreadable parts) asks first (ImportDialog), any other is imported at once
- * with a toast. Refusals show a toast; nothing rejects.
+ * conditions on them, unreadable parts) asks first (ImportDialog), and so does any other that
+ * replaces open views or conditions (ReplaceConfirm); else it is imported at once. A toast says it
+ * is done. Refusals show a toast; nothing rejects.
  */
 export async function importWorkspaceFile(file: File): Promise<void> {
   const { key, schema, ctx } = useSessionStore.getState();
@@ -128,8 +130,13 @@ export async function importWorkspaceFile(file: File): Promise<void> {
       },
     );
   } else if (fits) {
-    applyImport(key, ws, true);
-    showToast(i18n.t("persistence.import.done"));
+    const apply = () => {
+      applyImport(key, ws, true);
+      showToast(i18n.t("persistence.import.done"));
+    };
+    const replaced = replacedContent();
+    if (replaced === null) apply();
+    else openReplaceConfirm({ replaced, onExport: exportWorkspace, onReplace: apply });
   } else {
     openImportDialog(result, ctx, () => applyImport(key, ws, true));
   }

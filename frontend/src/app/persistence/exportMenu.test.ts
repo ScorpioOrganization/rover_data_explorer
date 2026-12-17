@@ -158,6 +158,37 @@ describe("exportMenu", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
+  it("a fitting import with open views asks first", async () => {
+    const ws = () => useWorkspaceStore.getState();
+    const mine = ws().addView(specOf("timeseries", {}));
+    const view = specOf("timeseries", { y: [enc("vesc1_current.data")] });
+    const choose = async (name: string) => {
+      await importWorkspaceFile(file(workspace({ views: [view] })));
+      const dialog = await screen.findByRole("dialog");
+      expect(dialog.textContent).toContain("This replaces your current views. Export them first?");
+      expect(Object.keys(ws().views)).toEqual([mine]);
+      fireEvent.click(screen.getByRole("button", { name }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    };
+    await choose("Cancel");
+    expect(Object.keys(ws().views)).toEqual([mine]);
+    expect(toasts()).toEqual([]);
+    expect(downloadBlob).not.toHaveBeenCalled();
+
+    // Export downloads the views of now, then imports
+    await choose("Export");
+    const [blob] = vi.mocked(downloadBlob).mock.calls[0] as [Blob, string];
+    expect(await blob.text()).toContain(mine);
+    expect(Object.keys(ws().views)).toEqual([view.id]);
+    expect(toasts()).toHaveLength(1);
+
+    ws().removeView(view.id);
+    useWorkspaceStore.setState({ views: { [mine]: { ...view, id: mine } } });
+    await choose("Replace");
+    expect(downloadBlob).toHaveBeenCalledTimes(1);
+    expect(Object.keys(ws().views)).toEqual([view.id]);
+  });
+
   it("asks before importing a file with missing topics", async () => {
     const before = useWorkspaceStore.getState().addView(specOf("timeseries", {}));
     const view = specOf("timeseries", { y: [enc("gnss_fix.latitude")] });
