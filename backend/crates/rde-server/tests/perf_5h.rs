@@ -624,6 +624,13 @@ fn two_d_kinds_on_whole_session_under_200_ms() {
         raised.encodings.x = Some(binned(FieldRef::TIME, Bin::TimeNs(NS_PER_S)));
         raised.encodings.y = vec![binned("joint_states.position[0]", Bin::Width(0.001))];
 
+        // The topic with most samples, in almost as many bins as a result can have.
+        let mut fast = view(
+            ViewKind::Bar,
+            vec![of("obrotowa_enabled.data", Aggregate::Mean)],
+        );
+        fast.encodings.x = Some(binned(FieldRef::TIME, Bin::TimeNs(NS_PER_S)));
+
         let mut lines = Vec::new();
         for (case, spec, min_rows) in [
             (
@@ -651,6 +658,11 @@ fn two_d_kinds_on_whole_session_under_200_ms() {
                  (made wider for max_bins)",
                 raised,
                 16_000,
+            ),
+            (
+                "bar: @time in 1 s bins, mean obrotowa_enabled.data (9 Hz, the topic with most samples)",
+                fast,
+                17_500,
             ),
         ] {
             let body = query(spec, whole(&s), vec![]);
