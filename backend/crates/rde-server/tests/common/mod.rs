@@ -27,6 +27,11 @@ pub fn case(name: &str) -> PathBuf {
     repo().join("fixtures/generated").join(name)
 }
 
+/// `fixtures/generated`, a data dir with every case.
+pub fn generated() -> PathBuf {
+    repo().join("fixtures/generated")
+}
+
 /// `fixtures/generated/<case>.expected.json`.
 pub fn expected(name: &str) -> Value {
     let path = repo()
@@ -48,10 +53,26 @@ pub fn config(data_dir: &Path, cache_dir: &Path) -> Config {
     }
 }
 
+/// `config` with a templates dir and a sample dir. The cache dir is a placeholder, `app_with`
+/// replaces it.
+pub fn test_config(data_dir: &Path, templates_dir: &Path, sample_dir: Option<&Path>) -> Config {
+    Config {
+        templates_dir: templates_dir.to_path_buf(),
+        sample_dir: sample_dir.map(Path::to_path_buf),
+        ..config(data_dir, Path::new(""))
+    }
+}
+
 /// State and router over `data_dir` with a fresh cache dir (kept alive by the returned guard).
 pub fn app(data_dir: &Path) -> (tempfile::TempDir, AppState, Router) {
+    app_with(config(data_dir, Path::new("")))
+}
+
+/// `app` with a given config; its cache dir is replaced by a fresh one.
+pub fn app_with(mut config: Config) -> (tempfile::TempDir, AppState, Router) {
     let cache = tempfile::tempdir().unwrap();
-    let state = AppState::new(config(data_dir, cache.path())).unwrap();
+    config.cache_dir = cache.path().to_path_buf();
+    let state = AppState::new(config).unwrap();
     let app = router(state.clone());
     (cache, state, app)
 }
@@ -224,7 +245,7 @@ pub fn served_session_with(
     let mut config = config(data.path(), cache.path());
     change(&mut config);
     let state = AppState::new(config).unwrap();
-    state.sessions.rebuild(data.path()).unwrap();
+    state.sessions.rebuild(data.path(), None).unwrap();
     let app = router(state.clone());
     TestApp {
         dirs: (data, cache),

@@ -65,6 +65,10 @@ pub struct Config {
     pub query_max_points_per_series: u32,
     /// Rows a Table view receives before its result says "truncated" (at least 1).
     pub query_max_table_rows: u32,
+    /// Points of one Map 2D or Scatter layer; more are thinned out (at least 1).
+    pub query_max_points_2d: u32,
+    /// Cells or bars of one binned result; the bins grow until they fit (at least 1).
+    pub query_max_bins: u32,
     /// DuckDB threads per session; 0 means min(available cores, 4).
     pub query_duckdb_threads: usize,
     /// DuckDB memory limit per session in MiB (at least 64); above it DuckDB spills to
@@ -108,6 +112,8 @@ struct Layer {
 struct QueryLayer {
     max_points_per_series: Option<u32>,
     max_table_rows: Option<u32>,
+    max_points_2d: Option<u32>,
+    max_bins: Option<u32>,
     duckdb_threads: Option<usize>,
     duckdb_memory_limit_mib: Option<u64>,
     pool_size: Option<usize>,
@@ -180,6 +186,8 @@ impl Layer {
             query: QueryLayer {
                 max_points_per_series: env_value(env, "query.max_points_per_series", parse_number)?,
                 max_table_rows: env_value(env, "query.max_table_rows", parse_number)?,
+                max_points_2d: env_value(env, "query.max_points_2d", parse_number)?,
+                max_bins: env_value(env, "query.max_bins", parse_number)?,
                 duckdb_threads: env_value(env, "query.duckdb_threads", parse_number)?,
                 duckdb_memory_limit_mib: env_value(
                     env,
@@ -221,6 +229,8 @@ impl Config {
         "ingest_threads",
         "query.max_points_per_series",
         "query.max_table_rows",
+        "query.max_points_2d",
+        "query.max_bins",
         "query.duckdb_threads",
         "query.duckdb_memory_limit_mib",
         "query.pool_size",
@@ -247,6 +257,8 @@ impl Config {
             ingest_threads: if small { 2 } else { 0 },
             query_max_points_per_series: if small { 2000 } else { 5000 },
             query_max_table_rows: if small { 20_000 } else { 100_000 },
+            query_max_points_2d: if small { 5000 } else { 20_000 },
+            query_max_bins: if small { 5000 } else { 20_000 },
             query_duckdb_threads: if small { 2 } else { 0 },
             query_duckdb_memory_limit_mib: if small { 768 } else { 2048 },
             query_pool_size: if small { 2 } else { 4 },
@@ -324,6 +336,8 @@ impl Config {
             layer.query.max_points_per_series,
         );
         set(&mut self.query_max_table_rows, layer.query.max_table_rows);
+        set(&mut self.query_max_points_2d, layer.query.max_points_2d);
+        set(&mut self.query_max_bins, layer.query.max_bins);
         set(&mut self.query_duckdb_threads, layer.query.duckdb_threads);
         set(
             &mut self.query_duckdb_memory_limit_mib,
@@ -369,6 +383,12 @@ impl Config {
         }
         if self.query_max_table_rows < 1 {
             return Err(invalid("query.max_table_rows", "must be at least 1"));
+        }
+        if self.query_max_points_2d < 1 {
+            return Err(invalid("query.max_points_2d", "must be at least 1"));
+        }
+        if self.query_max_bins < 1 {
+            return Err(invalid("query.max_bins", "must be at least 1"));
         }
         if self.query_duckdb_memory_limit_mib < 64 {
             return Err(invalid(

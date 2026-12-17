@@ -1,4 +1,4 @@
-//! The sessions of the data dir by key.
+//! The sessions of the data dir and the sample session by key.
 //!
 //! The key of a session holds its fingerprint, so it can only be known by looking at the source.
 //! The index is rebuilt from `list_sessions` on every `GET /sessions` and once on a lookup miss,
@@ -23,6 +23,8 @@ pub struct IndexedSession {
     /// The files of a `Dir` source (listed for the fingerprint anyway); `None` for an archive,
     /// whose listing would decompress the whole file.
     pub entries: Option<Vec<EntryInfo>>,
+    /// Found in the sample dir, not in the data dir.
+    pub is_sample: bool,
 }
 
 /// Key -> session candidate of the last rebuild.
@@ -51,30 +53,64 @@ fn index_one(candidate: &SessionCandidate) -> Result<Option<IndexedSession>, Str
         key: SessionKey::new(&source.info().name, &fingerprint),
         candidate: candidate.clone(),
         entries,
+        is_sample: false,
     }))
 }
 
+/// The sessions below `dir`, sorted by `relative_path`. One that cannot be read is left out with
+/// a log line.
+fn index_dir(dir: &Path) -> Result<Vec<IndexedSession>, FormatError> {
+    let candidates = list_sessions(dir)?;
+    let mut sessions = Vec::with_capacity(candidates.len());
+    for candidate in &candidates {
+        match index_one(candidate) {
+            Ok(Some(session)) => sessions.push(session),
+            Ok(None) => {}
+            Err(e) => tracing::warn!(
+                session = %candidate.relative_path,
+                "session left out of the list: {e}"
+            ),
+        }
+    }
+    Ok(sessions)
+}
+
+/// The sessions of the sample dir. It is an extra of the image, so a dir that is missing or
+/// cannot be listed never fails the session list.
+fn index_samples(dir: &Path) -> Vec<IndexedSession> {
+    if !dir.is_dir() {
+        return Vec::new();
+    }
+    let mut sessions = index_dir(dir).unwrap_or_else(|e| {
+        tracing::warn!("cannot list the sample sessions in {}: {e}", dir.display());
+        Vec::new()
+    });
+    for session in &mut sessions {
+        session.is_sample = true;
+    }
+    sessions
+}
+
 impl SessionIndex {
-    /// Lists the sessions below `data_dir` (sorted by `relative_path`) and replaces the index
-    /// with them. A session that cannot be read is left out with a log line. Blocking: call it
-    /// from `spawn_blocking`.
-    pub fn rebuild(&self, data_dir: &Path) -> Result<Vec<IndexedSession>, ApiError> {
-        let candidates = list_sessions(data_dir).map_err(|e| {
+    /// Lists the sessions below `data_dir` (sorted by `relative_path`), then those of
+    /// `sample_dir`, and replaces the index with them. A sample the data dir holds too (same key)
+    /// is listed once, as the one of the data dir. A session that cannot be read is left out with
+    /// a log line. Blocking: call it from `spawn_blocking`.
+    pub fn rebuild(
+        &self,
+        data_dir: &Path,
+        sample_dir: Option<&Path>,
+    ) -> Result<Vec<IndexedSession>, ApiError> {
+        let mut sessions = index_dir(data_dir).map_err(|e| {
             ApiError::internal(format!(
                 "cannot list the sessions of the data directory {}: {e}",
                 data_dir.display()
             ))
         })?;
-        let mut sessions = Vec::with_capacity(candidates.len());
-        for candidate in &candidates {
-            match index_one(candidate) {
-                Ok(Some(session)) => sessions.push(session),
-                Ok(None) => {}
-                Err(e) => tracing::warn!(
-                    session = %candidate.relative_path,
-                    "session left out of the list: {e}"
-                ),
-            }
+        if let Some(dir) = sample_dir {
+            let mut samples = index_samples(dir);
+            samples.retain(|sample| sessions.iter().all(|s| s.key != sample.key));
+            sessions.append(&mut samples);
         }
         let mut map = HashMap::with_capacity(sessions.len());
         for session in &sessions {
@@ -98,11 +134,16 @@ impl SessionIndex {
 
     /// The candidate of `key`; a miss rebuilds the index once, a key still missing then is
     /// `404 session_not_found`. Blocking: call it from `spawn_blocking`.
-    pub fn lookup(&self, data_dir: &Path, key: &SessionKey) -> Result<SessionCandidate, ApiError> {
+    pub fn lookup(
+        &self,
+        data_dir: &Path,
+        sample_dir: Option<&Path>,
+        key: &SessionKey,
+    ) -> Result<SessionCandidate, ApiError> {
         if let Some(candidate) = self.get(key) {
             return Ok(candidate);
         }
-        self.rebuild(data_dir)?;
+        self.rebuild(data_dir, sample_dir)?;
         self.get(key)
             .ok_or_else(|| ApiError::session_not_found(&key.0))
     }
