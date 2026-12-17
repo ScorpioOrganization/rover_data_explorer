@@ -35,7 +35,7 @@ describe("firstRun", () => {
     expect(hasSeenTour()).toBe(true);
   });
 
-  it("storage that throws counts as not seen and does not crash", () => {
+  it("storage that throws does not crash, seen is kept until the page is loaded again", () => {
     vi.stubGlobal("localStorage", {
       getItem: () => {
         throw new DOMException("denied", "SecurityError");
@@ -44,7 +44,12 @@ describe("firstRun", () => {
         throw new DOMException("full", "QuotaExceededError");
       },
     });
+    expect(hasSeenTour()).toBe(false);
     expect(() => markTourSeen()).not.toThrow();
+    expect(hasSeenTour()).toBe(true);
+    vi.unstubAllGlobals();
+    markTourSeen(); // storage works again: the note in memory goes
+    localStorage.clear();
     expect(hasSeenTour()).toBe(false);
   });
 });

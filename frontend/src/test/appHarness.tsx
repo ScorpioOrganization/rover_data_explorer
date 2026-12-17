@@ -7,6 +7,7 @@ import { Shell } from "../app/shell/Shell";
 import { useSessionStore } from "../app/stores/sessionStore";
 import { useTimeStore } from "../app/stores/timeStore";
 import { useWorkspaceStore } from "../app/stores/workspaceStore";
+import { useBuilderDialogs } from "../builder/dialogs";
 import { bindResult, boundView, template, unbound } from "../builder/templates/fixtures";
 import { createQueryClient } from "../data/queryClient";
 import { useHelpStore } from "../help/store";
@@ -142,11 +143,15 @@ export async function openPicker(): Promise<void> {
   await screen.findByText("drive_shell", { selector: "td" });
 }
 
-/** Opens the recorded session and waits for its panels. */
-export async function openWorkspace(): Promise<void> {
-  go(`#/session/${OTHER}`);
+/**
+ * Opens a session (the recorded one) and waits for its panels, and for its saved workspace unless
+ * that is held back.
+ */
+export async function openWorkspace(key = OTHER): Promise<void> {
+  go(`#/session/${key}`);
   await waitFor(() => {
     if (!document.querySelector(".rde-docking")) throw new Error("no workspace yet");
+    if (!held && !useBuilderDialogs.getState().ready) throw new Error("not loaded yet");
   });
 }
 

@@ -1,9 +1,9 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it } from "vitest";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import "./plugins";
 import { hasSeenTour, markTourSeen } from "../help/firstRun";
 import { useHelpStore } from "../help/store";
-import { sendIngestEvent } from "../test/fakeSocket";
+import { FakeSocket, sendIngestEvent } from "../test/fakeSocket";
 import { OTHER, SAMPLE, openPicker, openWorkspace, resetApp, server } from "../test/appHarness";
 import { useWorkspaceStore } from "./stores/workspaceStore";
 
@@ -65,6 +65,76 @@ describe("first run", () => {
     await new Promise((r) => setTimeout(r, 50));
     expect(window.location.hash).toBe(`#/session/${OTHER}`);
     expect(useHelpStore.getState().tourStep).toBeNull();
+  });
+
+  it("shows that it waits, and Skip then stops it", async () => {
+    server.sampleStatus = { type: "not_ingested" };
+    await openPicker();
+    fireEvent.click(screen.getByRole("button", { name: TOUR }));
+    expect(await screen.findByText("Preparing the sample session...")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: TOUR })).toBeDisabled();
+    await waitFor(() => expect(server.ingests).toEqual([SAMPLE]));
+    fireEvent.click(within(card() as HTMLElement).getByRole("button", { name: "Skip" }));
+    server.sampleStatus = { type: "ingested" };
+    sendIngestEvent(SAMPLE, { type: "finished", ok: true });
+    await new Promise((r) => setTimeout(r, 50));
+    expect(window.location.hash).toBe("#/sessions");
+    expect(useHelpStore.getState().tourStep).toBeNull();
+  });
+
+  it("leaving the picker stops it, also when the user comes back", async () => {
+    server.sampleStatus = { type: "not_ingested" };
+    await openPicker();
+    fireEvent.click(screen.getByRole("button", { name: TOUR }));
+    await waitFor(() => expect(server.ingests).toEqual([SAMPLE]));
+    await openWorkspace();
+    await openPicker();
+    expect(screen.getByRole("button", { name: TOUR })).toBeEnabled();
+    server.sampleStatus = { type: "ingested" };
+    sendIngestEvent(SAMPLE, { type: "finished", ok: true });
+    await new Promise((r) => setTimeout(r, 50));
+    expect(window.location.hash).toBe("#/sessions");
+    expect(useHelpStore.getState().tourStep).toBeNull();
+  });
+
+  it("the tour also starts when the user opened the sample meanwhile", async () => {
+    server.sampleStatus = { type: "not_ingested" };
+    await openPicker();
+    fireEvent.click(screen.getByRole("button", { name: TOUR }));
+    await waitFor(() => expect(server.ingests).toEqual([SAMPLE]));
+    server.sampleStatus = { type: "ingested" };
+    await openWorkspace(SAMPLE);
+    sendIngestEvent(SAMPLE, { type: "finished", ok: true });
+    await waitFor(() => expect(useHelpStore.getState().tourStep).toBe(0));
+    atSample();
+  });
+
+  it("an end of the ingest lost with the socket is found after it reconnects", async () => {
+    server.sampleStatus = { type: "not_ingested" };
+    await openPicker();
+    act(() => FakeSocket.last().open());
+    fireEvent.click(screen.getByRole("button", { name: TOUR }));
+    await waitFor(() => expect(server.ingests).toEqual([SAMPLE]));
+    act(() => FakeSocket.last().drop());
+    server.sampleStatus = { type: "ingested" };
+    const before = FakeSocket.last();
+    await waitFor(() => expect(FakeSocket.last()).not.toBe(before), { timeout: 3000 });
+    act(() => FakeSocket.last().open());
+    await waitFor(atSample);
+    expect(useHelpStore.getState().tourStep).toBe(0);
+  });
+
+  it("with blocked storage Skip holds until the page is loaded again", async () => {
+    const blocked = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("blocked");
+    });
+    try {
+      markTourSeen();
+      expect(hasSeenTour()).toBe(true);
+    } finally {
+      blocked.mockRestore();
+      markTourSeen(); // storage works again: the note in memory goes
+    }
   });
 
   it("Skip hides the card for good", async () => {

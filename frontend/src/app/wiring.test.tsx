@@ -3,7 +3,8 @@ import { beforeEach, describe, expect, it } from "vitest";
 import "./plugins";
 import { useHelpStore } from "../help/store";
 import { TOUR_STEPS } from "../help/tourSteps";
-import { openPicker, openWorkspace, resetApp } from "../test/appHarness";
+import { useBuilderDialogs } from "../builder/dialogs";
+import { SAMPLE, openPicker, openWorkspace, resetApp, server } from "../test/appHarness";
 import { SHORTCUTS } from "./keyboard";
 import { useWorkspaceStore } from "./stores/workspaceStore";
 
@@ -103,6 +104,48 @@ describe("wiring", () => {
     press("n");
     expect(viewCount()).toBe(1);
     expect(useWorkspaceStore.getState().selectedViewId).not.toBeNull();
+  });
+
+  it("a held key counts once", async () => {
+    await openWorkspace();
+    press("n");
+    fireEvent.keyDown(document.body, { key: "n", repeat: true });
+    expect(viewCount()).toBe(1);
+    press("?");
+    fireEvent.keyDown(document.body, { key: "?", repeat: true });
+    expect(useHelpStore.getState().sheetOpen).toBe(true);
+  });
+
+  it("N and the dialogs wait for the saved workspace, which would replace the view", async () => {
+    server.holdWorkspace();
+    await openWorkspace();
+    press("n");
+    menu("Templates");
+    fireEvent.click(screen.getByRole("menuitem", { name: /^From template/ }));
+    expect(viewCount()).toBe(0);
+    expect(screen.queryByRole("dialog", { name: "From template" })).toBeNull();
+    server.releaseWorkspace();
+    await waitFor(() => expect(useBuilderDialogs.getState().ready).toBe(true));
+  });
+
+  it("the help sheet lies over the tour but not over a dialog", async () => {
+    await openWorkspace();
+    press("?");
+    const sheet = () => document.querySelector(".rde-help-sheet") as HTMLElement;
+    expect(sheet()).not.toHaveClass("rde-help-sheet-touring");
+    press("?");
+    act(() => useHelpStore.getState().startTour());
+    press("?");
+    expect(sheet()).toHaveClass("rde-help-sheet-touring");
+  });
+
+  it("the tour button of the help sheet opens the sample from the picker", async () => {
+    await openPicker();
+    press("?");
+    const sheet = await screen.findByRole("dialog", { name: "Help" });
+    fireEvent.click(within(sheet).getByRole("button", { name: "Start the tour" }));
+    await waitFor(() => expect(window.location.hash).toBe(`#/session/${SAMPLE}`));
+    expect(useHelpStore.getState().tourStep).toBe(0);
   });
 
   it("N does nothing on the session picker and behind a dialog", async () => {

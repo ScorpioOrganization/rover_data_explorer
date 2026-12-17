@@ -74,21 +74,21 @@ export function WorkspaceScreen(p: { sessionKey: string; onNavigate(r: Route): v
       </div>
     );
   }
-  return <WorkspaceLayout />;
+  return <WorkspaceLayout sessionKey={key} />;
 }
 
 /** Data tree and inspector width in px at the start. */
 const TREE_WIDTH = 280;
 const INSPECTOR_WIDTH = 320;
 
-function WorkspaceLayout() {
+function WorkspaceLayout({ sessionKey }: { sessionKey: string }) {
   const { t } = useTranslation();
   const [tree, setTree] = useState({ open: true, width: TREE_WIDTH });
   const [inspector, setInspector] = useState({ open: true, width: INSPECTOR_WIDTH });
   return (
     <div className="rde-workspace">
       <SessionEffects />
-      <BuilderDialogs />
+      <BuilderDialogs sessionKey={sessionKey} />
       <div className="rde-workspace-conditionbar">
         <Region id="conditionbar" />
       </div>

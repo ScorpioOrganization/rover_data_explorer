@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 import { openBuilderDialog } from "../../builder/dialogs";
 import { TemplateList, useWorkspaceLoaded } from "../../builder/templates/TemplateList";
 import { useHelpStore } from "../../help/store";
+import { workspaceSavingOff } from "../persistence/useWorkspacePersistence";
 import { useSessionStore } from "../stores/sessionStore";
 import { Button } from "../ui/Button";
 import { HelpPopover } from "../ui/HelpPopover";
@@ -28,6 +29,7 @@ function Start({ sessionKey }: { sessionKey: string }) {
           <p>{t("workspace.emptyHint")}</p>
           <HelpPopover topic="panel.workspace" />
         </div>
+        {workspaceSavingOff(sessionKey) && <p role="status">{t("start.savingOff")}</p>}
         <div className="rde-start-actions">
           <Button variant="primary" onClick={() => openBuilderDialog("guided")}>
             {t("start.menu.guided")}
