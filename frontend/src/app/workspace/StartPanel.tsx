@@ -24,10 +24,10 @@ function Start({ sessionKey }: { sessionKey: string }) {
   return (
     <div className="rde-empty-hint">
       <div className="rde-start">
-        <header className="rde-start-header">
+        <div className="rde-start-header">
           <p>{t("workspace.emptyHint")}</p>
           <HelpPopover topic="panel.workspace" />
-        </header>
+        </div>
         <div className="rde-start-actions">
           <Button variant="primary" onClick={() => openBuilderDialog("guided")}>
             {t("start.menu.guided")}
@@ -38,10 +38,10 @@ function Start({ sessionKey }: { sessionKey: string }) {
           </Button>
           <Button onClick={() => useHelpStore.getState().startTour()}>{t("start.tour")}</Button>
         </div>
-        <header className="rde-start-header">
+        <div className="rde-start-header">
           <h2>{t("start.templates")}</h2>
           <HelpPopover topic="builder.templates" />
-        </header>
+        </div>
         <TemplateList sessionKey={sessionKey} brief />
       </div>
     </div>

@@ -14,7 +14,7 @@ const press = (key: string, target: Element = document.body) => fireEvent.keyDow
 /** Opens a header menu and returns its items. */
 function menu(button: string): HTMLElement[] {
   // Only the header: "Help" is also the name of the "?" buttons of the panels.
-  const header = within(screen.getByRole("banner"));
+  const header = within(document.querySelector<HTMLElement>(".rde-shell-header")!);
   fireEvent.click(header.getByRole("button", { name: button }));
   return within(screen.getByRole("menu")).getAllByRole("menuitem");
 }
