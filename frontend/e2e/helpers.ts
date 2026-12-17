@@ -3,14 +3,29 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import { FIELD_MIME } from "../src/datatree/drag";
 
-/** The one session of fixtures/generated/drive_short_v3 (cases/drive_short_v3.rs). */
+/** The session of fixtures/generated/drive_short_v3 (cases/drive_short_v3.rs), of the v0.1 specs. */
 export const SESSION_NAME = "00000000000000000001_2026-11-29_11_00_00";
 /** Length of the session in seconds (first to last record). */
 export const SESSION_S = 600;
 
 /** The session row of the picker. */
 export function sessionRow(page: Page): Locator {
-  return page.locator("tr.rde-session-row").filter({ hasText: SESSION_NAME });
+  return sessionRowNamed(page, SESSION_NAME);
+}
+
+/** The picker row of the session `name`. */
+export function sessionRowNamed(page: Page, name: string): Locator {
+  return page.locator("tr.rde-session-row").filter({ hasText: name });
+}
+
+/** Opens the picker, ingests the session `name` and opens it. */
+export async function ingestAndOpen(page: Page, name: string): Promise<void> {
+  await page.goto("/");
+  const row = sessionRowNamed(page, name);
+  await row.getByRole("button", { name: "Ingest", exact: true }).click();
+  await expect(row).toContainText("Ingested", { timeout: 30_000 });
+  await row.getByRole("button", { name: "Open", exact: true }).click();
+  await expect(page.locator(".rde-empty-hint")).toContainText("No views yet");
 }
 
 /** The key of the session, from the picker row (the picker must be shown). */
@@ -25,11 +40,16 @@ export async function sessionKey(page: Page): Promise<string> {
  * "not ingested". A session that is not ingested answers 204 as well.
  */
 export async function resetSession(request: APIRequestContext): Promise<void> {
+  await resetSessionNamed(request, SESSION_NAME);
+}
+
+/** {@link resetSession} for the session `name`. */
+export async function resetSessionNamed(request: APIRequestContext, name: string): Promise<void> {
   const list = await request.get("/api/v1/sessions");
   expect(list.ok()).toBeTruthy();
   const sessions = (await list.json()) as { key: string; name: string }[];
-  const s = sessions.find((x) => x.name === SESSION_NAME);
-  if (!s) throw new Error(`no session ${SESSION_NAME} in the data folder`);
+  const s = sessions.find((x) => x.name === name);
+  if (!s) throw new Error(`no session ${name} in the data folder`);
   const res = await request.delete(`/api/v1/sessions/${encodeURIComponent(s.key)}/cache`);
   expect([204, 404]).toContain(res.status());
 }

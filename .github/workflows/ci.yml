@@ -148,8 +148,8 @@ jobs:
           get rde-arm64 /api/v1/health | tee /dev/stderr | grep -q '"status":"ok"'
           docker rm -f rde-arm64
 
-  # ./docker/e2e.sh: builds the release image (amd64), starts it with the e2e fixture
-  # fixtures/generated/drive_short_v3 and runs the Playwright tests of frontend/e2e in Chromium and
+  # ./docker/e2e.sh: builds the release image (amd64), starts it with the e2e fixtures
+  # (docker/compose.e2e.yml) and runs the Playwright tests of frontend/e2e in Chromium and
   # Firefox in the pinned Playwright image (docker/compose.e2e.yml). The same command as locally.
   e2e:
     name: e2e

@@ -340,7 +340,10 @@ test.describe.serial("v0.1: debug a drive", () => {
     const chooser = page.waitForEvent("filechooser");
     await page.getByRole("menuitem", { name: "Import workspace" }).click();
     await (await chooser).setFiles(file);
-    // a file that fits the session is imported at once; the dialog only opens for missing topics
+    // it would replace the open views, so it asks first (owner decision O1 of 2026-12-11); a list
+    // of missing topics only comes for a file that does not fit the session
+    const ask = page.getByRole("dialog", { name: "Replace the workspace" });
+    await ask.getByRole("button", { name: "Replace", exact: true }).click();
     await expect(page.locator(".rde-toast")).toContainText("Workspace imported.");
     await expect(page.getByText("These topics are not in this session")).toHaveCount(0);
     await expect(viewBodies(page)).toHaveCount(3);
