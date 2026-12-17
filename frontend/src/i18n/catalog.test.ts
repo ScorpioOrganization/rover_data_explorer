@@ -43,8 +43,9 @@ function usedKeys(): Set<string> {
 
 // Keys reached through a code or an id instead of a literal t() call: backend codes
 // (sessions.warning.<code>, topics.note.<code>, errors.<code>), help topics (helpKeys) and the
-// shortcut names (SHORTCUTS).
-const CODE_PREFIXES = ["sessions.warning.", "topics.note.", "errors."];
+// shortcut names (SHORTCUTS). "templates.": keys reached through the template files (title_key,
+// description_key, label_key); the Rust test every_template_key_has_english_text checks them.
+const CODE_PREFIXES = ["sessions.warning.", "topics.note.", "errors.", "templates."];
 
 function indirectKeys(): Set<string> {
   const keys = new Set<string>();
