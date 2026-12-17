@@ -1,6 +1,7 @@
 //! The Events view kind, computed from the topics (not from `events.parquet`): one lane per Y
 //! field with state bands or change markers.
 
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use arrow::array::{ArrayRef, Int64Builder, StringBuilder};
@@ -216,6 +217,24 @@ fn bands(
                 label: label.clone(),
                 value,
             });
+        }
+    }
+    Ok(out)
+}
+
+/// The time in ns an Enum or Bool field of a main table spends in each state within `keep` (a
+/// normalized list inside `window`), by value with the label: the lengths of its bands.
+pub(crate) fn time_in_states(
+    ctx: &Ctx,
+    rf: &ResolvedField,
+    window: Interval,
+    keep: &[Interval],
+) -> Result<BTreeMap<i64, (String, i64)>, QueryError> {
+    let (times, keys) = samples(ctx, rf, LaneKind::State, window)?;
+    let mut out: BTreeMap<i64, (String, i64)> = BTreeMap::new();
+    for band in bands(ctx, rf, &times, &keys, keep)? {
+        if let Some(value) = band.value {
+            out.entry(value).or_insert((band.label, 0)).1 += band.t1 - band.t0;
         }
     }
     Ok(out)

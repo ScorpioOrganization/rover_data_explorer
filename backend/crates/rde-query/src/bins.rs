@@ -629,9 +629,9 @@ struct Cell {
     count: u64,
 }
 
-/// What a cell has seen so far.
-struct Stats {
-    count: u64,
+/// What a cell (or a field of a summary) has seen so far.
+pub(crate) struct Stats {
+    pub count: u64,
     sum: f64,
     min: f64,
     max: f64,
@@ -642,7 +642,35 @@ struct Stats {
 }
 
 impl Stats {
-    fn aggregate(&mut self, aggregate: Aggregate) -> f64 {
+    pub(crate) fn new() -> Self {
+        Stats {
+            count: 0,
+            sum: 0.0,
+            min: f64::INFINITY,
+            max: f64::NEG_INFINITY,
+            first: 0.0,
+            last: 0.0,
+            all: Vec::new(),
+        }
+    }
+
+    /// Adds the next value in time; `keep` stores it for a median.
+    pub(crate) fn add(&mut self, value: f64, keep: bool) {
+        if self.count == 0 {
+            self.first = value;
+        }
+        self.count += 1;
+        self.sum += value;
+        self.min = self.min.min(value);
+        self.max = self.max.max(value);
+        self.last = value;
+        if keep {
+            self.all.push(value);
+        }
+    }
+
+    /// The aggregate of the values, of which there must be one or more (but for a count).
+    pub(crate) fn aggregate(&mut self, aggregate: Aggregate) -> f64 {
         match aggregate {
             Aggregate::Mean => self.sum / self.count as f64,
             Aggregate::Min => self.min,
@@ -674,29 +702,13 @@ fn cells(samples: &[Sample], aggregates: &[Aggregate], x: &Axis, y: Option<&Axis
             // Neighbours in time mostly share their cell.
             Some((k, at)) if k == key => at,
             _ => *index.entry(key).or_insert_with(|| {
-                let stats = Stats {
-                    count: 0,
-                    sum: 0.0,
-                    min: s.value,
-                    max: s.value,
-                    first: s.value,
-                    last: s.value,
-                    all: Vec::new(),
-                };
-                found.push(((s.group, bx, by), s.series, stats));
+                found.push(((s.group, bx, by), s.series, Stats::new()));
                 found.len() - 1
             }),
         };
         last = Some((key, at));
-        let stats = &mut found[at].2;
-        stats.count += 1;
-        stats.sum += s.value;
-        stats.min = stats.min.min(s.value);
-        stats.max = stats.max.max(s.value);
-        stats.last = s.value;
-        if aggregates[s.series as usize] == Aggregate::Median {
-            stats.all.push(s.value);
-        }
+        let median = aggregates[s.series as usize] == Aggregate::Median;
+        found[at].2.add(s.value, median);
     }
     found.sort_by(|(a, sa, _), (b, sb, _)| {
         (a.0.cmp(&b.0))
