@@ -1,5 +1,5 @@
 import type { EChartsOption } from "echarts";
-import { CustomChart, LineChart, ScatterChart } from "echarts/charts";
+import { BarChart, CustomChart, LineChart, ScatterChart } from "echarts/charts";
 import {
   AxisPointerComponent,
   DataZoomInsideComponent,
@@ -18,6 +18,7 @@ import { themeColors } from "../../app/ui/themeColors";
 
 // Only the parts of ECharts the views use, registered once (keeps the bundle small).
 echarts.use([
+  BarChart,
   LineChart,
   ScatterChart,
   CustomChart,

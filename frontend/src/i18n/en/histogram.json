@@ -1,0 +1,11 @@
+{
+  "histogram": {
+    "label": "Histogram",
+    "normalize": "Show percent",
+    "percent": "{{value}} %",
+    "samples_percent": "Samples (%)",
+    "refuse": {
+      "x": "A histogram counts the values of a number, an enum or a true or false field."
+    }
+  }
+}

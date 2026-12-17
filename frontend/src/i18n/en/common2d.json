@@ -9,19 +9,26 @@
       "h_min": "{{h}} h {{m}} min"
     },
     "tooltip": {
-      "value": "{{aggregate}} of {{field}}: {{value}}",
       "field": "{{field}}: {{value}}",
       "range": "{{field}}: {{from}} to {{to}} {{unit}}",
       "count_one": "{{count}} sample",
-      "count_other": "{{count}} samples"
+      "count_other": "{{count}} samples",
+      "of": "{{aggregate}} of {{field}}"
     },
     "bins_raised": "Cells are {{size}}: smaller ones would be too many to show.",
     "style": {
       "color_min": "Colour min",
       "color_max": "Colour max",
-      "auto": "auto"
+      "auto": "auto",
+      "section": "Style",
+      "title": "Title"
     },
     "bin_of": "Bin of {{field}}",
-    "time": "Time"
+    "time": "Time",
+    "bins_raised_1d": "Bins are {{size}}: smaller ones would be too many to show.",
+    "tooltip_failed": "Could not load {{field}}: {{error}}",
+    "samples": "Samples",
+    "no_value": "No value",
+    "binning": "Binning"
   }
 }

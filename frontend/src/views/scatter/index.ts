@@ -1,16 +1,13 @@
 // The Scatter view type (kind "scatter"): one field over another as points, or as cells with a bin
 // on X or Y. Its marks and its registration come with M3.15.
 import { i18nKey } from "../../i18n/keys";
-import { isTime } from "../../model/fieldRef";
 import type { ViewSpec } from "../../model/generated/ViewSpec";
+import { hasValue, isCategorical, isNumeric } from "../common2d";
 import type { ShelfDef, ViewType } from "../types";
-import { accepts, defaults, hasValue, isDrawable, isNumeric } from "./defaults";
+import { accepts, defaults, isDrawable } from "./defaults";
 import { scatterExporters } from "./exporters";
 import { ScatterInspector } from "./ScatterInspector";
 import { ScatterRenderer } from "./ScatterRenderer";
-
-/** Column types a split may use: few distinct values. */
-const CATEGORICAL = new Set(["text", "enum", "bool", "int", "uint"]);
 
 const axis = (id: "x" | "y"): ShelfDef => ({
   id,
@@ -42,10 +39,7 @@ const shelves: ShelfDef[] = [
     multiple: false,
     aggregate: false,
     bin: false,
-    accepts: (field, ctx) =>
-      !isTime(field) && CATEGORICAL.has(ctx.field(field)?.ty ?? "")
-        ? true
-        : i18nKey.t("scatter.refuse.split"),
+    accepts: (field, ctx) => (isCategorical(field, ctx) ? true : i18nKey.t("scatter.refuse.split")),
   },
   { id: "filter", multiple: true, aggregate: false, bin: false, accepts: () => true },
   {
