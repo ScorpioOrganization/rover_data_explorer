@@ -112,6 +112,19 @@ export function shelfFieldRef(
   return def?.acceptsWholeList ? field : listElementRef(field, ctx);
 }
 
+/** addFieldToSpec for a shelf of the view's type: a list shelf that takes one field replaces it. */
+export function addToShelf(
+  spec: ViewSpec,
+  field: string,
+  shelf: ShelfId,
+  def: ShelfDef | undefined,
+): ViewSpec {
+  const next = addFieldToSpec(spec, field, shelf);
+  if (def?.multiple !== false || (shelf !== "y" && shelf !== "tooltip")) return next;
+  const only = next.encodings[shelf].filter((e) => e.field === field);
+  return { ...next, encodings: { ...next.encodings, [shelf]: only } };
+}
+
 /** The result of addFieldChecked: the new spec, or the translated reason of a refusal. */
 export type CheckedAdd = { spec: ViewSpec } | { refused: string };
 
@@ -142,5 +155,5 @@ export function addFieldChecked(
   }
   const verdict = def.accepts(ref, ctx, spec);
   if (verdict !== true) return { refused: i18n.t(verdict) };
-  return { spec: keepAlignValid(addFieldToSpec(spec, ref, target), ctx) };
+  return { spec: keepAlignValid(addToShelf(spec, ref, target, def), ctx) };
 }

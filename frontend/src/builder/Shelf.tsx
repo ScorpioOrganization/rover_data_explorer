@@ -2,12 +2,12 @@ import { useTranslation } from "react-i18next";
 import type { Encoding } from "../model/generated/Encoding";
 import type { ViewSpec } from "../model/generated/ViewSpec";
 import type { SchemaContext } from "../model/schemaContext";
-import { addFieldToSpec, removeFieldFromSpec } from "../model/viewSpec";
+import { removeFieldFromSpec } from "../model/viewSpec";
 import type { ShelfId } from "../views/types";
 import { FieldChip } from "./FieldChip";
 import { FilterShelf } from "./FilterShelf";
 import { ShelfFrame } from "./ShelfFrame";
-import { shelfDef } from "./shelfLogic";
+import { addToShelf, shelfDef } from "./shelfLogic";
 
 /** The encodings on a shelf (none for filter, which holds conditions). */
 function encodingsOf(spec: ViewSpec, id: ShelfId): Encoding[] {
@@ -56,7 +56,7 @@ export function Shelf(p: {
       def={def}
       spec={p.spec}
       ctx={p.ctx}
-      onField={(field) => p.onChange(addFieldToSpec(p.spec, field, p.id))}
+      onField={(field) => p.onChange(addToShelf(p.spec, field, p.id, def))}
     >
       {chips.map((encoding, i) => (
         <FieldChip

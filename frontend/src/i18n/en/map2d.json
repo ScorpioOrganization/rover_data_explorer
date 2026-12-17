@@ -31,7 +31,8 @@
     },
     "overlays": {
       "section": "Overlays",
-      "none": "No other topic of this session has a position."
+      "none": "No other topic of this session has a position.",
+      "missing": "{{label}} (not in this session)"
     },
     "markers": {
       "section": "Markers",

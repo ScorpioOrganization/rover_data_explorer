@@ -7,38 +7,30 @@ import { Switch } from "../../app/ui/Switch";
 import { TextInput } from "../../app/ui/TextInput";
 import { AGGREGATES } from "../../builder/ChipMenu";
 import { i18nKey } from "../../i18n/keys";
-import type { Aggregate } from "../../model/generated/Aggregate";
 import type { Bin } from "../../model/generated/Bin";
+import { isTime } from "../../model/fieldRef";
 import type { ViewSpec } from "../../model/generated/ViewSpec";
+import { CELL_M, heatmapMark, pathMark } from "../marks2d";
 import type { InspectorProps } from "../types";
 import { ColorRange, NumberField } from "../common/formFields";
 import { effectiveOverlays } from "./overlays";
 import { DEFAULT_MARKERS, readStyle, withStyle, type Map2dMarker } from "./style";
 import "./map2d.css";
 
-/** Cell size of a new heatmap, in the unit of the axes (metres). */
-const DEFAULT_CELL = 2;
-
-/** The spec with `bin` on X and Y; the colour is aggregated only in cells. */
-function withBin(spec: ViewSpec, bin: Bin | null): ViewSpec {
-  const e = spec.encodings;
-  const aggregate: Aggregate | null = bin ? (e.color?.aggregate ?? "mean") : null;
+/** The spec with `bin` on X and Y. */
+function withBin(spec: ViewSpec, bin: Bin): ViewSpec {
+  const { x, y } = spec.encodings;
   return {
     ...spec,
-    encodings: {
-      ...e,
-      x: e.x && { ...e.x, bin },
-      y: e.y.map((y) => ({ ...y, bin })),
-      color: e.color && { ...e.color, aggregate },
-    },
+    encodings: { ...spec.encodings, x: x && { ...x, bin }, y: y.map((e) => ({ ...e, bin })) },
   };
 }
 
-function Layers({ spec, onChange }: InspectorProps<ViewSpec>) {
+function Layers({ spec, ctx, onChange }: InspectorProps<ViewSpec>) {
   const { t } = useTranslation();
   const { x, color } = spec.encodings;
   const bin = x?.bin ?? spec.encodings.y[0]?.bin ?? null;
-  const size = bin && "width" in bin ? bin.width : DEFAULT_CELL;
+  const size = bin && "width" in bin ? bin.width : CELL_M;
   return (
     <div className="rde-form">
       <label className="rde-form-row">
@@ -50,9 +42,7 @@ function Layers({ spec, onChange }: InspectorProps<ViewSpec>) {
             { value: "path", label: t("map2d.layers.path") },
             { value: "heatmap", label: t("map2d.layers.heatmap") },
           ]}
-          onChange={(v) =>
-            onChange(withBin(spec, v === "heatmap" ? { width: DEFAULT_CELL } : null))
-          }
+          onChange={(v) => onChange((v === "heatmap" ? heatmapMark : pathMark).apply(spec, ctx))}
         />
       </label>
       {bin && (
@@ -103,20 +93,24 @@ function Overlays({ spec, ctx, onChange }: InspectorProps<ViewSpec>) {
   if (overlays.length === 0) return <p>{t("map2d.overlays.none")}</p>;
   return (
     <div className="rde-form">
-      {overlays.map((o) => (
-        <label key={o.id} className="rde-map-check">
-          <input
-            type="checkbox"
-            checked={o.visible}
-            onChange={(e) => {
-              const visible = e.target.checked;
-              const next = overlays.map((x) => (x.id === o.id ? { ...x, visible } : x));
-              onChange(withStyle(spec, { overlays: next }));
-            }}
-          />
-          <span>{o.label}</span>
-        </label>
-      ))}
+      {overlays.map((o) => {
+        const known = ctx.field(o.x) !== undefined && ctx.field(o.y) !== undefined;
+        return (
+          <label key={o.id} className="rde-map-check">
+            <input
+              type="checkbox"
+              checked={o.visible && known}
+              disabled={!known}
+              onChange={(e) => {
+                const visible = e.target.checked;
+                const next = overlays.map((x) => (x.id === o.id ? { ...x, visible } : x));
+                onChange(withStyle(spec, { overlays: next }));
+              }}
+            />
+            <span>{known ? o.label : t("map2d.overlays.missing", { label: o.label })}</span>
+          </label>
+        );
+      })}
     </div>
   );
 }
@@ -212,6 +206,7 @@ export function Map2dInspector(p: InspectorProps<ViewSpec>) {
           <ColorRange
             key={spec.id}
             value={style.color_range ?? null}
+            ofTime={isTime(spec.encodings.color?.field ?? "")}
             onChange={(color_range) => onChange(withStyle(spec, { color_range }))}
           />
         </div>

@@ -1,0 +1,10 @@
+{
+  "marks2d": {
+    "scatter": "Scatter",
+    "heatmap": "Heatmap",
+    "path": "Path",
+    "bar": "Bar",
+    "histogram": "Histogram",
+    "summary": "Summary"
+  }
+}

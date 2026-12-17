@@ -1,5 +1,5 @@
 // The Scatter view type (kind "scatter"): one field over another as points, or as cells with a bin
-// on X or Y. Its marks and its registration come with M3.15.
+// on X or Y. Its marks are in register.ts.
 import { i18nKey } from "../../i18n/keys";
 import type { ViewSpec } from "../../model/generated/ViewSpec";
 import { hasValue, isCategorical, isNumeric } from "../common2d";

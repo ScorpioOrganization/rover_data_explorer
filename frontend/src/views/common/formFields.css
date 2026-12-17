@@ -21,3 +21,9 @@
   min-width: 0;
   flex: 1;
 }
+
+.rde-form-hint {
+  margin: 0;
+  font-size: 0.75rem;
+  opacity: 0.8;
+}

@@ -63,15 +63,23 @@ function styleMode(spec: ViewSpec): unknown {
   return (spec.style as { mode?: unknown } | null | undefined)?.mode;
 }
 
+/** Whether X or a Y has a bin: what tells a heatmap from a path or a scatter. */
+function isBinned(spec: ViewSpec): boolean {
+  const { x, y } = spec.encodings;
+  return x?.bin != null || y.some((e) => e.bin != null);
+}
+
 /**
- * The mark of a spec: the first mark of its type whose apply() gives the same kind and style
- * mode (style.mode), with the schema of the open session. Without a match, the usual mark of the
- * kind.
+ * The mark of a spec: the first mark of its type whose apply() gives the same kind, the same style
+ * mode (style.mode) and the same answer to "X or Y has a bin", with the schema of the open session.
+ * Without one, the first whose apply() gives the same answer about bins (a scatter of positions with
+ * bins reads as a heatmap, although that mark makes a map of it); else the usual mark of the kind.
  */
 export function markOf(spec: ViewSpec): MarkId {
   const type = types.get(spec.kind);
   if (type) {
     const ctx = currentCtx();
+    let byBins: MarkId | null = null;
     for (const m of type.marks) {
       let applied: ViewSpec;
       try {
@@ -79,8 +87,11 @@ export function markOf(spec: ViewSpec): MarkId {
       } catch {
         continue; // a mark that cannot take this spec is not its mark
       }
+      if (isBinned(applied) !== isBinned(spec)) continue;
       if (applied.kind === spec.kind && styleMode(applied) === styleMode(spec)) return m.id;
+      byBins ??= m.id;
     }
+    if (byBins !== null) return byBins;
   }
   return KIND_MARK[spec.kind];
 }
