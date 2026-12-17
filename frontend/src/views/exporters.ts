@@ -34,13 +34,17 @@ function image<S extends ViewSpec>(id: "png" | "svg", label: string): Exporter<S
   };
 }
 
-function data<S extends ViewSpec>(id: "csv" | "json", label: string): Exporter<S> {
+function data<S extends ViewSpec>(
+  id: "csv" | "json",
+  label: string,
+  asked: (spec: S) => ViewSpec | null,
+): Exporter<S> {
   return {
     id,
     label,
     async run(c: ExportContext<S>) {
       const request = {
-        view: c.spec,
+        view: asked(c.spec) ?? c.spec,
         window: c.window,
         pixel_width: c.pixelWidth,
         conditions: c.conditions,
@@ -56,9 +60,17 @@ export function imageExporters<S extends ViewSpec>(): Exporter<S>[] {
   return [image("png", i18nKey.t("views.export.png")), image("svg", i18nKey.t("views.export.svg"))];
 }
 
-/** CSV and JSON of the view's data over its window, at full resolution (api.exportView). */
-export function dataExporters<S extends ViewSpec>(): Exporter<S>[] {
-  return [data("csv", i18nKey.t("views.export.csv")), data("json", i18nKey.t("views.export.json"))];
+/**
+ * CSV and JSON of the view's data over its window, at full resolution (api.exportView). A view that
+ * queries other encodings than its own gives them with `asked`.
+ */
+export function dataExporters<S extends ViewSpec>(
+  asked: (spec: S) => ViewSpec | null = (spec) => spec,
+): Exporter<S>[] {
+  return [
+    data("csv", i18nKey.t("views.export.csv"), asked),
+    data("json", i18nKey.t("views.export.json"), asked),
+  ];
 }
 
 /** The ExportContext of a view from the stores; null without the view, a session or a window. */

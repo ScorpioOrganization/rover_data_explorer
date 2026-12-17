@@ -11,6 +11,7 @@ import type { SchemaContext } from "../../model/schemaContext";
 import {
   binsRaisedNote,
   isBinnedTable,
+  onBinsOf,
   type TimeDisplay,
   type TooltipLayer,
   type TooltipTable,
@@ -59,7 +60,12 @@ export function ChartView(
   const { table, meta, error, loading } = useViewData(query);
   const encodings = useAsOf(table, loading, query.encodings);
 
-  const tipLayers = useMemo(() => (asked ? tooltips(asked, ctx) : []), [asked, tooltips, ctx]);
+  // the Tooltip queries need the bins of this very query, not of the previous result
+  const current = loading ? null : table;
+  const tipLayers = useMemo(() => {
+    const onBins = asked && onBinsOf(asked, current);
+    return onBins ? tooltips(onBins, ctx) : [];
+  }, [asked, current, tooltips, ctx]);
   const { results, queries } = useLayerResults(tipLayers);
   const tips = useMemo(
     () => tipLayers.map((l) => ({ encoding: l.encoding, table: results[l.id]?.table ?? null })),

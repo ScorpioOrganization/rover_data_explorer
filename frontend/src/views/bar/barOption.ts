@@ -123,6 +123,11 @@ export function barsOption(a: {
 
   const isBool = field !== undefined && ctx.field(field)?.ty === "bool";
   const labelOf = (c: Cell) => (isBool ? boolText(c.x0 !== 0) : (c.label ?? formatNumber(c.x0)));
+  // A text or a whole number has its rank in one result as x0: across results its label counts.
+  const type = field === undefined ? undefined : ctx.field(field)?.ty;
+  const ranked = categories && type !== "bool" && type !== "enum";
+  const sameBin = (a: Cell, b: Cell) =>
+    ranked ? a.label === b.label : a.x0 === b.x0 && a.x1 === b.x1;
   // by place, so two categories of one name stay two
   const places = [...new Set(all.map((c) => c.x0))].sort((p, q) => p - q);
   const names = new Map(all.map((c) => [c.x0, labelOf(c)]));
@@ -197,9 +202,7 @@ export function barsOption(a: {
         const tipLines = a.tips.flatMap(({ encoding, table }) => {
           const same =
             table &&
-            cellsFromTable(table).find(
-              (o) => o.x0 === c.x0 && o.x1 === c.x1 && (!split || o.split === c.split),
-            );
+            cellsFromTable(table).find((o) => sameBin(o, c) && (!split || o.split === c.split));
           if (!same) return [];
           return [
             aggregateLine(encoding.field, aggregateOf(encoding, ctx), same.value, ctx, timeText),

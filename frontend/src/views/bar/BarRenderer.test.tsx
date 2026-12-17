@@ -7,6 +7,7 @@ import { useSessionStore } from "../../app/stores/sessionStore";
 import { useTimeStore } from "../../app/stores/timeStore";
 import { useWorkspaceStore } from "../../app/stores/workspaceStore";
 import { createQueryClient } from "../../data/queryClient";
+import type { ExportRequest } from "../../model/generated/ExportRequest";
 import type { QueryRequest } from "../../model/generated/QueryRequest";
 import type { ViewSpec } from "../../model/generated/ViewSpec";
 import { makeSchemaContext } from "../../model/schemaContext";
@@ -137,6 +138,43 @@ describe("BarRenderer", () => {
     const tip = views.find((v) => v.encodings.y[0]?.field === PING);
     expect(tip?.encodings).toMatchObject({ x: { field: STATE }, tooltip: [] });
     expect(tip?.align?.base).toBe("vesc1_current");
+    // only there to keep the base topic in the query
+    expect(tip?.encodings.size).toMatchObject({ field: CURRENT, aggregate: null, bin: null });
+  });
+
+  it("asks the Tooltip fields for the bins the server chose, once they are known", async () => {
+    const spec = addFieldToSpec(specOf("bar", "@time", CURRENT), PING, "tooltip");
+    expect(spec.encodings.x?.bin).toBeNull();
+    const { calls } = show(barType, spec);
+    await waitFor(() => expect(calls).toHaveLength(2));
+    const [main, tip] = calls.map((c) => (c.body as QueryRequest).view.encodings);
+    expect(main?.x?.bin).toBeNull();
+    expect(tip?.x?.bin).toEqual({ time_ns: 60e9 });
+  });
+
+  it("exports the rows of the query it shows", async () => {
+    const EXPORT = `POST /api/v1/sessions/${KEY}/export`;
+    const { calls } = mockFetch({ [EXPORT]: () => new Response("x0\n") });
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    URL.createObjectURL ??= () => "blob:test";
+    URL.revokeObjectURL ??= () => {};
+    const bar = addFieldToSpec(specOf("bar", "@time", CURRENT, PING), STATE, "split");
+    const run = (type: ViewType<ViewSpec>, view: ViewSpec) =>
+      type.exporters
+        .find((e) => e.id === "csv")
+        ?.run({
+          spec: view,
+          ctx,
+          sessionKey: KEY,
+          window: sessionWindow(TEST_SCHEMA.start_ns, TEST_SCHEMA.end_ns),
+          conditions: [],
+          pixelWidth: 800,
+        });
+    await run(barType, bar);
+    await run(histogramType, specOf("histogram", CURRENT, PING));
+    const asked = calls.map((c) => (c.body as ExportRequest).request.view.encodings);
+    expect(asked[0]).toMatchObject({ split: null, y: [{ field: CURRENT }, { field: PING }] });
+    expect(asked[1]).toMatchObject({ x: { field: CURRENT }, y: [] });
   });
 });
 

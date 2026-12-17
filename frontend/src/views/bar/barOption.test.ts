@@ -203,4 +203,26 @@ describe("barOption", () => {
     expect(lines(o, 0, 1)[1]).toBe(`max of ${PING}: 50 ms`);
     expect(lines(o, 0, 0)).toHaveLength(3);
   });
+
+  it("finds a Tooltip value by the name of a text, whose number is its rank in one result", () => {
+    const TEXT = "routerboard_base_link_2_4ghz.interface";
+    const t = cells([
+      { x0: 0, value: 1, label: "ether1" },
+      { x0: 1, value: 2, label: "wlan1" },
+      { x0: 2, value: 3, label: "wlan2" },
+    ]);
+    const spec = specOf(TEXT, [[CURRENT]]);
+    const encoding = { ...spec.encodings.y[0]!, field: PING, aggregate: "max" as const };
+    // no ping for wlan1
+    const table = cells([
+      { x0: 0, value: 50, label: "ether1" },
+      { x0: 1, value: 70, label: "wlan2" },
+    ]);
+    const o = barOption(t, spec, ctx, i18n.t, sinceStart, {
+      height: 400,
+      tips: [{ encoding, table }],
+    }) as unknown as Opt;
+    expect(lines(o, 0, 1).some((l) => l?.includes(PING))).toBe(false);
+    expect(lines(o, 0, 2)[1]).toBe(`max of ${PING}: 70 ms`);
+  });
 });

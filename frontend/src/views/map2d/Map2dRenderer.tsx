@@ -26,6 +26,7 @@ import {
   binsRaisedNote,
   equalScaleRanges,
   isBinnedTable,
+  onBinsOf,
   scaleBar,
   tooltipSpecs,
   unitOf,
@@ -86,7 +87,12 @@ export function Map2dRenderer({ spec, ctx, width, height, onChange }: RendererPr
   const drawn = useMemo<ViewSpec>(() => ({ ...spec, encodings }), [spec, encodings]);
 
   const layers = useMemo(() => (ready ? layerSpecs(spec, ctx).slice(1) : []), [ready, spec, ctx]);
-  const tipLayers = useMemo(() => (ready ? tooltipSpecs(spec, ctx) : []), [ready, spec, ctx]);
+  // the Tooltip queries need the bins of this very query, not of the previous result
+  const current = loading ? null : table;
+  const tipLayers = useMemo(() => {
+    const onBins = ready ? onBinsOf(spec, current) : null;
+    return onBins ? tooltipSpecs(onBins, ctx) : [];
+  }, [ready, spec, current, ctx]);
   const { results, queries } = useLayerResults(
     useMemo(() => [...layers, ...tipLayers], [layers, tipLayers]),
   );

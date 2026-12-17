@@ -41,7 +41,8 @@ export function barTooltipSpecs(spec: ViewSpec, ctx: SchemaContext): TooltipLaye
   const e = spec.encodings;
   const base = baseEntry(spec, ctx);
   if (base === null) return [];
-  const size = e.y.find((y) => entryOf(y.field) === base) ?? null;
+  const onBase = e.y.find((y) => entryOf(y.field) === base);
+  const size = onBase ? { ...onBase, aggregate: null, bin: null } : null;
   const { method, tolerance_s } = spec.align ?? { method: "previous", tolerance_s: null };
   const layers = new Map<string, TooltipLayer>();
   for (const encoding of e.tooltip) {
