@@ -10,7 +10,9 @@ use axum::http::{Method, StatusCode};
 use common::{
     app_with, bytes_of, generated, get, ingest, key_of, post, repo, request, sessions, test_config,
 };
-use rde_model::{BindResult, SkipReason, ViewKind, ViewSpec, Workspace};
+use rde_model::{
+    Aggregate, Bin, BindResult, PartialView, SkipReason, ViewKind, ViewSpec, Workspace,
+};
 use serde_json::{Value, json};
 
 const TEMPLATES: [&str; 5] = [
@@ -61,20 +63,27 @@ fn view<'a>(r: &'a BindResult, id: &str) -> &'a ViewSpec {
     found.unwrap_or_else(|| panic!("no view {id} in {:?}", ids(r)))
 }
 
+/// The placeholder a reason names; a missing field fails the test.
+fn placeholder(reason: &SkipReason) -> &str {
+    match reason {
+        SkipReason::Unbound { placeholder, .. } => placeholder,
+        SkipReason::MissingField { field } => panic!("missing field {field}"),
+    }
+}
+
 /// The placeholders that left a view out.
 fn unbound(r: &BindResult) -> Vec<&str> {
-    let name = |reason: &'_ SkipReason| match reason {
-        SkipReason::Unbound { .. } => true,
-        SkipReason::MissingField { .. } => false,
+    let reasons = r.skipped_views.iter().map(|s| &s.reason);
+    reasons.map(placeholder).collect()
+}
+
+/// `<view id>: <placeholder>` of every part that was left out of a bound view.
+fn dropped(r: &BindResult) -> Vec<String> {
+    let of_view = |v: &PartialView| -> Vec<String> {
+        let parts = v.dropped.iter().map(placeholder);
+        parts.map(|p| format!("{}: {p}", v.view_id)).collect()
     };
-    assert!(r.skipped_views.iter().all(|s| name(&s.reason)));
-    r.skipped_views
-        .iter()
-        .filter_map(|s| match &s.reason {
-            SkipReason::Unbound { placeholder, .. } => Some(placeholder.as_str()),
-            SkipReason::MissingField { .. } => None,
-        })
-        .collect()
+    r.partial_views.iter().flat_map(of_view).collect()
 }
 
 /// The rows a query of `view` over the whole session answers.
@@ -140,6 +149,11 @@ async fn radio_coverage_binds_fully_on_pose_gap() {
         heat.align.as_ref().unwrap().base,
         "routerboard_base_link_2_4ghz"
     );
+    // the worst signal is the lowest one
+    let color = heat.encodings.color.as_ref().unwrap();
+    assert_eq!(color.aggregate, Some(Aggregate::Min));
+    let x = heat.encodings.x.as_ref().unwrap();
+    assert_eq!(x.bin, Some(Bin::Width(2.0)));
 }
 
 #[tokio::test]
@@ -188,7 +202,9 @@ async fn every_bound_view_queries_without_error() {
     }
 }
 
-/// The sample session is what a new user applies a template to, so nothing is left out there.
+/// The sample session is what a new user applies a template to: every view is there. Of the topics
+/// of the templates it lacks the follower state and the goals, so those parts and nothing else are
+/// left out (a mistyped field would show up here as a missing field).
 #[tokio::test]
 async fn every_template_shows_every_view_on_the_sample_session() {
     let config = test_config(
@@ -204,6 +220,17 @@ async fn every_template_shows_every_view_on_the_sample_session() {
     for id in TEMPLATES {
         let r = bind_in(&app, &key, id).await;
         assert!(r.skipped_views.is_empty(), "{id}: {:?}", r.skipped_views);
+        assert!(r.skipped_conditions.is_empty(), "{id}");
+        let left_out: &[&str] = match id {
+            "autonomy_run" => &[
+                "v_states: follower_state",
+                "v_map: goal",
+                "v_summary: follower_state",
+            ],
+            "health_check" => &["v_states: follower_state"],
+            _ => &[],
+        };
+        assert_eq!(dropped(&r), left_out, "{id}");
         for view in &r.workspace.views {
             let rows = query_rows(&app, &key, &r, view).await;
             assert!(rows > 0, "{id} {}: no rows", view.id);

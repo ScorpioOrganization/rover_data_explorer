@@ -2,7 +2,7 @@
   "templates": {
     "health_check": {
       "title": "Health check",
-      "description": "Temperatures, errors, radio signal and autonomy states of the whole session on one page. Start here to see if something went wrong."
+      "description": "Temperatures, errors, radio signal and autonomy states on one page. Start here to see if something went wrong."
     },
     "radio_coverage": {
       "title": "Radio coverage",
@@ -10,11 +10,11 @@
     },
     "drive_power": {
       "title": "Drive and power",
-      "description": "Motor currents, velocities and temperatures, the input voltage and the speed of the rover along its path."
+      "description": "Motor currents, velocities and temperatures, the mean input voltage, and a map of the speed along the path."
     },
     "autonomy_run": {
       "title": "Autonomy run",
-      "description": "States of the autonomy, the driven path with goals and planned paths, and the speed. The time in which the autonomy executes is highlighted."
+      "description": "States of the autonomy, the driven path with goals and planned paths, and the speed. The time in the state EXECUTE is highlighted."
     },
     "blind_spots": {
       "title": "Blind spots",
