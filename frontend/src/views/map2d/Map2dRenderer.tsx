@@ -1,12 +1,10 @@
-import type { Table } from "apache-arrow";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useTimeStore } from "../../app/stores/timeStore";
 import { useWorkspaceStore } from "../../app/stores/workspaceStore";
 import { Button } from "../../app/ui/Button";
 import { errorText } from "../../app/ui/errorText";
 import { themeColors } from "../../app/ui/themeColors";
-import type { ApiError } from "../../data/api";
 import { effectiveWindow, useViewData } from "../../data/useViewData";
 import { entryOf, isChildField } from "../../model/fieldRef";
 import type { ViewSpec } from "../../model/generated/ViewSpec";
@@ -18,11 +16,22 @@ import {
   type ECharts,
   type EChartsOption,
 } from "../common/echarts";
+import { useLayerResults } from "../common/layerQueries";
 import { emptyReason } from "../common/emptyReason";
 import { nullStampRows } from "../common/nullStamps";
+import { useAsOf } from "../common/useAsOf";
 import { ViewEmptyState } from "../common/ViewEmptyState";
-import { equalScaleRanges, scaleBar, tableMeta, type Bounds } from "../common2d";
-import { formatNumber } from "../timeseries/format";
+import { ViewNotes } from "../common/ViewNotes";
+import {
+  binsRaisedNote,
+  equalScaleRanges,
+  isBinnedTable,
+  scaleBar,
+  tooltipSpecs,
+  unitOf,
+  type Bounds,
+} from "../common2d";
+
 import type { RendererProps } from "../types";
 import { useRegisterViewHandle, type ViewHandle } from "../viewHandles";
 import { areaCondition } from "./area";
@@ -33,16 +42,14 @@ import {
   cellsOf,
   dataBounds,
   imageOption,
-  isBinnedTable,
   keepZoom,
   movingOption,
   playheadSeries,
-  unitOf,
   zoomTo,
   type LoadedOverlay,
 } from "./chartOption";
 import { accepts, defaults } from "./defaults";
-import { layerSpecs, overlayLayerId, tooltipSpecs } from "./layers";
+import { layerSpecs, overlayLayerId } from "./layers";
 import { effectiveOverlays } from "./overlays";
 import { robotAt } from "./robot";
 import { DEFAULT_MARKERS, readStyle } from "./style";
@@ -50,24 +57,6 @@ import "./map2d.css";
 
 /** A drag shorter than this (CSS pixels) on both axes is a click, not an area. */
 const MIN_DRAG_PX = 4;
-
-interface LayerResult {
-  table: Table | null;
-  error: ApiError | null;
-}
-
-/** The query of one layer: one component per layer, as their number changes with the view. */
-function LayerQuery(p: {
-  id: string;
-  spec: ViewSpec;
-  onResult(id: string, result: LayerResult | null): void;
-}) {
-  const { id, onResult } = p;
-  const { table, error } = useViewData(p.spec);
-  useEffect(() => onResult(id, { table, error }), [id, onResult, table, error]);
-  useEffect(() => () => onResult(id, null), [id, onResult]);
-  return null;
-}
 
 /**
  * Draws a map: the path or the cells of the view, goals and planned paths, markers and the robot
@@ -93,28 +82,14 @@ export function Map2dRenderer({ spec, ctx, width, height, onChange }: RendererPr
   const { table, meta, error, loading } = useViewData(asked);
   // The previous result stays on screen while the next one loads; until then it is drawn with the
   // encodings it was asked with, so old numbers never get a new name and unit.
-  const [asOf, setAsOf] = useState({ table, encodings: spec.encodings });
-  if ((!loading || table !== asOf.table) && asOf.encodings !== spec.encodings) {
-    setAsOf({ table, encodings: spec.encodings });
-  } else if (table !== asOf.table) {
-    setAsOf({ ...asOf, table });
-  }
-  const drawn = useMemo<ViewSpec>(
-    () => ({ ...spec, encodings: asOf.encodings }),
-    [spec, asOf.encodings],
-  );
+  const encodings = useAsOf(table, loading, spec.encodings);
+  const drawn = useMemo<ViewSpec>(() => ({ ...spec, encodings }), [spec, encodings]);
 
   const layers = useMemo(() => (ready ? layerSpecs(spec, ctx).slice(1) : []), [ready, spec, ctx]);
   const tipLayers = useMemo(() => (ready ? tooltipSpecs(spec, ctx) : []), [ready, spec, ctx]);
-  const [results, setResults] = useState<Record<string, LayerResult>>({});
-  const onResult = useCallback((id: string, result: LayerResult | null) => {
-    setResults((all) => {
-      const next = { ...all };
-      if (result) next[id] = result;
-      else delete next[id];
-      return next;
-    });
-  }, []);
+  const { results, queries } = useLayerResults(
+    useMemo(() => [...layers, ...tipLayers], [layers, tipLayers]),
+  );
 
   const playheadNs = useTimeStore((s) => s.playheadNs);
   const globalWindow = useTimeStore((s) => s.window);
@@ -332,15 +307,12 @@ export function Map2dRenderer({ spec, ctx, width, height, onChange }: RendererPr
     emptyReason(spec, ctx, meta, table?.numRows ?? 0, error) ??
     (ready ? null : ({ kind: "no_fields" } as const));
   const banner = reason?.kind === "tolerance_too_small" && reason.partial;
-  const queries = [...layers, ...tipLayers].map((l) => (
-    <LayerQuery key={l.id} id={l.id} spec={l.spec} onResult={onResult} />
-  ));
   if (reason && !banner) {
     const noPosition = reason.kind === "no_fields" && defaults(ctx).encodings.x === null;
     return (
       <div className="rde-map-empty" data-testid="map2d">
         <ViewEmptyState reason={reason} spec={spec} onChange={onChange} />
-        {noPosition && <div className="rde-map-note">{t("map2d.empty.no_position")}</div>}
+        {noPosition && <div className="rde-view-note">{t("map2d.empty.no_position")}</div>}
       </div>
     );
   }
@@ -349,17 +321,8 @@ export function Map2dRenderer({ spec, ctx, width, height, onChange }: RendererPr
   if (table && meta?.downsampled) {
     notes.push(t("map2d.downsampled", { shown: table.numRows, total: meta.totalRows }));
   }
-  const [unitX, unitY] = [unitOf(x?.field, ctx), unitOf(y?.field, ctx)];
-  if (table && tableMeta(table, "rde.bins_raised") === "true") {
-    // an axis of categories has no cell size
-    const sizes = [
-      [tableMeta(table, "rde.bin_x"), unitX],
-      [tableMeta(table, "rde.bin_y"), unitY],
-    ]
-      .filter(([size]) => size)
-      .map(([size, unit]) => `${formatNumber(Number(size))} ${unit}`.trim());
-    notes.push(t("map2d.bins_raised", { size: sizes.join(" x ") }));
-  }
+  const raised = table && binsRaisedNote(table, drawn, ctx, t);
+  if (raised) notes.push(raised);
   if (table && table.numRows > 0 && cellCount === 0) {
     notes.push(t("map2d.min_count_hides_all", { count: style.min_count ?? 1 }));
   }
@@ -441,17 +404,13 @@ export function Map2dRenderer({ spec, ctx, width, height, onChange }: RendererPr
           }}
         />
       )}
-      <div
-        className="rde-map-notes"
+      <ViewNotes
+        reason={reason}
+        notes={notes}
+        spec={spec}
+        onChange={onChange}
         style={{ left: GRID.left + 4, top: GRID.top + 4, right: GRID.right + 4 }}
-      >
-        {reason && <ViewEmptyState reason={reason} spec={spec} onChange={onChange} />}
-        {notes.map((note) => (
-          <div key={note} className="rde-map-note">
-            {note}
-          </div>
-        ))}
-      </div>
+      />
       {canSelect && (
         <div className="rde-map-tools">
           {shownArea && (
@@ -479,7 +438,7 @@ export function Map2dRenderer({ spec, ctx, width, height, onChange }: RendererPr
           data-testid="map2d-scale"
           style={{ left: GRID.left + 10, bottom: GRID.bottom + 10, width: bar.px }}
         >
-          {t("map2d.scale", { value: bar.metres, unit: unitX })}
+          {t("map2d.scale", { value: bar.metres, unit: unitOf(x?.field, ctx) })}
         </div>
       )}
     </div>

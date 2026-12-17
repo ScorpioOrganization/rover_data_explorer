@@ -1,6 +1,7 @@
 // Where the robot is at the playhead.
 import type { Table } from "apache-arrow";
-import { pointColumns, rowAt } from "./pathSeries";
+import { pointColumns } from "../common2d";
+import { rowAt } from "./pathSeries";
 
 export interface RobotPose {
   x: number;

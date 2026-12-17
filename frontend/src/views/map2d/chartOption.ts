@@ -1,17 +1,27 @@
 // The ECharts option of a map and the geometry of its plot area.
 import type { Table } from "apache-arrow";
-import type { CustomSeriesOption } from "echarts/charts";
 import type { themeColors } from "../../app/ui/themeColors";
-import { AGGREGATES } from "../../builder/ChipMenu";
-import i18n from "../../i18n";
-import { isTime } from "../../model/fieldRef";
-import type { Encoding } from "../../model/generated/Encoding";
 import type { ViewSpec } from "../../model/generated/ViewSpec";
 import type { SchemaContext } from "../../model/schemaContext";
 import type { EChartsOption } from "../common/echarts";
-import { VIRIDIS, cellsFromTable, numCol, tableMeta, type Bounds, type Cell } from "../common2d";
-import { formatNumber, formatValue } from "../timeseries/format";
-import { latestPolyline, pathSeriesData, pointColumns } from "./pathSeries";
+import {
+  cellsFromTable,
+  colorBar,
+  drawCell,
+  isBinnedTable,
+  numCol,
+  onScale,
+  pointColumns,
+  readoutLines,
+  tooltipElement,
+  unitOf,
+  type Bounds,
+  type Cell,
+  type RenderItem,
+  type TooltipTable,
+} from "../common2d";
+import { formatNumber } from "../timeseries/format";
+import { latestPolyline, pathSeriesData } from "./pathSeries";
 import type { RobotPose } from "./robot";
 import type { Map2dMarker, Map2dOverlay, Map2dStyle } from "./style";
 
@@ -21,36 +31,12 @@ import type { Map2dMarker, Map2dOverlay, Map2dStyle } from "./style";
  */
 export const GRID = { left: 64, right: 96, top: 36, bottom: 44 };
 
-const COLOR_BAR_HEIGHT = 140;
 const PATH_WIDTH = 3;
 const DEGREES = 180 / Math.PI;
-
-/** A result of cells (the view bins X or Y); the table decides, not the spec: after a switch the
- * previous result stays until the next one is here. */
-export function isBinnedTable(t: Table): boolean {
-  return t.getChild("x0") !== null;
-}
 
 /** The cells the style leaves (style.min_count, default 1). */
 export function cellsOf(t: Table, style: Map2dStyle): Cell[] {
   return cellsFromTable(t, style.min_count ?? 1);
-}
-
-/** Whether the colour of the view is a time (a count of times is a number). */
-function colorIsTime(spec: ViewSpec): boolean {
-  const c = spec.encodings.color;
-  return c !== null && isTime(c.field) && c.aggregate !== "count";
-}
-
-/** A value of the result on the colour scale: Time in seconds since the session start. */
-export function colorValue(v: number, spec: ViewSpec, ctx: SchemaContext): number {
-  return colorIsTime(spec) ? (v - ctx.startNs) / 1e9 : v;
-}
-
-function onScale(v: number | null, spec: ViewSpec, ctx: SchemaContext, s: Map2dStyle) {
-  if (v === null || !Number.isFinite(v)) return null;
-  const c = colorValue(v, spec, ctx);
-  return s.color_range ? Math.min(Math.max(c, s.color_range[0]), s.color_range[1]) : c;
 }
 
 /**
@@ -69,7 +55,7 @@ export function mainRows(
       c.x1,
       c.y0,
       c.y1,
-      onScale(c.value, spec, ctx, style),
+      onScale(c.value, spec, ctx, style.color_range),
       i,
     ]);
   }
@@ -77,7 +63,7 @@ export function mainRows(
   return pathSeriesData(t).map(([x = null, y = null, color = null]) =>
     x === null && y === null
       ? [null, null, null, null]
-      : [x, y, onScale(color, spec, ctx, style), row++],
+      : [x, y, onScale(color, spec, ctx, style.color_range), row++],
   );
 }
 
@@ -137,101 +123,6 @@ export function zoomTo(range: Bounds): { id: string; startValue: number; endValu
   ];
 }
 
-/** The unit of an axis field, "" without one. */
-export function unitOf(field: string | undefined, ctx: SchemaContext): string {
-  return (field !== undefined && ctx.field(field)?.unit) || "";
-}
-
-const boolText = (b: boolean) =>
-  b ? i18n.t("timeseries.tooltip.true") : i18n.t("timeseries.tooltip.false");
-
-/** A Tooltip field with the result of its own query (layers.ts tooltipSpecs). */
-export interface TooltipTable {
-  encoding: Encoding;
-  table: Table | null;
-}
-
-/** Whether row `index` of both point results is the same sample of the same base topic. */
-function sameRow(a: Table, b: Table, index: number): boolean {
-  const time = pointColumns(a).t[index];
-  return (
-    tableMeta(a, "rde.base_entry") === tableMeta(b, "rde.base_entry") &&
-    typeof time === "number" &&
-    pointColumns(b).t[index] === time
-  );
-}
-
-/**
- * The lines of the tooltip of one point (a row of the result) or one cell (an index into cellsOf);
- * `timeText` formats ns. The Tooltip fields are added when their result has the same rows.
- */
-export function readoutLines(
-  t: Table,
-  index: number,
-  spec: ViewSpec,
-  ctx: SchemaContext,
-  style: Map2dStyle,
-  tips: TooltipTable[],
-  timeText: (ns: number) => string,
-): string[] {
-  const { x, color } = spec.encodings;
-  const y = spec.encodings.y[0];
-  const lines: string[] = [];
-  const text = (field: string, v: number) =>
-    isTime(field) ? timeText(v) : formatValue(v, field, ctx, boolText);
-  const fieldLine = (field: string, v: number) =>
-    lines.push(i18n.t("map2d.tooltip.field", { field, value: text(field, v) }));
-
-  if (!isBinnedTable(t)) {
-    const c = pointColumns(t);
-    const [px, py, pc, time] = [c.x[index], c.y[index], c.color[index], c.t[index]];
-    if (typeof time === "number") lines.push(timeText(time));
-    if (x && typeof px === "number") fieldLine(x.field, px);
-    if (y && typeof py === "number") fieldLine(y.field, py);
-    if (color && !isTime(color.field) && typeof pc === "number") fieldLine(color.field, pc);
-    for (const tip of tips) {
-      if (!tip.table || isBinnedTable(tip.table) || !sameRow(t, tip.table, index)) continue;
-      const v = pointColumns(tip.table).color[index];
-      if (typeof v === "number") fieldLine(tip.encoding.field, v);
-    }
-    return lines;
-  }
-
-  const cell = cellsOf(t, style)[index];
-  if (!cell) return lines;
-  const aggregated = (encoding: Encoding, v: number) => {
-    const field = encoding.field;
-    const enc = encoding.aggregate ?? "mean";
-    const key = AGGREGATES.find(([id]) => id === enc)?.[1];
-    // the mean, median or sum of states is a number, not a state
-    const type = ctx.field(field)?.ty;
-    const state = type === "enum" || type === "bool";
-    const isValue = !state || !["mean", "median", "sum"].includes(enc);
-    const value = isValue && enc !== "count" ? text(field, v) : formatNumber(v);
-    const aggregate = key ? i18n.t(key) : enc;
-    lines.push(i18n.t("map2d.tooltip.value", { aggregate, field, value }));
-  };
-  // a count as colour is the line with the number of samples below
-  if (color && color.aggregate !== "count") aggregated(color, cell.value);
-  for (const tip of tips) {
-    if (!tip.table || !isBinnedTable(tip.table)) continue;
-    const same = cellsFromTable(tip.table).find(
-      // the ends too: the server may have enlarged the cells of one query only
-      (c) => c.x0 === cell.x0 && c.x1 === cell.x1 && c.y0 === cell.y0 && c.y1 === cell.y1,
-    );
-    if (same) aggregated(tip.encoding, same.value);
-  }
-  lines.push(i18n.t("map2d.tooltip.count", { count: cell.count }));
-  const range = (field: string | undefined, from: number | null, to: number | null) => {
-    if (field === undefined || from === null || to === null) return;
-    const ends = { from: formatNumber(from), to: formatNumber(to), unit: unitOf(field, ctx) };
-    lines.push(i18n.t("map2d.tooltip.range", { field, ...ends }).trim());
-  };
-  range(x?.field, cell.x0, cell.x1);
-  range(y?.field, cell.y0, cell.y1);
-  return lines;
-}
-
 export interface LoadedOverlay {
   overlay: Map2dOverlay;
   /** Index of its categorical colour. */
@@ -254,24 +145,6 @@ export interface MapArgs {
 }
 
 const overlaySeriesId = (o: Map2dOverlay) => `overlay:${o.id}`;
-
-type RenderItem = NonNullable<CustomSeriesOption["renderItem"]>;
-
-/** A cell as a rectangle of its size on the map. */
-const drawCell: RenderItem = (_params, api) => {
-  const a = api.coord([api.value(0), api.value(2)]) as [number, number];
-  const b = api.coord([api.value(1), api.value(3)]) as [number, number];
-  return {
-    type: "rect",
-    shape: {
-      x: Math.min(a[0], b[0]),
-      y: Math.min(a[1], b[1]),
-      width: Math.abs(b[0] - a[0]),
-      height: Math.abs(b[1] - a[1]),
-    },
-    style: { fill: api.visual("color") },
-  };
-};
 
 /**
  * The line from the point before (its colour is the one of the later point), nothing where a
@@ -299,56 +172,6 @@ function drawPath(rows: (number | null)[][], noValue: string): RenderItem {
   };
 }
 
-/** The colour bar over the values of column `dimension`; none without a value. */
-function colorBar(a: MapArgs, rows: (number | null)[][], dimension: number) {
-  const { style, spec, ctx, colors } = a;
-  let [min, max] = [Infinity, -Infinity];
-  for (const row of rows) {
-    const v = row[dimension];
-    if (typeof v !== "number") continue;
-    min = Math.min(min, v);
-    max = Math.max(max, v);
-  }
-  if (style.color_range) [min, max] = style.color_range;
-  if (!(min <= max)) return undefined;
-  const c = spec.encodings.color;
-  const text = (v: number) => {
-    if (colorIsTime(spec)) return a.timeText(ctx.startNs + v * 1e9);
-    // without a colour field a cell shows its number of samples
-    if (!c || c.aggregate === "count" || isTime(c.field)) return formatNumber(v);
-    const type = ctx.field(c.field)?.ty;
-    const states = type === "enum" || type === "bool";
-    return dimension === 4 && states ? formatNumber(v) : formatValue(v, c.field, ctx, boolText);
-  };
-  return {
-    type: "continuous" as const,
-    dimension,
-    seriesIndex: 0,
-    min,
-    // one value only: any range around it gives it a colour
-    max: max > min ? max : min + 1,
-    calculable: false,
-    hoverLink: false,
-    inRange: { color: [...VIRIDIS] },
-    right: 8,
-    top: "middle",
-    itemHeight: Math.max(20, Math.min(COLOR_BAR_HEIGHT, a.height - 120)),
-    text: [text(max), text(min)],
-    textStyle: { color: colors.text },
-  };
-}
-
-function tooltipElement(lines: string[]): HTMLElement {
-  // text nodes, so a name from the data is never read as HTML
-  const el = document.createElement("div");
-  for (const line of lines) {
-    const row = document.createElement("div");
-    row.textContent = line;
-    el.append(row);
-  }
-  return el;
-}
-
 /**
  * The map without what moves with the playhead: the series "robot" and the polylines are there
  * without data. movingOption draws them, so a playhead step does not draw the whole path again.
@@ -359,7 +182,9 @@ export function buildMapOption(a: MapArgs): EChartsOption {
   const binned = table !== null && isBinnedTable(table);
   const dimension = binned ? 4 : 2;
   const colored = binned || spec.encodings.color !== null;
-  const bar = colored ? colorBar(a, rows, dimension) : undefined;
+  const bar = colored
+    ? colorBar({ ...a, range: style.color_range, binned }, rows, dimension)
+    : undefined;
   const overlayColor = (i: number) => colors.categorical[i % colors.categorical.length];
 
   const axis = (field: string | undefined, range: [number, number], nameGap: number) => {
@@ -456,7 +281,9 @@ export function buildMapOption(a: MapArgs): EChartsOption {
         if (item.seriesId === "main" && table) {
           const index = value[binned ? 5 : 3];
           if (typeof index !== "number") return "";
-          return tooltipElement(readoutLines(table, index, spec, ctx, style, a.tips, a.timeText));
+          return tooltipElement(
+            readoutLines(table, index, spec, ctx, style.min_count ?? 1, a.tips, a.timeText),
+          );
         }
         if (item.seriesId === "markers") return tooltipElement([item.name ?? ""]);
         const time = value[2];

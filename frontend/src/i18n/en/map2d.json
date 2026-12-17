@@ -7,7 +7,6 @@
     "scale": "{{value}} {{unit}}",
     "robot": "Robot",
     "downsampled": "Showing {{shown}} of {{total}} points.",
-    "bins_raised": "Cells are {{size}}: smaller ones would be too many to show.",
     "min_count_hides_all_one": "No cell has {{count}} sample, the minimum to be shown.",
     "min_count_hides_all_other": "No cell has {{count}} samples, the minimum to be shown.",
     "no_pose_at_playhead": "No pose of the robot at the playhead in this time window.",
@@ -20,13 +19,6 @@
       "axis": "The X and Y of a map are number fields.",
       "color": "A map is coloured by a number, an enum, a true or false field or Time.",
       "value": "A map shows numbers, enums and true or false fields here."
-    },
-    "tooltip": {
-      "value": "{{aggregate}} of {{field}}: {{value}}",
-      "field": "{{field}}: {{value}}",
-      "range": "{{field}}: {{from}} to {{to}} {{unit}}",
-      "count_one": "{{count}} sample",
-      "count_other": "{{count}} samples"
     },
     "layers": {
       "section": "Layers",
@@ -52,10 +44,7 @@
     "style": {
       "section": "Style",
       "title": "Title",
-      "robot": "Show the robot at the playhead",
-      "color_min": "Colour min",
-      "color_max": "Colour max",
-      "auto": "auto"
+      "robot": "Show the robot at the playhead"
     }
   }
 }

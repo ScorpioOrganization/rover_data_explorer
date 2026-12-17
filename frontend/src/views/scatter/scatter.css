@@ -1,0 +1,12 @@
+/* The scatter view: the chart with its notices on top. */
+.rde-scatter {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+.rde-scatter-chart {
+  position: absolute;
+  inset: 0;
+}

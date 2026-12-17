@@ -53,28 +53,6 @@
   border-color: var(--rde-accent);
 }
 
-.rde-map-notes {
-  position: absolute;
-  z-index: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
-  pointer-events: none;
-}
-
-.rde-map-notes > * {
-  pointer-events: auto;
-}
-
-.rde-map-note {
-  padding: 0.1rem 0.4rem;
-  font-size: 0.8rem;
-  pointer-events: none;
-  color: var(--rde-text);
-  background: color-mix(in srgb, var(--rde-bg) 80%, transparent);
-}
-
 .rde-map-scale {
   position: absolute;
   z-index: 1;
@@ -89,29 +67,6 @@
   display: flex;
   flex-direction: column;
   height: 100%;
-}
-
-.rde-map-form {
-  display: flex;
-  flex-direction: column;
-  gap: 0.4rem;
-}
-
-.rde-map-form-row {
-  display: flex;
-  flex-direction: column;
-  gap: 0.2rem;
-}
-
-.rde-map-form-inline {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-}
-
-.rde-map-form-inline .rde-input {
-  min-width: 0;
-  flex: 1;
 }
 
 .rde-map-check {

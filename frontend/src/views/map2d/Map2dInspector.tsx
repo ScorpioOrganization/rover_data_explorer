@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../app/ui/Button";
 import { IconButton } from "../../app/ui/IconButton";
@@ -6,85 +5,19 @@ import { InspectorSection } from "../../app/ui/InspectorSection";
 import { Select } from "../../app/ui/Select";
 import { Switch } from "../../app/ui/Switch";
 import { TextInput } from "../../app/ui/TextInput";
-import { AGGREGATES, ANY_STEP } from "../../builder/ChipMenu";
+import { AGGREGATES } from "../../builder/ChipMenu";
 import { i18nKey } from "../../i18n/keys";
 import type { Aggregate } from "../../model/generated/Aggregate";
 import type { Bin } from "../../model/generated/Bin";
 import type { ViewSpec } from "../../model/generated/ViewSpec";
 import type { InspectorProps } from "../types";
+import { ColorRange, NumberField } from "../common/formFields";
 import { effectiveOverlays } from "./overlays";
 import { DEFAULT_MARKERS, readStyle, withStyle, type Map2dMarker } from "./style";
 import "./map2d.css";
 
 /** Cell size of a new heatmap, in the unit of the axes (metres). */
 const DEFAULT_CELL = 2;
-
-/** The number in `text`, null for an empty or not finite one. */
-function parse(text: string): number | null {
-  const n = Number(text);
-  return text.trim() === "" || !Number.isFinite(n) ? null : n;
-}
-
-/** A number input that keeps what is typed and reports only numbers `valid` accepts. */
-function NumberField(p: {
-  label: string;
-  value: number;
-  valid?(n: number): boolean;
-  onChange(n: number): void;
-}) {
-  const [text, setText] = useState(String(p.value));
-  const own = parse(text);
-  // the value changed elsewhere (undo, another input): show it
-  const accepted = own !== null && (p.valid?.(own) ?? true);
-  const shown = accepted && own !== p.value ? String(p.value) : text;
-  return (
-    <TextInput
-      type="number"
-      step={ANY_STEP}
-      inputMode="decimal"
-      label={p.label}
-      value={shown}
-      onChange={(next) => {
-        setText(next);
-        const n = parse(next);
-        if (n !== null && (p.valid?.(n) ?? true)) p.onChange(n);
-      }}
-    />
-  );
-}
-
-/** Both ends of the colour range as typed; the range is set when both are numbers in order. */
-function ColorRange(p: {
-  value: [number, number] | null;
-  onChange(range: [number, number] | null): void;
-}) {
-  const { t } = useTranslation();
-  const [ends, setEnds] = useState(() => (p.value ?? ["", ""]).map(String));
-  const change = (end: 0 | 1, text: string) => {
-    const next = [...ends];
-    next[end] = text;
-    setEnds(next);
-    const [min, max] = next.map(parse);
-    const range = min != null && max != null && min < max ? ([min, max] as [number, number]) : null;
-    if (range !== null || p.value !== null) p.onChange(range);
-  };
-  const input = (end: 0 | 1, label: string) => (
-    <TextInput
-      type="number"
-      step={ANY_STEP}
-      label={label}
-      placeholder={t("map2d.style.auto")}
-      value={ends[end] ?? ""}
-      onChange={(text) => change(end, text)}
-    />
-  );
-  return (
-    <div className="rde-map-form-inline">
-      {input(0, t("map2d.style.color_min"))}
-      {input(1, t("map2d.style.color_max"))}
-    </div>
-  );
-}
 
 /** The spec with `bin` on X and Y; the colour is aggregated only in cells. */
 function withBin(spec: ViewSpec, bin: Bin | null): ViewSpec {
@@ -107,8 +40,8 @@ function Layers({ spec, onChange }: InspectorProps<ViewSpec>) {
   const bin = x?.bin ?? spec.encodings.y[0]?.bin ?? null;
   const size = bin && "width" in bin ? bin.width : DEFAULT_CELL;
   return (
-    <div className="rde-map-form">
-      <label className="rde-map-form-row">
+    <div className="rde-form">
+      <label className="rde-form-row">
         <span>{t("map2d.layers.draw_as")}</span>
         <Select
           label={t("map2d.layers.draw_as")}
@@ -124,7 +57,7 @@ function Layers({ spec, onChange }: InspectorProps<ViewSpec>) {
       </label>
       {bin && (
         <>
-          <label className="rde-map-form-row">
+          <label className="rde-form-row">
             <span>{t("map2d.layers.cell_size")}</span>
             <NumberField
               label={t("map2d.layers.cell_size")}
@@ -134,7 +67,7 @@ function Layers({ spec, onChange }: InspectorProps<ViewSpec>) {
             />
           </label>
           {color && (
-            <label className="rde-map-form-row">
+            <label className="rde-form-row">
               <span>{t("map2d.layers.aggregation")}</span>
               <Select
                 label={t("map2d.layers.aggregation")}
@@ -149,7 +82,7 @@ function Layers({ spec, onChange }: InspectorProps<ViewSpec>) {
               />
             </label>
           )}
-          <label className="rde-map-form-row">
+          <label className="rde-form-row">
             <span>{t("map2d.layers.min_count")}</span>
             <NumberField
               label={t("map2d.layers.min_count")}
@@ -169,7 +102,7 @@ function Overlays({ spec, ctx, onChange }: InspectorProps<ViewSpec>) {
   const overlays = effectiveOverlays(spec, ctx);
   if (overlays.length === 0) return <p>{t("map2d.overlays.none")}</p>;
   return (
-    <div className="rde-map-form">
+    <div className="rde-form">
       {overlays.map((o) => (
         <label key={o.id} className="rde-map-check">
           <input
@@ -195,10 +128,10 @@ function Markers({ spec, onChange }: InspectorProps<ViewSpec>) {
   const edit = (i: number, patch: Partial<Map2dMarker>) =>
     set(markers.map((m, j) => (j === i ? { ...m, ...patch } : m)));
   return (
-    <div className="rde-map-form">
+    <div className="rde-form">
       {markers.map((m, i) => (
         // rows have no id; their inputs show the value of the spec when it changes
-        <div key={i} className="rde-map-form-inline">
+        <div key={i} className="rde-form-inline">
           <TextInput
             label={t("map2d.markers.label", { n: i + 1 })}
             value={m.label}
@@ -262,8 +195,8 @@ export function Map2dInspector(p: InspectorProps<ViewSpec>) {
         title={i18nKey.t("map2d.style.section")}
         help="inspector.style"
       >
-        <div className="rde-map-form">
-          <label className="rde-map-form-row">
+        <div className="rde-form">
+          <label className="rde-form-row">
             <span>{t("map2d.style.title")}</span>
             <TextInput
               label={t("map2d.style.title")}

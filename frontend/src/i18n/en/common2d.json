@@ -7,6 +7,21 @@
       "min_s": "{{m}} min {{s}} s",
       "h": "{{h}} h",
       "h_min": "{{h}} h {{m}} min"
-    }
+    },
+    "tooltip": {
+      "value": "{{aggregate}} of {{field}}: {{value}}",
+      "field": "{{field}}: {{value}}",
+      "range": "{{field}}: {{from}} to {{to}} {{unit}}",
+      "count_one": "{{count}} sample",
+      "count_other": "{{count}} samples"
+    },
+    "bins_raised": "Cells are {{size}}: smaller ones would be too many to show.",
+    "style": {
+      "color_min": "Colour min",
+      "color_max": "Colour max",
+      "auto": "auto"
+    },
+    "bin_of": "Bin of {{field}}",
+    "time": "Time"
   }
 }
