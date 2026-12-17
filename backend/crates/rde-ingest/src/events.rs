@@ -79,7 +79,8 @@ struct Tracked {
 
 impl Tracked {
     /// The state and counter fields of `fields`. A field with role `State` whose type has no
-    /// states (a float, a text, a list) is added to `ignored` instead.
+    /// states (a float, a text) is added to `ignored` instead. A list is left out without that:
+    /// a rule for a group of topics (`"*_enabled"`) also meets lists.
     fn new(fields: &[FieldInfo], ignored: &mut Vec<String>) -> Self {
         let mut tracked = Self::default();
         for f in fields {
@@ -94,6 +95,7 @@ impl Tracked {
             let is_state = match f.ty {
                 ColumnType::Enum | ColumnType::Bool => true,
                 ColumnType::Int | ColumnType::UInt => state_role,
+                ColumnType::FloatList | ColumnType::IntList | ColumnType::TextList => false,
                 _ => {
                     if state_role {
                         ignored.push(f.field.clone());
@@ -247,6 +249,8 @@ struct ChildTracker {
     /// In the order the elements were first seen.
     elements: Vec<Runs>,
     by_name: HashMap<String, usize>,
+    /// The elements of the last message: only these can have a state run in progress.
+    present: Vec<usize>,
     /// Messages read so far.
     messages: u64,
     /// The messages of the last main batch were read.
@@ -269,6 +273,7 @@ impl ChildTracker {
         let columns = batch.map(|b| self.tracked.columns(b));
         let mut next = 0;
         let mut name = String::new();
+        let mut present = Vec::new();
         for message in messages {
             self.messages += 1;
             if let (Some(rows), Some(columns)) = (&rows, &columns) {
@@ -285,14 +290,20 @@ impl ChildTracker {
                     let runs = &mut self.elements[at];
                     runs.seen = self.messages;
                     runs.observe(entry, &self.tracked, columns, next, message.t_ns, out);
+                    present.push(at);
                     next += 1;
                 }
             }
-            for runs in &mut self.elements {
+            // First seen first, whatever the order of the elements in the message.
+            present.sort_unstable();
+            for &at in &self.present {
+                let runs = &mut self.elements[at];
                 if runs.seen != self.messages {
                     runs.end_states(entry, &self.tracked, message.t_ns, out);
                 }
             }
+            std::mem::swap(&mut self.present, &mut present);
+            present.clear();
         }
     }
 
@@ -404,6 +415,7 @@ impl EventExtractor {
                 tracked,
                 elements: Vec::new(),
                 by_name: HashMap::new(),
+                present: Vec::new(),
                 messages: 0,
                 settled: true,
             });

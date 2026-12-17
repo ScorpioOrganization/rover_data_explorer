@@ -15,7 +15,7 @@ use rde_ingest::{
     CacheDir, EventExtractor, EventKind, EventRow, IngestEvent, IngestOptions, ProgressSink,
     SessionKey, TimingConfig, ingest,
 };
-use rde_model::{ChildTableInfo, ColumnType, FieldInfo};
+use rde_model::{ChildTableInfo, ColumnType, FieldInfo, SessionSchema};
 use rde_schema::{Registry, Role, Semantics};
 
 const S: i64 = 1_000_000_000;
@@ -267,6 +267,37 @@ fn an_absent_element_ends_its_state_run() {
 }
 
 #[test]
+fn many_elements_that_never_come_back_stay_fast() {
+    const MESSAGES: u64 = 20_000;
+    let mut ex = extractor(Some("restart_counter"));
+    let at = |row: u64| i64::try_from(row).unwrap() * S;
+    let rows: Vec<u64> = (0..MESSAGES).collect();
+    let started = std::time::Instant::now();
+    for chunk in rows.chunks(1000) {
+        let times: Vec<i64> = chunk.iter().map(|&r| at(r)).collect();
+        ex.consume(&messages(chunk[0], &times));
+        // An integer key, a new one in every message.
+        let batch: Vec<Element> = chunk
+            .iter()
+            .map(|&r| (r, at(r), 0, None, r, true))
+            .collect();
+        ex.consume_child(TABLE, &elements(&batch));
+    }
+    let rows = ex.finish(at(MESSAGES));
+    assert_eq!(rows.len() as u64, MESSAGES);
+    assert!(
+        rows.iter()
+            .all(|r| r.t1_ns - r.t0_ns == S && r.element == Some((r.t0_ns / S).to_string()))
+    );
+    // A visit of every element per message takes many times longer, also in a debug build.
+    assert!(
+        started.elapsed().as_secs_f64() < 5.0,
+        "{:?}",
+        started.elapsed()
+    );
+}
+
+#[test]
 fn messages_without_any_element_end_the_runs_across_batches() {
     let mut ex = extractor(Some("device_name"));
     ex.consume(&messages(0, &[0]));
@@ -404,6 +435,13 @@ fn the_restart_of_a_device_in_the_sample_session_is_one_event_of_that_device() {
         let session = cache.session(&report.session_key);
         let table = File::open(session.table_path(TABLE)).unwrap();
         let table = ParquetRecordBatchReaderBuilder::try_new(table).unwrap();
+        let schema: SessionSchema =
+            serde_json::from_slice(&std::fs::read(session.schema_path()).unwrap()).unwrap();
+        // No rule of ours names a state field that cannot be one.
+        for topic in &schema.topics {
+            let ignored = topic.notes.iter().any(|n| n.code == "state_role_ignored");
+            assert!(!ignored, "{}", topic.entry);
+        }
         (
             device_events(&session.events_path()),
             table.metadata().num_row_groups(),

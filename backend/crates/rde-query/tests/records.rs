@@ -225,7 +225,7 @@ fn record_tree_places_a_child_array_at_its_position() {
         ("null_one", Col::I64(vec![None])),
         ("b", Col::I64(vec![Some(1)])),
     ];
-    t.children = vec![list("list"), list("a.inner"), list("first")];
+    t.children = vec![list("first"), list("a.inner"), list("list")];
     let tc = build_session(600.0, vec![t], vec![]);
     set_position(&tc, "o.first[]", 0);
     set_position(&tc, "o.a.inner[]", 1);
@@ -235,6 +235,30 @@ fn record_tree_places_a_child_array_at_its_position() {
     // `null_one` is left out, and still counts as the field before the list.
     assert_eq!(keys(&tree.value), vec!["first", "a", "list", "b"]);
     assert_eq!(keys(&tree.value["a"]), vec!["y", "inner", "x"]);
+}
+
+#[test]
+fn an_object_that_holds_only_a_list_does_not_move_the_lists_after_it() {
+    let list = |field| ChildSpec {
+        field,
+        parent_row: vec![0],
+        cols: vec![("v", Col::I64(vec![Some(4)]))],
+    };
+    let mut t = periodic("o", 1.0);
+    t.t_ns = vec![at(0.0)];
+    // The message: a, joints { data[] }, hosts[], b, tail { data[] }.
+    t.cols = vec![
+        ("a", Col::I64(vec![Some(1)])),
+        ("b", Col::I64(vec![Some(2)])),
+    ];
+    t.children = vec![list("joints.data"), list("hosts"), list("tail.data")];
+    let tc = build_session(600.0, vec![t], vec![]);
+    set_position(&tc, "o.joints.data[]", 0);
+    set_position(&tc, "o.hosts[]", 2);
+    set_position(&tc, "o.tail.data[]", 0);
+    let q = SessionQuery::open(&tc.cache).unwrap();
+    let tree = q.record_tree("o", 0).unwrap();
+    assert_eq!(keys(&tree.value), vec!["a", "joints", "hosts", "b", "tail"]);
 }
 
 #[test]

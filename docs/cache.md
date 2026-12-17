@@ -149,7 +149,7 @@ pose = pd.read_parquet(f"{cache}/tables/robot_pose.parquet")
 Rows are sorted by `t0_ns`.
 
 - `state`: one row per run of equal values of an enum or bool field, or of an integer field with
-  role `state` (on another type the role is ignored, topic note `state_role_ignored`), from its first
+  role `state` (on a float or text field the topic gets the note `state_role_ignored`, on a list the role has no effect), from its first
   sample to the first sample of the next run (or the session end); `label` is the enum label,
   `true`/`false`, or the number.
 - `counter`: one row per change of a `counter` role field (the first sample is the baseline);
@@ -233,7 +233,7 @@ Notes are `{ "code", "params" }` in `topics[].notes`; the UI translates `topics.
 | `timing_on_change` | `decided_by` | the topic changes on events |
 | `stamp_other_clock` | `median_offset_s` | the median of `abs(stamp_ns - t_ns)` is above 10 s: the stamps come from another clock (a simulation) |
 | `derived_column_exists` | `name`, `column` | a derived field was not added because the column exists (M3.2) |
-| `state_role_ignored` | `field` | the field has role `state` and is no bool, integer or enum, so it gives no state bands |
+| `state_role_ignored` | `field` | the field has role `state` and is a float or a text, so it gives no state bands |
 | `recorder_filter_period` | `filter_period_s` | the recorder kept at most one message per period (format v4) |
 | `manifest_type_differs` | `manifest_type`, `resolved_type` | the manifest names another type than the one used (format v4) |
 

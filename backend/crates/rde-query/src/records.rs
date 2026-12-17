@@ -206,18 +206,22 @@ struct ObjectLevel {
 impl ObjectLevel {
     /// One per object of the topic that holds a message array.
     fn of_topic(topic: &TopicInfo) -> Vec<Self> {
-        // Every object with an array: its path, and the arrays as (position, name).
-        type Arrays = Vec<(u32, String)>;
-        let mut objects: Vec<(Vec<Option<String>>, Arrays)> = Vec::new();
+        // The objects with an array, and all members that are an array or hold one, in the order
+        // of the message: (path of the object, name, position when it is an array).
+        let mut objects: Vec<Vec<Option<String>>> = Vec::new();
+        let mut members: Vec<(Vec<Option<String>>, String, Option<u32>)> = Vec::new();
         for child in &topic.children {
             let mut path = segments(&child.field);
             path.pop(); // the `[]` of the array itself
-            let Some(Some(name)) = path.pop() else {
-                continue;
-            };
-            match objects.iter_mut().find(|(at, _)| *at == path) {
-                Some((_, arrays)) => arrays.push((child.position, name)),
-                None => objects.push((path, vec![(child.position, name)])),
+            for depth in 0..path.len() {
+                let Some(name) = &path[depth] else { continue };
+                let (at, is_array) = (path[..depth].to_vec(), depth + 1 == path.len());
+                if is_array && !objects.contains(&at) {
+                    objects.push(at.clone());
+                }
+                if !members.iter().any(|(a, n, _)| *a == at && n == name) {
+                    members.push((at, name.clone(), is_array.then_some(child.position)));
+                }
             }
         }
         let leaves: Vec<Vec<Option<String>>> = std::iter::once(&topic.fields)
@@ -227,21 +231,33 @@ impl ObjectLevel {
             .collect();
         objects
             .into_iter()
-            .map(|(at, mut arrays)| {
+            .map(|at| {
                 let mut names: Vec<String> = Vec::new();
                 for leaf in leaves.iter().filter(|l| l.starts_with(&at)) {
+                    // A field below a further array does not place the member that holds it.
                     if let Some(Some(name)) = leaf.get(at.len())
+                        && !leaf[at.len()..].contains(&None)
                         && !names.contains(name)
-                        && !arrays.iter().any(|(_, array)| array == name)
                     {
                         names.push(name.clone());
                     }
                 }
-                // Lowest position first, so each array finds the fields before it in place.
-                arrays.sort();
-                for (position, name) in arrays {
-                    let i = usize::try_from(position).unwrap_or(usize::MAX);
-                    names.insert(i.min(names.len()), name);
+                let placed: Vec<(&String, Option<u32>)> = members
+                    .iter()
+                    .filter(|(a, name, _)| *a == at && !names.contains(name))
+                    .map(|(_, name, position)| (name, *position))
+                    .collect();
+                // Last one first. An object that holds only arrays has no known position: it
+                // goes right before the array after it, which counts it in its own position.
+                let mut slots = vec![0; placed.len()];
+                let mut end = names.len() + placed.len();
+                for (i, (_, position)) in placed.iter().enumerate().rev() {
+                    let wanted = position.map_or(usize::MAX, |p| p as usize);
+                    end = wanted.min(end - 1).max(i);
+                    slots[i] = end;
+                }
+                for ((name, _), slot) in placed.into_iter().zip(slots) {
+                    names.insert(slot, name.clone());
                 }
                 Self { at, names }
             })

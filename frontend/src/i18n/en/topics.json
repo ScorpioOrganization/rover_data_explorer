@@ -16,7 +16,7 @@
       "timing_on_change": "Changes on events: a sample holds until the next one (decided by {{decided_by}}).",
       "stamp_other_clock": "The header stamps differ from the receive times by about {{median_offset_s}} s, so they come from another clock (a simulation, for example).",
       "derived_column_exists": "The derived field {{name}} was not added because the column {{column}} already exists.",
-      "state_role_ignored": "The field {{field}} is marked as a state, but its values are no true or false, whole numbers or named states, so it has no state bands.",
+      "state_role_ignored": "The field {{field}} is marked as a state, but its values are not true/false, whole numbers or named states, so it has no state bands.",
       "recorder_filter_period": "The recorder kept at most one message per {{filter_period_s}} s.",
       "manifest_type_differs": "The manifest names the type {{manifest_type}}, the type used is {{resolved_type}}."
     }

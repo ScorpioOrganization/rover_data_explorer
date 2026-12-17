@@ -1306,3 +1306,39 @@ fn an_inferred_child_table_has_its_place_among_the_sorted_fields() {
     let child = &f.finish().topic.children[0];
     assert_eq!((child.position, child.element_key.as_deref()), (1, None));
 }
+
+/// An `element_key` that names no field or type is ignored at run time, so it is caught here.
+#[test]
+fn every_shipped_element_key_is_a_field_that_can_name_an_element() {
+    let dir = repo_root().join("schemas/semantics");
+    let (registry, semantics) = vendored();
+    let mut seen = 0;
+    for file in std::fs::read_dir(dir).unwrap() {
+        let path = file.unwrap().path();
+        let text = std::fs::read_to_string(&path).unwrap();
+        seen += text.matches("element_key:").count();
+    }
+    let mut checked = 0;
+    for ty in registry.types() {
+        let Some(key) = semantics.element_key(&ty.full_name) else {
+            continue;
+        };
+        checked += 1;
+        let mut types: Vec<_> = registry.types().cloned().collect();
+        let list = format!("{}[] data", ty.full_name);
+        types.push(parse_msg("t/List", &list, "test.msg").unwrap());
+        let outer = Registry::from_types(types).unwrap();
+        let out = Flattener::new("o", resolved("t/List"), &outer, semantics).finish();
+        assert_eq!(
+            out.topic.children[0].element_key.as_deref(),
+            Some(key),
+            "{}",
+            ty.full_name
+        );
+    }
+    assert!(seen > 0);
+    assert_eq!(
+        checked, seen,
+        "an element_key of a type that does not exist"
+    );
+}
