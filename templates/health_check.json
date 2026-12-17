@@ -1,0 +1,142 @@
+{
+  "workspace_version": 1,
+  "name": "health_check",
+  "session_key": null,
+  "layout": null,
+  "template": {
+    "id": "health_check",
+    "title_key": "templates.health_check.title",
+    "description_key": "templates.health_check.description",
+    "placeholders": [
+      {
+        "name": "vesc_temp",
+        "label_key": "templates.placeholder.vesc_temp",
+        "many": true,
+        "rules": [{"entry_glob": "vesc?_temperature"}]
+      },
+      {
+        "name": "machine",
+        "label_key": "templates.placeholder.machine",
+        "many": false,
+        "rules": [{"type": "scorpio_interfaces/MachineResources"}, {"entry": "machine_resources"}]
+      },
+      {
+        "name": "errors",
+        "label_key": "templates.placeholder.errors",
+        "many": false,
+        "rules": [{"entry": "errors_counter"}]
+      },
+      {
+        "name": "warnings",
+        "label_key": "templates.placeholder.warnings",
+        "many": false,
+        "rules": [{"entry": "warnings_counter"}]
+      },
+      {
+        "name": "radio",
+        "label_key": "templates.placeholder.radio",
+        "many": true,
+        "rules": [{"type": "scorpio_interfaces/RouterboardLink"}, {"entry_glob": "routerboard_*"}]
+      },
+      {
+        "name": "ping",
+        "label_key": "templates.placeholder.ping",
+        "many": true,
+        "rules": [{"entry_glob": "ping_*"}]
+      },
+      {
+        "name": "autonomy_state",
+        "label_key": "templates.placeholder.autonomy_state",
+        "many": false,
+        "rules": [{"entry": "autonomy_manager_state"}, {"type": "scorpio_interfaces/AutonomyManagerState"}]
+      },
+      {
+        "name": "follower_state",
+        "label_key": "templates.placeholder.follower_state",
+        "many": false,
+        "rules": [{"entry": "path_follower_state"}, {"type": "scorpio_interfaces/FollowerState"}]
+      },
+      {
+        "name": "pose",
+        "label_key": "templates.placeholder.pose",
+        "many": false,
+        "rules": [{"entry": "robot_pose"}, {"type": "geometry_msgs/PoseStamped"}, {"role": "position_x"}]
+      }
+    ],
+    "rows": [["v_kpis"], ["v_temps", "v_radio"], ["v_states", "v_path"]]
+  },
+  "views": [
+    {
+      "spec_version": 1,
+      "id": "v_kpis",
+      "kind": "summary",
+      "title": "Key figures",
+      "encodings": {
+        "y": [
+          {"field": "${vesc_temp}.data", "aggregate": "max"},
+          {"field": "${machine}.cpu_temp", "aggregate": "max"},
+          {"field": "${machine}.ram_used", "aggregate": "max"},
+          {"field": "${errors}.data", "aggregate": "max"},
+          {"field": "${warnings}.data", "aggregate": "max"},
+          {"field": "${radio}.signal_dbm", "aggregate": "min"},
+          {"field": "${ping}.data", "aggregate": "max"},
+          {"field": "${autonomy_state}.state"}
+        ]
+      },
+      "filters": [],
+      "ignore_workspace_conditions": false,
+      "time": {"scope": "global"},
+      "style": {}
+    },
+    {
+      "spec_version": 1,
+      "id": "v_temps",
+      "kind": "timeseries",
+      "title": "Temperatures",
+      "encodings": {"y": [{"field": "${vesc_temp}.data"}, {"field": "${machine}.cpu_temp"}]},
+      "filters": [],
+      "ignore_workspace_conditions": false,
+      "time": {"scope": "global"},
+      "style": {}
+    },
+    {
+      "spec_version": 1,
+      "id": "v_radio",
+      "kind": "timeseries",
+      "title": "Radio signal",
+      "encodings": {"y": [{"field": "${radio}.signal_dbm"}]},
+      "filters": [],
+      "ignore_workspace_conditions": false,
+      "time": {"scope": "global"},
+      "style": {}
+    },
+    {
+      "spec_version": 1,
+      "id": "v_states",
+      "kind": "events",
+      "title": "Autonomy states",
+      "encodings": {"y": [{"field": "${autonomy_state}.state"}, {"field": "${follower_state}.state"}]},
+      "filters": [],
+      "ignore_workspace_conditions": false,
+      "time": {"scope": "global"},
+      "style": {}
+    },
+    {
+      "spec_version": 1,
+      "id": "v_path",
+      "kind": "map2d",
+      "title": "Path over time",
+      "encodings": {
+        "x": {"field": "${pose}.pose.position.x"},
+        "y": [{"field": "${pose}.pose.position.y"}],
+        "color": {"field": "@time"}
+      },
+      "align": {"base": "${pose}", "method": "nearest", "tolerance_s": null},
+      "filters": [],
+      "ignore_workspace_conditions": false,
+      "time": {"scope": "global"},
+      "style": {}
+    }
+  ],
+  "conditions": []
+}
