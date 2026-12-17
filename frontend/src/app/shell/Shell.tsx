@@ -36,8 +36,10 @@ export function Shell() {
   useIngestFeed();
 
   const inWorkspace = useBuilderDialogs((s) => s.ready);
-  useShortcut("N", () => !modalOpen() && addEmptyView(), { enabled: inWorkspace });
-  useShortcut("?", () => !modalOpen() && useHelpStore.getState().toggleSheet());
+  // a held key counts once
+  const free = (e: KeyboardEvent) => !e.repeat && !modalOpen();
+  useShortcut("N", (e) => free(e) && addEmptyView(), { enabled: inWorkspace });
+  useShortcut("?", (e) => free(e) && useHelpStore.getState().toggleSheet());
 
   return (
     <div className="rde-shell">

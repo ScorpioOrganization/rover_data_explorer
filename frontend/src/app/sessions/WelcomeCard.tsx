@@ -2,7 +2,7 @@ import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { hasSeenTour, markTourSeen } from "../../help/firstRun";
 import { useHelpStore } from "../../help/store";
-import { openSampleAndTour } from "../sample";
+import { cancelSampleAndTour, openSampleAndTour, useSampleStarting } from "../sample";
 import { Button, HelpPopover } from "../ui";
 
 /**
@@ -15,6 +15,7 @@ export function WelcomeCard(p: { hasSample: boolean }) {
   const [skipped, setSkipped] = useState(false);
   // renders again when the tour ends
   const touring = useHelpStore((s) => s.tourStep !== null);
+  const starting = useSampleStarting();
   if (skipped || touring || hasSeenTour()) return null;
   return (
     <section className="rde-welcome" aria-labelledby={titleId}>
@@ -26,12 +27,14 @@ export function WelcomeCard(p: { hasSample: boolean }) {
           {t("start.welcome.sample")}
         </p>
       )}
+      {starting && <p role="status">{t("start.welcome.preparing")}</p>}
       <div className="rde-welcome-actions">
-        <Button variant="primary" onClick={() => void openSampleAndTour()}>
+        <Button variant="primary" disabled={starting} onClick={() => void openSampleAndTour()}>
           {p.hasSample ? t("start.welcome.openSample") : t("start.tour")}
         </Button>
         <Button
           onClick={() => {
+            cancelSampleAndTour();
             markTourSeen();
             setSkipped(true);
           }}

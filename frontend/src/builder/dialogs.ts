@@ -5,7 +5,7 @@ import { create } from "zustand";
 export type BuilderDialog = "guided" | "template";
 
 interface BuilderDialogState {
-  /** The workspace of a session is on the page. (sessionStore.key stays set on the picker.) */
+  /** The workspace of a session is on the page and loaded. (sessionStore.key stays set on the picker.) */
   ready: boolean;
   open: BuilderDialog | null;
 }

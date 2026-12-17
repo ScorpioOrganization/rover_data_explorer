@@ -2,7 +2,7 @@ import { act, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import "./plugins";
 import { emptyViewSpec } from "../model/viewSpec";
-import { registeredKinds, openWorkspace, resetApp } from "../test/appHarness";
+import { registeredKinds, openPicker, openWorkspace, resetApp } from "../test/appHarness";
 import { useWorkspaceStore } from "./stores/workspaceStore";
 
 beforeEach(resetApp);
@@ -30,6 +30,12 @@ describe("help audit", () => {
       "timeline",
       "workspace",
     ]);
+    expect(withoutHelp()).toEqual([]);
+  });
+
+  it("the session picker has a help button", async () => {
+    await openPicker();
+    expect(document.querySelectorAll("[data-panel=sessions]")).toHaveLength(1);
     expect(withoutHelp()).toEqual([]);
   });
 

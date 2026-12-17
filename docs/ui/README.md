@@ -154,9 +154,9 @@ excluded by conditions, alignment tolerance too small) and offers the fix.
 
 ### Help
 
-- Welcome card on the session picker on first use: "Open sample session" opens the sample and
-  starts the tour, "Skip" hides the card for good. Without a sample session the card offers the
-  tour alone.
+- Welcome card on the session picker on first use: "Open the sample session and take the tour"
+  ingests the sample when needed, opens it and starts the tour; "Skip" hides the card for good.
+  Without a sample session the card offers the tour alone.
 - Start panel in a workspace without views: guided setup, from template, an empty view, and the
   templates that fit the session.
 - Tour of seven steps (open a session, data tree and search, new view, time window and playhead,

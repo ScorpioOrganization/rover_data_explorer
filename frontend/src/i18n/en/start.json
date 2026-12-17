@@ -7,6 +7,7 @@
       "tour": "Start the tour"
     },
     "needsSession": "Open a session first",
+    "savingOff": "The saved workspace of this session could not be read, so new views are not saved. A template or an imported workspace replaces it.",
     "templates": "Start from a template",
     "tour": "Take the tour",
     "openSample": "Open sample session",
@@ -16,6 +17,7 @@
       "body": "Open a recording of the rover and look at its data as charts, maps and tables. The tour shows the main parts of the app in seven short steps.",
       "sample": "The sample session was generated for learning the app, it was not recorded on the rover.",
       "openSample": "Open the sample session and take the tour",
+      "preparing": "Preparing the sample session...",
       "skip": "Skip"
     }
   }
