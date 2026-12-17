@@ -26,7 +26,8 @@
 # Folder with the message definitions (.msg files and semantics).
 # schemas_dir = "/usr/share/rde/schemas"
 
-# Folder with the sample session of the tutorial (one .tar.xz archive).
+# Folder with the sample session of the tutorial, listed after the sessions of data_dir. A missing
+# or empty folder hides it.
 # sample_dir = "/usr/share/rde/sample"
 
 # How many sessions are converted (ingested) at the same time. At least 1. Profile small: 1.

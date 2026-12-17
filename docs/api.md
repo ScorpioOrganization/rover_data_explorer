@@ -107,7 +107,7 @@ be saved.
 | `POST /sessions/{key}/export` | `ExportRequest` | `200` the file, as an attachment | see "Export" |
 | `GET /sessions/{key}/workspaces/{name}` | | `200 Workspace` | `session_not_found`, `not_ingested`, `stale`, `bad_workspace_name`, `workspace_not_found` |
 | `PUT /sessions/{key}/workspaces/{name}` | `Workspace` | `200 Workspace` (the saved one, with its new `revision`) | `session_not_found`, `not_ingested`, `stale`, `ingesting`, `workspace_conflict`, `bad_workspace_name`, `unsupported_version`, `invalid_request` |
-| `POST /sessions/{key}/templates/{id}/bind` | empty (a body is ignored) | `200 BindResult` | `session_not_found`, `not_ingested`, `stale`, `template_not_found`, `unsupported_version`, `invalid_request` |
+| `POST /sessions/{key}/templates/{id}/bind` | empty (a body is ignored) | `200 BindResult` | `session_not_found`, `not_ingested`, `stale`, `template_not_found`, `invalid_request` |
 | `GET /templates` | | `200 [Workspace]` | `internal` |
 | `GET /events` | WebSocket upgrade | one text message per `EventMessage` | `bad_request` |
 
