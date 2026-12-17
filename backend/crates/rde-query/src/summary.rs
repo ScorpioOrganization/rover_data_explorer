@@ -16,7 +16,7 @@ use crate::frame::Source;
 use crate::points::{check_number, column, int64, numbers};
 use crate::run::{effective_window, kind_name};
 use crate::session::Ctx;
-use crate::table::{query_batch, result_metadata};
+use crate::table::result_metadata;
 use crate::{QueryError, intervals, meta};
 
 /// The `stat` of the rows with the time in a state.
@@ -164,29 +164,32 @@ fn read_stats(
         window.t0_ns,
         window.t1_ns
     );
-    let rows = query_batch(ctx, &sql, HashMap::new())?;
-    let times = int64(&rows, "t_ns")?;
-    let values: Vec<Option<f64>> = if is_number {
-        numbers(&rows, "v")?
-    } else {
-        let values = column(&rows, "v")?;
-        (0..rows.num_rows())
-            .map(|i| values.is_valid(i).then_some(1.0))
-            .collect()
-    };
     let median = aggregates.contains(&Aggregate::Median);
     let mut read = Read {
         stats: Stats::new(),
-        rows: rows.num_rows() as u64,
+        rows: 0,
         kept: 0,
     };
-    for (i, value) in values.into_iter().enumerate() {
-        if !intervals::contains(keep, times.value(i)) {
-            continue;
-        }
-        read.kept += 1;
-        if let Some(value) = value {
-            read.stats.add(value, median);
+    // Batch by batch: a child table can have many rows, and only a median needs its values again.
+    let mut stmt = ctx.conn.prepare(&sql)?;
+    for rows in stmt.query_arrow([])? {
+        let n = rows.num_rows();
+        let times = int64(&rows, "t_ns")?;
+        let values: Vec<Option<f64>> = if is_number {
+            numbers(&rows, "v")?
+        } else {
+            let values = column(&rows, "v")?;
+            (0..n).map(|i| values.is_valid(i).then_some(1.0)).collect()
+        };
+        read.rows += n as u64;
+        for (i, value) in values.into_iter().enumerate() {
+            if !intervals::contains(keep, times.value(i)) {
+                continue;
+            }
+            read.kept += 1;
+            if let Some(value) = value {
+                read.stats.add(value, median);
+            }
         }
     }
     Ok(read)

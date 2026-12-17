@@ -21,7 +21,10 @@ type:
 | Text, lists | `count` |
 
 Bools count as 0 and 1 and enums as their code, also for an explicit aggregate. Texts and whole lists can
-only be counted. Null, nan and infinity are no values and are not counted.
+only be counted. Null, nan and infinity are no values and are not counted. `first` and `last` go by
+receive time, then by the order in the file. A `mean` or `sum` beyond the range of a float is null.
+
+A field can be on Y more than once, with different aggregates: each gives its own rows.
 
 ## Time in state
 
@@ -49,8 +52,8 @@ Besides the keys of [every result](README.md):
 
 | Key | Meaning |
 |---|---|
-| `rde.missing_fields` | the fields the session does not have, comma separated. They give no rows and no error, so a saved workspace opens on other sessions too |
-| `rde.rows_in_window`, `rde.rows_after_conditions` | summed over the Y fields |
+| `rde.missing_fields` | the fields the session does not have, comma separated. A name that is no field reference is listed too. They give no rows and no error, so a saved workspace opens on other sessions too |
+| `rde.rows_in_window`, `rde.rows_after_conditions` | rows with or without a value, summed over the Y fields; elements for a child table |
 
 ## Refused requests (`invalid_request`)
 
