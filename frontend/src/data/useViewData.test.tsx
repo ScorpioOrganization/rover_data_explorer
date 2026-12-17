@@ -81,6 +81,7 @@ describe("useViewData", () => {
       bucketNs: 1000,
     });
     expect(hook.current.error).toBeNull();
+    expect(hook.current.window).toEqual({ t0_ns: at(100), t1_ns: at(200) });
     expect(sent(calls[0])).toEqual({
       view: spec,
       window: { t0_ns: at(100), t1_ns: at(200) },
@@ -151,7 +152,7 @@ describe("useViewData", () => {
     const { result: hook } = render(addFieldToSpec(emptyViewSpec(), "@time"));
     await pause(250);
     expect(calls).toHaveLength(0);
-    expect(hook.current).toEqual({ table: null, meta: null, loading: false, error: null });
+    expect(hook.current).toMatchObject({ table: null, meta: null, loading: false, error: null });
   });
 
   it("returns no data after the last field is removed", async () => {
@@ -160,7 +161,7 @@ describe("useViewData", () => {
     const { result: hook, rerender } = render(spec);
     await waitFor(() => expect(hook.current.table).not.toBeNull());
     rerender({ spec: { ...spec, encodings: { ...spec.encodings, y: [] } } });
-    expect(hook.current).toEqual({ table: null, meta: null, loading: false, error: null });
+    expect(hook.current).toMatchObject({ table: null, meta: null, loading: false, error: null });
   });
 
   it("returns no data after the session is closed", async () => {
@@ -168,7 +169,7 @@ describe("useViewData", () => {
     const { result: hook } = render(currentSpec());
     await waitFor(() => expect(hook.current.table).not.toBeNull());
     act(() => useSessionStore.getState().close());
-    expect(hook.current).toEqual({ table: null, meta: null, loading: false, error: null });
+    expect(hook.current).toMatchObject({ table: null, meta: null, loading: false, error: null });
   });
 
   it("reports the API error", async () => {

@@ -15,8 +15,9 @@ export const VIRIDIS: readonly string[] = [
 
 const CATEGORIES = 8;
 
+/** The place (0 to 7) of the i-th categorical colour, also in themeColors().categorical. */
+export const categoryIndex = (i: number) =>
+  ((Math.trunc(i) % CATEGORIES) + CATEGORIES) % CATEGORIES;
+
 /** The i-th categorical colour, "var(--rde-c1)" to "var(--rde-c8)", cycling after the eighth. */
-export function categoricalColor(i: number): string {
-  const n = ((Math.trunc(i) % CATEGORIES) + CATEGORIES) % CATEGORIES;
-  return `var(--rde-c${n + 1})`;
-}
+export const categoricalColor = (i: number) => `var(--rde-c${categoryIndex(i) + 1})`;
