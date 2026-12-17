@@ -3,7 +3,7 @@
 /** Widths in parts of the font size, of a wide sans serif font (so a narrower one fits too). */
 const NARROW = 0.4;
 const DIGIT = 0.64;
-const LETTER = 0.69;
+const LETTER = 0.77;
 const WIDE = 1;
 /** Bold letters are wider by this factor. */
 const BOLD = 1.13;
