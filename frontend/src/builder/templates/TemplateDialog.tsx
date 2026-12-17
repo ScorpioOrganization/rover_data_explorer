@@ -21,10 +21,15 @@ import "./templates.css";
 /** How often the dialog looks whether the saved workspace has loaded, in ms. */
 const LOADED_POLL_MS = 200;
 
+/** Nothing is kept from the last time the dialog was open: an edited template file counts at once. */
+const FRESH = { staleTime: 0, gcTime: 0 };
+
 /** From template: the templates of the server with what each shows of the open session. */
 export function TemplateDialog(p: { open: boolean; onClose(): void }) {
   const key = useSessionStore((s) => s.key);
-  return p.open && key !== null ? <Templates sessionKey={key} onClose={p.onClose} /> : null;
+  if (!p.open || key === null) return null;
+  // The key drops an open question with its session: the template was bound for that one.
+  return <Templates key={key} sessionKey={key} onClose={p.onClose} />;
 }
 
 /** True once the saved workspace of the session has loaded (it would replace a template). */
@@ -43,12 +48,13 @@ function Templates({ sessionKey, onClose }: { sessionKey: string; onClose(): voi
   const { t } = useTranslation();
   const loaded = useLoaded(sessionKey);
   const [asked, setAsked] = useState<BindResult | null>(null);
-  const list = useQuery({ queryKey: ["templates"], queryFn: listTemplates });
+  const list = useQuery({ queryKey: ["templates"], queryFn: listTemplates, ...FRESH });
   const metas = (list.data ?? []).flatMap((w) => w.template ?? []);
   const binds = useQueries({
     queries: metas.map((m) => ({
       queryKey: ["template-bind", sessionKey, m.id],
       queryFn: () => bindTemplate(sessionKey, m.id),
+      ...FRESH,
     })),
   });
 

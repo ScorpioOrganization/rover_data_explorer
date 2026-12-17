@@ -189,6 +189,19 @@ describe("exportMenu", () => {
     expect(Object.keys(ws().views)).toEqual([view.id]);
   });
 
+  it("an import question answered after another session opened does nothing", async () => {
+    for (const button of ["Replace", "Export"]) {
+      useSessionStore.setState({ key: KEY });
+      const open = useWorkspaceStore.getState().addView(emptyViewSpec());
+      await importWorkspaceFile(file(workspace()));
+      useSessionStore.setState({ key: "another-session" });
+      fireEvent.click(await screen.findByRole("button", { name: button }));
+      expect(Object.keys(useWorkspaceStore.getState().views)).toContain(open);
+      expect(downloadBlob).not.toHaveBeenCalled();
+      expect(toasts()).toEqual([]);
+    }
+  });
+
   it("asks before importing a file with missing topics", async () => {
     const before = useWorkspaceStore.getState().addView(specOf("timeseries", {}));
     const view = specOf("timeseries", { y: [enc("gnss_fix.latitude")] });

@@ -1,5 +1,5 @@
 import { QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import "../../app/plugins";
 import { exportWorkspace } from "../../app/persistence/exportMenu";
@@ -14,6 +14,7 @@ import { sessionWindow } from "../../model/time";
 import { emptyViewSpec } from "../../model/viewSpec";
 import { apiErrorResponse, mockFetch } from "../../test/fetchMock";
 import { TEST_SCHEMA } from "../../views/common2d/testSchema";
+import { applyRows } from "./applyRows";
 import { bindResult, boundView, template, unbound } from "./fixtures";
 import { TemplateDialog } from "./TemplateDialog";
 
@@ -149,8 +150,8 @@ describe("TemplateDialog", () => {
     fireEvent.click(apply());
     expect(viewIds()).toEqual(["v_heat", "v_ping"]);
     expect(ws().dirty).toBe(true);
-    const layout = JSON.stringify(ws().layout);
-    expect(layout).toContain("Signal of the 2.4 GHz link");
+    const titles = { v_heat: heat.title, v_ping: ping.title };
+    expect(ws().layout).toEqual(applyRows([["v_heat", "v_ping"]], titles));
     expect(exportWorkspace).not.toHaveBeenCalled();
     expect(onClose).toHaveBeenCalledOnce();
   });
@@ -193,6 +194,16 @@ describe("TemplateDialog", () => {
       expect(viewIds()).toEqual(["v_heat", "v_ping"]);
     });
 
+    it("the question is gone when another session opens, and that session keeps its views", async () => {
+      await show();
+      fireEvent.click(apply());
+      expect(screen.getByText(ASK)).toBeInTheDocument();
+      mockFetch({ "GET /api/v1/templates": () => Response.json([]) });
+      act(() => useSessionStore.setState({ key: "another-session" }));
+      expect(screen.queryByText(ASK)).toBeNull();
+      expect(viewIds()).toEqual([mine]);
+    });
+
     it("Cancel and Escape keep the current views", async () => {
       const { onClose } = await show();
       fireEvent.click(apply());
@@ -227,6 +238,27 @@ describe("TemplateDialog", () => {
     expect(
       screen.getByText("This replaces your current conditions. Export them first?"),
     ).toBeInTheDocument();
+  });
+
+  it("reads the templates again every time it opens (an edited file counts at once)", async () => {
+    let views = [heat, ping];
+    mockFetch({
+      "GET /api/v1/templates": () => Response.json([template("radio_coverage")]),
+      [`POST /api/v1/sessions/${KEY}/templates/radio_coverage/bind`]: () =>
+        Response.json(bindResult({ views, rows: [views.map((v) => v.id)] })),
+    });
+    const client = createQueryClient();
+    const dialog = (open: boolean) => (
+      <QueryClientProvider client={client}>
+        <TemplateDialog open={open} onClose={() => {}} />
+      </QueryClientProvider>
+    );
+    const { rerender } = render(dialog(true));
+    await screen.findByText("2 views");
+    rerender(dialog(false));
+    views = [heat];
+    rerender(dialog(true));
+    expect(await screen.findByText("1 view")).toBeInTheDocument();
   });
 
   it("says why a template could not be bound and keeps the others", async () => {
