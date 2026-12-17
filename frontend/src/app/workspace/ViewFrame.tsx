@@ -58,6 +58,7 @@ function Frame({ spec }: { spec: ViewSpec }) {
   const body = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ width: DEFAULT_VIEW_WIDTH, height: DEFAULT_VIEW_HEIGHT });
   const [meta, setMeta] = useState<ResultMeta | null>(null);
+  const failed = meta?.failedConditions.length ?? 0;
   const store = useWorkspaceStore.getState;
 
   // The body size, for the renderer and for exports; a hidden (0 size) body keeps the last size.
@@ -94,6 +95,16 @@ function Frame({ spec }: { spec: ViewSpec }) {
         {spec.time.scope === "pinned" && (
           <span className="rde-view-pinned">
             <Icon name="pin" size={14} label={t("views.pinned")} />
+          </span>
+        )}
+        {failed > 0 && (
+          <span
+            className="rde-view-conditions-failed"
+            data-conditions-failed={failed}
+            title={t("workspace.view.conditionsFailedHint")}
+          >
+            <Icon name="warning" size={14} />
+            <span>{t("workspace.view.conditionsFailed", { count: failed })}</span>
           </span>
         )}
         {type && <HelpPopover topic={type.help} />}

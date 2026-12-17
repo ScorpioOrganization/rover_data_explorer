@@ -187,18 +187,6 @@ async fn malformed_body_is_400_invalid_request() {
 }
 
 #[tokio::test]
-async fn unknown_enum_label_is_400() {
-    let t = served();
-    let body = json!({
-        "conditions": [compare("c1", "rover_state.data", CondOp::Eq, json!("STOPPED"), CondMode::Highlight)],
-        "window": {"t0_ns": at(0.0), "t1_ns": at(60.0)},
-    });
-    let (status, json) = send_json(&t.app, Method::POST, &t.path("conditions"), &body).await;
-    assert_eq!(status, StatusCode::BAD_REQUEST, "{json}");
-    assert_eq!(code(&json), "unknown_enum_label");
-}
-
-#[tokio::test]
 async fn conditions_include_keep_and_highlight() {
     let t = served();
     let body = json!({
@@ -219,6 +207,35 @@ async fn conditions_include_keep_and_highlight() {
     assert_eq!(ids, ["c1", "c2", "@keep", "@highlight"]);
     // DRIVING from 30 s on.
     assert_eq!(json[0]["intervals"][0]["t0_ns"], json!(at(30.0)));
+}
+
+#[tokio::test]
+async fn conditions_endpoint_answers_200_with_a_per_condition_error() {
+    let t = served();
+    let body = json!({
+        "conditions": [
+            compare("bad", "rover_state.nope", CondOp::Eq, json!(1), CondMode::Only),
+            compare("good", "rover_state.data", CondOp::Eq, json!("DRIVING"), CondMode::Only),
+            compare("label", "rover_state.data", CondOp::Eq, json!("STOPPED"), CondMode::Highlight),
+        ],
+        "window": {"t0_ns": at(0.0), "t1_ns": at(60.0)},
+    });
+    let (status, json) = send_json(&t.app, Method::POST, &t.path("conditions"), &body).await;
+    assert_eq!(status, StatusCode::OK, "{json}");
+    assert_eq!(
+        json[0],
+        json!({
+            "id": "bad",
+            "intervals": [],
+            "error": {"code": "unknown_field", "message": "unknown field rover_state.nope"},
+        })
+    );
+    assert_eq!(json[1]["id"], "good");
+    assert!(json[1].get("error").is_none(), "{json}");
+    assert_eq!(json[2]["error"]["code"], "unknown_enum_label");
+    assert_eq!(json[3]["id"], "@keep");
+    assert_eq!(json[3]["intervals"], json[1]["intervals"]);
+    assert_eq!(json.as_array().unwrap().len(), 4);
 }
 
 #[tokio::test]

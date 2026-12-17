@@ -3,11 +3,11 @@
 mod common;
 
 use common::{align, map2d, req_with};
-use rde_model::{CondExpr, CondMode, Condition, Interval};
+use rde_model::{CondExpr, CondMode, Condition, ConditionError, Interval};
+use rde_query::SessionQuery;
 use rde_query::test_support::{
     ChildSpec, Col, at, build_session, on_change, open_fixture, periodic, start_ns, win,
 };
-use rde_query::{QueryError, SessionQuery};
 
 const PX: &str = "robot_pose.pose.position.x";
 const PY: &str = "robot_pose.pose.position.y";
@@ -76,8 +76,12 @@ fn in_area_min_duration() {
 fn in_area_missing_entry_is_unknown_entry() {
     let q = open_fixture("m3_v1_no_pose");
     let c = area([0.0, 1.0, 0.0, 1.0], None);
-    let e = q.conditions(&[c], win(&q, 0.0, 20.0)).unwrap_err();
-    assert!(matches!(&e, QueryError::UnknownEntry(n) if n == "robot_pose"));
+    let r = q.conditions(&[c], win(&q, 0.0, 20.0)).unwrap();
+    let e = r[0].error.as_ref().unwrap();
+    assert_eq!(
+        (&*e.code, &*e.message),
+        ("unknown_entry", "unknown entry robot_pose")
+    );
 }
 
 #[test]
@@ -85,30 +89,28 @@ fn bad_areas_are_refused() {
     let q = open_fixture("m3_pose_gap");
     let error = |x: &str, y: &str, rect: [f64; 4], min: Option<f64>| {
         q.conditions(&[in_rect(x, y, rect, min)], win(&q, 0.0, 180.0))
-            .unwrap_err()
+            .unwrap()
+            .remove(0)
+            .error
+            .unwrap()
+    };
+    let invalid = |e: &ConditionError, text: &str| {
+        assert_eq!(e.code, "invalid_request", "{e:?}");
+        assert!(e.message.contains(text), "{e:?}");
     };
     let unit = [0.0, 1.0, 0.0, 1.0];
     let e = error(PX, "path_planner_set_goal.position.y", unit, None);
-    assert!(
-        matches!(&e, QueryError::InvalidRequest(t) if t == "area_fields_different_topics"),
-        "{e:?}"
-    );
+    invalid(&e, "area_fields_different_topics");
     let e = error(PX, "robot_pose.pose.position.w", unit, None);
-    assert!(
-        matches!(&e, QueryError::UnknownField(f) if f == "robot_pose.pose.position.w"),
-        "{e:?}"
-    );
+    assert_eq!(e.code, "unknown_field", "{e:?}");
     let e = error("robot_pose.header.frame_id", PY, unit, None);
-    assert!(matches!(e, QueryError::InvalidRequest(_)), "{e:?}");
+    invalid(&e, "");
     for bad in [f64::NAN, f64::INFINITY] {
         let e = error(PX, PY, [0.0, bad, 0.0, 1.0], None);
-        assert!(
-            matches!(&e, QueryError::InvalidRequest(t) if t == "area_bounds_not_finite"),
-            "{e:?}"
-        );
+        invalid(&e, "area_bounds_not_finite");
     }
     let e = error(PX, PY, unit, Some(-1.0));
-    assert_eq!(e.code(), "bad_value");
+    assert_eq!(e.code, "bad_value");
 }
 
 #[test]

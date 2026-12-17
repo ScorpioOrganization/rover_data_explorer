@@ -1,9 +1,14 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { useTimeStore } from "../app/stores/timeStore";
 import { FIELD_MIME } from "../datatree/drag";
+import type { Condition } from "../model/generated/Condition";
 import type { ViewSpec } from "../model/generated/ViewSpec";
+import { mockFetch } from "../test/fetchMock";
+import { S0, at, testSchema } from "../test/fixtures/schema";
 import { enc, openTestSession, specOf, testCtx } from "../test/viewTypes";
+import { withQueryClient } from "../test/withQueryClient";
 import { registerView } from "../views/registry";
 import { timeSeriesType } from "../views/timeseries";
 import type { ShelfId } from "../views/types";
@@ -29,7 +34,7 @@ function Harness(p: { id: ShelfId; initial: ViewSpec; spy(s: ViewSpec): void }) 
 
 function show(id: ShelfId, spec: ViewSpec) {
   const spy = vi.fn<(s: ViewSpec) => void>();
-  render(<Harness id={id} initial={spec} spy={spy} />);
+  render(withQueryClient(<Harness id={id} initial={spec} spy={spy} />));
   const shelf = document.querySelector<HTMLElement>(`[data-shelf="${id}"]`);
   if (!shelf) throw new Error(`no shelf ${id}`);
   return { spy, shelf };
@@ -133,6 +138,26 @@ describe("Shelf", () => {
     expect(spy).not.toHaveBeenCalled();
     const form = screen.getByRole("dialog", { name: "New view filter" });
     expect(within(form).getAllByText("vesc1_current.data").length).toBeGreaterThan(0);
+  });
+
+  it("a filter the server could not evaluate is red and names the reason", async () => {
+    const filter: Condition = {
+      id: "f1",
+      expr: { type: "compare", field: "vesc1_current.data", op: ">", value: 1 },
+      min_duration_s: null,
+      mode: "only",
+      enabled: true,
+    };
+    mockFetch({
+      [`POST /api/v1/sessions/${testSchema.session_key}/conditions`]: () =>
+        Response.json([{ id: "f1", intervals: [], error: { code: "bad_value", message: "x" } }]),
+    });
+    const all = { t0_ns: S0, t1_ns: at(600) };
+    useTimeStore.getState().init(all, all);
+    show("filter", { ...specOf("timeseries", {}), filters: [filter] });
+    const chip = screen.getByTestId("condition-f1");
+    await waitFor(() => expect(chip).toHaveAttribute("data-error", "bad_value"));
+    expect(within(chip).getByRole("status")).toHaveTextContent("A value in this setting");
   });
 
   it("switches Ignore workspace conditions", () => {

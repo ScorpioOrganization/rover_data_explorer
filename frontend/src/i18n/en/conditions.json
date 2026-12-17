@@ -11,6 +11,8 @@
     "enabled": "On",
     "count_one": "{{count}} interval, {{length}}",
     "count_other": "{{count}} intervals, {{length}}",
+    "failed": "This condition could not be evaluated.",
+    "failedName": "{{text}}: {{reason}}",
     "countTitle": "Matched time over the whole session",
     "op": {
       "eq": "==",

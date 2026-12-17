@@ -1,11 +1,11 @@
 //! Conditions with sample and hold: intervals per condition, keep and highlight sets (M2.4).
 
 use rde_model::{
-    CondExpr, CondMode, CondOp, Condition, ConditionResult, HIGHLIGHT_ID, Interval, KEEP_ID,
-    QueryRequest,
+    CondExpr, CondMode, CondOp, Condition, ConditionError, ConditionResult, HIGHLIGHT_ID, Interval,
+    KEEP_ID, QueryRequest,
 };
+use rde_query::SessionQuery;
 use rde_query::test_support::*;
-use rde_query::{QueryError, SessionQuery};
 use serde_json::{Value, json};
 
 /// Labels of scorpio_interfaces/AutonomyManagerState.
@@ -100,14 +100,22 @@ fn highlight(field: &str, op: CondOp, value: Value) -> Condition {
 }
 
 /// The intervals of the only condition `cond` in `window`.
-fn eval(q: &SessionQuery, cond: Condition, window: Interval) -> Result<Vec<Interval>, QueryError> {
+/// The intervals of one condition, or its own error.
+fn eval(
+    q: &SessionQuery,
+    cond: Condition,
+    window: Interval,
+) -> Result<Vec<Interval>, ConditionError> {
     let id = cond.id.clone();
-    let results = q.conditions(&[cond], window)?;
-    Ok(results
+    let results = q.conditions(&[cond], window).unwrap();
+    let r = results
         .into_iter()
         .find(|r| r.id == id)
-        .expect("result of the condition")
-        .intervals)
+        .expect("result of the condition");
+    match r.error {
+        None => Ok(r.intervals),
+        Some(e) => Err(e),
+    }
 }
 
 fn ids(results: &[ConditionResult]) -> Vec<&str> {
@@ -141,14 +149,11 @@ fn unknown_enum_label_is_an_error() {
         whole(),
     )
     .unwrap_err();
-    match &err {
-        QueryError::UnknownEnumLabel { field, label } => {
-            assert_eq!(field, STATE);
-            assert_eq!(label, "STOPPED");
-        }
-        other => panic!("expected UnknownEnumLabel, got {other:?}"),
-    }
-    assert_eq!(err.code(), "unknown_enum_label");
+    assert_eq!(err.code, "unknown_enum_label");
+    assert_eq!(
+        err.message,
+        format!("unknown label STOPPED of enum field {STATE}")
+    );
 }
 
 #[test]
@@ -432,11 +437,7 @@ fn value_of_the_wrong_type_is_bad_value() {
     ];
     for (field, op, value) in cases {
         let err = eval(&q, highlight(field, op, value.clone()), whole()).unwrap_err();
-        assert!(
-            matches!(err, QueryError::BadValue { .. }),
-            "{field} {op:?} {value}: {err:?}"
-        );
-        assert_eq!(err.code(), "bad_value");
+        assert_eq!(err.code, "bad_value", "{field} {op:?} {value}: {err:?}");
     }
 }
 
@@ -476,7 +477,7 @@ fn bool_and_text_fields_compare_by_value() {
         whole(),
     )
     .unwrap_err();
-    assert!(matches!(err, QueryError::BadValue { .. }), "{err:?}");
+    assert_eq!(err.code, "bad_value", "{err:?}");
 }
 
 #[test]
@@ -488,10 +489,7 @@ fn whole_list_field_is_bad_value_for_every_operator() {
     let q = query(&tc);
     for (op, value) in [(CondOp::Gt, json!(0)), (CondOp::Changed, Value::Null)] {
         let err = eval(&q, highlight("scan.ranges", op, value), whole()).unwrap_err();
-        assert!(
-            matches!(err, QueryError::BadValue { .. }),
-            "{op:?}: {err:?}"
-        );
+        assert_eq!(err.code, "bad_value", "{op:?}: {err:?}");
     }
     // One element of the list is a plain number.
     let el = eval(
@@ -512,7 +510,7 @@ fn unknown_field_is_an_error() {
         whole(),
     )
     .unwrap_err();
-    assert_eq!(err.code(), "unknown_field");
+    assert_eq!(err.code, "unknown_field");
 }
 
 /// State and a vesc1_current over the whole session.

@@ -212,11 +212,17 @@ record batch whose schema metadata carries the `rde.*` keys of the result (`rde.
 | Endpoint | Parameters | Answer |
 |---|---|---|
 | `POST .../query` | body `QueryRequest`: `view` (a `ViewSpec`), `window`, `pixel_width` (1 to 10000, drives downsampling), `conditions` (the workspace conditions) | the view's data; kinds of later milestones are `400 unsupported` |
-| `POST .../conditions` | body `ConditionsRequest`: `conditions`, `window` | JSON `[ConditionResult]`: one per enabled condition in the given order, then `@keep` (the time Only and Exclude leave) and `@highlight` |
+| `POST .../conditions` | body `ConditionsRequest`: `conditions`, `window` | JSON `[ConditionResult]`: one per enabled condition in the given order, then `@keep` (the time Only and Exclude leave) and `@highlight`. A condition that cannot be evaluated has `intervals` `[]` and `error` `{ code, message }` (the codes of "Errors", for example `unknown_field`); the answer is still `200`, and `@keep` and `@highlight` combine only the others (left out when none is left) |
 | `GET .../records` | `entry`, `t0`, `t1`, `limit` (at most 10000), `offset` (default 0) | main table rows of the entry in the window, ordered by `t_ns`, `row`; `rde.rows_in_window` counts the whole window |
 | `GET .../record` | `entry`, `row` (the `row` column) | JSON `RecordTree`: the record rebuilt into its value tree |
 | `GET .../availability` | `entries` (entry names, comma separated), `t0`, `t1`, `bins` (1 to 4000) | Availability layout: per entry (in the given order) and bin the sample count and the covered share |
 | `GET .../timeline-events` | `t0`, `t1` | Events layout: state bands, counter markers, gaps and voxel breaks of the window |
+
+A condition in effect for the view (a workspace condition or a filter) that cannot be evaluated does
+not fail the query: it is left out, and the key `rde.failed_conditions` of the answer lists its id
+(JSON array in request order, `[]` when none failed). This covers Only, Exclude and Highlight alike.
+An internal error while a condition is evaluated (DuckDB, a cache file) still fails the request, here
+and in `POST .../conditions`.
 
 A TimeSeries answer also has, per Y and tooltip field, the samples next to the window (ruling
 R-M2-45), so a slow or on change field zoomed between two samples is drawn across the window
@@ -260,7 +266,8 @@ its status, never a cut file after a `200`. The errors are those of `POST .../qu
 - Kinds: TimeSeries, Table, Events, Map2d and Scatter; other kinds are `400 unsupported`.
 - Map2d and Scatter: the columns of their points without the point limit ([query/points.md](query/points.md)).
 - Full resolution: no downsampling and no row cap; `pixel_width` is ignored (any value passes).
-  The conditions apply as in the view.
+  The conditions apply as in the view, but an Only or Exclude condition that cannot be evaluated
+  fails the export with its error: a file cannot say that a filter is missing from it.
 - Columns: a time series is the wide frame aligned on the default base topic (`t_ns`, `time_utc`
   as RFC 3339 UTC with 9 fraction digits, one column per Y field, then the tooltip fields, then
   `split`); a table gives every row of its query with the Table column names; events give the

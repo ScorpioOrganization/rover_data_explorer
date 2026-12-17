@@ -13,8 +13,8 @@ import "./conditions.css";
 /**
  * One condition of the condition bar: its text (click to edit), the mode, the number of matched
  * intervals and their total length, an enable switch and an x. `intervals` is the matched time
- * over the whole session (none while unknown); `error` is shown in the error colour as
- * errorText(error).
+ * over the whole session (none while unknown); `error` makes the chip red, and its reason is
+ * shown on it, in its tooltip and in its accessible name.
  */
 export function ConditionChip(p: {
   condition: Condition;
@@ -30,6 +30,8 @@ export function ConditionChip(p: {
   const c = p.condition;
   const text = describeCondition(c, ctx);
   const hasError = p.error !== undefined && p.error !== null;
+  const reason = hasError ? errorText(p.error, t("conditions.failed")) : undefined;
+  const code = (p.error as { code?: unknown } | null | undefined)?.code;
   // area conditions come from a map brush (M3.6); the form edits comparisons only
   const editable = c.expr.type === "compare";
 
@@ -43,7 +45,9 @@ export function ConditionChip(p: {
     <div
       ref={anchor}
       role="group"
-      aria-label={text}
+      aria-label={reason ? t("conditions.failedName", { text, reason }) : text}
+      title={reason}
+      data-error={hasError ? String(code ?? "unknown") : undefined}
       className={[
         "rde-cond",
         c.enabled ? "" : "rde-cond-disabled",
@@ -75,7 +79,7 @@ export function ConditionChip(p: {
       )}
       {hasError && (
         <span role="status" className="rde-cond-error">
-          {errorText(p.error)}
+          {reason}
         </span>
       )}
       <Switch

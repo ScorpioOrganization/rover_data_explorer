@@ -3,20 +3,21 @@
 
 use rde_model::Interval;
 
-use crate::fields::resolve;
+use crate::fields::{ResolvedField, resolve};
 use crate::frame::{BASE, MAIN, Source};
 use crate::points::check_number;
 use crate::session::{Ctx, ident};
 use crate::{QueryError, hold, intervals};
 
-/// The intervals over the whole session in which the fields `x` and `y` of one topic lie in
-/// `rect` (`x0, x1, y0, y1`, borders included, in any order), by sample and hold on receive times.
-pub(crate) fn eval(
-    ctx: &Ctx,
-    x: &str,
-    y: &str,
+/// A checked area condition: two number fields of one topic and a finite rectangle.
+pub(crate) struct Area {
+    x: ResolvedField,
+    y: ResolvedField,
     rect: [f64; 4],
-) -> Result<Vec<Interval>, QueryError> {
+}
+
+/// Checks the fields and the rectangle (`x0, x1, y0, y1`) without reading a sample.
+pub(crate) fn prepare(ctx: &Ctx, x: &str, y: &str, rect: [f64; 4]) -> Result<Area, QueryError> {
     let invalid = |text: &str| Err(QueryError::InvalidRequest(text.into()));
     let (x, y) = (resolve(ctx, x)?, resolve(ctx, y)?);
     if x.entry != y.entry {
@@ -27,8 +28,15 @@ pub(crate) fn eval(
     if rect.iter().any(|v| !v.is_finite()) {
         return invalid("area_bounds_not_finite");
     }
-    let [x0, x1, y0, y1] = rect;
-    let source = Source::of(&[&x, &y], false)?;
+    Ok(Area { x, y, rect })
+}
+
+/// The intervals over the whole session in which the position lies in the rectangle (borders
+/// included, its sides in any order), by sample and hold on receive times.
+pub(crate) fn eval(ctx: &Ctx, area: &Area) -> Result<Vec<Interval>, QueryError> {
+    let Area { x, y, rect } = area;
+    let [x0, x1, y0, y1] = *rect;
+    let source = Source::of(&[x, y], false)?;
     // A nan is above every number in DuckDB, so it is never below the upper bound.
     let within = |field, a: f64, b: f64| {
         format!(
@@ -38,7 +46,7 @@ pub(crate) fn eval(
             a.max(b)
         )
     };
-    let inside = format!("{} AND {}", within(&x, x0, x1), within(&y, y0, y1));
+    let inside = format!("{} AND {}", within(x, x0, x1), within(y, y0, y1));
     let sql = if source.child {
         // One sample per message, also for one without elements: it ends the one before it.
         format!(

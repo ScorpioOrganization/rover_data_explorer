@@ -1,5 +1,5 @@
 import { QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FIELD_MIME } from "../../datatree/drag";
 import { createQueryClient } from "../../data/queryClient";
@@ -189,6 +189,25 @@ describe("ViewFrame", () => {
     mockFetch({});
     show(emptyViewSpec());
     expect(screen.getByText("test.timeSeriesLabel")).toBeInTheDocument();
+  });
+
+  it("shows the condition failed marker when the result lists failed conditions", async () => {
+    const answer = (failed: string) =>
+      arrowTable(
+        { series: utf8(["vesc1_current.data"]), t_ns: i64([S0]), v: f64([1]) },
+        { "rde.kind": "timeseries", "rde.rows_in_window": "1", "rde.failed_conditions": failed },
+      );
+    let table = answer('["c1","c2"]');
+    mockFetch({ [`POST /api/v1/sessions/${KEY}/query`]: () => arrowResponse(table) });
+    const id = show(addFieldToSpec(emptyViewSpec(), "vesc1_current.data"));
+    const marker = await screen.findByText("2 conditions failed");
+    expect(marker.closest("[data-conditions-failed]")).toHaveAttribute(
+      "data-conditions-failed",
+      "2",
+    );
+    table = answer("[]");
+    act(() => ws().updateView(id, (s) => addFieldToSpec(s, "vesc1_temperature.data")));
+    await waitFor(() => expect(document.querySelector("[data-conditions-failed]")).toBeNull());
   });
 
   it("click selects the view and the body carries kind and row counts", async () => {

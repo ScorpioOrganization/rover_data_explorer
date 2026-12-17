@@ -450,6 +450,7 @@ fn query_types_json() {
     let r = ConditionResult {
         id: KEEP_ID.into(),
         intervals: vec![Interval { t0_ns: 1, t1_ns: 2 }],
+        error: None,
     };
     assert_eq!(
         js(&r),
