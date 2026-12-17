@@ -2,6 +2,7 @@
 // responses are decoded with tableFromIPC. A failed request throws ApiError; the UI shows
 // t("errors.<code>") (errorText), never the message of the server.
 import { tableFromIPC, type Table } from "apache-arrow";
+import type { BindResult } from "../model/generated/BindResult";
 import type { ConditionResult } from "../model/generated/ConditionResult";
 import type { ConditionsRequest } from "../model/generated/ConditionsRequest";
 import type { ExportFormat } from "../model/generated/ExportFormat";
@@ -239,4 +240,13 @@ export function putWorkspace(key: string, name: string, ws: Workspace): Promise<
 /** GET /templates: the workspace templates of the server. */
 export function listTemplates(): Promise<Workspace[]> {
   return json<Workspace[]>("/templates");
+}
+
+/**
+ * POST /sessions/{key}/templates/{id}/bind: the template with the topics of the session, and what
+ * does not fit it. Nothing is saved.
+ */
+export function bindTemplate(sessionKey: string, templateId: string): Promise<BindResult> {
+  const path = `${session(sessionKey)}/templates/${encodeURIComponent(templateId)}/bind`;
+  return json<BindResult>(path, { method: "POST" });
 }

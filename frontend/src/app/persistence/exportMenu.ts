@@ -1,5 +1,6 @@
 // The header Export menu: the exporters of the selected view, then "Export workspace (JSON)" and
 // "Import workspace".
+import { openReplaceConfirm, replacedContent } from "../../builder/templates/ReplaceConfirm";
 import { queryClient } from "../../data/queryClient";
 import i18n from "../../i18n";
 import { i18nKey } from "../../i18n/keys";
@@ -58,14 +59,16 @@ export function exportWorkspace(): void {
 /**
  * Replaces the workspace by an imported one, if `key` is still the open session; marked changed,
  * so the autosave stores it as "default". `save` turns saving on when it is off (the user chose
- * to replace a saved workspace that could not be read).
+ * to replace a saved workspace that could not be read). False when nothing was imported: another
+ * session is open, or this one was opened again and its saved workspace has not loaded.
  */
-function applyImport(key: string, ws: Workspace, save: boolean): void {
-  if (useSessionStore.getState().key !== key) return;
+function applyImport(key: string, ws: Workspace, save: boolean): boolean {
+  if (useSessionStore.getState().key !== key || !workspaceLoaded(key)) return false;
   const store = useWorkspaceStore.getState();
   store.load(ws);
   if (save) turnSavingOn(key);
   useWorkspaceStore.setState({ dirty: true });
+  return true;
 }
 
 function errorMessage(r: Extract<ImportResult, { ok: false }>): string {
@@ -81,8 +84,9 @@ function errorMessage(r: Extract<ImportResult, { ok: false }>): string {
 
 /**
  * Imports a workspace file into the open session: a file that does not fit (missing topics,
- * conditions on them, unreadable parts) asks first (ImportDialog), any other is imported at once
- * with a toast. Refusals show a toast; nothing rejects.
+ * conditions on them, unreadable parts) asks first (ImportDialog), and so does any other that
+ * replaces open views or conditions (ReplaceConfirm); else it is imported at once. A toast says it
+ * is done. Refusals show a toast; nothing rejects.
  */
 export async function importWorkspaceFile(file: File): Promise<void> {
   const { key, schema, ctx } = useSessionStore.getState();
@@ -123,13 +127,23 @@ export async function importWorkspaceFile(file: File): Promise<void> {
       ctx,
       () => applyImport(key, ws, true),
       () => {
-        applyImport(key, ws, false);
-        showToast(i18n.t("persistence.import.notSaved"), "warn");
+        if (applyImport(key, ws, false)) {
+          showToast(i18n.t("persistence.import.notSaved"), "warn");
+        }
       },
     );
   } else if (fits) {
-    applyImport(key, ws, true);
-    showToast(i18n.t("persistence.import.done"));
+    const apply = () => {
+      if (applyImport(key, ws, true)) showToast(i18n.t("persistence.import.done"));
+    };
+    const replaced = replacedContent();
+    if (replaced === null) apply();
+    else {
+      const exportThis = () => {
+        if (useSessionStore.getState().key === key) exportWorkspace();
+      };
+      openReplaceConfirm({ replaced, onExport: exportThis, onReplace: apply });
+    }
   } else {
     openImportDialog(result, ctx, () => applyImport(key, ws, true));
   }

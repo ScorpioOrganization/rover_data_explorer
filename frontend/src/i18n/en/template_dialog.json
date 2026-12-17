@@ -1,0 +1,32 @@
+{
+  "template_dialog": {
+    "title": "From template",
+    "intro": "A template is a ready made set of views. It fills in the topics of this session.",
+    "loading": "Loading the templates...",
+    "checking": "Looking at what fits this session...",
+    "none": "The server has no templates.",
+    "views_one": "{{count}} view",
+    "views_other": "{{count}} views",
+    "skipped_one": "{{count}} view left out",
+    "skipped_other": "{{count}} views left out",
+    "partial_one": "{{count}} view with parts left out",
+    "partial_other": "{{count}} views with parts left out",
+    "conditions_one": "{{count}} condition left out",
+    "conditions_other": "{{count}} conditions left out",
+    "reason": {
+      "unbound": "No topic for: {{label}}",
+      "missing_field": "Field not in this session: {{field}}"
+    },
+    "nothing_fits": "Nothing of this template fits this session.",
+    "not_ready": "The saved workspace of this session is still loading. Try again in a moment.",
+    "apply": "Apply",
+    "apply_named": "Apply {{title}}",
+    "replace_title": "Replace the workspace",
+    "replace_confirm": "This replaces your current views. Export them first?",
+    "replace_conditions": "This replaces your current conditions. Export them first?",
+    "saving_off": "The saved workspace of this session could not be read. Replacing saves over it.",
+    "export_first": "Export",
+    "replace": "Replace",
+    "cancel": "Cancel"
+  }
+}
