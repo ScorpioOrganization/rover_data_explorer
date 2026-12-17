@@ -55,3 +55,11 @@ export function splitName(split: string | null, t: TFunction): string {
   if (split === null) return "";
   return split === OTHER_SPLIT ? t("common2d.other") : split;
 }
+
+/** The split values in a fixed order: by name (numbers by value), then the rest, then no value. */
+export function splitOrder(values: Set<string | null>): (string | null)[] {
+  const rank = (v: string | null) => (v === null ? 2 : v === OTHER_SPLIT ? 1 : 0);
+  return [...values].sort(
+    (a, b) => rank(a) - rank(b) || (a ?? "").localeCompare(b ?? "", undefined, { numeric: true }),
+  );
+}

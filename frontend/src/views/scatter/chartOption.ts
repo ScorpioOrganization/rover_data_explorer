@@ -21,6 +21,7 @@ import {
   pointColumns,
   readoutLines,
   splitName,
+  splitOrder,
   strCol,
   tooltipElement,
   type TimeDisplay,
@@ -55,14 +56,6 @@ function sizeScale(values: (number | null)[]): (v: number | null | undefined) =>
     // one value only: the middle
     return max > min ? small + ((v - min) / (max - min)) * (large - small) : (small + large) / 2;
   };
-}
-
-/** The split values in a fixed order: by name (numbers by value), then the rest, then no value. */
-function splitOrder(values: Set<string | null>): (string | null)[] {
-  const rank = (v: string | null) => (v === null ? 2 : v === "__other__" ? 1 : 0);
-  return [...values].sort(
-    (a, b) => rank(a) - rank(b) || (a ?? "").localeCompare(b ?? "", undefined, { numeric: true }),
-  );
 }
 
 /** A category has no width in the result; on the axis it takes the space of one. */
@@ -103,7 +96,7 @@ function pointSeries(
     const rows = groups.get(key) ?? [];
     const common = {
       type: "scatter" as const,
-      name: split ? (key === null ? tr(i18nKey.t("scatter.no_value")) : splitName(key, tr)) : "",
+      name: split ? (key === null ? tr(i18nKey.t("common2d.no_value")) : splitName(key, tr)) : "",
       clip: true,
       // drawn in one go: the progressive mode of large data has no tooltips
       progressive: 0,

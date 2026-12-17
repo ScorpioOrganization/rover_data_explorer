@@ -4,17 +4,7 @@ import type { Encodings } from "../../model/generated/Encodings";
 import type { ViewSpec } from "../../model/generated/ViewSpec";
 import type { SchemaContext } from "../../model/schemaContext";
 import { emptyViewSpec } from "../../model/viewSpec";
-
-const NUMERIC = new Set(["float", "int", "uint"]);
-const VALUE = new Set([...NUMERIC, "enum", "bool"]);
-
-/** A number field (not Time, not an enum). */
-export const isNumeric = (field: string, ctx: SchemaContext) =>
-  NUMERIC.has(ctx.field(field)?.ty ?? "");
-
-/** A field with one number per record: a number, an enum code or a bool as 0 and 1. */
-export const hasValue = (field: string, ctx: SchemaContext) =>
-  VALUE.has(ctx.field(field)?.ty ?? "");
+import { hasValue } from "../common2d";
 
 /** A field an axis or the colour can show: one with a number, or Time. */
 export const isDrawable = (field: string, ctx: SchemaContext) =>

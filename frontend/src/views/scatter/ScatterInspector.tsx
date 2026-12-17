@@ -8,7 +8,8 @@ import type { ViewSpec } from "../../model/generated/ViewSpec";
 import { BinningRow } from "../common/BinningForm";
 import { ColorRange, NumberField } from "../common/formFields";
 import type { InspectorProps } from "../types";
-import { isBinned, isNumeric } from "./defaults";
+import { isNumeric } from "../common2d";
+import { isBinned } from "./defaults";
 import { DEFAULT_POINT_SIZE, readStyle, validPointSize, withStyle } from "./style";
 
 /** The inspector of a scatter: the bins when it draws cells, title, point size and colours. */
@@ -29,7 +30,7 @@ export function ScatterInspector({ spec, ctx, onChange }: InspectorProps<ViewSpe
       {isBinned(spec) && (
         <InspectorSection
           id="scatter.binning"
-          title={i18nKey.t("scatter.binning.section")}
+          title={i18nKey.t("common2d.binning")}
           help="inspector.binning"
         >
           <div className="rde-form" data-testid="scatter-binning">
@@ -40,14 +41,14 @@ export function ScatterInspector({ spec, ctx, onChange }: InspectorProps<ViewSpe
       )}
       <InspectorSection
         id="scatter.style"
-        title={i18nKey.t("scatter.style.section")}
+        title={i18nKey.t("common2d.style.section")}
         help="inspector.style"
       >
         <div className="rde-form">
           <label className="rde-form-row">
-            <span>{t("scatter.style.title")}</span>
+            <span>{t("common2d.style.title")}</span>
             <TextInput
-              label={t("scatter.style.title")}
+              label={t("common2d.style.title")}
               value={spec.title}
               onChange={(title) => onChange({ ...spec, title })}
             />

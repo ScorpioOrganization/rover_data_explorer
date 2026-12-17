@@ -1,10 +1,8 @@
 {
   "scatter": {
     "label": "Scatter",
-    "no_value": "No value",
     "downsampled": "Showing {{shown}} of {{total}} points. Draw as Heatmap to count all of them.",
     "cells_without_split": "Cells do not show Split and Size. Remove the bins to see them.",
-    "tooltip_failed": "Could not load {{field}}: {{error}}",
     "refuse": {
       "axis": "The X and Y of a scatter are numbers, enums, true or false fields or Time.",
       "color": "A scatter is coloured by a number, an enum, a true or false field or Time.",
@@ -12,12 +10,7 @@
       "split": "A split needs a field with few values: a text, an enum, a true or false field or a whole number.",
       "value": "The tooltip of a scatter shows numbers, enums and true or false fields."
     },
-    "binning": {
-      "section": "Binning"
-    },
     "style": {
-      "section": "Style",
-      "title": "Title",
       "point_size": "Point size (px)"
     }
   }

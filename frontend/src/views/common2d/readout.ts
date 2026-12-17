@@ -3,6 +3,7 @@ import type { Table } from "apache-arrow";
 import { AGGREGATES } from "../../builder/ChipMenu";
 import i18n from "../../i18n";
 import { isTime } from "../../model/fieldRef";
+import type { Aggregate } from "../../model/generated/Aggregate";
 import type { Encoding } from "../../model/generated/Encoding";
 import type { ViewSpec } from "../../model/generated/ViewSpec";
 import type { SchemaContext } from "../../model/schemaContext";
@@ -28,6 +29,48 @@ function sameRow(a: Table, b: Table, index: number): boolean {
   );
 }
 
+/** The name of a field in a tooltip: Time for `@time`. */
+const nameOf = (field: string) => (isTime(field) ? i18n.t("common2d.time") : field);
+
+/** "mean of <field>" */
+export function aggregateName(field: string, aggregate: Aggregate): string {
+  const key = AGGREGATES.find(([id]) => id === aggregate)?.[1];
+  const name = key ? i18n.t(key) : aggregate;
+  return i18n.t("common2d.tooltip.of", { aggregate: name, field: nameOf(field) });
+}
+
+/** "mean of <field>: 12 A" for an aggregate of the values of a field. */
+export function aggregateLine(
+  field: string,
+  aggregate: Aggregate,
+  v: number,
+  ctx: SchemaContext,
+  timeText: (ns: number) => string,
+): string {
+  // a count, and the mean, median or sum of states, is a number and not a value of the field
+  const isNumber =
+    aggregate === "count" || (isState(field, ctx) && ["mean", "median", "sum"].includes(aggregate));
+  const value = isNumber
+    ? formatNumber(v)
+    : isTime(field)
+      ? timeText(v)
+      : formatValue(v, field, ctx, boolText);
+  return i18n.t("common2d.tooltip.field", { field: aggregateName(field, aggregate), value });
+}
+
+/** "<field>: 10 to 20 A" for a bin. */
+export function rangeLine(
+  field: string,
+  from: number,
+  to: number,
+  ctx: SchemaContext,
+  timeText: (ns: number) => string,
+): string {
+  const [unit, end] = isTime(field) ? ["", timeText] : [unitOf(field, ctx), formatNumber];
+  const ends = { from: end(from), to: end(to), unit };
+  return i18n.t("common2d.tooltip.range", { field: nameOf(field), ...ends }).trim();
+}
+
 /**
  * The lines of the tooltip of one point (a row of the result) or one cell (an index into the
  * cells with at least `minCount` samples); `timeText` formats ns. The Tooltip fields are added when their result has the same rows.
@@ -44,7 +87,6 @@ export function readoutLines(
   const { x, color } = spec.encodings;
   const y = spec.encodings.y[0];
   const lines: string[] = [];
-  const nameOf = (field: string) => (isTime(field) ? i18n.t("common2d.time") : field);
   const text = (field: string, v: number) =>
     isTime(field) ? timeText(v) : formatValue(v, field, ctx, boolText);
   const fieldLine = (field: string, v: number) =>
@@ -68,16 +110,8 @@ export function readoutLines(
 
   const cell = cellsFromTable(t, minCount)[index];
   if (!cell) return lines;
-  const aggregated = (encoding: Encoding, v: number) => {
-    const field = encoding.field;
-    const enc = encoding.aggregate ?? "mean";
-    const key = AGGREGATES.find(([id]) => id === enc)?.[1];
-    // the mean, median or sum of states is a number, not a state
-    const isValue = !isState(field, ctx) || !["mean", "median", "sum"].includes(enc);
-    const value = isValue && enc !== "count" ? text(field, v) : formatNumber(v);
-    const aggregate = key ? i18n.t(key) : enc;
-    lines.push(i18n.t("common2d.tooltip.value", { aggregate, field: nameOf(field), value }));
-  };
+  const aggregated = (encoding: Encoding, v: number) =>
+    lines.push(aggregateLine(encoding.field, encoding.aggregate ?? "mean", v, ctx, timeText));
   // a count as colour is the line with the number of samples below
   if (color && color.aggregate !== "count") aggregated(color, cell.value);
   for (const tip of tips) {
@@ -92,13 +126,8 @@ export function readoutLines(
   const range = (field: string | undefined, from: number | null, to: number | null) => {
     if (field === undefined || from === null || to === null) return;
     // a category has no width: its value
-    if (from === to) {
-      fieldLine(field, from);
-      return;
-    }
-    const [unit, end] = isTime(field) ? ["", timeText] : [unitOf(field, ctx), formatNumber];
-    const ends = { from: end(from), to: end(to), unit };
-    lines.push(i18n.t("common2d.tooltip.range", { field: nameOf(field), ...ends }).trim());
+    if (from === to) fieldLine(field, from);
+    else lines.push(rangeLine(field, from, to, ctx, timeText));
   };
   range(x?.field, cell.x0, cell.x1);
   range(y?.field, cell.y0, cell.y1);

@@ -1,12 +1,12 @@
-/* The scatter view: the chart with its notices on top. */
-.rde-scatter {
+/* A view of one chart: the chart with its notices on top. */
+.rde-chart-view {
   position: relative;
   width: 100%;
   height: 100%;
   overflow: hidden;
 }
 
-.rde-scatter-chart {
+.rde-chart-view-chart {
   position: absolute;
   inset: 0;
 }

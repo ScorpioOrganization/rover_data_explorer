@@ -3,13 +3,21 @@ export { numCol, strCol, tableMeta } from "./arrow";
 export { axisValue, fieldAxis, type TimeDisplay } from "./axis";
 export { VIRIDIS, categoricalColor, categoryIndex } from "./colors";
 export { equalScaleRanges, niceWidth, scaleBar, type Bounds } from "./scale";
-export { cellsFromTable, splitName, type Cell } from "./cells";
+export { cellsFromTable, splitName, splitOrder, type Cell } from "./cells";
 export { formatDurationS } from "./duration";
 export { binsRaisedNote } from "./binSize";
 export { colorBar, colorValue, onScale } from "./colorScale";
 export { drawCell, type RenderItem } from "./drawCell";
+export { hasValue, isCategorical, isNumeric } from "./fields";
 export { isBinnedTable, pointColumns, type PointColumns } from "./points";
-export { readoutLines, tooltipElement, type TooltipTable } from "./readout";
+export {
+  aggregateLine,
+  aggregateName,
+  rangeLine,
+  readoutLines,
+  tooltipElement,
+  type TooltipTable,
+} from "./readout";
 export { tooltipSpecs, type TooltipLayer } from "./tooltipSpecs";
 export { boolText, isState, unitOf } from "./values";
 export { TEST_SCHEMA } from "./testSchema";

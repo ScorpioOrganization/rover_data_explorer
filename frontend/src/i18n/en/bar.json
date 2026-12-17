@@ -1,0 +1,14 @@
+{
+  "bar": {
+    "label": "Bar",
+    "stack": "Stack the series",
+    "split_ignored": "Several fields on Y are series of their own, so the Split is left out.",
+    "y_once": "A field is drawn once: the second one of the same field on Y is left out.",
+    "refuse": {
+      "x": "Lists cannot be the X of a bar chart.",
+      "y": "The height of a bar is a number, an enum or a true or false field.",
+      "split": "A split needs a field with few values: a text, an enum, a true or false field or a whole number.",
+      "value": "The tooltip of a bar shows numbers, enums and true or false fields."
+    }
+  }
+}

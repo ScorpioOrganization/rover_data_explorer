@@ -29,5 +29,9 @@ export function binsRaisedNote(
       ? [formatDurationS(Number(size) / 1e9, t)]
       : [`${formatNumber(Number(size))} ${unitOf(encoding.field, ctx)}`.trim()];
   });
-  return t("common2d.bins_raised", { size: sizes.join(" x ") });
+  if (sizes.length === 0) return null;
+  const size = sizes.join(" x ");
+  // a bar and a histogram have bins on X only
+  const flat = spec.kind === "bar" || spec.kind === "histogram";
+  return flat ? t("common2d.bins_raised_1d", { size }) : t("common2d.bins_raised", { size });
 }
