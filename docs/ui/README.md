@@ -82,7 +82,8 @@ Layout and builder decisions: [0010](../decisions/0010-docking-layout-shelves-bu
 - **Show me**: a row of marks, each enabled when the fields on the shelves fit it (for example
   Heatmap when X and Y are positions or Time and Color is numeric). The Mark list offers every
   mark; it drops the fields the new mark does not draw. Heatmap gives positions cells of 2 m, Time
-  bins of one minute and two plain numbers bins of a 20th of the range of X.
+  bins of one minute and two plain numbers bins of a 20th of the range of X (else of Y); bins that are
+  there stay, except on positions.
 - **Align on**: base topic, method (previous, nearest, linear), tolerance in seconds (default:
   each matched topic's hold, shown), and a short explanation of the effect. Shown whenever values
   of several topics must pair (scatter, map, table, color, split). A time series with fields from

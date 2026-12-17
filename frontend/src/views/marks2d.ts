@@ -56,7 +56,10 @@ function as(
     encodings: { ...NO_ENCODINGS, ...encodings },
     style: from.kind === kind ? (from.style ?? {}) : {},
   };
-  if (base != null) spec.align = { base, method: "nearest", tolerance_s: null };
+  if (base != null) {
+    // a method and a tolerance the user chose stay
+    spec.align = { ...(from.align ?? { method: "nearest", tolerance_s: null }), base };
+  }
   return keepAlignValid(spec, ctx);
 }
 
@@ -126,7 +129,7 @@ export const scatterMark: MarkDef = {
   accepts: scatterAccepts,
   apply(from, ctx) {
     const e = scatterFields(from.encodings, ctx);
-    const y = e.y.map((enc) => ({ ...enc, bin: null }));
+    const y = e.y.map((enc) => ({ ...enc, aggregate: null, bin: null }));
     return as(from, "scatter", { ...e, x: withBin(e.x, null), y, color: single(e.color) }, ctx);
   },
 };

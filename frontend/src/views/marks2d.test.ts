@@ -176,10 +176,18 @@ describe("Show me", () => {
     expect(heatmapMark.apply(path, ctx).align).toEqual(nearest("ping_2_4_ghz"));
   });
 
+  it("path and heatmap keep a chosen method and tolerance and change the base", () => {
+    const align = { base: "robot_pose", method: "linear" as const, tolerance_s: 2 };
+    const path = { ...specOf("map2d", { ...positions, color: enc(PING) }), align };
+    const heat = heatmapMark.apply(path, ctx);
+    expect(heat.align).toEqual({ ...align, base: "ping_2_4_ghz" });
+    expect(pathMark.apply(heat, ctx).align).toEqual(align);
+  });
+
   it("scatter drops the bins and what a scatter cannot draw", () => {
     const from = specOf("bar", {
       x: { ...enc("@time"), bin: { time_ns: 60e9 } },
-      y: [enc(IP), enc(CURRENT), enc(PING)],
+      y: [enc(IP), { ...enc(CURRENT), aggregate: "mean" }, enc(PING)],
       split: enc(STATE),
     });
     const s = scatterMark.apply(from, ctx);
