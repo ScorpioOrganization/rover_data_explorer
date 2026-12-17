@@ -1,0 +1,75 @@
+{
+  "wizard": {
+    "title": {
+      "dialog": "Guided setup",
+      "label": "Title",
+      "auto": "Automatic",
+      "over_position": "{{field}} on {{entry}}",
+      "compare": "{{y}} against {{x}}",
+      "distribution": "Distribution of {{field}}"
+    },
+    "time": "Time",
+    "step": {
+      "goal": "What do you want to see?",
+      "fields": "Choose the data",
+      "summary": "This is the view you get",
+      "preview": "Preview",
+      "progress": "Step {{step}} of {{total}}"
+    },
+    "next": "Next",
+    "back": "Back",
+    "cancel": "Cancel",
+    "create": "Create view",
+    "goal": {
+      "over_time": "Value over time",
+      "over_time_hint": "A line chart of one or more fields, for example the motor currents",
+      "over_position": "Value over position (map)",
+      "over_position_hint": "Where on the map a value was high or low, for example the radio signal",
+      "no_position": "This session has no topic with a position",
+      "compare": "Compare two values (scatter)",
+      "compare_hint": "One value against another, for example signal against ping",
+      "distribution": "Distribution (histogram)",
+      "distribution_hint": "How often each value occurs",
+      "map3d": "3D map",
+      "map3d_disabled": "The 3D map arrives in version 0.3",
+      "table": "Table",
+      "table_hint": "The records of one topic",
+      "events": "Events and states",
+      "events_hint": "When states, flags and counters changed",
+      "no_fields": "This session has no fitting field"
+    },
+    "fields": {
+      "chosen": "Chosen fields",
+      "chosen_single": "Chosen field",
+      "none": "Nothing chosen yet",
+      "many_hint": "Choose one or more fields.",
+      "one_hint": "Choose one field.",
+      "compare_hint": "Choose one field for each axis.",
+      "position": "Position from",
+      "topic": "Topic",
+      "topic_none": "Choose a topic",
+      "x": "X",
+      "y": "Y"
+    },
+    "options": {
+      "display": "Show as",
+      "heatmap": "Heatmap (cells)",
+      "path": "Coloured path",
+      "aggregate": "Value per cell",
+      "cell": "Cell size (m)"
+    },
+    "describe": {
+      "over_time": "Line chart of {{fields}} over time",
+      "heatmap": "Heatmap of {{field}} ({{aggregate}} per {{cell}} m cell) on {{entry}}",
+      "path": "Path of {{entry}} coloured by {{field}}",
+      "compare": "Scatter of {{y}} (Y) against {{x}} (X)",
+      "distribution_auto": "Histogram of {{field}} (automatic bins)",
+      "distribution_width": "Histogram of {{field}} (bins of {{width}})",
+      "distribution_values": "Histogram of {{field}} (one bar per value)",
+      "table": "Table of the records of {{entry}}",
+      "table_list": "Table of the elements of {{list}}",
+      "events": "Events and states of {{fields}}"
+    },
+    "later": "You can change everything later in the inspector."
+  }
+}
