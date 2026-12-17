@@ -20,6 +20,11 @@ describe("badges", () => {
     expect(sessionBadges({ ...s, contains_zst: false })).toEqual(["sessions.badge.tarxz"]);
   });
 
+  it("adds the synthetic badge for the sample session", () => {
+    const s = summary({ kind: "tar_xz", contains_zst: null, formats: [], is_sample: true });
+    expect(sessionBadges(s)).toEqual(["sessions.badge.synthetic", "sessions.badge.tarxz"]);
+  });
+
   it("ignores formats without a known version", () => {
     const s = summary({ formats: ["rdm-yaml-v2", "something-else", "rdm-yaml-v9"] });
     expect(sessionBadges(s)).toEqual(["sessions.badge.folder", "sessions.badge.v2"]);

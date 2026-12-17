@@ -152,7 +152,7 @@
       "skip": "Skip the tour",
       "sessions": {
         "title": "Open a session",
-        "body": "Sessions lists the recordings of the data folder. Open one to see its data. To try the app without a recording of your own, open the sample: a synthetic sample session, generated for this tour and not recorded on the rover."
+        "body": "Sessions lists the recordings of the data folder. Open one to see its data. A session marked as synthetic sample, when the list has one, was generated for learning the app and not recorded on the rover."
       },
       "tree": {
         "title": "Find a field",

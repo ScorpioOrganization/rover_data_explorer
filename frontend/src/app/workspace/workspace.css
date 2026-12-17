@@ -51,14 +51,45 @@
 .rde-empty-hint {
   position: absolute;
   inset: 0;
+  /* above dockview's watermark (z-index 1): it is invisible, but takes the clicks */
+  z-index: 2;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 0.8rem;
-  text-align: center;
+  overflow: auto;
   color: var(--rde-text);
   background: var(--rde-bg);
+}
+
+/* Centred while it fits, scrolled from its top when it does not. */
+.rde-start {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+  width: min(44rem, 100%);
+  margin: auto;
+  padding: 1rem;
+}
+
+.rde-start-header {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.rde-start-header > * {
+  margin: 0;
+}
+
+.rde-start-header h2 {
+  font-size: 1rem;
+}
+
+.rde-start-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
 }
 
 /* dockview's dark theme with the colours of src/app/theme.css. */

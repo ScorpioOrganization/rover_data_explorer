@@ -75,6 +75,11 @@
   margin-right: auto;
 }
 
+/* Above the tour (45) while one runs, so that it can be read; else below the dialogs (40). */
+.rde-drawer.rde-help-sheet-touring {
+  z-index: 46;
+}
+
 .rde-help-section {
   margin-top: 1.25rem;
 }

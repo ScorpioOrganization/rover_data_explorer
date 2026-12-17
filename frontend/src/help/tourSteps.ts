@@ -6,7 +6,7 @@ export type TourStepId =
 export interface TourStep {
   id: TourStepId;
   /** Value of the `data-tour` attribute of the element the step points at. */
-  anchor: string;
+  anchor: TourStepId;
   /** i18n keys of the card. */
   titleKey: string;
   bodyKey: string;

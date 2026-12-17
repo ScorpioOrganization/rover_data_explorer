@@ -1,14 +1,16 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 
 /**
- * Shortcuts bound in M2, with the catalog key of their name (keyboard.json). The help menu lists
- * them. Mod is Ctrl, or Cmd on a Mac. N and ? arrive with the M3 help.
+ * The shortcuts of the app, with the catalog key of their name (keyboard.json). The help lists
+ * them. Mod is Ctrl, or Cmd on a Mac.
  */
 export const SHORTCUTS = [
   { combo: "Space", label: "keyboard.playPause" },
   { combo: "ArrowLeft", label: "keyboard.stepBack" },
   { combo: "ArrowRight", label: "keyboard.stepForward" },
   { combo: "Mod+K", label: "keyboard.search" },
+  { combo: "N", label: "keyboard.newView" },
+  { combo: "?", label: "keyboard.help" },
   { combo: "Escape", label: "keyboard.close" },
 ] as const;
 

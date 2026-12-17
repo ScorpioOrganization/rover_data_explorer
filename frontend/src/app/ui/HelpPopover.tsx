@@ -20,6 +20,7 @@ export function HelpPopover(p: { topic: HelpTopicId }) {
         size={14}
         label={t("ui.help.open")}
         className="rde-help-button"
+        data-help-topic={p.topic}
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
       />

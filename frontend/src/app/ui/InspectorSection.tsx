@@ -24,7 +24,11 @@ export function InspectorSection(p: {
     setOpen(!open);
   };
   return (
-    <section className="rde-inspector-section" data-open={open ? "true" : "false"}>
+    <section
+      className="rde-inspector-section"
+      data-inspector-section={p.id}
+      data-open={open ? "true" : "false"}
+    >
       <div className="rde-inspector-section-header">
         <button
           type="button"

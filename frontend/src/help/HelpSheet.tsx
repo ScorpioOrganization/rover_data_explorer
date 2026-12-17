@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef } from "react";
 import { useTranslation } from "react-i18next";
+import { startTourWithSession } from "../app/sample";
 import { ShortcutsTable } from "../app/shell/HelpMenu";
 import { Button, Drawer } from "../app/ui";
 import { HELP_SECTIONS, sectionKeys, type HelpSectionId } from "./sections";
@@ -10,10 +11,16 @@ import "./help.css";
 export function HelpSheet() {
   const { t } = useTranslation();
   const open = useHelpStore((s) => s.sheetOpen);
-  const { closeSheet, startTour } = useHelpStore.getState();
+  const touring = useHelpStore((s) => s.tourStep !== null);
+  const { closeSheet } = useHelpStore.getState();
   return (
-    <Drawer open={open} onClose={closeSheet} title={t("help.sheet.title")}>
-      <Button onClick={startTour}>{t("help.sheet.startTour")}</Button>
+    <Drawer
+      open={open}
+      onClose={closeSheet}
+      title={t("help.sheet.title")}
+      className={touring ? "rde-help-sheet rde-help-sheet-touring" : "rde-help-sheet"}
+    >
+      <Button onClick={() => void startTourWithSession()}>{t("help.sheet.startTour")}</Button>
       {HELP_SECTIONS.map((id) => (
         <Section key={id} id={id} />
       ))}

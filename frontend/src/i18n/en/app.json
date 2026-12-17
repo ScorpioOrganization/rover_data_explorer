@@ -4,8 +4,7 @@
     "newView": "New view",
     "export": "Export",
     "templates": {
-      "menu": "Templates",
-      "later": "Templates arrive in v0.2"
+      "menu": "Templates"
     },
     "help": {
       "menu": "Help",

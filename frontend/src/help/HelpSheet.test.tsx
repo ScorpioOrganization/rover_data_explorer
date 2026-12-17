@@ -100,7 +100,8 @@ describe("HelpSheet", () => {
     expect(region("exporting")).toBeInTheDocument();
   });
 
-  it("starts the tour", () => {
+  it("starts the tour in the open session", () => {
+    window.location.hash = "#/session/a";
     render(<HelpSheet />);
     open();
     fireEvent.click(screen.getByRole("button", { name: t("help.sheet.startTour") }));

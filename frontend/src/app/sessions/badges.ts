@@ -11,6 +11,7 @@ export const BADGE_KEYS = [
   i18nKey.t("sessions.badge.v2"),
   i18nKey.t("sessions.badge.v3"),
   i18nKey.t("sessions.badge.v4"),
+  i18nKey.t("sessions.badge.synthetic"),
 ] as const;
 
 /** Warning codes of docs/api.md "Session warnings"; each has sessions.warning.<code>. */
@@ -36,12 +37,14 @@ const VERSION_BADGES: Record<string, (typeof BADGE_KEYS)[number]> = {
 };
 
 /**
- * i18n keys of the badges of a session: how it is stored, "contains .zst" only when known to be
- * true (contains_zst is null for archives), then one per recorder format version of its
- * topics (formats such as "rdm-yaml-v3"; empty before ingest), lowest first.
+ * i18n keys of the badges of a session: that it is the synthetic sample, how it is stored,
+ * "contains .zst" only when known to be true (contains_zst is null for archives), then one
+ * per recorder format version of its topics (formats such as "rdm-yaml-v3"; empty before ingest),
+ * lowest first.
  */
 export function sessionBadges(s: SessionSummary): string[] {
-  const badges: string[] = [s.kind === "dir" ? "sessions.badge.folder" : "sessions.badge.tarxz"];
+  const badges: string[] = s.is_sample ? ["sessions.badge.synthetic"] : [];
+  badges.push(s.kind === "dir" ? "sessions.badge.folder" : "sessions.badge.tarxz");
   if (s.contains_zst === true) badges.push("sessions.badge.zst");
   const versions = new Set<string>();
   for (const f of s.formats) {

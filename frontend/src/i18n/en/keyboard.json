@@ -4,6 +4,8 @@
     "stepBack": "Step back",
     "stepForward": "Step forward",
     "search": "Search the data tree",
-    "close": "Close the open popup, menu or dialog"
+    "close": "Close the open popup, menu, dialog, help panel or tour",
+    "newView": "Add an empty view",
+    "help": "Open or close the help panel"
   }
 }

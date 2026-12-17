@@ -98,15 +98,6 @@ describe("Header", () => {
     expect(screen.getByRole("button", { name: t("app.help.menu") })).toBeInTheDocument();
   });
 
-  it("Templates shows the later hint when no item is registered", () => {
-    renderHeader();
-    fireEvent.click(screen.getByRole("button", { name: t("app.templates.menu") }));
-    const item = within(screen.getByRole("menu")).getByRole("menuitem", {
-      name: t("app.templates.later"),
-    });
-    expect(item).toHaveAttribute("aria-disabled", "true");
-  });
-
   it("Help lists keyboard shortcuts", () => {
     renderHeader();
     fireEvent.click(screen.getByRole("button", { name: t("app.help.menu") }));
