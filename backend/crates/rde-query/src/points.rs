@@ -63,13 +63,7 @@ pub(crate) fn points(
                     .iter()
                     .find(|c| c.field.field == enc.field)
                     .map_or("", |c| c.name.as_str());
-                let values = cast(column(&rows, name)?, &DataType::Float64)?;
-                // nan and inf are null in every result.
-                Ok(values
-                    .as_primitive::<Float64Type>()
-                    .iter()
-                    .map(|v| v.filter(|v| v.is_finite()))
-                    .collect())
+                numbers(&rows, name)
             }
         }
     };
@@ -137,20 +131,9 @@ pub(crate) fn points(
         thin(&mut kept, total.div_ceil(max));
     }
 
-    let split = split_labels(&rows, &frame, &kept)?;
+    let split = split_labels(&rows, &frame, kept.iter().map(|&(i, _)| i))?;
 
-    let unmatched: Vec<&str> = frame
-        .columns
-        .iter()
-        .filter(|c| {
-            c.matched
-                && n > 0
-                && rows
-                    .column_by_name(&c.name)
-                    .is_some_and(|values| values.null_count() == n)
-        })
-        .map(|c| c.field.field.as_str())
-        .collect();
+    let unmatched = unmatched(&rows, &frame);
     let metadata = result_metadata(
         &kind_name(spec.kind),
         &frame.base_entry,
@@ -274,7 +257,7 @@ fn thin(kept: &mut Vec<(usize, u32)>, k: usize) {
 }
 
 /// `InvalidRequest` when the values of `field` cannot be drawn on an axis or a scale.
-fn check_number(field: &ResolvedField) -> Result<(), QueryError> {
+pub(crate) fn check_number(field: &ResolvedField) -> Result<(), QueryError> {
     match field.ty {
         ColumnType::Float
         | ColumnType::Int
@@ -290,25 +273,52 @@ fn check_number(field: &ResolvedField) -> Result<(), QueryError> {
     }
 }
 
-fn column<'a>(rows: &'a RecordBatch, name: &str) -> Result<&'a ArrayRef, QueryError> {
+pub(crate) fn column<'a>(rows: &'a RecordBatch, name: &str) -> Result<&'a ArrayRef, QueryError> {
     Ok(rows.column(rows.schema().index_of(name)?))
 }
 
+/// The column `name` as numbers; nan and inf are null in every result.
+pub(crate) fn numbers(rows: &RecordBatch, name: &str) -> Result<Vec<Option<f64>>, QueryError> {
+    let values = cast(column(rows, name)?, &DataType::Float64)?;
+    Ok(values
+        .as_primitive::<Float64Type>()
+        .iter()
+        .map(|v| v.filter(|v| v.is_finite()))
+        .collect())
+}
+
+/// The matched fields without a value in any row, while the base has rows.
+pub(crate) fn unmatched(rows: &RecordBatch, frame: &Frame) -> Vec<String> {
+    let n = rows.num_rows();
+    frame
+        .columns
+        .iter()
+        .filter(|c| {
+            c.matched
+                && n > 0
+                && rows
+                    .column_by_name(&c.name)
+                    .is_some_and(|values| values.null_count() == n)
+        })
+        .map(|c| c.field.field.clone())
+        .collect()
+}
+
 /// The column `name` as Int64 (`parent_row` is unsigned in the table).
-fn int64(rows: &RecordBatch, name: &str) -> Result<Int64Array, QueryError> {
+pub(crate) fn int64(rows: &RecordBatch, name: &str) -> Result<Int64Array, QueryError> {
     let values = cast(column(rows, name)?, &DataType::Int64)?;
     Ok(values.as_primitive::<Int64Type>().clone())
 }
 
-/// The text of the split value of each `kept` row: the enum label, `true`/`false`, the text, or
+/// The text of the split value of each row of `picked`: the enum label, `true`/`false`, the text, or
 /// the number; null without a split or without a value (an unmatched split).
-fn split_labels(
+pub(crate) fn split_labels(
     rows: &RecordBatch,
     frame: &Frame,
-    kept: &[(usize, u32)],
+    picked: impl ExactSizeIterator<Item = usize>,
 ) -> Result<StringArray, QueryError> {
     let Some(split) = &frame.split else {
-        return Ok(StringArray::new_null(kept.len()));
+        return Ok(StringArray::new_null(picked.len()));
     };
     let text = cast(column(rows, "split")?, &DataType::Utf8)?;
     let text = text.as_string::<i32>();
@@ -320,9 +330,8 @@ fn split_labels(
         .flatten()
         .map(|(value, label)| (value.to_string(), label.as_str()))
         .collect();
-    Ok(kept
-        .iter()
-        .map(|&(i, _)| {
+    Ok(picked
+        .map(|i| {
             let t = text.is_valid(i).then(|| text.value(i))?;
             Some(labels.get(t).copied().unwrap_or(t))
         })
@@ -331,7 +340,7 @@ fn split_labels(
 
 /// Field -> rows received in the window that are left out because the field runs on stamps and
 /// their stamp is null (ruling R-M2-3); fields without such rows are not listed.
-fn null_stamp_rows(
+pub(crate) fn null_stamp_rows(
     ctx: &Ctx,
     frame: &Frame,
     window: Interval,
