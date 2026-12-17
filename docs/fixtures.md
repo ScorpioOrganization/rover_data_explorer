@@ -103,7 +103,7 @@ changes, refresh `record_bytes` with
 The test `long_session_size_in_range` checks that a 0.1 hour session is within 10 percent of
 `predicted_bytes(0.1)`.
 
-## The e2e session
+## The e2e sessions
 
 The generated case `drive_short_v3` (one plain v3 session,
 `00000000000000000001_2026-11-29_11_00_00`, 10 minutes) is the data of the browser end to end test
@@ -113,6 +113,10 @@ T+00:05:00, HALT from T+00:03:00 to T+00:04:00) come from
 [`cases/drive_short_v3.rs`](../backend/crates/rde-fixtures/src/cases/drive_short_v3.rs) and are
 checked by the test `drive_short_v3_story`; change them together. `./run.sh demo` copies the case
 into the demo data folder next to the sample.
+
+The specs of v0.2 (`frontend/e2e/v02-story.spec.ts`) use `m3_pose_gap` (radio signal, states and a
+pose with a hole, [`cases/m3_pose_gap.rs`](../backend/crates/rde-fixtures/src/cases/m3_pose_gap.rs)),
+`m3_v1_no_pose` (a session without a pose) and the sample session.
 
 ## The sample session
 
