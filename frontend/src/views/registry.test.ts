@@ -78,6 +78,25 @@ describe("registry", () => {
     const spec = (style: ViewSpec["style"]): ViewSpec => ({ ...emptyViewSpec("map2d"), style });
     expect(markOf(spec({}))).toBe("path");
     expect(markOf(spec({ mode: "bins" }))).toBe("heatmap");
+    // the bin of X or Y counts as well
+    const cells: MarkDef = {
+      ...mark("heatmap", "histogram"),
+      apply: (from) => ({
+        ...from,
+        kind: "histogram",
+        encodings: { ...from.encodings, x: { ...X, bin: { width: 2 } } },
+      }),
+    };
+    const X = { field: "a.b", aggregate: null, bin: null, time_format: null, use_stamp: false };
+    const plain: MarkDef = {
+      ...mark("histogram", "histogram"),
+      apply: (from) => ({ ...from, kind: "histogram", encodings: { ...from.encodings, x: X } }),
+    };
+    registerView(viewType("histogram", [cells, plain]));
+    const flat = emptyViewSpec("histogram");
+    expect(markOf({ ...flat, encodings: { ...flat.encodings, x: X } })).toBe("histogram");
+    const wide = { ...X, bin: { width: 9 } };
+    expect(markOf({ ...flat, encodings: { ...flat.encodings, x: wide } })).toBe("heatmap");
     // a mark whose apply() gives another kind is not the mark of this spec
     registerView(viewType("scatter", [mark("heatmap", "map2d"), mark("scatter", "scatter")]));
     expect(markOf(emptyViewSpec("scatter"))).toBe("scatter");

@@ -1,5 +1,5 @@
 // The Map 2D view type (kind "map2d"): the ground plane as a path or a heatmap, with goals,
-// planned paths, markers and the robot. Its marks and its registration come with M3.15.
+// planned paths, markers and the robot. Its marks are in register.ts.
 import { i18nKey } from "../../i18n/keys";
 import { isTime } from "../../model/fieldRef";
 import type { ViewSpec } from "../../model/generated/ViewSpec";

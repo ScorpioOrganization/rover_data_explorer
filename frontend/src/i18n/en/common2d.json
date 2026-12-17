@@ -21,7 +21,9 @@
       "color_max": "Colour max",
       "auto": "auto",
       "section": "Style",
-      "title": "Title"
+      "title": "Title",
+      "color_time": "In seconds since the start of the session.",
+      "color_order": "Not used: the minimum must be below the maximum."
     },
     "bin_of": "Bin of {{field}}",
     "time": "Time",

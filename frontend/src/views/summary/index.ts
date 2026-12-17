@@ -1,5 +1,5 @@
 // The Summary view type (kind "summary"): one tile with numbers per Y field, over the time window.
-// Its mark and its registration come with M3.15.
+// Its mark is in register.ts.
 import { i18nKey } from "../../i18n/keys";
 import { isTime } from "../../model/fieldRef";
 import type { ViewSpec } from "../../model/generated/ViewSpec";

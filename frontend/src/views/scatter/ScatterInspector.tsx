@@ -76,6 +76,7 @@ export function ScatterInspector({ spec, ctx, onChange }: InspectorProps<ViewSpe
           <ColorRange
             key={spec.id}
             value={style.color_range ?? null}
+            ofTime={isTime(spec.encodings.color?.field ?? "")}
             onChange={(color_range) => onChange(withStyle(spec, { color_range }))}
           />
         </div>

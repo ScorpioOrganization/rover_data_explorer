@@ -5,6 +5,7 @@ import type { ViewSpec } from "../../model/generated/ViewSpec";
 import { makeSchemaContext } from "../../model/schemaContext";
 import { addFieldToSpec } from "../../model/viewSpec";
 import { TEST_SCHEMA } from "../common2d";
+import { heatmapMark, pathMark } from "../marks2d";
 import { map2dType } from "./index";
 import { defaults } from "./defaults";
 import { Map2dInspector } from "./Map2dInspector";
@@ -52,6 +53,46 @@ describe("Map2dInspector", () => {
     expect(last().encodings.x?.bin).toBeNull();
     expect(last().encodings.y[0]?.bin).toBeNull();
     expect(last().encodings.color?.aggregate).toBeNull();
+  });
+
+  it("draws as a heatmap with the same base as the Heatmap mark", () => {
+    const path = pathMark.apply(addFieldToSpec(defaults(ctx), "vesc1_current.data", "color"), ctx);
+    expect(path.align?.base).toBe("robot_pose");
+    const last = show(path);
+    type("Draw as", "heatmap");
+    expect(last()).toEqual(heatmapMark.apply(path, ctx));
+    expect(last().align?.base).toBe("vesc1_current");
+    type("Draw as", "path");
+    expect(last().align?.base).toBe("robot_pose");
+  });
+
+  it("shows an overlay of a topic the session lacks as off", () => {
+    const gone = {
+      id: "gone",
+      kind: "points",
+      label: "gone",
+      x: "gone.position.x",
+      y: "gone.position.y",
+      visible: true,
+    };
+    show({ ...defaults(ctx), style: { overlays: [gone] } });
+    const box = screen.getByRole("checkbox", { name: /gone/ });
+    expect(box).not.toBeChecked();
+    expect(box).toBeDisabled();
+    expect(box.closest("label")).toHaveTextContent("not in this session");
+  });
+
+  it("says why a colour range is not used and that Time counts in seconds", () => {
+    const last = show(defaults(ctx));
+    // the default map is coloured by Time
+    expect(screen.getByText(/seconds since the start of the session/i)).toBeInTheDocument();
+    expect(screen.queryByText(/must be below/i)).toBeNull();
+    type("Colour min", "20");
+    type("Colour max", "10");
+    expect(screen.getByText(/must be below/i)).toBeInTheDocument();
+    type("Colour max", "30");
+    expect(screen.queryByText(/must be below/i)).toBeNull();
+    expect(last().style).toMatchObject({ color_range: [20, 30] });
   });
 
   it("switches overlays and the robot", () => {

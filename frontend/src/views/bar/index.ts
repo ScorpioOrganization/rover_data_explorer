@@ -1,5 +1,5 @@
 // The Bar view type (kind "bar"): an aggregate of fields, or the number of samples, per bin or
-// value of X. Its mark and its registration come with M3.15.
+// value of X. Its mark is in register.ts.
 import { i18nKey } from "../../i18n/keys";
 import type { ViewSpec } from "../../model/generated/ViewSpec";
 import { hasValue, isCategorical } from "../common2d";

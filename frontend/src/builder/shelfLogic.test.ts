@@ -4,6 +4,7 @@ import { emptyViewSpec } from "../model/viewSpec";
 import { enc, openTestSession, specOf, testCtx, testViewType } from "../test/viewTypes";
 import { registerView } from "../views/registry";
 import { eventsType } from "../views/events";
+import { scatterType } from "../views/scatter";
 import { timeSeriesType } from "../views/timeseries";
 import { addFieldChecked, stampAvailable } from "./shelfLogic";
 
@@ -11,6 +12,7 @@ registerView(timeSeriesType);
 // a kind without a Y shelf
 registerView(testViewType("table", "table", () => true, ["tooltip"]));
 registerView(eventsType);
+registerView(scatterType);
 
 beforeEach(() => openTestSession());
 
@@ -48,6 +50,16 @@ describe("addFieldChecked", () => {
         shelf: i18n.t("shelves.name.y"),
       }),
     });
+  });
+
+  it("replaces the field of a Y that takes one", () => {
+    const one = specOf("scatter", { y: [enc("vesc1_current.data")] });
+    const r = addFieldChecked(one, "vesc1_temperature.data", testCtx);
+    expect(yFields(r)).toEqual(["vesc1_temperature.data"]);
+    // the field that is there keeps its options
+    const binned = { ...enc("vesc1_current.data"), bin: { width: 2 } };
+    const same = addFieldChecked(specOf("scatter", { y: [binned] }), binned.field, testCtx);
+    expect("spec" in same && same.spec.encodings.y).toEqual([binned]);
   });
 
   it("takes a chosen shelf", () => {

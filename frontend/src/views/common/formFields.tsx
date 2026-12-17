@@ -39,9 +39,13 @@ export function NumberField(p: {
   );
 }
 
-/** Both ends of the colour range as typed; the range is set when both are numbers in order. */
+/**
+ * Both ends of the colour range as typed; the range is set when both are numbers in order. `ofTime`:
+ * the colour is Time, whose range is in seconds since the session start.
+ */
 export function ColorRange(p: {
   value: [number, number] | null;
+  ofTime?: boolean;
   onChange(range: [number, number] | null): void;
 }) {
   const { t } = useTranslation();
@@ -64,10 +68,17 @@ export function ColorRange(p: {
       onChange={(text) => change(end, text)}
     />
   );
+  const [min, max] = ends.map(parse);
   return (
-    <div className="rde-form-inline">
-      {input(0, t("common2d.style.color_min"))}
-      {input(1, t("common2d.style.color_max"))}
-    </div>
+    <>
+      <div className="rde-form-inline">
+        {input(0, t("common2d.style.color_min"))}
+        {input(1, t("common2d.style.color_max"))}
+      </div>
+      {p.ofTime && <p className="rde-form-hint">{t("common2d.style.color_time")}</p>}
+      {min != null && max != null && min >= max && (
+        <p className="rde-form-hint">{t("common2d.style.color_order")}</p>
+      )}
+    </>
   );
 }

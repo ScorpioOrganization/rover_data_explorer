@@ -1,5 +1,5 @@
-// The Histogram view type (kind "histogram"): how often a field has each value. Its mark and its
-// registration come with M3.15.
+// The Histogram view type (kind "histogram"): how often a field has each value. Its mark is in
+// register.ts.
 import { i18nKey } from "../../i18n/keys";
 import type { ViewSpec } from "../../model/generated/ViewSpec";
 import { hasValue } from "../common2d";
