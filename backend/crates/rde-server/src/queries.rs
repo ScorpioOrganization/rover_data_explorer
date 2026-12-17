@@ -16,15 +16,13 @@ use crate::sessions_index::SessionIndex;
 
 /// The query limits of every pool, from the config.
 pub fn query_options(config: &Config) -> QueryOptions {
-    // M2 sets every field of QueryOptions. M3.3 adds fields, which take their defaults here until
-    // M3.8 wires their config keys; this stays compilable unchanged until then.
-    #[allow(clippy::needless_update)]
     QueryOptions {
         max_points_per_series: config.query_max_points_per_series,
         max_table_rows: config.query_max_table_rows,
+        max_points_2d: config.query_max_points_2d,
+        max_bins: config.query_max_bins,
         duckdb_threads: config.query_duckdb_threads,
         duckdb_memory_limit_mib: config.query_duckdb_memory_limit_mib,
-        ..QueryOptions::default()
     }
 }
 
@@ -167,6 +165,7 @@ struct Inner {
     cache: CacheDir,
     sessions: SessionIndex,
     data_dir: PathBuf,
+    sample_dir: Option<PathBuf>,
     opts: QueryOptions,
     pool_size: usize,
 }
@@ -198,6 +197,7 @@ impl SessionQueries {
                 cache,
                 sessions,
                 data_dir: config.data_dir.clone(),
+                sample_dir: config.sample_dir.clone(),
                 opts: query_options(config),
                 pool_size: config.query_pool_size,
             }),
@@ -214,7 +214,11 @@ impl SessionQueries {
     /// The cache status of `key` (`CacheDir::status` with the source path from
     /// `SessionIndex::lookup`). `404 session_not_found` for an unknown key. Blocking.
     fn status(&self, key: &SessionKey) -> Result<CacheStatus, ApiError> {
-        let candidate = self.inner.sessions.lookup(&self.inner.data_dir, key)?;
+        let candidate = self.inner.sessions.lookup(
+            &self.inner.data_dir,
+            self.inner.sample_dir.as_deref(),
+            key,
+        )?;
         let source_path = rde_ingest::source_path_text(&candidate.info.path);
         Ok(self.inner.cache.status(key, &source_path))
     }

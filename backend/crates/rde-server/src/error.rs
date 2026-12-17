@@ -106,6 +106,15 @@ impl ApiError {
         )
     }
 
+    /// 404 `template_not_found`: no readable template of this id in `templates_dir`.
+    pub fn template_not_found(id: &str) -> Self {
+        Self::new(
+            StatusCode::NOT_FOUND,
+            "template_not_found",
+            format!("no template {id:?}"),
+        )
+    }
+
     /// 409 `workspace_conflict`: the saved workspace is not at the revision the PUT was based on
     /// (another tab or window saved it meanwhile); `details` is `{"revision": <saved>}`.
     pub fn workspace_conflict(name: &str, saved: u64, based_on: u64) -> Self {

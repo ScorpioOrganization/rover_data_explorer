@@ -5,6 +5,7 @@ mod events;
 mod query;
 mod sessions;
 mod templates;
+mod templates_bind;
 pub(crate) mod workspaces;
 
 use axum::Router;
@@ -53,6 +54,10 @@ pub fn routes() -> Router<AppState> {
         .route(
             "/api/v1/sessions/{key}/workspaces/",
             get(workspaces::empty_name).put(workspaces::empty_name),
+        )
+        .route(
+            "/api/v1/sessions/{key}/templates/{id}/bind",
+            post(templates_bind::bind),
         )
         .route("/api/v1/templates", get(templates::list))
         .route("/api/v1/events", get(events::events))

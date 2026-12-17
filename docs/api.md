@@ -63,6 +63,7 @@ facts adds an optional `details` object next to `message`, present only where th
 | `internal` | 500 | anything else, for example a data directory that cannot be listed or a workspace that cannot be written; the message is always `internal error, the server log has the details`, the server logs the real one |
 | `ingesting` | 409 | an ingest of the session is queued or running (`DELETE .../cache`, `PUT .../workspaces/{name}`) |
 | `workspace_not_found` | 404 | the session has no saved workspace of this name |
+| `template_not_found` | 404 | `templates_dir` has no readable template of this id (also for an id outside `[a-z][a-z0-9_]{0,63}`) |
 | `workspace_conflict` | 409 | `PUT .../workspaces/{name}` based on a revision other than the saved one (another tab or window saved it meanwhile); `details` is `{"revision": <saved revision>}` |
 | `bad_workspace_name` | 400 | a workspace name outside `[A-Za-z0-9_-]{1,64}` (also an empty one) |
 | `unsupported_version` | 400 | a workspace (or a view in it) of another `workspace_version` or `spec_version` |
@@ -92,7 +93,7 @@ be saved.
 | Endpoint | Request | Response | Errors |
 |---|---|---|---|
 | `GET /health` | | `200 {"status":"ok","version":"<crate version>","data_dir":"<data dir of the config>"}` | |
-| `GET /sessions` | | `200 [SessionSummary]`, sorted by `relative_path` | `internal` |
+| `GET /sessions` | | `200 [SessionSummary]`, sorted by `relative_path`, the sample session last | `internal` |
 | `POST /sessions/{key}/ingest` | empty | `202`, empty body | `session_not_found` |
 | `GET /sessions/{key}/schema` | | `200 SessionSchema` | `session_not_found`, `not_ingested`, `stale` |
 | `GET /sessions/{key}/report` | | `200 IngestReport` | `session_not_found`, `not_ingested`, `stale` |
@@ -106,6 +107,7 @@ be saved.
 | `POST /sessions/{key}/export` | `ExportRequest` | `200` the file, as an attachment | see "Export" |
 | `GET /sessions/{key}/workspaces/{name}` | | `200 Workspace` | `session_not_found`, `not_ingested`, `stale`, `bad_workspace_name`, `workspace_not_found` |
 | `PUT /sessions/{key}/workspaces/{name}` | `Workspace` | `200 Workspace` (the saved one, with its new `revision`) | `session_not_found`, `not_ingested`, `stale`, `ingesting`, `workspace_conflict`, `bad_workspace_name`, `unsupported_version`, `invalid_request` |
+| `POST /sessions/{key}/templates/{id}/bind` | empty (a body is ignored) | `200 BindResult` | `session_not_found`, `not_ingested`, `stale`, `template_not_found`, `invalid_request` |
 | `GET /templates` | | `200 [Workspace]` | `internal` |
 | `GET /events` | WebSocket upgrade | one text message per `EventMessage` | `bad_request` |
 
@@ -125,6 +127,7 @@ answer is `session_not_found`. So a key from a bookmark works right after a rest
 | `duration_s`, `topic_count`, `has_voxels` | from the cache when the session is ingested, else `null` |
 | `formats` | distinct record formats of the topics, sorted (`["rdm-yaml-v3"]`); empty before ingest |
 | `contains_zst` | whether a file of the session ends in `.zst`; for a directory from its file list; for an archive only after ingest, from the files the ingest read (`file` in `report.json`), `null` before (listing an archive means decompressing it) |
+| `is_sample` | `true` for the synthetic session of `sample_dir` (`docs/configuration.md`), `false` for a session of the data directory; a sample that the data directory holds under the same key is listed once, with `false` |
 
 Warnings of a session:
 
@@ -310,6 +313,9 @@ checked before any file name is built); the autosave is `default`.
 - `GET /templates`: the `*.json` files of `templates_dir` (`docs/configuration.md`) that parse as
   workspaces, sorted by file name, read on every request; a file that does not parse is left out
   with a log warning, a missing folder gives `[]`.
+- `POST .../templates/{id}/bind`: binds the template `<templates_dir>/<id>.json` to the topics of
+  the session and answers the `BindResult`: a fresh workspace and what could not be bound. It
+  saves nothing. The rules are in [templates.md](templates.md).
 
 ## Host allowlist
 

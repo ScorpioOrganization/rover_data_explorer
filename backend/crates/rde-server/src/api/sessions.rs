@@ -99,6 +99,7 @@ fn summary(state: &AppState, session: &IndexedSession) -> SessionSummary {
         contains_zst,
         topic_count: None,
         has_voxels: None,
+        is_sample: session.is_sample,
     };
 
     // A cache of the current ingest version holds the facts; it stays valid while the session
@@ -178,14 +179,17 @@ fn summary(state: &AppState, session: &IndexedSession) -> SessionSummary {
     summary
 }
 
-/// `GET /api/v1/sessions`: every session of the data dir, sorted by `relative_path`. Rebuilds the
-/// session index.
+/// `GET /api/v1/sessions`: every session of the data dir, sorted by `relative_path`, then the
+/// sample session. Rebuilds the session index.
 pub async fn list(
     _principal: Principal,
     State(state): State<AppState>,
 ) -> Result<Json<Vec<SessionSummary>>, ApiError> {
     let summaries = blocking(move || {
-        let sessions = state.sessions.rebuild(&state.config.data_dir)?;
+        let config = &state.config;
+        let sessions = state
+            .sessions
+            .rebuild(&config.data_dir, config.sample_dir.as_deref())?;
         Ok(sessions.iter().map(|s| summary(&state, s)).collect())
     })
     .await?;
@@ -208,7 +212,13 @@ pub(super) async fn lookup_candidate(
 ) -> Result<SessionCandidate, ApiError> {
     let state = state.clone();
     let key = key.clone();
-    blocking(move || state.sessions.lookup(&state.config.data_dir, &key)).await
+    blocking(move || {
+        let config = &state.config;
+        state
+            .sessions
+            .lookup(&config.data_dir, config.sample_dir.as_deref(), &key)
+    })
+    .await
 }
 
 /// Checks that `key` is a session (rebuilding the index once on a miss); returns the path of its
@@ -241,6 +251,18 @@ where
     T: DeserializeOwned + Send + 'static,
 {
     let key = key_of(path)?;
+    read_cache_file(state, key, file).await.map(Json)
+}
+
+/// `cache_file` of a known key, without the JSON answer around it.
+async fn read_cache_file<T>(
+    state: AppState,
+    key: SessionKey,
+    file: fn(&rde_ingest::SessionCache) -> std::path::PathBuf,
+) -> Result<T, ApiError>
+where
+    T: DeserializeOwned + Send + 'static,
+{
     let source_path = lookup(&state, &key).await?;
     blocking(move || {
         match state.cache.status(&key, &source_path) {
@@ -249,7 +271,7 @@ where
             _ => return Err(ApiError::not_ingested(&key.0)),
         }
         let path = file(&state.cache.session(&key));
-        read_json(&path).map(Json).map_err(|e| {
+        read_json(&path).map_err(|e| {
             if path.exists() {
                 ApiError::internal(e)
             } else {
@@ -260,6 +282,11 @@ where
         })
     })
     .await
+}
+
+/// The schema of an ingested session, with the errors of `GET .../schema`.
+pub(super) async fn schema_of(state: AppState, key: SessionKey) -> Result<SessionSchema, ApiError> {
+    read_cache_file(state, key, rde_ingest::SessionCache::schema_path).await
 }
 
 /// `GET /api/v1/sessions/{key}/schema`: the `SessionSchema` of an ingested session.

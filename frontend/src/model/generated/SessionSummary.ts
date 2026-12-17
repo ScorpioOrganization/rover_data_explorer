@@ -7,4 +7,8 @@ import type { SourceKind } from "./SourceKind";
 /**
  * One row of the session list.
  */
-export type SessionSummary = { key: SessionKey, name: string, kind: SourceKind, size_bytes: number, start_local: string | null, status: CacheStatus, warnings: Array<SessionWarning>, relative_path: string, duration_s: number | null, formats: Array<string>, contains_zst: boolean | null, topic_count: number | null, has_voxels: boolean | null, };
+export type SessionSummary = { key: SessionKey, name: string, kind: SourceKind, size_bytes: number, start_local: string | null, status: CacheStatus, warnings: Array<SessionWarning>, relative_path: string, duration_s: number | null, formats: Array<string>, contains_zst: boolean | null, topic_count: number | null, has_voxels: boolean | null, 
+/**
+ * The synthetic sample session of the image, not a session of the data dir.
+ */
+is_sample: boolean, };

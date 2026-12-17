@@ -26,7 +26,8 @@
 # Folder with the message definitions (.msg files and semantics).
 # schemas_dir = "/usr/share/rde/schemas"
 
-# Folder with the sample session of the tutorial (one .tar.xz archive).
+# Folder with the sample session of the tutorial, listed after the sessions of data_dir. A missing
+# or empty folder hides it.
 # sample_dir = "/usr/share/rde/sample"
 
 # How many sessions are converted (ingested) at the same time. At least 1. Profile small: 1.
@@ -54,6 +55,14 @@
 # Most rows a table view receives; more are cut and the view says "truncated". At least 1.
 # Profile small: 20000.
 # max_table_rows = 100000
+
+# Most points of one Map 2D or Scatter layer sent to the browser; more are thinned out. At least 1.
+# Profile small: 5000.
+# max_points_2d = 20000
+
+# Most cells of a heatmap or bars of a histogram in one result; when there would be more, the bins
+# are made wider until they fit. At least 1. Profile small: 5000.
+# max_bins = 20000
 
 # Threads of the query engine (DuckDB) per open session; 0 means the number of cores, at most 4.
 # Profile small: 2.
