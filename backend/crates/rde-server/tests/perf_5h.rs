@@ -26,8 +26,9 @@ use rde_ingest::{
     CacheDir, CacheStatus, IngestEvent, IngestOptions, ProgressSink, SessionKey, TimingConfig,
 };
 use rde_model::{
-    Align, AlignMethod, CondExpr, CondMode, CondOp, Condition, ConditionResult, Encoding,
-    Encodings, Interval, QueryRequest, SessionSchema, TimeScope, ViewKind, ViewSpec,
+    Aggregate, Align, AlignMethod, Bin, CondExpr, CondMode, CondOp, Condition, ConditionResult,
+    Encoding, Encodings, FieldRef, Interval, QueryRequest, SessionSchema, TimeScope, ViewKind,
+    ViewSpec,
 };
 use rde_server::{AppState, router};
 use serde_json::{Value, json};
@@ -568,6 +569,108 @@ fn time_series_queries_under_200_ms_at_every_zoom() {
             }
         }
         report("Time series", &lines);
+    });
+}
+
+#[test]
+#[ignore = "performance check on a generated 5 h session; run in release with --ignored"]
+fn two_d_kinds_on_whole_session_under_200_ms() {
+    let _lock = LOCK.lock().unwrap_or_else(PoisonError::into_inner);
+    let p = prepared();
+    let rt = runtime();
+    rt.block_on(async {
+        let app = fresh_app(p);
+        let s = schema(&app, p).await;
+        let (px, py) = ("robot_pose.pose.position.x", "robot_pose.pose.position.y");
+        let radio = "routerboard_base_link_2_4ghz";
+        let signal = format!("{radio}.signal_dbm");
+        let binned = |field: &str, bin: Bin| Encoding {
+            bin: Some(bin),
+            ..enc(field)
+        };
+        let of = |field: &str, aggregate: Aggregate| Encoding {
+            aggregate: Some(aggregate),
+            ..enc(field)
+        };
+        let on = |base: &str| {
+            Some(Align {
+                base: base.to_owned(),
+                method: AlignMethod::Nearest,
+                tolerance_s: None,
+            })
+        };
+        let minute = Bin::TimeNs(60 * NS_PER_S);
+
+        let mut path_by_signal = view(ViewKind::Map2d, vec![enc(py)]);
+        path_by_signal.encodings.x = Some(enc(px));
+        path_by_signal.encodings.color = Some(enc(&signal));
+        path_by_signal.align = on("robot_pose");
+        let mut heatmap = view(ViewKind::Map2d, vec![binned(py, Bin::Width(2.0))]);
+        heatmap.encodings.x = Some(binned(px, Bin::Width(2.0)));
+        heatmap.encodings.color = Some(of(&signal, Aggregate::Median));
+        heatmap.align = on(radio);
+        let mut bar = view(
+            ViewKind::Bar,
+            vec![
+                of("vesc1_current.data", Aggregate::Mean),
+                of("vesc1_temperature.data", Aggregate::Max),
+            ],
+        );
+        bar.encodings.x = Some(binned(FieldRef::TIME, minute));
+        let mut histogram = view(ViewKind::Histogram, vec![]);
+        histogram.encodings.x = Some(enc("vesc1_current.data"));
+        // The largest topic, with bins so narrow that the server makes them wider.
+        let mut raised = view(ViewKind::Scatter, vec![]);
+        raised.encodings.x = Some(binned(FieldRef::TIME, Bin::TimeNs(NS_PER_S)));
+        raised.encodings.y = vec![binned("joint_states.position[0]", Bin::Width(0.001))];
+
+        // The topic with most samples, in almost as many bins as a result can have.
+        let mut fast = view(
+            ViewKind::Bar,
+            vec![of("obrotowa_enabled.data", Aggregate::Mean)],
+        );
+        fast.encodings.x = Some(binned(FieldRef::TIME, Bin::TimeNs(NS_PER_S)));
+
+        let mut lines = Vec::new();
+        for (case, spec, min_rows) in [
+            (
+                "points: map2d of robot_pose colored by signal_dbm, align nearest on robot_pose",
+                path_by_signal,
+                17_000,
+            ),
+            (
+                "heatmap: map2d in 2 m cells, median signal_dbm, align nearest on its topic",
+                heatmap,
+                18,
+            ),
+            (
+                "bar: @time in 1 min bins, mean vesc1_current.data and max vesc1_temperature.data",
+                bar,
+                600,
+            ),
+            (
+                "histogram: vesc1_current.data, automatic width",
+                histogram,
+                12,
+            ),
+            (
+                "scatter heatmap: @time in 1 s bins by joint_states.position[0] in 0.001 bins \
+                 (made wider for max_bins)",
+                raised,
+                16_000,
+            ),
+            (
+                "bar: @time in 1 s bins, mean obrotowa_enabled.data (9 Hz, the topic with most samples)",
+                fast,
+                17_500,
+            ),
+        ] {
+            let body = query(spec, whole(&s), vec![]);
+            let url = path(p, "query");
+            let m = measure(&app, Method::POST, &url, Some(&body), arrow_rows).await;
+            lines.push(Line::new(case, "5 h", m, min_rows, Some(INTERACTIVE)));
+        }
+        report("M3 kinds", &lines);
     });
 }
 

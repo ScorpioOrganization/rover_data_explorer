@@ -10,7 +10,7 @@ at full resolution, for a time series in a layout of its own ([api.md](../api.md
 | `timeseries` | one line per series, at the series' own times | [decision 0013](../decisions/0013-time-series-own-times.md) |
 | `table`, `events` | the rows of a topic; state bands and markers | [interfaces.md](../interfaces.md) |
 | `map2d`, `scatter` | points with path segments | [points.md](points.md) |
-| `map2d`, `scatter` with a bin on X or Y, `bar`, `histogram` | cells or bars | `bins.md`, written with M3.4; `unsupported` until then |
+| `map2d`, `scatter` with a bin on X or Y, `bar`, `histogram` | cells or bars | [bins.md](bins.md) |
 | `summary` | one row per field and statistic | `summary.md`, written with M3.5; `unsupported` until then |
 | `scene3d` | not a query of this endpoint yet (M6), answers `unsupported` | |
 

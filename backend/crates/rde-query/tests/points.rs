@@ -3,7 +3,7 @@
 mod common;
 
 use common::{align, align_nearest, cond_exclude_eq, map2d, req, req_with, scatter};
-use rde_model::{Bin, ExportFormat, FieldRef, Interval};
+use rde_model::{ExportFormat, FieldRef, Interval};
 use rde_query::test_support::{
     Col, TestCache, at, build_session, col_f64, col_i64, col_str, col_u32, enc, meta, null_stamps,
     on_change, open_fixture, open_fixture_with, periodic, start_ns, win,
@@ -400,12 +400,8 @@ fn points_need_x_and_y_that_are_numbers() {
 }
 
 #[test]
-fn binned_maps_and_3d_scenes_are_unsupported_for_now() {
+fn scenes_in_3d_are_unsupported_for_now() {
     let (q, w, _) = gap_session();
-    let mut binned = map2d(PX, PY, None, None);
-    binned.encodings.y[0].bin = Some(Bin::Width(1.0));
-    let e = q.run(&req(binned, w)).unwrap_err();
-    assert!(matches!(&e, QueryError::Unsupported(t) if t == "map2d arrives in M3.4"));
     let mut scene = map2d(PX, PY, None, None);
     scene.kind = rde_model::ViewKind::Scene3d;
     let e = q.run(&req(scene.clone(), w)).unwrap_err();
