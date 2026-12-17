@@ -1,0 +1,41 @@
+{
+  "templates": {
+    "health_check": {
+      "title": "Health check",
+      "description": "Temperatures, errors, radio signal and autonomy states of the whole session on one page. Start here to see if something went wrong."
+    },
+    "radio_coverage": {
+      "title": "Radio coverage",
+      "description": "Shows where the radio signal was weak on the map, with signal and ping over the drive."
+    },
+    "drive_power": {
+      "title": "Drive and power",
+      "description": "Motor currents, velocities and temperatures, the input voltage and the speed of the rover along its path."
+    },
+    "autonomy_run": {
+      "title": "Autonomy run",
+      "description": "States of the autonomy, the driven path with goals and planned paths, and the speed. The time in which the autonomy executes is highlighted."
+    },
+    "blind_spots": {
+      "title": "Blind spots",
+      "description": "Places the rover never reached and places with a weak or lost radio link. Voxel coverage is added in version 0.3."
+    },
+    "placeholder": {
+      "pose": "rover pose (PoseStamped)",
+      "radio": "radio links (RouterboardLink)",
+      "ping": "ping times (ping_*)",
+      "vesc_current": "motor currents (vesc?_current)",
+      "vesc_velocity": "motor velocities (vesc?_velocity)",
+      "vesc_temp": "motor temperatures (vesc?_temperature)",
+      "voltage": "input voltage (vesc1_input_voltage)",
+      "machine": "computer load (MachineResources)",
+      "errors": "error counter (errors_counter)",
+      "warnings": "warning counter (warnings_counter)",
+      "autonomy_state": "autonomy state (AutonomyManagerState)",
+      "planner_state": "path planner state (path_planner_state)",
+      "follower_state": "path follower state (FollowerState)",
+      "goal": "goals (path_planner_set_goal)",
+      "planned_path": "planned path (path_planner_path)"
+    }
+  }
+}

@@ -1,0 +1,127 @@
+{
+  "workspace_version": 1,
+  "name": "drive_power",
+  "session_key": null,
+  "layout": null,
+  "template": {
+    "id": "drive_power",
+    "title_key": "templates.drive_power.title",
+    "description_key": "templates.drive_power.description",
+    "placeholders": [
+      {
+        "name": "vesc_current",
+        "label_key": "templates.placeholder.vesc_current",
+        "many": true,
+        "rules": [{"entry_glob": "vesc?_current"}]
+      },
+      {
+        "name": "vesc_temp",
+        "label_key": "templates.placeholder.vesc_temp",
+        "many": true,
+        "rules": [{"entry_glob": "vesc?_temperature"}]
+      },
+      {
+        "name": "voltage",
+        "label_key": "templates.placeholder.voltage",
+        "many": false,
+        "rules": [{"entry": "vesc1_input_voltage"}]
+      },
+      {
+        "name": "vesc_velocity",
+        "label_key": "templates.placeholder.vesc_velocity",
+        "many": true,
+        "rules": [{"entry_glob": "vesc?_velocity"}]
+      },
+      {
+        "name": "pose",
+        "label_key": "templates.placeholder.pose",
+        "many": false,
+        "rules": [{"entry": "robot_pose"}, {"type": "geometry_msgs/PoseStamped"}, {"role": "position_x"}]
+      }
+    ],
+    "rows": [["v_kpis"], ["v_current", "v_velocity"], ["v_temp", "v_current_bar"], ["v_map"]]
+  },
+  "views": [
+    {
+      "spec_version": 1,
+      "id": "v_kpis",
+      "kind": "summary",
+      "title": "Key figures",
+      "encodings": {
+        "y": [
+          {"field": "${vesc_current}.data", "aggregate": "max"},
+          {"field": "${vesc_temp}.data", "aggregate": "max"},
+          {"field": "${voltage}.data", "aggregate": "mean"}
+        ]
+      },
+      "filters": [],
+      "ignore_workspace_conditions": false,
+      "time": {"scope": "global"},
+      "style": {}
+    },
+    {
+      "spec_version": 1,
+      "id": "v_current",
+      "kind": "timeseries",
+      "title": "Motor current",
+      "encodings": {"y": [{"field": "${vesc_current}.data"}]},
+      "filters": [],
+      "ignore_workspace_conditions": false,
+      "time": {"scope": "global"},
+      "style": {}
+    },
+    {
+      "spec_version": 1,
+      "id": "v_velocity",
+      "kind": "timeseries",
+      "title": "Motor velocity",
+      "encodings": {"y": [{"field": "${vesc_velocity}.data"}]},
+      "filters": [],
+      "ignore_workspace_conditions": false,
+      "time": {"scope": "global"},
+      "style": {}
+    },
+    {
+      "spec_version": 1,
+      "id": "v_temp",
+      "kind": "timeseries",
+      "title": "Motor temperature",
+      "encodings": {"y": [{"field": "${vesc_temp}.data"}]},
+      "filters": [],
+      "ignore_workspace_conditions": false,
+      "time": {"scope": "global"},
+      "style": {}
+    },
+    {
+      "spec_version": 1,
+      "id": "v_current_bar",
+      "kind": "bar",
+      "title": "Mean motor current per minute",
+      "encodings": {
+        "x": {"field": "@time", "bin": {"time_ns": 60000000000}},
+        "y": [{"field": "${vesc_current}.data", "aggregate": "mean"}]
+      },
+      "filters": [],
+      "ignore_workspace_conditions": false,
+      "time": {"scope": "global"},
+      "style": {}
+    },
+    {
+      "spec_version": 1,
+      "id": "v_map",
+      "kind": "map2d",
+      "title": "Speed along the path",
+      "encodings": {
+        "x": {"field": "${pose}.pose.position.x"},
+        "y": [{"field": "${pose}.pose.position.y"}],
+        "color": {"field": "${pose}.pose.position.speed"}
+      },
+      "align": {"base": "${pose}", "method": "nearest", "tolerance_s": null},
+      "filters": [],
+      "ignore_workspace_conditions": false,
+      "time": {"scope": "global"},
+      "style": {}
+    }
+  ],
+  "conditions": []
+}

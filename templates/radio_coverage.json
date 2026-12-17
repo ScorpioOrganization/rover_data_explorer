@@ -1,0 +1,89 @@
+{
+  "workspace_version": 1,
+  "name": "radio_coverage",
+  "session_key": null,
+  "layout": null,
+  "template": {
+    "id": "radio_coverage",
+    "title_key": "templates.radio_coverage.title",
+    "description_key": "templates.radio_coverage.description",
+    "placeholders": [
+      {
+        "name": "pose",
+        "label_key": "templates.placeholder.pose",
+        "many": false,
+        "rules": [{"entry": "robot_pose"}, {"type": "geometry_msgs/PoseStamped"}, {"role": "position_x"}]
+      },
+      {
+        "name": "radio",
+        "label_key": "templates.placeholder.radio",
+        "many": true,
+        "rules": [{"type": "scorpio_interfaces/RouterboardLink"}, {"entry_glob": "routerboard_*"}]
+      },
+      {
+        "name": "ping",
+        "label_key": "templates.placeholder.ping",
+        "many": true,
+        "rules": [{"entry_glob": "ping_*"}]
+      }
+    ],
+    "rows": [["v_heat"], ["v_ping_path", "v_signal_ts"], ["v_signal_hist"]]
+  },
+  "views": [
+    {
+      "spec_version": 1,
+      "id": "v_heat",
+      "kind": "map2d",
+      "title": "Signal ${radio} (worst per 2 m cell)",
+      "encodings": {
+        "x": {"field": "${pose}.pose.position.x", "bin": {"width": 2.0}},
+        "y": [{"field": "${pose}.pose.position.y", "bin": {"width": 2.0}}],
+        "color": {"field": "${radio}.signal_dbm", "aggregate": "min"}
+      },
+      "align": {"base": "${radio}", "method": "nearest", "tolerance_s": null},
+      "filters": [],
+      "ignore_workspace_conditions": false,
+      "time": {"scope": "global"},
+      "style": {}
+    },
+    {
+      "spec_version": 1,
+      "id": "v_ping_path",
+      "kind": "map2d",
+      "title": "Ping ${ping} along the path",
+      "encodings": {
+        "x": {"field": "${pose}.pose.position.x"},
+        "y": [{"field": "${pose}.pose.position.y"}],
+        "color": {"field": "${ping}.data"}
+      },
+      "align": {"base": "${pose}", "method": "nearest", "tolerance_s": null},
+      "filters": [],
+      "ignore_workspace_conditions": false,
+      "time": {"scope": "global"},
+      "style": {}
+    },
+    {
+      "spec_version": 1,
+      "id": "v_signal_ts",
+      "kind": "timeseries",
+      "title": "Radio signal",
+      "encodings": {"y": [{"field": "${radio}.signal_dbm"}]},
+      "filters": [],
+      "ignore_workspace_conditions": false,
+      "time": {"scope": "global"},
+      "style": {}
+    },
+    {
+      "spec_version": 1,
+      "id": "v_signal_hist",
+      "kind": "histogram",
+      "title": "Signal ${radio} distribution",
+      "encodings": {"x": {"field": "${radio}.signal_dbm", "bin": {"width": 5.0}}, "y": []},
+      "filters": [],
+      "ignore_workspace_conditions": false,
+      "time": {"scope": "global"},
+      "style": {}
+    }
+  ],
+  "conditions": []
+}

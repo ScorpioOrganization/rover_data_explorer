@@ -1,0 +1,135 @@
+{
+  "workspace_version": 1,
+  "name": "autonomy_run",
+  "session_key": null,
+  "layout": null,
+  "template": {
+    "id": "autonomy_run",
+    "title_key": "templates.autonomy_run.title",
+    "description_key": "templates.autonomy_run.description",
+    "placeholders": [
+      {
+        "name": "autonomy_state",
+        "label_key": "templates.placeholder.autonomy_state",
+        "many": false,
+        "rules": [{"entry": "autonomy_manager_state"}, {"type": "scorpio_interfaces/AutonomyManagerState"}]
+      },
+      {
+        "name": "planner_state",
+        "label_key": "templates.placeholder.planner_state",
+        "many": false,
+        "rules": [{"entry": "path_planner_state"}]
+      },
+      {
+        "name": "follower_state",
+        "label_key": "templates.placeholder.follower_state",
+        "many": false,
+        "rules": [{"entry": "path_follower_state"}, {"type": "scorpio_interfaces/FollowerState"}]
+      },
+      {
+        "name": "pose",
+        "label_key": "templates.placeholder.pose",
+        "many": false,
+        "rules": [{"entry": "robot_pose"}, {"type": "geometry_msgs/PoseStamped"}, {"role": "position_x"}]
+      },
+      {
+        "name": "goal",
+        "label_key": "templates.placeholder.goal",
+        "many": false,
+        "rules": [{"entry": "path_planner_set_goal"}]
+      },
+      {
+        "name": "planned_path",
+        "label_key": "templates.placeholder.planned_path",
+        "many": false,
+        "rules": [{"entry": "path_planner_path"}]
+      }
+    ],
+    "rows": [["v_states"], ["v_map", "v_summary"], ["v_speed"]]
+  },
+  "views": [
+    {
+      "spec_version": 1,
+      "id": "v_states",
+      "kind": "events",
+      "title": "Autonomy states",
+      "encodings": {
+        "y": [
+          {"field": "${autonomy_state}.state"},
+          {"field": "${planner_state}.state"},
+          {"field": "${follower_state}.state"}
+        ]
+      },
+      "filters": [],
+      "ignore_workspace_conditions": false,
+      "time": {"scope": "global"},
+      "style": {}
+    },
+    {
+      "spec_version": 1,
+      "id": "v_map",
+      "kind": "map2d",
+      "title": "Path, goals and planned path",
+      "encodings": {
+        "x": {"field": "${pose}.pose.position.x"},
+        "y": [{"field": "${pose}.pose.position.y"}],
+        "color": {"field": "@time"}
+      },
+      "align": {"base": "${pose}", "method": "nearest", "tolerance_s": null},
+      "filters": [],
+      "ignore_workspace_conditions": false,
+      "time": {"scope": "global"},
+      "style": {
+        "overlays": [
+          {
+            "id": "goals",
+            "kind": "points",
+            "label": "Goals",
+            "x": "${goal}.position.x",
+            "y": "${goal}.position.y",
+            "visible": true
+          },
+          {
+            "id": "planned",
+            "kind": "polyline",
+            "label": "Planned path",
+            "x": "${planned_path}.poses[].pose.position.x",
+            "y": "${planned_path}.poses[].pose.position.y",
+            "visible": true
+          }
+        ]
+      }
+    },
+    {
+      "spec_version": 1,
+      "id": "v_summary",
+      "kind": "summary",
+      "title": "Time in each state",
+      "encodings": {"y": [{"field": "${autonomy_state}.state"}, {"field": "${follower_state}.state"}]},
+      "filters": [],
+      "ignore_workspace_conditions": false,
+      "time": {"scope": "global"},
+      "style": {}
+    },
+    {
+      "spec_version": 1,
+      "id": "v_speed",
+      "kind": "timeseries",
+      "title": "Speed",
+      "encodings": {"y": [{"field": "${pose}.pose.position.speed"}]},
+      "filters": [],
+      "ignore_workspace_conditions": false,
+      "time": {"scope": "global"},
+      "style": {}
+    }
+  ],
+  "conditions": [
+    {
+      "id": "c_exec",
+      "expr": {"type": "compare", "field": "${autonomy_state}.state", "op": "==", "value": 1},
+      "min_duration_s": null,
+      "mode": "highlight",
+      "enabled": true
+    }
+  ]
+}

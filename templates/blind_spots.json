@@ -1,0 +1,83 @@
+{
+  "workspace_version": 1,
+  "name": "blind_spots",
+  "session_key": null,
+  "layout": null,
+  "template": {
+    "id": "blind_spots",
+    "title_key": "templates.blind_spots.title",
+    "description_key": "templates.blind_spots.description",
+    "placeholders": [
+      {
+        "name": "pose",
+        "label_key": "templates.placeholder.pose",
+        "many": false,
+        "rules": [{"entry": "robot_pose"}, {"type": "geometry_msgs/PoseStamped"}, {"role": "position_x"}]
+      },
+      {
+        "name": "radio",
+        "label_key": "templates.placeholder.radio",
+        "many": true,
+        "rules": [{"type": "scorpio_interfaces/RouterboardLink"}, {"entry_glob": "routerboard_*"}]
+      },
+      {
+        "name": "ping",
+        "label_key": "templates.placeholder.ping",
+        "many": true,
+        "rules": [{"entry_glob": "ping_*"}]
+      }
+    ],
+    "rows": [["v_coverage"], ["v_link_up", "v_ping_worst"]]
+  },
+  "views": [
+    {
+      "spec_version": 1,
+      "id": "v_coverage",
+      "kind": "map2d",
+      "title": "Where the rover has been (samples per 2 m cell)",
+      "encodings": {
+        "x": {"field": "${pose}.pose.position.x", "bin": {"width": 2.0}},
+        "y": [{"field": "${pose}.pose.position.y", "bin": {"width": 2.0}}],
+        "color": {"field": "${pose}.pose.position.x", "aggregate": "count"}
+      },
+      "align": {"base": "${pose}", "method": "nearest", "tolerance_s": null},
+      "filters": [],
+      "ignore_workspace_conditions": false,
+      "time": {"scope": "global"},
+      "style": {}
+    },
+    {
+      "spec_version": 1,
+      "id": "v_link_up",
+      "kind": "map2d",
+      "title": "Radio link up share ${radio}",
+      "encodings": {
+        "x": {"field": "${pose}.pose.position.x", "bin": {"width": 2.0}},
+        "y": [{"field": "${pose}.pose.position.y", "bin": {"width": 2.0}}],
+        "color": {"field": "${radio}.link_up", "aggregate": "mean"}
+      },
+      "align": {"base": "${radio}", "method": "nearest", "tolerance_s": null},
+      "filters": [],
+      "ignore_workspace_conditions": false,
+      "time": {"scope": "global"},
+      "style": {}
+    },
+    {
+      "spec_version": 1,
+      "id": "v_ping_worst",
+      "kind": "map2d",
+      "title": "Worst ping ${ping}",
+      "encodings": {
+        "x": {"field": "${pose}.pose.position.x", "bin": {"width": 2.0}},
+        "y": [{"field": "${pose}.pose.position.y", "bin": {"width": 2.0}}],
+        "color": {"field": "${ping}.data", "aggregate": "max"}
+      },
+      "align": {"base": "${ping}", "method": "nearest", "tolerance_s": null},
+      "filters": [],
+      "ignore_workspace_conditions": false,
+      "time": {"scope": "global"},
+      "style": {}
+    }
+  ],
+  "conditions": []
+}
