@@ -166,11 +166,15 @@ fn add_second_level_child(cache: &rde_ingest::SessionCache) {
             table: "o__a".to_string(),
             field: "o.a[]".to_string(),
             fields: vec![info("o.a[].k", "k")],
+            position: 0,
+            element_key: None,
         },
         ChildTableInfo {
             table: "o__a__b".to_string(),
             field: "o.a[].b[]".to_string(),
             fields: vec![info("o.a[].b[].v", "v")],
+            position: 0,
+            element_key: None,
         },
     ];
     std::fs::write(&path, serde_json::to_string(&schema).unwrap()).unwrap();

@@ -163,6 +163,7 @@ impl VoxelHistory {
             entry: entry.to_string(),
             kind: EventKind::VoxelBreak,
             field: None,
+            element: None,
             t0_ns: t_ns,
             t1_ns: t_ns,
             label: label.to_string(),

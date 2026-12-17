@@ -11,13 +11,14 @@ use crate::table::result_metadata;
 
 /// Rows of `events.parquet` that overlap the window (`t1_ns > t0` and `t0_ns < t1`; markers
 /// with `t0_ns == t1_ns` inside it), in the Events layout ordered by `t0_ns`. The lane is
-/// `<kind>:<field>`, or `<kind>:<entry>` when the field is null or empty; label and value as
-/// stored. A session without the file has none.
+/// `<kind>:<field>`, `<kind>:<field>@<element>` for an element of a list, or `<kind>:<entry>`
+/// when the field is null or empty; label and value as stored. A session without the file has none.
 pub(crate) fn timeline_events(ctx: &Ctx, window: Interval) -> Result<RecordBatch, QueryError> {
     window.check()?;
     let (w0, w1) = (window.t0_ns, window.t1_ns);
     let sql = format!(
-        "SELECT \"kind\" || ':' || CASE WHEN coalesce(\"field\", '') = '' THEN \"entry\" ELSE \"field\" END, \
+        "SELECT \"kind\" || ':' || CASE WHEN coalesce(\"field\", '') = '' THEN \"entry\" ELSE \"field\" END \
+         || coalesce('@' || \"element\", ''), \
          \"t0_ns\", \"t1_ns\", \"label\", \"value\" FROM {} \
          WHERE (\"t1_ns\" > {w0} AND \"t0_ns\" < {w1}) \
          OR (\"t0_ns\" = \"t1_ns\" AND \"t0_ns\" >= {w0} AND \"t0_ns\" < {w1}) \

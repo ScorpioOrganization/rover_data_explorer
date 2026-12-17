@@ -87,7 +87,11 @@ The `SessionSchema` of the session (the TypeScript type `SessionSchema` in
   `text`, `enum`, `float_list`, `int_list`, `text_list`), `unit`, `label`, `enum_labels`
   (`[[value, "LABEL"], ...]` for `enum` columns, from the constants of the message), `role`,
   `derived`, `min`, `max`, `null_count`.
-- `children`: one per child table, `{ table, field, fields }`.
+- `children`: one per child table, `{ table, field, fields, position, element_key }`: `position` is
+  the index of the list among the fields of its object in the message definition (for a type found
+  from the records: among the sorted fields), `element_key` the column that tells the elements
+  apart (`device_name`, from the [semantics](schemas.md#semantics)), left out when only the list
+  index does.
 
 ## Tables
 
@@ -140,10 +144,12 @@ pose = pd.read_parquet(f"{cache}/tables/robot_pose.parquet")
 | `t0_ns`, `t1_ns` | Int64 | start and end of the event (equal for a point event) |
 | `label` | Utf8 | see below |
 | `value` | Int64, nullable | the value of a `state` or `counter` row |
+| `element` | Utf8, nullable | the list element of a child table field, see "Events of list elements"; null for a main table field, `gap` and `voxel_break` |
 
 Rows are sorted by `t0_ns`.
 
-- `state`: one row per run of equal values of an enum, bool or `state` role field, from its first
+- `state`: one row per run of equal values of an enum or bool field, or of an integer field with
+  role `state` (on another type the role is ignored, topic note `state_role_ignored`), from its first
   sample to the first sample of the next run (or the session end); `label` is the enum label,
   `true`/`false`, or the number.
 - `counter`: one row per change of a `counter` role field (the first sample is the baseline);
@@ -153,8 +159,19 @@ Rows are sorted by `t0_ns`.
 - `voxel_break`: a break of a voxel stream's history at that record; `label` is
   `delta_before_full`, `sequence_gap` or `new_session` (see `voxel_history_break`).
 
-`state` and `counter` rows come from the fields of the main table only: a field of a child table
-(an element of a message array) gives no events.
+### Events of list elements
+
+A `state` or `counter` field of a child table is followed per list element, and `element` names
+the element:
+
+- the value of the table's `element_key` column as text (`left_front`), so the events of a device
+  stay together when the order of the list changes;
+- the index in the list (`3`) when the table has no `element_key`, or the key is empty;
+- `<key>#<index>` for the second and later elements of one message with the same key;
+- `<outer index>/<key or index>` in a second level table.
+
+An element that a message lacks ends its state run at the time of that message (its value is not
+known from there on), and its counter keeps the last value until the element is back.
 
 ## Voxel streams
 
@@ -216,6 +233,7 @@ Notes are `{ "code", "params" }` in `topics[].notes`; the UI translates `topics.
 | `timing_on_change` | `decided_by` | the topic changes on events |
 | `stamp_other_clock` | `median_offset_s` | the median of `abs(stamp_ns - t_ns)` is above 10 s: the stamps come from another clock (a simulation) |
 | `derived_column_exists` | `name`, `column` | a derived field was not added because the column exists (M3.2) |
+| `state_role_ignored` | `field` | the field has role `state` and is no bool, integer or enum, so it gives no state bands |
 | `recorder_filter_period` | `filter_period_s` | the recorder kept at most one message per period (format v4) |
 | `manifest_type_differs` | `manifest_type`, `resolved_type` | the manifest names another type than the one used (format v4) |
 
@@ -240,3 +258,4 @@ constant and its row.
 | 1 | M1.12 | first cache layout |
 | 2 | M1 final fixes | `data_len` of voxel streams has role `voxel_stream`; topic note `extra_fields`; `std_msgs/Empty` found by the recorder's placeholder field in v1 (no placeholder column); `file` in `report.json` entries; caches of earlier versions of a session are removed; canonical `source_path`; `fingerprinted_at` in `meta.json` |
 | 3 | M3.2 | derived columns yaw, pitch, roll, speed ([derived-fields.md](derived-fields.md)); position roles of `geometry_msgs/Pose` and of the poses of `nav_msgs/Path`; units of `scorpio_interfaces/RouterboardLink` |
+| 4 | M3.25 | `events.parquet` has the column `element` and rows of list elements (`state` and `counter` fields of child tables); `position` and `element_key` of child tables in `schema.json`; role `state` only on bool, integer and enum fields, else the topic note `state_role_ignored` (`cache_version` 2) |

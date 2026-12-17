@@ -115,6 +115,8 @@ types:
       pose.position.x: { unit: m, role: position_x }   # key: observed leaf path, as in "Observed paths"
     derived:
       - { name: yaw, from: [pose.orientation], kind: yaw_from_quaternion, unit: rad }
+  scorpio_interfaces/CbHeartbeatStatus:
+    element_key: device_name          # text or integer field that names an element in a list of this type
 entries:
   "vesc*_temperature":                # exact entry name, or a glob (globset syntax: * any run, ? one character, [0-9] a class, [*] a literal star)
     fields:
@@ -131,6 +133,12 @@ entries:
 `state`, `counter`). `derived` kinds are `yaw_from_quaternion`, `pitch_from_quaternion`,
 `roll_from_quaternion`, `speed_from_position`. An unknown key, role or kind is a load error
 (`SchemaError::Semantics`, naming the file).
+
+`element_key` tells the elements of a list of that type apart: the events of `restart_counter` are
+followed per `device_name`, whatever the order of the list. Without it the list index names the
+element. A key that is no text or integer field of the type is ignored. Role `state` gives state
+bands on bool, integer and enum fields only; on another type the topic gets the note
+`state_role_ignored`.
 
 ### Precedence
 

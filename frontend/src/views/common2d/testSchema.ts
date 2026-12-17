@@ -210,6 +210,7 @@ export const TEST_SCHEMA: SessionSchema = {
         {
           table: "path_planner_path__poses",
           field: "path_planner_path.poses[]",
+          position: 1,
           fields: position("path_planner_path.poses[].pose.position", ["x", "y"]),
         },
       ],

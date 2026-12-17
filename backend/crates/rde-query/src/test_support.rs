@@ -106,6 +106,8 @@ pub struct EventRow {
     /// `state`, `counter`, `gap` or `voxel_break`.
     pub kind: &'static str,
     pub field: Option<&'static str>,
+    /// List element of a child table field.
+    pub element: Option<&'static str>,
     pub t0: i64,
     pub t1: i64,
     pub label: &'static str,
@@ -275,6 +277,9 @@ fn write_topic(cache: &SessionCache, spec: &TopicSpec, end_ns: i64) -> TopicInfo
             table,
             field: format!("{entry}.{}[]", child.field),
             fields: child_fields,
+            // After every field of the main table; a test moves it through schema.json.
+            position: u32::try_from(spec.cols.len()).expect("position"),
+            element_key: None,
         });
     }
 
@@ -360,6 +365,7 @@ pub fn build_session_in(
             entry: e.entry.to_string(),
             kind: event_kind(e.kind),
             field: e.field.map(str::to_string),
+            element: e.element.map(str::to_string),
             t0_ns: e.t0,
             t1_ns: e.t1,
             label: e.label.to_string(),

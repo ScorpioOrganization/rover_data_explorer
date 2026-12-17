@@ -39,6 +39,10 @@ pub(crate) struct TablePlan {
     pub level: u8,
     /// The message array field as a `FieldRef` (`entry.a[].b[]`), empty for the main table.
     pub array_field: String,
+    /// Index of the array among the fields of its object.
+    pub position: u32,
+    /// Column that names an element, when its type has one.
+    pub element_key: Option<String>,
     pub cols: Vec<ColSpec>,
     pub tree: Tree,
 }
@@ -64,6 +68,8 @@ impl Plan {
             name: entry.to_string(),
             level: 0,
             array_field: String::new(),
+            position: 0,
+            element_key: None,
             cols: Vec::new(),
             tree: Tree::default(),
         });
@@ -71,12 +77,14 @@ impl Plan {
     }
 
     /// A child table for the message array field at `array_path` (from the entry, `[]` after
-    /// message arrays: `a[].b`) of `parent`. `None` when the arrays are nested too deep.
+    /// message arrays: `a[].b`) of `parent`; `position` is its index among the fields of its
+    /// object. `None` when the arrays are nested too deep.
     pub(crate) fn add_child(
         &mut self,
         entry: &str,
         parent: usize,
         array_path: &str,
+        position: usize,
     ) -> Option<usize> {
         let level = self.tables[parent].level + 1;
         if level > MAX_LEVEL {
@@ -91,6 +99,8 @@ impl Plan {
             name,
             level,
             array_field: format!("{entry}.{array_path}[]"),
+            position: u32::try_from(position).unwrap_or(u32::MAX),
+            element_key: None,
             cols: Vec::new(),
             tree: Tree::default(),
         });

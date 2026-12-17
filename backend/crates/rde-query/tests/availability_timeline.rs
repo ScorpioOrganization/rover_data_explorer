@@ -206,6 +206,7 @@ fn row(
         entry,
         kind,
         field,
+        element: None,
         t0: at(t0_s),
         t1: at(t1_s),
         label,
@@ -295,6 +296,43 @@ fn timeline_events_name_lanes_by_kind_and_field() {
     );
     assert_eq!(col_i64(&b, "value"), vec![Some(1), None, None]);
     assert_eq!(meta(&b, meta::KIND), "events");
+}
+
+#[test]
+fn element_lanes_carry_the_element() {
+    const FIELD: &str = "rover_can_driver_devices_status.data[].restart_counter";
+    let restart = |element, t| EventRow {
+        element,
+        ..row(
+            "rover_can_driver_devices_status",
+            "counter",
+            Some(FIELD),
+            t,
+            t,
+            "+1",
+            Some(1),
+        )
+    };
+    let tc = build_session(
+        600.0,
+        vec![],
+        vec![
+            restart(Some("right_front"), 10.0),
+            restart(Some("3"), 20.0),
+            restart(None, 30.0),
+        ],
+    );
+    let q = SessionQuery::open(&tc.cache).unwrap();
+    let b = q.timeline_events(window(0.0, 600.0)).unwrap();
+    let lanes: Vec<String> = events_of(&b).into_iter().map(|e| e.0).collect();
+    assert_eq!(
+        lanes,
+        vec![
+            format!("counter:{FIELD}@right_front"),
+            format!("counter:{FIELD}@3"),
+            format!("counter:{FIELD}"),
+        ]
+    );
 }
 
 #[test]

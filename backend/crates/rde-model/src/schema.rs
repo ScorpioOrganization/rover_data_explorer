@@ -51,6 +51,16 @@ pub struct ChildTableInfo {
     pub table: String,
     pub field: String,
     pub fields: Vec<FieldInfo>,
+    /// Index of the list among the fields of its object, in the order of the message definition
+    /// (inferred types: in the sorted order of the fields).
+    #[serde(default)]
+    #[ts(optional, as = "Option<u32>")]
+    pub position: u32,
+    /// Column that tells the elements apart (`element_key` of the semantics); `None`: the list
+    /// index does.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub element_key: Option<String>,
 }
 
 /// A fact about a topic the UI explains. The UI translates `topics.note.<code>`.

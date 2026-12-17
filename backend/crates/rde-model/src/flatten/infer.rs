@@ -155,6 +155,8 @@ struct Leaf {
 struct ArrayAt<'a> {
     rel: String,
     full: String,
+    /// Index among the sorted fields of its object.
+    position: usize,
     elems: &'a BTreeMap<String, Acc>,
 }
 
@@ -165,7 +167,7 @@ fn collect<'a>(
     leaves: &mut Vec<Leaf>,
     arrays: &mut Vec<ArrayAt<'a>>,
 ) {
-    for (name, acc) in paths {
+    for (position, (name, acc)) in paths.iter().enumerate() {
         let rel = format!("{rel_prefix}{name}");
         let full = format!("{full_prefix}{name}");
         if let Some(kind) = acc.leaf_kind() {
@@ -179,7 +181,12 @@ fn collect<'a>(
             collect(map, &format!("{rel}."), &format!("{full}."), leaves, arrays);
         }
         if let Some(elems) = &acc.elems {
-            arrays.push(ArrayAt { rel, full, elems });
+            arrays.push(ArrayAt {
+                rel,
+                full,
+                position,
+                elems,
+            });
         }
     }
 }
@@ -221,7 +228,7 @@ fn fill_table(
     }
     arrays.sort_by(|a, b| a.rel.cmp(&b.rel));
     for array in arrays {
-        let Some(child) = plan.add_child(entry, table, &array.full) else {
+        let Some(child) = plan.add_child(entry, table, &array.full, array.position) else {
             plan.set_unstored(table, &array.rel);
             continue;
         };

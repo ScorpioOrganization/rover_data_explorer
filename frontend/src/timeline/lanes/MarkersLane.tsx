@@ -1,7 +1,8 @@
 // Error and warning lane: a tick per counter event, red for errors, amber for warnings.
 import { useTranslation } from "react-i18next";
+import { useSessionStore } from "../../app/stores/sessionStore";
 import { useTimelineEvents } from "../events";
-import { markerKind, type LaneProps } from "../lanes";
+import { eventLaneLabel, markerKind, type LaneProps } from "../lanes";
 
 /** Prefix of the counter lanes of GET timeline-events. */
 const COUNTER_PREFIX = "counter:";
@@ -9,6 +10,7 @@ const COUNTER_PREFIX = "counter:";
 export function MarkersLane(p: LaneProps) {
   const { t } = useTranslation();
   const { data } = useTimelineEvents();
+  const ctx = useSessionStore((s) => s.ctx);
   const markers: { lane: string; t0: number; label: string }[] = [];
   for (const [lane, events] of data?.lanes ?? []) {
     if (!lane.startsWith(COUNTER_PREFIX)) continue;
@@ -31,7 +33,7 @@ export function MarkersLane(p: LaneProps) {
           >
             <title>
               {t("timeline.markerTitle", {
-                field: m.lane.slice(COUNTER_PREFIX.length),
+                field: eventLaneLabel(m.lane, (f) => ctx?.field(f)?.label),
                 label: m.label,
               })}
             </title>

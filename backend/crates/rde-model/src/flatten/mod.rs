@@ -233,6 +233,8 @@ impl Flattener {
                     table: plan.name.clone(),
                     field: plan.array_field.clone(),
                     fields: field_infos(&self.entry, plan, state),
+                    position: plan.position,
+                    element_key: plan.element_key.clone(),
                 })
                 .collect(),
             notes: self.notes(),
@@ -386,7 +388,7 @@ impl ResolvedPlan<'_> {
         if depth > MAX_DEPTH {
             return;
         }
-        for field in &ty.fields {
+        for (position, field) in ty.fields.iter().enumerate() {
             let rel = format!("{rel_prefix}{}", field.name);
             let full = format!("{full_prefix}{}", field.name);
             match (&field.kind, field.array) {
@@ -406,16 +408,26 @@ impl ResolvedPlan<'_> {
                     );
                 }
                 (FieldKind::Msg(inner), _) => {
-                    if let Some(child) = self.plan.add_child(self.entry, table, &full) {
+                    if let Some(child) = self.plan.add_child(self.entry, table, &full, position) {
                         self.plan.set_array(table, &rel, child);
                         self.table_types.push(Some(inner.clone()));
                         self.add_type(child, inner, "", &format!("{full}[]."), depth + 1);
+                        self.plan.tables[child].element_key = self.element_key(child, inner);
                     } else {
                         self.plan.set_unstored(table, &rel);
                     }
                 }
             }
         }
+    }
+
+    /// The element key of `type_name`, when it is a text or integer column of the child table.
+    fn element_key(&self, child: usize, type_name: &str) -> Option<String> {
+        let key = self.semantics.element_key(type_name)?;
+        let usable = self.plan.tables[child].cols.iter().any(|c| {
+            c.name == key && matches!(c.kind, ColKind::Text | ColKind::Int | ColKind::UInt)
+        });
+        usable.then(|| key.to_string())
     }
 
     /// Units, labels and roles of a column, per attribute: the entry rule by entry path, then
