@@ -81,6 +81,8 @@ function pixelWidth(width: number): number {
 export function useViewData(spec: ViewSpec): {
   table: Table | null;
   meta: ResultMeta | null;
+  /** The window the query asks for (debounced); while loading, the table can be of an older one. */
+  window: Interval | null;
   loading: boolean;
   error: ApiError | null;
 } {
@@ -114,6 +116,7 @@ export function useViewData(spec: ViewSpec): {
   return {
     table,
     meta,
+    window,
     loading: enabled && query.isFetching,
     error: enabled ? error : null,
   };

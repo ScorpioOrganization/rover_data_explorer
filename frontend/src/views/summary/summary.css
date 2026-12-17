@@ -1,0 +1,129 @@
+/* The summary view: a grid of tiles that scrolls, with the time window below. */
+.rde-summary {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+}
+
+.rde-summary-grid {
+  display: grid;
+  flex: 1;
+  align-content: start;
+  gap: 0.6rem;
+  min-height: 0;
+  padding: 0.6rem;
+  overflow: auto;
+}
+
+.rde-summary-tile {
+  min-width: 0;
+  padding: 0.6rem;
+  font-size: 0.85rem;
+  background: var(--rde-panel);
+  border: 1px solid var(--rde-border);
+  border-radius: 4px;
+}
+
+.rde-summary-tile > h3 {
+  margin: 0 0 0.4rem;
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+
+.rde-summary-tile > p {
+  margin: 0;
+}
+
+.rde-summary-missing {
+  color: var(--rde-warn);
+}
+
+.rde-summary-single {
+  display: flex;
+  flex-direction: column;
+}
+
+.rde-summary-big {
+  font-size: 1.8rem;
+  overflow-wrap: anywhere;
+}
+
+.rde-summary-stats {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.rde-summary-stats th {
+  font-weight: normal;
+  text-align: left;
+}
+
+.rde-summary-stats td {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+/* The rest of the bar is the time without a known state. */
+.rde-summary-bar {
+  display: flex;
+  height: 0.9rem;
+  margin: 0.5rem 0;
+  overflow: hidden;
+  background: var(--rde-bg);
+  border-radius: 2px;
+}
+
+.rde-summary-bar > span {
+  flex: none;
+}
+
+.rde-summary-states {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  gap: 0.2rem 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rde-summary-states > li {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+}
+
+.rde-summary-states i {
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 2px;
+}
+
+.rde-summary-states span {
+  overflow-wrap: anywhere;
+}
+
+.rde-summary-states span:nth-of-type(n + 2) {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.rde-summary-footer {
+  padding: 0.2rem 0.6rem;
+  font-size: 0.8rem;
+  color: var(--rde-text-muted);
+}
+
+.rde-summary-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.rde-summary-form-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  overflow-wrap: anywhere;
+}
