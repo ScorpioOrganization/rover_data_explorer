@@ -51,6 +51,8 @@
 .rde-empty-hint {
   position: absolute;
   inset: 0;
+  /* above dockview's watermark (z-index 1): it is invisible, but takes the clicks */
+  z-index: 2;
   display: flex;
   flex-direction: column;
   align-items: center;
