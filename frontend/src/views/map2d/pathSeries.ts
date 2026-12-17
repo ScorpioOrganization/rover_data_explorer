@@ -1,33 +1,6 @@
 // The rows of point results (docs/query/points.md) as the map draws them.
 import type { Table } from "apache-arrow";
-import { numCol } from "../common2d";
-
-/** The columns of a point result. */
-export interface PointColumns {
-  x: (number | null)[];
-  y: (number | null)[];
-  color: (number | null)[];
-  segment: (number | null)[];
-  t: (number | null)[];
-}
-
-// The playhead reads the same table many times a second, so its columns are read once.
-const cache = new WeakMap<Table, PointColumns>();
-
-export function pointColumns(t: Table): PointColumns {
-  let c = cache.get(t);
-  if (!c) {
-    c = {
-      x: numCol(t, "x"),
-      y: numCol(t, "y"),
-      color: t.getChild("color") ? numCol(t, "color") : new Array<null>(t.numRows).fill(null),
-      segment: numCol(t, "segment"),
-      t: numCol(t, "t_ns"),
-    };
-    cache.set(t, c);
-  }
-  return c;
-}
+import { pointColumns, type PointColumns } from "../common2d";
 
 /** [x, y, color] per row, with [null, null, null] where a new segment starts (no line there). */
 export function pathSeriesData(t: Table): (number | null)[][] {

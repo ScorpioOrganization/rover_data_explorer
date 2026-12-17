@@ -1,12 +1,10 @@
-import type { Table } from "apache-arrow";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useTimeStore } from "../../app/stores/timeStore";
 import { useWorkspaceStore } from "../../app/stores/workspaceStore";
 import { Button } from "../../app/ui/Button";
 import { errorText } from "../../app/ui/errorText";
 import { themeColors } from "../../app/ui/themeColors";
-import type { ApiError } from "../../data/api";
 import { effectiveWindow, useViewData } from "../../data/useViewData";
 import { entryOf, isChildField } from "../../model/fieldRef";
 import type { ViewSpec } from "../../model/generated/ViewSpec";
@@ -18,10 +16,20 @@ import {
   type ECharts,
   type EChartsOption,
 } from "../common/echarts";
+import { useLayerResults } from "../common/layerQueries";
 import { emptyReason } from "../common/emptyReason";
 import { nullStampRows } from "../common/nullStamps";
 import { ViewEmptyState } from "../common/ViewEmptyState";
-import { equalScaleRanges, scaleBar, tableMeta, type Bounds } from "../common2d";
+import {
+  equalScaleRanges,
+  isBinnedTable,
+  scaleBar,
+  tableMeta,
+  tooltipSpecs,
+  unitOf,
+  type Bounds,
+} from "../common2d";
+
 import { formatNumber } from "../timeseries/format";
 import type { RendererProps } from "../types";
 import { useRegisterViewHandle, type ViewHandle } from "../viewHandles";
@@ -33,16 +41,14 @@ import {
   cellsOf,
   dataBounds,
   imageOption,
-  isBinnedTable,
   keepZoom,
   movingOption,
   playheadSeries,
-  unitOf,
   zoomTo,
   type LoadedOverlay,
 } from "./chartOption";
 import { accepts, defaults } from "./defaults";
-import { layerSpecs, overlayLayerId, tooltipSpecs } from "./layers";
+import { layerSpecs, overlayLayerId } from "./layers";
 import { effectiveOverlays } from "./overlays";
 import { robotAt } from "./robot";
 import { DEFAULT_MARKERS, readStyle } from "./style";
@@ -50,24 +56,6 @@ import "./map2d.css";
 
 /** A drag shorter than this (CSS pixels) on both axes is a click, not an area. */
 const MIN_DRAG_PX = 4;
-
-interface LayerResult {
-  table: Table | null;
-  error: ApiError | null;
-}
-
-/** The query of one layer: one component per layer, as their number changes with the view. */
-function LayerQuery(p: {
-  id: string;
-  spec: ViewSpec;
-  onResult(id: string, result: LayerResult | null): void;
-}) {
-  const { id, onResult } = p;
-  const { table, error } = useViewData(p.spec);
-  useEffect(() => onResult(id, { table, error }), [id, onResult, table, error]);
-  useEffect(() => () => onResult(id, null), [id, onResult]);
-  return null;
-}
 
 /**
  * Draws a map: the path or the cells of the view, goals and planned paths, markers and the robot
@@ -106,15 +94,9 @@ export function Map2dRenderer({ spec, ctx, width, height, onChange }: RendererPr
 
   const layers = useMemo(() => (ready ? layerSpecs(spec, ctx).slice(1) : []), [ready, spec, ctx]);
   const tipLayers = useMemo(() => (ready ? tooltipSpecs(spec, ctx) : []), [ready, spec, ctx]);
-  const [results, setResults] = useState<Record<string, LayerResult>>({});
-  const onResult = useCallback((id: string, result: LayerResult | null) => {
-    setResults((all) => {
-      const next = { ...all };
-      if (result) next[id] = result;
-      else delete next[id];
-      return next;
-    });
-  }, []);
+  const { results, queries } = useLayerResults(
+    useMemo(() => [...layers, ...tipLayers], [layers, tipLayers]),
+  );
 
   const playheadNs = useTimeStore((s) => s.playheadNs);
   const globalWindow = useTimeStore((s) => s.window);
@@ -332,9 +314,6 @@ export function Map2dRenderer({ spec, ctx, width, height, onChange }: RendererPr
     emptyReason(spec, ctx, meta, table?.numRows ?? 0, error) ??
     (ready ? null : ({ kind: "no_fields" } as const));
   const banner = reason?.kind === "tolerance_too_small" && reason.partial;
-  const queries = [...layers, ...tipLayers].map((l) => (
-    <LayerQuery key={l.id} id={l.id} spec={l.spec} onResult={onResult} />
-  ));
   if (reason && !banner) {
     const noPosition = reason.kind === "no_fields" && defaults(ctx).encodings.x === null;
     return (

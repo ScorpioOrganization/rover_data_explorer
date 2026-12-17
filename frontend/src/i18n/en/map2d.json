@@ -21,13 +21,6 @@
       "color": "A map is coloured by a number, an enum, a true or false field or Time.",
       "value": "A map shows numbers, enums and true or false fields here."
     },
-    "tooltip": {
-      "value": "{{aggregate}} of {{field}}: {{value}}",
-      "field": "{{field}}: {{value}}",
-      "range": "{{field}}: {{from}} to {{to}} {{unit}}",
-      "count_one": "{{count}} sample",
-      "count_other": "{{count}} samples"
-    },
     "layers": {
       "section": "Layers",
       "draw_as": "Draw as",

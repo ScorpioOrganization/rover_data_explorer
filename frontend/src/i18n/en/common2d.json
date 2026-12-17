@@ -7,6 +7,13 @@
       "min_s": "{{m}} min {{s}} s",
       "h": "{{h}} h",
       "h_min": "{{h}} h {{m}} min"
+    },
+    "tooltip": {
+      "value": "{{aggregate}} of {{field}}: {{value}}",
+      "field": "{{field}}: {{value}}",
+      "range": "{{field}}: {{from}} to {{to}} {{unit}}",
+      "count_one": "{{count}} sample",
+      "count_other": "{{count}} samples"
     }
   }
 }

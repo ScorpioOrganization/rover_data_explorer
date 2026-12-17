@@ -1,10 +1,8 @@
-import type { Table } from "apache-arrow";
 import { describe, expect, it } from "vitest";
-import type { Aggregate } from "../../model/generated/Aggregate";
 import { makeSchemaContext } from "../../model/schemaContext";
 import { at } from "../../test/fixtures/schema";
 import { TEST_SCHEMA, makeTable } from "../common2d";
-import { colorValue, dataBounds, keepZoom, mainRows, readoutLines } from "./chartOption";
+import { dataBounds, keepZoom, mainRows } from "./chartOption";
 import { defaults } from "./defaults";
 import { readStyle } from "./style";
 import { addFieldToSpec } from "../../model/viewSpec";
@@ -49,10 +47,6 @@ describe("chartOption", () => {
     expect(rows.map((r) => r[2])).toEqual([1, null, null, 2]);
   });
 
-  it("Time as colour is seconds since the session start", () => {
-    expect(colorValue(at(12), defaults(ctx), ctx)).toBeCloseTo(12, 5);
-  });
-
   it("bounds hold the data, the overlays and the markers", () => {
     const o = makeTable({ x: [-20], y: [30], segment: [0], t_ns: [ns(0)] });
     expect(dataBounds(path, [o], [{ label: "Base", x: 0, y: -7 }])).toEqual({
@@ -75,64 +69,5 @@ describe("chartOption", () => {
     expect(keepZoom({ x: [180, 200], y: [5, 15] }, full).x).toEqual([80, 100]);
     expect(keepZoom({ x: [0, 900], y: [0, 450] }, full)).toEqual(full);
     expect(keepZoom(null, full)).toEqual(full);
-  });
-
-  it("the tooltip of a cell names value, unit, aggregation and count", () => {
-    const spec = addFieldToSpec(defaults(ctx), "routerboard_base_link_2_4ghz.signal_dbm", "color");
-    const color = spec.encodings.color;
-    const binned = {
-      ...spec,
-      encodings: { ...spec.encodings, color: color && { ...color, aggregate: "min" as const } },
-    };
-    const text = readoutLines(heat, 0, binned, ctx, {}, [], (n) => String(n)).join("\n");
-    expect(text).toContain("-60.5 dBm");
-    expect(text).toMatch(/^min of /m);
-    expect(text).toContain("4 samples");
-  });
-
-  const tip = (field: string, aggregate: Aggregate | null, table: Table) => ({
-    encoding: { field, aggregate, bin: null, time_format: null, use_stamp: false },
-    table,
-  });
-
-  it("the tooltip of a point lists the Tooltip fields of its row", () => {
-    const spec = defaults(ctx);
-    const meta = { "rde.base_entry": "robot_pose" };
-    const t_ns = [ns(0), ns(1), ns(100)];
-    const main = makeTable({ ...points, t_ns }, meta);
-    const read = (table: Table) =>
-      readoutLines(main, 1, spec, ctx, {}, [tip("ping_2_4_ghz.data", null, table)], () => "12:00");
-    const color = [5, 6, null];
-    const text = read(makeTable({ ...points, color, t_ns }, meta)).join("\n");
-    expect(text).toContain("12:00");
-    expect(text).toContain("ping_2_4_ghz.data: 6 ms");
-    // other rows, also when there are as many of them, and another base topic say nothing
-    const later = [ns(1), ns(2), ns(101)];
-    expect(
-      read(makeTable({ x: [0], y: [0], segment: [0], color: [5], t_ns: [ns(0)] }, meta)).join(),
-    ).not.toContain("ping");
-    expect(read(makeTable({ ...points, color, t_ns: later }, meta)).join()).not.toContain("ping");
-    const other = { "rde.base_entry": "ping_2_4_ghz" };
-    expect(read(makeTable({ ...points, color, t_ns }, other)).join()).not.toContain("ping");
-  });
-
-  it("the tooltip of a cell names the aggregation of each Tooltip field", () => {
-    const signal = "routerboard_base_link_2_4ghz.signal_dbm";
-    const spec = addFieldToSpec(defaults(ctx), signal, "color");
-    const color = spec.encodings.color;
-    const binned = {
-      ...spec,
-      encodings: { ...spec.encodings, color: color && { ...color, aggregate: "min" as const } },
-    };
-    const of = (value: number) => makeTable({ ...cells, value: [value, value] });
-    const read = (...tips: ReturnType<typeof tip>[]) =>
-      readoutLines(heat, 0, binned, ctx, {}, tips, () => "");
-    const lines = read(tip(signal, "max", of(-50)), tip(signal, "count", of(7)));
-    expect(lines).toContain(`min of ${signal}: -60.5 dBm`);
-    expect(lines).toContain(`max of ${signal}: -50 dBm`);
-    expect(lines).toContain(`count of ${signal}: 7`);
-    // larger cells of the other query start at the same corner
-    const raised = makeTable({ ...cells, x1: [4, 14], y1: [4, 8], value: [-1, -1] });
-    expect(read(tip(signal, "max", raised)).join()).not.toContain("max");
   });
 });
