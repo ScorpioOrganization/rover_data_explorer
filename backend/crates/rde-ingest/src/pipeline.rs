@@ -466,6 +466,7 @@ fn finalize(
             });
         }
 
+        topic.notes.extend(outcome.extractor.notes());
         events.extend(outcome.extractor.finish(end_ns));
         events.extend(gap_rows(&entry, &stats.gaps));
 

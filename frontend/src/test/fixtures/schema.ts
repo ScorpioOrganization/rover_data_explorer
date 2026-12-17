@@ -153,6 +153,8 @@ export const testSchema: SessionSchema = {
         {
           table: "rover_can_driver_devices_status__data",
           field: "rover_can_driver_devices_status.data[]",
+          position: 0,
+          element_key: "device_name",
           fields: [
             fieldInfo("rover_can_driver_devices_status.data[].device_name", "text"),
             fieldInfo("rover_can_driver_devices_status.data[].restart_counter", "uint", {

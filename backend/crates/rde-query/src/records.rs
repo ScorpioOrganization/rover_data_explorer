@@ -196,12 +196,110 @@ fn columns_sql(fields: &[&FieldInfo]) -> String {
         .collect()
 }
 
+/// The fields of one object that holds message arrays, in the order of the message.
+struct ObjectLevel {
+    /// Where the object is; `None` is every element of the array before it.
+    at: Vec<Option<String>>,
+    names: Vec<String>,
+}
+
+impl ObjectLevel {
+    /// One per object of the topic that holds a message array.
+    fn of_topic(topic: &TopicInfo) -> Vec<Self> {
+        // The objects with an array, and all members that are an array or hold one, in the order
+        // of the message: (path of the object, name, position when it is an array).
+        let mut objects: Vec<Vec<Option<String>>> = Vec::new();
+        let mut members: Vec<(Vec<Option<String>>, String, Option<u32>)> = Vec::new();
+        for child in &topic.children {
+            let mut path = segments(&child.field);
+            path.pop(); // the `[]` of the array itself
+            for depth in 0..path.len() {
+                let Some(name) = &path[depth] else { continue };
+                let (at, is_array) = (path[..depth].to_vec(), depth + 1 == path.len());
+                if is_array && !objects.contains(&at) {
+                    objects.push(at.clone());
+                }
+                if !members.iter().any(|(a, n, _)| *a == at && n == name) {
+                    members.push((at, name.clone(), is_array.then_some(child.position)));
+                }
+            }
+        }
+        let leaves: Vec<Vec<Option<String>>> = std::iter::once(&topic.fields)
+            .chain(topic.children.iter().map(|c| &c.fields))
+            .flat_map(|fields| recorded(fields))
+            .map(|f| segments(&f.field))
+            .collect();
+        objects
+            .into_iter()
+            .map(|at| {
+                let mut names: Vec<String> = Vec::new();
+                for leaf in leaves.iter().filter(|l| l.starts_with(&at)) {
+                    // A field below a further array does not place the member that holds it.
+                    if let Some(Some(name)) = leaf.get(at.len())
+                        && !leaf[at.len()..].contains(&None)
+                        && !names.contains(name)
+                    {
+                        names.push(name.clone());
+                    }
+                }
+                let placed: Vec<(&String, Option<u32>)> = members
+                    .iter()
+                    .filter(|(a, name, _)| *a == at && !names.contains(name))
+                    .map(|(_, name, position)| (name, *position))
+                    .collect();
+                // Last one first. An object that holds only arrays has no known position: it
+                // goes right before the array after it, which counts it in its own position.
+                let mut slots = vec![0; placed.len()];
+                let mut end = names.len() + placed.len();
+                for (i, (_, position)) in placed.iter().enumerate().rev() {
+                    let wanted = position.map_or(usize::MAX, |p| p as usize);
+                    end = wanted.min(end - 1).max(i);
+                    slots[i] = end;
+                }
+                for ((name, _), slot) in placed.into_iter().zip(slots) {
+                    names.insert(slot, name.clone());
+                }
+                Self { at, names }
+            })
+            .collect()
+    }
+
+    /// Sorts the members of this object, wherever it is below `root`.
+    fn place_arrays(&self, root: &mut Map<String, Json>) {
+        self.visit(&self.at, root);
+    }
+
+    fn visit(&self, at: &[Option<String>], obj: &mut Map<String, Json>) {
+        let Some((step, rest)) = at.split_first() else {
+            let mut members = std::mem::take(obj);
+            for name in &self.names {
+                if let Some(value) = members.shift_remove(name) {
+                    obj.insert(name.clone(), value);
+                }
+            }
+            obj.extend(members);
+            return;
+        };
+        let Some(name) = step else { return };
+        match obj.get_mut(name) {
+            Some(Json::Object(inner)) => self.visit(rest, inner),
+            Some(Json::Array(elements)) if rest.first() == Some(&None) => {
+                for element in elements {
+                    if let Json::Object(inner) = element {
+                        self.visit(&rest[1..], inner);
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
 /// One record of `entry` rebuilt into its value tree: the main row's recorded (not derived)
 /// fields in `FieldInfo` order nested by their dotted path, child tables as arrays of objects
 /// ordered by `idx` (second level ones inside the elements of their parent array), lists as
 /// arrays, enums as integers, non finite floats as strings. Null cells are left out. An array
-/// follows the fields of its object, in `children` order: schema.json does not record where a
-/// message array sits among its siblings.
+/// stands at its `position` among the fields of its object.
 pub(crate) fn record_tree(ctx: &Ctx, entry: &str, row: u64) -> Result<RecordTree, QueryError> {
     let topic = topic(ctx, entry)?;
     let main_fields = recorded(&topic.fields);
@@ -272,6 +370,9 @@ pub(crate) fn record_tree(ctx: &Ctx, entry: &str, row: u64) -> Result<RecordTree
         let path: Vec<String> = prefix.into_iter().flatten().collect();
         let list = elements.into_iter().map(|(_, o)| Json::Object(o)).collect();
         insert_at(&mut root, &path, Json::Array(list));
+    }
+    for level in ObjectLevel::of_topic(topic) {
+        level.place_arrays(&mut root);
     }
 
     Ok(RecordTree {

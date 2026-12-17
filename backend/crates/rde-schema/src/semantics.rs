@@ -36,6 +36,7 @@ struct RawType {
     fields: BTreeMap<String, RawField>,
     #[serde(default)]
     derived: Vec<DerivedField>,
+    element_key: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -61,6 +62,7 @@ struct RawFile {
 struct TypeRule {
     fields: BTreeMap<String, FieldSemantics>,
     derived: Vec<DerivedField>,
+    element_key: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -195,6 +197,7 @@ impl Semantics {
                     TypeRule {
                         fields: field_rules(rule.fields),
                         derived: rule.derived,
+                        element_key: rule.element_key,
                     },
                 );
             }
@@ -331,5 +334,10 @@ impl Semantics {
         self.types
             .get(full_type)
             .map_or(&[], |t| t.derived.as_slice())
+    }
+    /// The field that tells the elements of a list of this type apart (`device_name`), as the
+    /// type's `element_key` names it; without one the list index does.
+    pub fn element_key(&self, full_type: &str) -> Option<&str> {
+        self.types.get(full_type)?.element_key.as_deref()
     }
 }

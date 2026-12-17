@@ -155,15 +155,15 @@ pub(crate) fn events_view() -> String {
 fn events_view_sql(path: &Path) -> Result<String, QueryError> {
     let body = if path.is_file() {
         format!(
-            "SELECT \"entry\", \"kind\", \"field\", \"t0_ns\", \"t1_ns\", \"label\", \"value\" \
-             FROM read_parquet({})",
+            "SELECT \"entry\", \"kind\", \"field\", \"t0_ns\", \"t1_ns\", \"label\", \"value\", \
+             \"element\" FROM read_parquet({})",
             literal(&path_text(path)?)
         )
     } else {
         "SELECT CAST(NULL AS VARCHAR) AS \"entry\", CAST(NULL AS VARCHAR) AS \"kind\", \
          CAST(NULL AS VARCHAR) AS \"field\", CAST(NULL AS BIGINT) AS \"t0_ns\", \
          CAST(NULL AS BIGINT) AS \"t1_ns\", CAST(NULL AS VARCHAR) AS \"label\", \
-         CAST(NULL AS BIGINT) AS \"value\" WHERE false"
+         CAST(NULL AS BIGINT) AS \"value\", CAST(NULL AS VARCHAR) AS \"element\" WHERE false"
             .to_string()
     };
     Ok(format!(

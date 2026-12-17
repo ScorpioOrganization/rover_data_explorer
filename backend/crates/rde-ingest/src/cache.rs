@@ -23,11 +23,11 @@ use crate::key::SessionKey;
 
 /// Layout of the cache directory. Raised when the files of a session cache change shape, so
 /// readers of older caches know they cannot read them.
-pub const CACHE_VERSION: u32 = 1;
+pub const CACHE_VERSION: u32 = 2;
 
 /// Raised by one by every task that changes what the cache content means (see the "Ingest
 /// versions" table of `docs/cache.md`). A session ingested with another version is stale.
-pub const INGEST_VERSION: u32 = 3;
+pub const INGEST_VERSION: u32 = 4;
 
 const SESSIONS: &str = "sessions";
 const TMP_MARK: &str = ".tmp-";
