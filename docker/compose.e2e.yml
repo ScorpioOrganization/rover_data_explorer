@@ -1,5 +1,5 @@
 # End to end test stack, driven by ./docker/e2e.sh (docs/development.md, "End to end tests"): the
-# release image with the e2e fixture as its data folder, and Playwright in the official image
+# release image with the e2e fixtures as its data folder, and Playwright in the official image
 # against it. Nothing is published on the host; the browsers reach the app as
 # http://rde-app:8080. Not "app": .app is a top level domain on the HSTS preload list of Chromium
 # and Firefox, so both browsers turn http://app:8080 into https and fail.
@@ -17,14 +17,37 @@ services:
     environment:
       RDE_PROFILE: default                   # resource profile of the server
       RDE_ALLOWED_HOSTS: rde-app             # the browsers send Host and Origin rde-app:8080 (decision 0017)
+      RDE_SAMPLE_DIR: /sample                # the sample session of the first run (see volumes)
+      RDE_TEMPLATES_DIR: /templates          # the view templates of the checkout (see volumes)
       TZ: UTC                                # server clock in UTC, so times are deterministic
     volumes:
+      # RDE never writes to these folders; a missing one is an error, not an empty folder.
+      # /data: one folder per generated fixture case, each with one session.
       - type: bind
-        source: ../fixtures/generated/drive_short_v3   # the e2e session (generated fixture case)
-        target: /data
-        read_only: true                      # RDE never writes to the data folder
-        bind:
-          create_host_path: false            # a missing fixture is an error, not an empty folder
+        source: ../fixtures/generated/drive_short_v3   # the v0.1 specs
+        target: /data/drive_short_v3
+        read_only: true
+        bind: { create_host_path: false }
+      - type: bind
+        source: ../fixtures/generated/m3_pose_gap      # v0.2: radio signal and a pose with a hole
+        target: /data/m3_pose_gap
+        read_only: true
+        bind: { create_host_path: false }
+      - type: bind
+        source: ../fixtures/generated/m3_v1_no_pose    # v0.2: a session without a pose
+        target: /data/m3_v1_no_pose
+        read_only: true
+        bind: { create_host_path: false }
+      - type: bind
+        source: ../fixtures/sample
+        target: /sample
+        read_only: true
+        bind: { create_host_path: false }
+      - type: bind
+        source: ../templates
+        target: /templates
+        read_only: true
+        bind: { create_host_path: false }
     tmpfs:
       - /cache:mode=1777                     # a fresh cache for every run, gone with the container
     restart: "no"                            # a crash fails the run
