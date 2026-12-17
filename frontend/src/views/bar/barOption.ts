@@ -81,6 +81,17 @@ function binRows(series: BarSeries[], stack: boolean, x: string | undefined): nu
   );
 }
 
+/** Most labels on an axis of time. */
+const MAX_TIME_TICKS = 8;
+
+/** Edges of time bins in ms, every n-th so that they fit. A time axis of ECharts has its ticks at
+ * round clock times, which are no edges of bins counted from the session start. */
+function timeTicks(cells: Cell[]): number[] {
+  const edges = [...new Set(cells.flatMap((c) => [c.x0, c.x1]))].sort((a, b) => a - b);
+  const step = Math.ceil(edges.length / MAX_TIME_TICKS);
+  return edges.filter((_, i) => i % step === 0).map((v) => v / 1e6);
+}
+
 /** True for a result of categories: they have a label, or at least no width. */
 const isCategories = (cells: Cell[]) =>
   cells.length > 0 && (cells.some((c) => c.label !== null) || cells.every((c) => c.x0 === c.x1));
@@ -138,6 +149,11 @@ export function barsOption(a: {
     splitLine: { show: true, lineStyle: { color: colors.border, opacity: 0.3 } },
   };
   const axis = fieldAxis({ encoding: x, ctx, colors, time, nameGap: 26 });
+  const customValues = field !== undefined && isTime(field) ? timeTicks(all) : undefined;
+  const ticks = customValues && {
+    axisLabel: { ...axis.axisLabel, customValues },
+    axisTick: { customValues },
+  };
   const common = {
     name: axis.name,
     nameLocation: "middle",
@@ -156,7 +172,7 @@ export function barsOption(a: {
           axisLine: { show: true, onZero: false, lineStyle: { color: colors.border } },
           axisLabel: { color: colors.text, hideOverlap: true },
         }
-      : axis,
+      : { ...axis, ...ticks },
     yAxis: value,
     legend: {
       show: several,

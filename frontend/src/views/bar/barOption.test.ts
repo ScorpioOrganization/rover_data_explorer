@@ -46,7 +46,11 @@ function specOf(x: string, y: [string, Aggregate?][] = [], split?: string): View
 
 /** The parts of an option the tests read. */
 interface Opt {
-  xAxis: { type: string; data?: string[]; axisLabel: { formatter(v: number): string } };
+  xAxis: {
+    type: string;
+    data?: string[];
+    axisLabel: { formatter(v: number): string; customValues?: number[] };
+  };
   yAxis: { name: string };
   legend: { show: boolean };
   series: { name: string; type: string; stack?: string; data: (number[] | number | null)[] }[];
@@ -87,6 +91,22 @@ describe("barOption", () => {
     expect(label("since_start")).toBe("T+00:01:00");
     // the fixture starts at 22:13:20 UTC
     expect(label("clock")).toBe("22:14:20");
+  });
+
+  it("puts the ticks of time on edges of the bins, not more than fit", () => {
+    const ticks = (n: number) => {
+      const rows = Array.from({ length: n }, (_, i) => ({
+        x0: at(7 + 60 * i),
+        x1: at(67 + 60 * i),
+        value: 1,
+      }));
+      return draw(cells(rows), specOf("@time", [[CURRENT]])).xAxis.axisLabel.customValues;
+    };
+    expect(ticks(2)).toEqual([at(7) / 1e6, at(67) / 1e6, at(127) / 1e6]);
+    const many = ticks(100) ?? [];
+    expect(many.length).toBeLessThanOrEqual(8);
+    const steps = many.slice(1).map((v, i) => v - (many[i] ?? 0));
+    expect(new Set(steps).size).toBe(1);
   });
 
   it("several Y fields become series named by field label", () => {
