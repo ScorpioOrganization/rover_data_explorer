@@ -5,6 +5,7 @@
 //! metadata keys are listed in [`meta`].
 
 mod align;
+mod area;
 mod availability;
 mod bins;
 mod conditions;
