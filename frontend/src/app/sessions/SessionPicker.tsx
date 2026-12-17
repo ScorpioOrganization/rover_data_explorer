@@ -3,13 +3,16 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { getHealth, removeFromCache, startIngest } from "../../data/api";
 import { subscribeIngest } from "../../data/events";
+import { hasSeenTour } from "../../help/firstRun";
 import { i18nKey } from "../../i18n/keys";
 import type { SessionSummary } from "../../model/generated/SessionSummary";
 import { forgetWorkspace } from "../persistence/useWorkspacePersistence";
 import { useSessionStore } from "../stores/sessionStore";
-import { Button, Dialog, errorText, TextInput, useToast } from "../ui";
+import { Button, Dialog, errorText, HelpPopover, TextInput, useToast } from "../ui";
+import { openSampleAndTour } from "../sample";
 import { SessionRow } from "./SessionRow";
 import "./sessions.css";
+import { WelcomeCard } from "./WelcomeCard";
 import { refreshSessions, reloadSessions, useSessions } from "./useSessions";
 
 const COLUMNS = [
@@ -129,10 +132,11 @@ export function SessionPicker(p: { onOpen(key: string): void }) {
     void refreshSessions(client);
   };
 
+  const sample = sessions.find((s) => s.is_sample);
   const unreachable = error?.code === "network";
 
   return (
-    <main className="rde-session-picker">
+    <main className="rde-session-picker" data-panel="sessions">
       <div className="rde-session-toolbar">
         {health.data && (
           <span className="rde-mono">
@@ -146,7 +150,14 @@ export function SessionPicker(p: { onOpen(key: string): void }) {
           label={t("sessions.search")}
           placeholder={t("sessions.search")}
         />
+        <HelpPopover topic="panel.sessions" />
+        {sample && (
+          <Button onClick={() => (hasSeenTour() ? open(sample) : void openSampleAndTour())}>
+            {t("start.openSample")}
+          </Button>
+        )}
       </div>
+      {!loading && !error && <WelcomeCard hasSample={sample !== undefined} />}
       {unreachable ? (
         <p className="rde-session-message" data-tone="error">
           {t("app.serverUnreachable")}

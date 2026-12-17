@@ -26,6 +26,11 @@ import { useWorkspaceStore } from "../stores/workspaceStore";
 import { DockingArea } from "./DockingArea";
 import { registerNewViewItems } from "./newView";
 
+vi.mock("../persistence/useWorkspacePersistence", async (original) => ({
+  ...(await original<object>()),
+  workspaceLoaded: () => true,
+}));
+
 const KEY = testSchema.session_key;
 
 registerView({
@@ -250,7 +255,7 @@ describe("DockingArea", () => {
   it("shows the empty hint without views", async () => {
     show();
     expect(screen.getByText(/No views yet/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "New view" }));
+    fireEvent.click(screen.getByRole("button", { name: "Empty view" }));
     const ids = Object.keys(ws().views);
     expect(ids).toHaveLength(1);
     expect(ws().selectedViewId).toBe(ids[0]);
@@ -260,15 +265,10 @@ describe("DockingArea", () => {
 });
 
 describe("new view menu", () => {
-  it("has the empty view first and disabled guided and template items", () => {
+  it("starts with the empty view", () => {
     registerNewViewItems();
     const { result } = renderHook(() => useMenuItems("newView"));
-    expect(result.current.map((i) => [i.id, i.order, i.disabled ?? false])).toEqual([
-      ["empty", 0, false],
-      ["guided", 10, true],
-      ["template", 20, true],
-    ]);
-    expect(result.current[1]?.hint).toBe("workspace.newView.later");
+    expect(result.current.map((i) => i.id)).toEqual(["empty"]);
     act(() => result.current[0]?.run());
     const ids = Object.keys(ws().views);
     expect(ids).toHaveLength(1);

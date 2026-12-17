@@ -54,7 +54,7 @@ export function ConditionBar() {
   const errors = chipErrors(conditions, ctx, error);
 
   return (
-    <div className="rde-condbar">
+    <div className="rde-condbar" data-panel="conditions" data-tour="conditions">
       <span className="rde-condbar-title">{t("conditions.title")}</span>
       <HelpPopover topic="panel.conditions" />
       <ul role="list" className="rde-condbar-list" aria-label={t("conditions.title")}>

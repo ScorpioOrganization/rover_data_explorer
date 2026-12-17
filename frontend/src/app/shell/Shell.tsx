@@ -1,12 +1,21 @@
 // The app: header, then the session picker or the workspace of a session, chosen by the location
 // hash (route.ts), so a reload or a bookmark opens the same screen.
 import { useCallback, useEffect, useState } from "react";
+import { useBuilderDialogs } from "../../builder/dialogs";
+import { HelpSheet } from "../../help/HelpSheet";
+import { useHelpStore } from "../../help/store";
+import { Tour } from "../../help/Tour";
+import { useShortcut } from "../keyboard";
 import { SessionPicker } from "../sessions/SessionPicker";
 import { useIngestFeed } from "../sessions/useSessions";
+import { addEmptyView } from "../workspace/newView";
 import { Header } from "./Header";
 import { parseRoute, routeHash, type Route } from "./route";
 import "./shell.css";
 import { WorkspaceScreen } from "./WorkspaceScreen";
+
+/** True while a modal dialog covers the page: the page's shortcuts wait. */
+const modalOpen = () => document.querySelector("[aria-modal=true]") !== null;
 
 export function Shell() {
   const [route, setRoute] = useState<Route>(() => parseRoute(window.location.hash));
@@ -26,6 +35,10 @@ export function Shell() {
   // ingest progress of every session, for the picker and the workspace alike
   useIngestFeed();
 
+  const inWorkspace = useBuilderDialogs((s) => s.ready);
+  useShortcut("N", () => !modalOpen() && addEmptyView(), { enabled: inWorkspace });
+  useShortcut("?", () => !modalOpen() && useHelpStore.getState().toggleSheet());
+
   return (
     <div className="rde-shell">
       <Header route={route} onNavigate={navigate} />
@@ -34,6 +47,8 @@ export function Shell() {
       ) : (
         <SessionPicker onOpen={(key) => navigate({ screen: "workspace", key })} />
       )}
+      <HelpSheet />
+      <Tour />
     </div>
   );
 }

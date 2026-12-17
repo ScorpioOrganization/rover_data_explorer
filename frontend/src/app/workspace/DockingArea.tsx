@@ -8,7 +8,7 @@ import {
 import "dockview-react/dist/styles/dockview.css";
 import { useEffect, useState } from "react";
 import { useWorkspaceStore } from "../stores/workspaceStore";
-import { EmptyViewHint } from "./EmptyViewHint";
+import { StartPanel } from "./StartPanel";
 import { ViewFrame, useViewTitle } from "./ViewFrame";
 import "./workspace.css";
 
@@ -201,7 +201,7 @@ export function DockingArea(p: { onReady?(api: DockviewApi): void }) {
   useDockSync(api);
   const { onReady } = p;
   return (
-    <div className="rde-docking">
+    <div className="rde-docking" data-panel="workspace">
       <DockviewReact
         components={COMPONENTS}
         theme={themeDark}
@@ -210,7 +210,7 @@ export function DockingArea(p: { onReady?(api: DockviewApi): void }) {
           onReady?.(e.api);
         }}
       />
-      {!hasViews && <EmptyViewHint />}
+      {!hasViews && <StartPanel />}
     </div>
   );
 }

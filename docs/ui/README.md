@@ -154,8 +154,14 @@ excluded by conditions, alignment tolerance too small) and offers the fix.
 
 ### Help
 
+- Welcome card on the session picker on first use: "Open sample session" opens the sample and
+  starts the tour, "Skip" hides the card for good. Without a sample session the card offers the
+  tour alone.
+- Start panel in a workspace without views: guided setup, from template, an empty view, and the
+  templates that fit the session.
 - Tour of seven steps (open a session, data tree and search, new view, time window and playhead,
-  conditions, export, templates), started on first use and from the Help menu.
+  conditions, export, templates), started from the welcome card and from the Help menu. The help
+  sheet can be open on top of it.
 - Help side sheet: getting started, building a view, time and alignment, conditions, exporting,
   keyboard shortcuts, about the data (receive time, precision, old formats).
 - "?" popovers on every panel, inspector section and shelf.

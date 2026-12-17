@@ -18,6 +18,31 @@
   min-width: 16rem;
 }
 
+.rde-welcome {
+  box-sizing: border-box;
+  max-width: 44rem;
+  padding: 0.9rem 1rem;
+  background: var(--rde-panel);
+  border: 1px solid var(--rde-accent);
+  border-radius: 6px;
+}
+
+.rde-welcome h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.rde-welcome p {
+  margin: 0.5rem 0;
+}
+
+.rde-welcome-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
 .rde-session-message[data-tone="error"],
 .rde-session-table [data-tone="error"] {
   color: var(--rde-error);

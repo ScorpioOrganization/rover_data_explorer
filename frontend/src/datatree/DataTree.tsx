@@ -66,7 +66,12 @@ export function DataTree() {
   );
 
   return (
-    <section className="rde-datatree" aria-label={t("datatree.title")}>
+    <section
+      className="rde-datatree"
+      aria-label={t("datatree.title")}
+      data-panel="datatree"
+      data-tour="tree"
+    >
       <header className="rde-datatree-title">
         <h2>{t("datatree.title")}</h2>
         <HelpPopover topic="panel.datatree" />

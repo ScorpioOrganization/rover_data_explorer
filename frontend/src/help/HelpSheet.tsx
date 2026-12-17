@@ -12,7 +12,12 @@ export function HelpSheet() {
   const open = useHelpStore((s) => s.sheetOpen);
   const { closeSheet, startTour } = useHelpStore.getState();
   return (
-    <Drawer open={open} onClose={closeSheet} title={t("help.sheet.title")}>
+    <Drawer
+      open={open}
+      onClose={closeSheet}
+      title={t("help.sheet.title")}
+      className="rde-help-sheet"
+    >
       <Button onClick={startTour}>{t("help.sheet.startTour")}</Button>
       {HELP_SECTIONS.map((id) => (
         <Section key={id} id={id} />

@@ -6,6 +6,18 @@
   font-size: 0.85rem;
 }
 
+.rde-inspector-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.4rem 0.5rem 0;
+}
+
+.rde-inspector-title h2 {
+  margin: 0;
+  font-size: 0.95rem;
+}
+
 .rde-inspector-empty {
   margin: 0.75rem 0.5rem;
   opacity: 0.8;

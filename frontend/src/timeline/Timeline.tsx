@@ -109,7 +109,12 @@ export function Timeline() {
   const wx1 = win ? scale.x(win.t1_ns) : width;
 
   return (
-    <section className="rde-timeline" aria-label={t("timeline.title")}>
+    <section
+      className="rde-timeline"
+      aria-label={t("timeline.title")}
+      data-panel="timeline"
+      data-tour="timeline"
+    >
       <div className="rde-timeline-bar">
         <PlayControls startNs={startNs} />
         <Switch

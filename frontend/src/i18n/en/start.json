@@ -1,0 +1,22 @@
+{
+  "start": {
+    "menu": {
+      "guided": "Guided setup",
+      "template": "From template",
+      "help": "Help panel",
+      "tour": "Start the tour"
+    },
+    "needsSession": "Open a session first",
+    "templates": "Start from a template",
+    "tour": "Take the tour",
+    "openSample": "Open sample session",
+    "sampleFailed": "The sample session could not be opened: {{reason}}",
+    "welcome": {
+      "title": "Welcome to Rover Data Explorer",
+      "body": "Open a recording of the rover and look at its data as charts, maps and tables. The tour shows the main parts of the app in seven short steps.",
+      "sample": "The sample session was generated for learning the app, it was not recorded on the rover.",
+      "openSample": "Open the sample session and take the tour",
+      "skip": "Skip"
+    }
+  }
+}

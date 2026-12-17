@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { useSessionStore } from "../app/stores/sessionStore";
 import { useWorkspaceStore } from "../app/stores/workspaceStore";
+import { HelpPopover } from "../app/ui/HelpPopover";
 import type { ViewSpec } from "../model/generated/ViewSpec";
 import type { SchemaContext } from "../model/schemaContext";
 import { getViewType } from "../views/registry";
@@ -32,6 +33,10 @@ export function Inspector() {
       className="rde-inspector"
       data-panel="inspector"
     >
+      <header className="rde-inspector-title">
+        <h2>{t("inspector.region")}</h2>
+        <HelpPopover topic="panel.inspector" />
+      </header>
       {spec && ctx ? (
         <Sections key={spec.id} spec={spec} ctx={ctx} />
       ) : (

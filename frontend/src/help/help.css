@@ -75,6 +75,11 @@
   margin-right: auto;
 }
 
+/* Above the tour (45), so that it can be read while one runs. */
+.rde-drawer.rde-help-sheet {
+  z-index: 46;
+}
+
 .rde-help-section {
   margin-top: 1.25rem;
 }

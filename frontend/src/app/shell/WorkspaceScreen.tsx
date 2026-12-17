@@ -4,6 +4,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { BuilderDialogs } from "../../builder/BuilderDialogs";
 import { subscribeIngest } from "../../data/events";
 import { Region, SessionEffects } from "../regions";
 import { useSessionStore } from "../stores/sessionStore";
@@ -87,6 +88,7 @@ function WorkspaceLayout() {
   return (
     <div className="rde-workspace">
       <SessionEffects />
+      <BuilderDialogs />
       <div className="rde-workspace-conditionbar">
         <Region id="conditionbar" />
       </div>
