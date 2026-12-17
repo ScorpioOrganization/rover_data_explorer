@@ -3,7 +3,8 @@
 # Usage: ./docker/e2e.sh [spec]   for example ./docker/e2e.sh e2e/v01-debug-drive.spec.ts
 #
 # Installs the frontend dependencies (./dev pnpm install), builds the release image as rde:e2e,
-# starts it with fixtures/generated/drive_short_v3 as its read only data folder and a fresh cache,
+# starts it with generated fixtures as its read only data folder (docker/compose.e2e.yml), the sample
+# session, the templates of the checkout and a fresh cache,
 # runs Playwright (Chromium and Firefox, docker/compose.e2e.yml) against http://rde-app:8080, then
 # stops everything. The exit code is Playwright's. Reports and traces of failures are written to
 # frontend/test-results/ (gitignored).

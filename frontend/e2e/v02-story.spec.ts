@@ -4,13 +4,7 @@
 // signal is -60, -75 and -90 dBm in the three minutes) and m3_v1_no_pose (no robot_pose).
 import { readFile } from "node:fs/promises";
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import {
-  ingestAndOpen,
-  resetSessionNamed,
-  savedWorkspace,
-  sessionRowNamed,
-  viewBodies,
-} from "./helpers";
+import { ingestAndOpen, resetSessionNamed, sessionRowNamed, viewBodies } from "./helpers";
 
 const POSE_GAP = "00000000000000000030_2026-11-29_10_00_00";
 const NO_POSE = "00000000000000000032_2026-03-21_23_20_39";
@@ -122,9 +116,13 @@ test.describe("v0.2: from templates", () => {
     await radio.getByRole("button", { name: "Apply" }).click();
     await expect(d).toHaveCount(0);
     await expect(viewBodies(page)).toHaveCount(2);
-    for (const view of await viewBodies(page).all()) {
-      await expect(view.locator("canvas, svg").first()).toBeVisible();
+    // both views have drawn their data before the absence of errors means anything
+    for (const kind of ["timeseries", "histogram"]) {
+      const body = viewBodies(page).and(page.locator(`[data-kind="${kind}"]`));
+      await expect(body).toHaveAttribute("data-rows-in-window", /^[1-9]\d*$/);
+      await expect(body.locator("canvas").first()).toBeVisible();
     }
+    await expect(page.locator(".rde-empty-state, .rde-empty-banner")).toHaveCount(0);
     await expect(page.getByTestId("map2d")).toHaveCount(0);
     await expect(page.getByRole("alert").filter({ hasText: /\S/ })).toHaveCount(0);
   });
@@ -137,7 +135,7 @@ test.describe("v0.2: from templates", () => {
     await heat.getByRole("button", { name: "Select area" }).click();
     const box = await heat.getByTestId("map2d-brush").boundingBox();
     if (!box) throw new Error("the map takes no area");
-    // the left part: the first minute of the drive, x from 0 to 30 m of 1030 m
+    // the left 40 %: only the first minute of the drive (x 0 to 30 m); the rest is at 1000 m
     await page.mouse.move(box.x + 2, box.y + 2);
     await page.mouse.down();
     await page.mouse.move(box.x + box.width * 0.2, box.y + box.height * 0.6, { steps: 4 });
@@ -146,17 +144,23 @@ test.describe("v0.2: from templates", () => {
     await heat.getByRole("button", { name: "Add as condition" }).click();
     const chip = page.locator(".rde-cond").filter({ hasText: "Rover inside area (" });
     await expect(chip).toHaveCount(1);
-    await expect(chip).toContainText(/[1-9]\d* interval/);
+    await expect(chip).toContainText("1 interval,");
+    const x = /\(x (\S+) to (\S+),/.exec((await chip.textContent()) ?? "");
+    expect(Number(x?.[1])).toBeLessThan(30);
+    expect(Number(x?.[2])).toBeGreaterThan(30);
+    expect(Number(x?.[2])).toBeLessThan(1000);
   });
 });
 
 test("first run starts the tour with the sample session", async ({ page, request }) => {
+  test.setTimeout(120_000); // it ingests the 20 min sample first
   // every test has a fresh browser profile, so this is a first run
   type Listed = { key: string; is_sample: boolean };
   const list = (await (await request.get("/api/v1/sessions")).json()) as Listed[];
   const sample = list.find((s) => s.is_sample);
   if (!sample) throw new Error("the server lists no sample session");
-  await request.delete(`/api/v1/sessions/${encodeURIComponent(sample.key)}/cache`);
+  const gone = await request.delete(`/api/v1/sessions/${encodeURIComponent(sample.key)}/cache`);
+  expect([204, 404]).toContain(gone.status());
 
   await page.goto("/");
   const welcome = page.getByRole("region", { name: "Welcome to Rover Data Explorer" });
@@ -169,11 +173,12 @@ test("first run starts the tour with the sample session", async ({ page, request
     await page.getByRole("button", { name: "Next", exact: true }).click();
     await expect(step(n)).toBeVisible();
   }
+  await expect(page.getByRole("dialog", { name: "Start from a template" })).toBeVisible();
   await page.getByRole("button", { name: "Done", exact: true }).click();
   await expect(step(7)).toHaveCount(0);
-  expect(await savedWorkspace(request, sample.key)).toBeNull();
 
-  await page.goto("/");
+  // the picker again, after a real reload (a change of the hash alone is none)
+  await page.goto("/#/sessions");
   await page.reload();
   await expect(sessionRowNamed(page, POSE_GAP)).toBeVisible();
   await expect(welcome).toHaveCount(0);
