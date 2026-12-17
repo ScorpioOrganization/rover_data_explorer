@@ -1,9 +1,9 @@
 // The question after a save was refused with 409 workspace_conflict: another tab or window saved
 // the workspace of this session since this one loaded it. Saving stays off until the user
 // chooses: load the saved copy (their changes) or save this one over it (mine).
-import { createRoot } from "react-dom/client";
 import { useTranslation } from "react-i18next";
 import { Button, Dialog } from "../ui";
+import { openDialog } from "../ui/openDialog";
 
 /**
  * Buttons Load theirs (onLoadTheirs) and Keep mine (onKeepMine); Escape, the close button and
@@ -41,30 +41,17 @@ export function openConflictDialog(p: {
   onKeepMine(): void;
   onClose(): void;
 }): () => void {
-  const host = document.createElement("div");
-  document.body.appendChild(host);
-  const root = createRoot(host);
-  let open = true;
-  const close = () => {
-    if (!open) return;
-    open = false;
-    root.render(null);
-    // unmounting from inside one of the root's own event handlers is not allowed: do it after
-    setTimeout(() => {
-      root.unmount();
-      host.remove();
-    }, 0);
-  };
-  const then = (f: () => void) => () => {
-    close();
-    f();
-  };
-  root.render(
-    <ConflictDialog
-      onLoadTheirs={then(p.onLoadTheirs)}
-      onKeepMine={then(p.onKeepMine)}
-      onClose={then(p.onClose)}
-    />,
-  );
-  return close;
+  return openDialog((close) => {
+    const then = (f: () => void) => () => {
+      close();
+      f();
+    };
+    return (
+      <ConflictDialog
+        onLoadTheirs={then(p.onLoadTheirs)}
+        onKeepMine={then(p.onKeepMine)}
+        onClose={then(p.onClose)}
+      />
+    );
+  });
 }

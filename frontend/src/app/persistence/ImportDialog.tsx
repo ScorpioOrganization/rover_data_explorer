@@ -1,11 +1,11 @@
 // The question before an import that does not fit the open session: topics the session does not
 // have, conditions on them and parts of the file left out. Importing replaces the workspace. While
 // saving is off (the saved workspace could not be read) it also asks whether to save the import.
-import { createRoot } from "react-dom/client";
 import { useTranslation } from "react-i18next";
 import { describeCondition } from "../../conditions/describe";
 import type { SchemaContext } from "../../model/schemaContext";
 import { Button, Dialog } from "../ui";
+import { openDialog } from "../ui/openDialog";
 import type { ImportResult } from "./importWorkspace";
 
 export type ImportOk = Extract<ImportResult, { ok: true }>;
@@ -86,33 +86,19 @@ export function openImportDialog(
   onImport: () => void,
   onImportUnsaved?: () => void,
 ): void {
-  const host = document.createElement("div");
-  document.body.appendChild(host);
-  const root = createRoot(host);
-  const close = () => {
-    root.render(null);
-    // unmounting from inside one of the root's own event handlers is not allowed: do it after
-    setTimeout(() => {
-      root.unmount();
-      host.remove();
-    }, 0);
-  };
-  root.render(
-    <ImportDialog
-      result={result}
-      ctx={ctx}
-      onCancel={close}
-      onImport={() => {
-        close();
-        onImport();
-      }}
-      onImportUnsaved={
-        onImportUnsaved &&
-        (() => {
-          close();
-          onImportUnsaved();
-        })
-      }
-    />,
-  );
+  openDialog((close) => {
+    const then = (f: () => void) => () => {
+      close();
+      f();
+    };
+    return (
+      <ImportDialog
+        result={result}
+        ctx={ctx}
+        onCancel={close}
+        onImport={then(onImport)}
+        onImportUnsaved={onImportUnsaved && then(onImportUnsaved)}
+      />
+    );
+  });
 }
