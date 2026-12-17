@@ -27,7 +27,8 @@ export function FieldsStep(p: {
       choices.has(info === null ? TIME_FIELD : listElementRef(info.field, ctx)),
     [choices, ctx],
   );
-  const setFields = (next: string[]) => p.onChange({ ...answers, fields: next });
+  // a bin width is in the unit of the field it was typed for
+  const setFields = (next: string[]) => p.onChange({ ...answers, fields: next, binWidth: null });
   const picker = (value: string | null, pick: (field: string) => void) => (
     <FieldPicker
       value={value}

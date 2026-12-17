@@ -41,6 +41,8 @@ function Wizard({ ctx, onClose }: { ctx: SchemaContext; onClose(): void }) {
   const [answers, setAnswers] = useState<WizardAnswers | null>(null);
   // the view of the preview; Create adds this very one
   const [draft, setDraft] = useState<ViewSpec | null>(null);
+  // null until the user types one: the suggested title follows the answers
+  const [typedTitle, setTypedTitle] = useState<string | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const index = STEPS.indexOf(step);
 
@@ -52,13 +54,17 @@ function Wizard({ ctx, onClose }: { ctx: SchemaContext; onClose(): void }) {
   }, [step]);
 
   const pickGoal = (goal: WizardGoal) => {
-    if (answers?.goal !== goal) setAnswers({ goal, fields: [] });
+    if (answers?.goal !== goal) {
+      setAnswers({ goal, fields: [] });
+      setTypedTitle(null);
+    }
     setStep("fields");
   };
   const next = () => {
     if (!answers) return;
     if (step === "summary") {
-      setDraft({ ...wizardToSpec(answers, ctx), title: suggestTitle(answers, ctx, t) });
+      const title = typedTitle ?? suggestTitle(answers, ctx, t);
+      setDraft({ ...wizardToSpec(answers, ctx), title });
     }
     setStep(STEPS[index + 1] ?? step);
   };
@@ -118,7 +124,10 @@ function Wizard({ ctx, onClose }: { ctx: SchemaContext; onClose(): void }) {
           spec={draft}
           ctx={ctx}
           title={draft.title}
-          onTitle={(title) => setDraft({ ...draft, title })}
+          onTitle={(title) => {
+            setTypedTitle(title);
+            setDraft({ ...draft, title });
+          }}
         />
       )}
     </Dialog>

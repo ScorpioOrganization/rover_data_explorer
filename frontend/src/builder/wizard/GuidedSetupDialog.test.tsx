@@ -205,6 +205,61 @@ describe("GuidedSetupDialog", () => {
     expect(views()[0]?.title).toBe("Ping of the base");
   });
 
+  it("Back keeps the answers and a typed title", () => {
+    show();
+    click(/Distribution/);
+    pick(PING);
+    click("Next");
+    fireEvent.change(screen.getByRole("spinbutton"), { target: { value: "5" } });
+    click("Next");
+    fireEvent.change(screen.getByRole("textbox", { name: "Title" }), {
+      target: { value: "My pings" },
+    });
+    click("Back");
+    expect(screen.getByTestId("wizard-sentence")).toHaveTextContent("(bins of 5 ms)");
+    click("Next");
+    expect(screen.getByRole("textbox", { name: "Title" })).toHaveValue("My pings");
+    // a title that was not typed follows the answers, and the width was for the other field
+    click("Back");
+    click("Back");
+    pick("vesc1_current.data");
+    click("Next");
+    expect(screen.getByTestId("wizard-sentence")).toHaveTextContent("(automatic bins)");
+  });
+
+  it("a suggested title follows the answers", () => {
+    show();
+    click(/Distribution/);
+    pick(PING);
+    click("Next");
+    click("Next");
+    click("Back");
+    click("Back");
+    pick("vesc1_current.data");
+    click("Next");
+    click("Next");
+    expect(screen.getByRole("textbox", { name: "Title" })).toHaveValue(
+      "Distribution of vesc1_current.data",
+    );
+  });
+
+  it("each step moves the focus to its heading", () => {
+    show();
+    click(/Distribution/);
+    expect(screen.getByRole("heading", { name: "Choose the data" })).toHaveFocus();
+  });
+
+  it("the position can come from another topic", () => {
+    show();
+    click(/Value over position/);
+    pick(PING);
+    fireEvent.change(screen.getByRole("combobox", { name: "Position from" }), {
+      target: { value: "path_planner_set_goal" },
+    });
+    click("Next");
+    expect(screen.getByTestId("wizard-sentence")).toHaveTextContent("on path_planner_set_goal");
+  });
+
   it("a table asks for a topic", () => {
     show();
     click(/^Table/);

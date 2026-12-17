@@ -3,7 +3,7 @@
     "title": {
       "dialog": "Guided setup",
       "label": "Title",
-      "auto": "Automatic: the names of the fields",
+      "auto": "Automatic",
       "over_position": "{{field}} on {{entry}}",
       "compare": "{{y}} against {{x}}",
       "distribution": "Distribution of {{field}}"
@@ -67,6 +67,7 @@
       "distribution_width": "Histogram of {{field}} (bins of {{width}})",
       "distribution_values": "Histogram of {{field}} (one bar per value)",
       "table": "Table of the records of {{entry}}",
+      "table_list": "Table of the elements of {{list}}",
       "events": "Events and states of {{fields}}"
     },
     "later": "You can change everything later in the inspector."

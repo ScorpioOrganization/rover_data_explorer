@@ -149,8 +149,17 @@ describe("fieldChoices", () => {
     expect(fields).not.toContain(STATE);
     expect(fields).not.toContain("routerboard_base_link_2_4ghz.ip_address");
     expect(fields).not.toContain("@time");
-    // the server aligns a field of a message list with no other topic
-    expect(fields.filter((f) => f.includes("[]"))).toEqual([]);
+  });
+
+  it("leaves out fields of message lists, whose elements a view would mix", () => {
+    for (const goal of ["over_time", "over_position", "compare", "distribution"] as const) {
+      const fields = [...fieldChoices(goal, testCtx), ...fieldChoices(goal, ctx)];
+      expect(fields.length, goal).toBeGreaterThan(0);
+      expect(
+        fields.filter((f) => f.includes("[]")),
+        goal,
+      ).toEqual([]);
+    }
   });
 
   it("over_position ignores child table position roles", () => {
@@ -229,6 +238,9 @@ describe("describeAnswers", () => {
     );
     expect(say({ goal: "table", fields: ["robot_pose"] })).toBe(
       "Table of the records of robot_pose",
+    );
+    expect(say({ goal: "table", fields: ["path_planner_path"] })).toBe(
+      "Table of the elements of path_planner_path.poses[]",
     );
     expect(say({ goal: "events", fields: [STATE] })).toBe(`Events and states of ${STATE}`);
   });

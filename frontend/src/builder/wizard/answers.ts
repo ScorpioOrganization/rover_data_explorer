@@ -2,7 +2,7 @@
 // sentence that says what the new view will show.
 import type { TFunction } from "i18next";
 import { AGGREGATES } from "../ChipMenu";
-import { TIME_FIELD, isChildField, isTime } from "../../model/fieldRef";
+import { TIME_FIELD, isTime } from "../../model/fieldRef";
 import type { Aggregate } from "../../model/generated/Aggregate";
 import type { ViewKind } from "../../model/generated/ViewKind";
 import { listElementRef, type SchemaContext } from "../../model/schemaContext";
@@ -35,10 +35,15 @@ export interface WizardAnswers {
 export const DEFAULT_AGGREGATE: Aggregate = "mean";
 export const DEFAULT_CELL_M = CELL_M;
 
+/** The list a table of `entry` shows: the first one when the main table has no field, else none. */
+const shownList = (entry: string, ctx: SchemaContext) => {
+  const topic = ctx.topic(entry);
+  return topic?.fields.length === 0 ? topic.children[0] : undefined;
+};
+
 /** The fields of a table of `entry`: its main table, else its first list of messages. */
 export function tableFields(entry: string, ctx: SchemaContext): string[] {
-  const topic = ctx.topic(entry);
-  const fields = topic?.fields.length ? topic.fields : (topic?.children[0]?.fields ?? []);
+  const fields = shownList(entry, ctx)?.fields ?? ctx.topic(entry)?.fields ?? [];
   return fields.map((f) => f.field);
 }
 
@@ -56,10 +61,10 @@ function offers(goal: WizardGoal, field: string, ctx: SchemaContext): boolean {
   const info = ctx.field(field);
   switch (goal) {
     case "over_position":
-      // the mean of state codes says nothing; a field of a message list aligns with no other topic
-      return !isChildField(field) && (isNumeric(field, ctx) || info?.ty === "bool");
+      // the mean of state codes says nothing
+      return isNumeric(field, ctx) || info?.ty === "bool";
     case "compare":
-      return !isChildField(field);
+      return true;
     case "events":
       return info?.ty === "enum" || info?.ty === "bool" || info?.role === "counter";
     default:
@@ -67,7 +72,11 @@ function offers(goal: WizardGoal, field: string, ctx: SchemaContext): boolean {
   }
 }
 
-/** The fields offered for a goal, in schema order; for a table the topics. */
+/**
+ * The fields offered for a goal, in schema order; for a table the topics. Fields of a message list
+ * ("a[].b") are not offered: a view without a split mixes the elements (all CAN devices in one
+ * line), and the server aligns them with no other topic. The shelves take them, with Split by.
+ */
 export function fieldChoices(goal: WizardGoal, ctx: SchemaContext): string[] {
   const { topics } = ctx.schema;
   if (goal === "table") {
@@ -77,7 +86,7 @@ export function fieldChoices(goal: WizardGoal, ctx: SchemaContext): string[] {
   const def = kind && getViewType(kind)?.shelves.find((s) => s.id === shelf);
   if (!def) return [];
   const spec = emptyViewSpec(kind);
-  const fields = topics.flatMap((t) => [...t.fields, ...t.children.flatMap((c) => c.fields)]);
+  const fields = topics.flatMap((t) => t.fields);
   return [TIME_FIELD, ...fields.map((f) => listElementRef(f.field, ctx))].filter(
     (f) => def.accepts(f, ctx, spec) === true && offers(goal, f, ctx),
   );
@@ -117,8 +126,12 @@ export function describeAnswers(a: WizardAnswers, ctx: SchemaContext, t: TFuncti
       const width = `${a.binWidth} ${unitOf(a.fields[0] ?? "", ctx)}`.trim();
       return t("wizard.describe.distribution_width", { field: first, width });
     }
-    case "table":
-      return t("wizard.describe.table", { entry: first });
+    case "table": {
+      const list = shownList(first, ctx)?.field;
+      return list === undefined
+        ? t("wizard.describe.table", { entry: first })
+        : t("wizard.describe.table_list", { list });
+    }
     case "events":
       return t("wizard.describe.events", { fields });
     case "map3d":
