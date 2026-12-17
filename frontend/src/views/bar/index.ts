@@ -6,7 +6,7 @@ import { hasValue, isCategorical } from "../common2d";
 import type { ShelfDef, ViewType } from "../types";
 import { BarInspector } from "./BarInspector";
 import { BarRenderer } from "./BarRenderer";
-import { accepts, defaults, isBarX } from "./defaults";
+import { accepts, askedSpec, defaults, isBarX } from "./defaults";
 import { barExporters } from "./exporters";
 
 const shelves: ShelfDef[] = [
@@ -53,4 +53,5 @@ export const barType: ViewType<ViewSpec> = {
   Inspector: BarInspector,
   Renderer: BarRenderer,
   exporters: barExporters,
+  asked: askedSpec,
 };

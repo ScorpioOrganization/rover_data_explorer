@@ -3,11 +3,11 @@
 mod common;
 
 use common::{align, map2d, req_with};
-use rde_model::{CondExpr, CondMode, Condition, Interval};
+use rde_model::{CondExpr, CondMode, Condition, ConditionError, Interval, ViewKind};
+use rde_query::SessionQuery;
 use rde_query::test_support::{
-    ChildSpec, Col, at, build_session, on_change, open_fixture, periodic, start_ns, win,
+    ChildSpec, Col, at, build_session, meta, on_change, open_fixture, periodic, start_ns, win,
 };
-use rde_query::{QueryError, SessionQuery};
 
 const PX: &str = "robot_pose.pose.position.x";
 const PY: &str = "robot_pose.pose.position.y";
@@ -76,8 +76,12 @@ fn in_area_min_duration() {
 fn in_area_missing_entry_is_unknown_entry() {
     let q = open_fixture("m3_v1_no_pose");
     let c = area([0.0, 1.0, 0.0, 1.0], None);
-    let e = q.conditions(&[c], win(&q, 0.0, 20.0)).unwrap_err();
-    assert!(matches!(&e, QueryError::UnknownEntry(n) if n == "robot_pose"));
+    let r = q.conditions(&[c], win(&q, 0.0, 20.0)).unwrap();
+    let e = r[0].error.as_ref().unwrap();
+    assert_eq!(
+        (&*e.code, &*e.message),
+        ("unknown_entry", "unknown entry robot_pose")
+    );
 }
 
 #[test]
@@ -85,30 +89,28 @@ fn bad_areas_are_refused() {
     let q = open_fixture("m3_pose_gap");
     let error = |x: &str, y: &str, rect: [f64; 4], min: Option<f64>| {
         q.conditions(&[in_rect(x, y, rect, min)], win(&q, 0.0, 180.0))
-            .unwrap_err()
+            .unwrap()
+            .remove(0)
+            .error
+            .unwrap()
+    };
+    let invalid = |e: &ConditionError, text: &str| {
+        assert_eq!(e.code, "invalid_request", "{e:?}");
+        assert!(e.message.contains(text), "{e:?}");
     };
     let unit = [0.0, 1.0, 0.0, 1.0];
     let e = error(PX, "path_planner_set_goal.position.y", unit, None);
-    assert!(
-        matches!(&e, QueryError::InvalidRequest(t) if t == "area_fields_different_topics"),
-        "{e:?}"
-    );
+    invalid(&e, "area_fields_different_topics");
     let e = error(PX, "robot_pose.pose.position.w", unit, None);
-    assert!(
-        matches!(&e, QueryError::UnknownField(f) if f == "robot_pose.pose.position.w"),
-        "{e:?}"
-    );
+    assert_eq!(e.code, "unknown_field", "{e:?}");
     let e = error("robot_pose.header.frame_id", PY, unit, None);
-    assert!(matches!(e, QueryError::InvalidRequest(_)), "{e:?}");
+    invalid(&e, "");
     for bad in [f64::NAN, f64::INFINITY] {
         let e = error(PX, PY, [0.0, bad, 0.0, 1.0], None);
-        assert!(
-            matches!(&e, QueryError::InvalidRequest(t) if t == "area_bounds_not_finite"),
-            "{e:?}"
-        );
+        invalid(&e, "area_bounds_not_finite");
     }
     let e = error(PX, PY, unit, Some(-1.0));
-    assert_eq!(e.code(), "bad_value");
+    assert_eq!(e.code, "bad_value");
 }
 
 #[test]
@@ -182,4 +184,37 @@ fn a_message_is_inside_when_one_of_its_points_is() {
     );
     let r = q.conditions(&[c], w).unwrap();
     assert_eq!(seconds(&r[0].intervals, at(0.0)), [(0.0, 4.0), (8.0, 10.0)]);
+}
+
+#[test]
+fn an_area_over_two_lists_is_refused_the_same_way_by_every_mode() {
+    let list = |field| ChildSpec {
+        field,
+        parent_row: vec![0],
+        cols: vec![("v", Col::F64(vec![Some(1.0)]))],
+    };
+    let mut path = on_change("path");
+    path.t_ns = vec![at(0.0)];
+    path.cols = vec![("seq", Col::I64(vec![Some(1)]))];
+    path.children = vec![list("a"), list("b")];
+    let tc = build_session(10.0, vec![path], vec![]);
+    let q = SessionQuery::open(&tc.cache).unwrap();
+    let window = Interval {
+        t0_ns: at(0.0),
+        t1_ns: at(10.0),
+    };
+    for mode in [CondMode::Only, CondMode::Exclude, CondMode::Highlight] {
+        let c = Condition {
+            mode,
+            ..in_rect("path.a[].v", "path.b[].v", [0.0, 1.0, 0.0, 1.0], None)
+        };
+        let results = q.conditions(std::slice::from_ref(&c), window).unwrap();
+        assert!(results[0].error.is_some(), "{mode:?}");
+        let mut spec = map2d("path.seq", "path.seq", None, None);
+        spec.kind = ViewKind::TimeSeries;
+        spec.encodings.x = None;
+        let batch = q.run(&req_with(spec, window, vec![c.clone()])).unwrap();
+        let failed = format!("[\"{}\"]", c.id);
+        assert_eq!(meta(&batch, "rde.failed_conditions"), failed, "{mode:?}");
+    }
 }

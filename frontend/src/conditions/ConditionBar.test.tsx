@@ -109,25 +109,39 @@ describe("ConditionBar", () => {
     expect(within(chip("c1")).queryByText(/interval/)).toBeNull();
   });
 
-  it("shows a server error on the chip", async () => {
-    // an unknown label, as after importing a workspace into another session
-    useWorkspaceStore.setState({ conditions: [halt("c1", "STOP"), halt("c2")] });
-    mockFetch({ [CONDITIONS]: () => apiErrorResponse(400, "unknown_enum_label") });
+  it("a condition with an error is red and names the reason, the other chips keep their counts", async () => {
+    useWorkspaceStore.setState({ conditions: [halt("c1"), halt("c2"), halt("c3")] });
+    mockFetch({
+      [CONDITIONS]: () =>
+        Response.json([
+          { id: "c1", intervals: [], error: { code: "unknown_field", message: "backend text" } },
+          { id: "c2", intervals: [iv(10, 20)] },
+          { id: "c3", intervals: [], error: { code: "brand_new", message: "backend text" } },
+        ]),
+    });
     renderBar();
-    await waitFor(() =>
-      expect(within(chip("c1")).getByText(t("errors.unknown_enum_label"))).toBeVisible(),
-    );
-    expect(within(chip("c2")).queryByText(t("errors.unknown_enum_label"))).toBeNull();
-    // never the backend message text
-    expect(screen.queryByText(/test unknown_enum_label/)).toBeNull();
+    await waitFor(() => expect(within(chip("c2")).getByText("1 interval, 0:10")).toBeVisible());
+    const reason = t("errors.unknown_field");
+    expect(chip("c1")).toHaveAttribute("data-error", "unknown_field");
+    expect(chip("c1")).toHaveAttribute("title", reason);
+    expect(chip("c1")).toHaveAccessibleName(`autonomy_manager_state.state == HALT: ${reason}`);
+    expect(within(chip("c1")).getByRole("status")).toHaveTextContent(reason);
+    expect(within(chip("c1")).queryByText(/interval/)).toBeNull();
+    expect(chip("c2")).not.toHaveAttribute("data-error");
+    expect(within(chip("c2")).queryByRole("status")).toBeNull();
+    // a code the catalog does not know
+    expect(within(chip("c3")).getByRole("status")).toHaveTextContent(t("conditions.failed"));
+    expect(screen.queryByText(/backend text/)).toBeNull();
   });
 
-  it("shows a server error it cannot place on every enabled chip", async () => {
+  it("shows an error of the whole request on every enabled chip", async () => {
     useWorkspaceStore.setState({ conditions: [halt("c1"), { ...halt("c2"), enabled: false }] });
-    mockFetch({ [CONDITIONS]: () => apiErrorResponse(400, "bad_value") });
+    mockFetch({ [CONDITIONS]: () => apiErrorResponse(400, "invalid_request") });
     renderBar();
-    await waitFor(() => expect(within(chip("c1")).getByText(t("errors.bad_value"))).toBeVisible());
-    expect(within(chip("c2")).queryByText(t("errors.bad_value"))).toBeNull();
+    await waitFor(() =>
+      expect(within(chip("c1")).getByText(t("errors.invalid_request"))).toBeVisible(),
+    );
+    expect(within(chip("c2")).queryByText(t("errors.invalid_request"))).toBeNull();
   });
 
   it("removes a chip with its x", () => {

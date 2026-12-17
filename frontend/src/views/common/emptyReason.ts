@@ -6,7 +6,7 @@ import type { Encoding } from "../../model/generated/Encoding";
 import type { ViewSpec } from "../../model/generated/ViewSpec";
 import { entryOf, isTime } from "../../model/fieldRef";
 import type { SchemaContext } from "../../model/schemaContext";
-import { defaultBaseEntry, encodingEntries, specEntries } from "../../model/viewSpec";
+import { defaultBaseEntry, encodingEntries } from "../../model/viewSpec";
 
 export type EmptyReason =
   /** Hint "Drag fields from the data tree onto X, Y, Color". */
@@ -34,8 +34,9 @@ function seriesOf(spec: ViewSpec): string[] {
 }
 
 /**
- * Why the view is empty, in this order: error, no fields, topic missing, topic empty (every topic
- * of the encodings has count 0), no data in the window, all excluded by conditions, tolerance too
+ * Why the view is empty, in this order: error, no fields, topic missing (of an encoding; a filter
+ * on a missing topic fails alone, which the header marker says), topic empty (every topic of the
+ * encodings has count 0), no data in the window, all excluded by conditions, tolerance too
  * small (some series unmatched; partial when other series have rows). Null when the view has data,
  * or while its first result is loading. `rows` is the number of rows of the result.
  */
@@ -49,7 +50,7 @@ export function emptyReason(
   if (error) return { kind: "error", error };
   const entries = encodingEntries(spec);
   if (entries.length === 0) return { kind: "no_fields" };
-  const missing = specEntries(spec).filter((entry) => ctx.topic(entry) === undefined);
+  const missing = entries.filter((entry) => ctx.topic(entry) === undefined);
   if (missing.length > 0) return { kind: "topic_missing", entries: missing };
   if (entries.every((entry) => ctx.topic(entry)?.count === 0)) {
     return { kind: "topic_empty", entries };

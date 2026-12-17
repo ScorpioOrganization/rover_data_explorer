@@ -23,3 +23,14 @@ export function accepts(enc: Encodings, ctx: SchemaContext): boolean {
 /** Whether the spec asks for cells: a bin on X or Y. */
 export const isBinned = (spec: ViewSpec) =>
   spec.encodings.x?.bin != null || spec.encodings.y[0]?.bin != null;
+
+/**
+ * The spec to query: none without X or Y, cells without Split and Size (cells of several split
+ * values would cover each other).
+ */
+export function askedSpec(spec: ViewSpec): ViewSpec | null {
+  const e = spec.encodings;
+  if (!e.x || e.y.length === 0) return null;
+  if (!isBinned(spec) || (!e.split && !e.size)) return spec;
+  return { ...spec, encodings: { ...e, split: null, size: null } };
+}

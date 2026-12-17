@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ApiError } from "../../data/api";
 import type { ResultMeta } from "../../data/resultMeta";
+import type { Condition } from "../../model/generated/Condition";
 import type { ViewSpec } from "../../model/generated/ViewSpec";
 import { makeSchemaContext } from "../../model/schemaContext";
 import { addFieldToSpec, emptyViewSpec } from "../../model/viewSpec";
@@ -17,6 +18,7 @@ function meta(m: Partial<ResultMeta> = {}): ResultMeta {
     rowsInWindow: 10,
     rowsAfterConditions: 10,
     unmatchedSeries: [],
+    failedConditions: [],
     bucketNs: 0,
     truncated: false,
     totalRows: 0,
@@ -49,6 +51,25 @@ describe("emptyReason", () => {
     });
     const fixed = removeMissingTopics(spec, ctx);
     expect(fixed.encodings.y.map((e) => e.field)).toEqual(["vesc1_current.data"]);
+  });
+
+  it("a filter on a missing topic leaves the chart: the marker and the red chip tell of it", () => {
+    const filter = (id: string, expr: Condition["expr"]): Condition => ({
+      id,
+      expr,
+      min_duration_s: null,
+      mode: "only",
+      enabled: true,
+    });
+    const area = { x: "gone_pose.x", y: "gone_pose.y", x0: 0, x1: 1, y0: 0, y1: 1 };
+    const spec = {
+      ...withY("vesc1_current.data"),
+      filters: [
+        filter("f1", { type: "compare", field: "gone_topic.data", op: ">", value: 1 }),
+        filter("f2", { type: "in_area", ...area }),
+      ],
+    };
+    expect(emptyReason(spec, ctx, meta({ failedConditions: ["f1", "f2"] }), 10, null)).toBeNull();
   });
 
   it("topic has no records: path_planner_cancel_path count 0 gives topic_empty", () => {

@@ -4,8 +4,10 @@ import { Button } from "../app/ui/Button";
 import { Icon } from "../app/ui/icons";
 import { Popover } from "../app/ui/Popover";
 import { Switch } from "../app/ui/Switch";
+import { chipError } from "../conditions/chipError";
 import { ConditionChip } from "../conditions/ConditionChip";
 import { ConditionForm } from "../conditions/ConditionForm";
+import { useViewConditionIntervals } from "../data/useConditionIntervals";
 import type { Condition } from "../model/generated/Condition";
 import type { ViewSpec } from "../model/generated/ViewSpec";
 import type { SchemaContext } from "../model/schemaContext";
@@ -40,6 +42,11 @@ export function FilterShelf(p: {
     if (d !== undefined) setSerial((n) => n + 1);
   };
   const spec = p.spec;
+  // for the errors of the chips; the request of the bands, in the views that draw them
+  const evaluated = useViewConditionIntervals(
+    spec,
+    spec.filters.some((c) => c.enabled),
+  );
 
   const setFilter = (i: number, c: Condition) =>
     p.onChange({ ...spec, filters: spec.filters.map((f, j) => (j === i ? c : f)) });
@@ -58,6 +65,7 @@ export function FilterShelf(p: {
           <ConditionChip
             key={c.id}
             condition={c}
+            error={chipError(c, p.ctx, evaluated)}
             onChange={(next) => setFilter(i, next)}
             onRemove={() => p.onChange(removeFieldFromSpec(spec, "filter", i))}
           />

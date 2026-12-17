@@ -32,7 +32,7 @@ use parquet::arrow::ArrowWriter;
 use parquet::basic::{Compression, ZstdLevel};
 use parquet::file::properties::WriterProperties;
 use rde_model::{
-    Align, ColumnType, ExportFormat, FieldRef, Interval, QueryRequest, ViewKind, ViewSpec,
+    Align, ColumnType, CondMode, ExportFormat, FieldRef, Interval, QueryRequest, ViewKind, ViewSpec,
 };
 
 use crate::QueryError;
@@ -512,7 +512,13 @@ pub(crate) fn export(
             kind_name(kind)
         )));
     }
-    let keep = checked_keep(ctx, req)?.map(crate::intervals::normalize);
+    let kept = checked_keep(ctx, req)?;
+    // A file has no place to say that a condition was left out, and its rows would look
+    // complete. A Highlight condition does not change them.
+    if let Some(f) = (kept.failed.into_iter()).find(|f| f.mode != CondMode::Highlight) {
+        return Err(f.error);
+    }
+    let keep = kept.keep.map(crate::intervals::normalize);
     let keep = keep.as_deref();
     let window = effective_window(req)?;
     match kind {

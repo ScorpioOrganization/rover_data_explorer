@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { useWorkspaceStore } from "../app/stores/workspaceStore";
 import type { ViewSpec } from "../model/generated/ViewSpec";
 import { enc, openTestSession, specOf, testViewType, yEntries } from "../test/viewTypes";
+import { withQueryClient } from "../test/withQueryClient";
 import { registerView } from "../views/registry";
 import { timeSeriesType } from "../views/timeseries";
 import { Inspector } from "./Inspector";
@@ -25,7 +26,7 @@ function select(spec: ViewSpec) {
   const store = useWorkspaceStore.getState();
   store.addView(spec);
   store.selectView(spec.id);
-  render(<Inspector />);
+  render(withQueryClient(<Inspector />));
 }
 
 function sectionTitles(): string[] {
@@ -111,7 +112,7 @@ describe("Inspector", () => {
   });
 
   it("shows the hint when nothing is selected", () => {
-    render(<Inspector />);
+    render(withQueryClient(<Inspector />));
     expect(screen.getByText(/Select a view/)).toBeInTheDocument();
     expect(sectionTitles()).toEqual([]);
   });

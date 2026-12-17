@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type DragEvent } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { addFieldChecked } from "../../builder/shelfLogic";
 import { hasFieldDrag, readFieldDrag } from "../../datatree/drag";
@@ -6,8 +6,13 @@ import type { ResultMeta } from "../../data/resultMeta";
 import { ViewSizeContext, useViewData } from "../../data/useViewData";
 import { parseFieldRef } from "../../model/fieldRef";
 import type { ViewSpec } from "../../model/generated/ViewSpec";
+import { NO_ENCODINGS } from "../../model/viewSpec";
 import { getViewType } from "../../views/registry";
-import { DEFAULT_VIEW_WIDTH, reportViewWidth } from "../../views/viewHandles";
+import {
+  DEFAULT_VIEW_WIDTH,
+  reportFailedConditions,
+  reportViewWidth,
+} from "../../views/viewHandles";
 import { useSessionStore } from "../stores/sessionStore";
 import { useWorkspaceStore } from "../stores/workspaceStore";
 import { useEscapeLayer } from "../ui/escapeStack";
@@ -58,6 +63,13 @@ function Frame({ spec }: { spec: ViewSpec }) {
   const body = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ width: DEFAULT_VIEW_WIDTH, height: DEFAULT_VIEW_HEIGHT });
   const [meta, setMeta] = useState<ResultMeta | null>(null);
+  const failed = meta?.failedConditions.length ?? 0;
+  useEffect(() => reportFailedConditions(id, meta?.failedConditions ?? []), [id, meta]);
+  // what the renderer queries, so both share one request
+  const asked = useMemo(
+    () => (type?.asked ? type.asked(spec) : spec) ?? { ...spec, encodings: NO_ENCODINGS },
+    [type, spec],
+  );
   const store = useWorkspaceStore.getState;
 
   // The body size, for the renderer and for exports; a hidden (0 size) body keeps the last size.
@@ -94,6 +106,16 @@ function Frame({ spec }: { spec: ViewSpec }) {
         {spec.time.scope === "pinned" && (
           <span className="rde-view-pinned">
             <Icon name="pin" size={14} label={t("views.pinned")} />
+          </span>
+        )}
+        {failed > 0 && (
+          <span
+            className="rde-view-conditions-failed"
+            data-conditions-failed={failed}
+            title={t("workspace.view.conditionsFailedHint")}
+          >
+            <Icon name="warning" size={14} />
+            <span>{t("workspace.view.conditionsFailed", { count: failed })}</span>
           </span>
         )}
         {type && <HelpPopover topic={type.help} />}
@@ -134,7 +156,7 @@ function Frame({ spec }: { spec: ViewSpec }) {
           )}
           {type && ctx && (
             <>
-              <RowCounts spec={spec} onMeta={setMeta} />
+              <RowCounts spec={asked} onMeta={setMeta} />
               <type.Renderer
                 spec={spec}
                 ctx={ctx}
@@ -150,8 +172,8 @@ function Frame({ spec }: { spec: ViewSpec }) {
   );
 }
 
-// Reads the row counts of the view's result for the data-rows-* attributes of the body. It uses
-// the same query (same key) as the renderer, so react-query sends one request for both.
+// Reads the row counts and the failed conditions of the view's result. `spec` is the one the
+// renderer queries (ViewType.asked), so react-query sends one request for both.
 function RowCounts(p: { spec: ViewSpec; onMeta(m: ResultMeta | null): void }) {
   const { meta } = useViewData(p.spec);
   const { onMeta } = p;

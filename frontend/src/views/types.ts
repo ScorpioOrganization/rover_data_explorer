@@ -105,6 +105,12 @@ export interface ViewType<S extends ViewSpec = ViewSpec> {
   Renderer: FC<RendererProps<S>>;
   exporters: Exporter<S>[];
   /**
+   * The spec the Renderer queries when it can differ from the view's own (encodings the server
+   * refuses together left out), null while a field is missing the server needs. The view frame
+   * reads its counts and failed conditions from this query. Default: the spec as it is.
+   */
+  asked?(spec: S): ViewSpec | null;
+  /**
    * The view reads receive times only and ignores `use_stamp` (table, events): the builder offers
    * no "Use header stamp" switch on its chips. Default false.
    */

@@ -60,6 +60,16 @@ pub struct ConditionsRequest {
     pub window: Interval,
 }
 
+/// Why a condition could not be evaluated.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct ConditionError {
+    /// Error code as in an error response, for example `unknown_field`.
+    pub code: String,
+    /// English detail for the log and the developer; the UI shows the text of `code`.
+    pub message: String,
+}
+
 /// The matched time of one condition, or of [`KEEP_ID`] / [`HIGHLIGHT_ID`].
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export)]
@@ -67,6 +77,11 @@ pub struct ConditionResult {
     pub id: String,
     #[serde(default)]
     pub intervals: Vec<Interval>,
+    /// Set when the condition could not be evaluated; `intervals` is empty then. Never set on
+    /// `@keep` and `@highlight`, which combine the conditions that did not fail.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub error: Option<ConditionError>,
 }
 
 /// File format of an export.

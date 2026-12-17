@@ -3,9 +3,10 @@
 use arrow::record_batch::RecordBatch;
 use rde_model::{Condition, Interval, QueryRequest, TimeScope, ViewKind};
 
+use crate::conditions::Kept;
 use crate::session::Ctx;
 use crate::{
-    QueryError, align, bins, conditions, events, frame, points, summary, table, timeseries,
+    QueryError, align, bins, conditions, events, frame, meta, points, summary, table, timeseries,
 };
 
 /// The workspace conditions of the request (unless the view ignores them) and the view's own
@@ -46,19 +47,14 @@ pub(crate) fn kind_name(kind: ViewKind) -> String {
 }
 
 /// Validates `req` (pixel width, tolerance, window) and returns the keep set of its effective
-/// conditions (None: no condition). Shared by `run` and the export (M2.6).
-pub(crate) fn checked_keep(
-    ctx: &Ctx,
-    req: &QueryRequest,
-) -> Result<Option<Vec<Interval>>, QueryError> {
+/// conditions, with those that failed. Shared by `run` and the export (M2.6).
+pub(crate) fn checked_keep(ctx: &Ctx, req: &QueryRequest) -> Result<Kept, QueryError> {
     req.validate()?;
     align::check_tolerance(req.view.align.as_ref())?;
     let window = effective_window(req)?;
     let conds = effective_conditions(req);
-    // keep_intervals evaluates every effective Only/Exclude condition, so a bad one is an error,
-    // never ignored silently.
     if conds.is_empty() {
-        return Ok(None);
+        return Ok(Kept::default());
     }
     // A view on stamps needs the keep set over a window widened by the stamp latency; the other
     // kinds read receive times only.
@@ -74,8 +70,22 @@ pub(crate) fn checked_keep(
 }
 
 pub(crate) fn run(ctx: &Ctx, req: &QueryRequest) -> Result<RecordBatch, QueryError> {
-    let keep = checked_keep(ctx, req)?;
-    let keep = keep.as_deref();
+    let kept = checked_keep(ctx, req)?;
+    let mut batch = run_kind(ctx, req, kept.keep.as_deref())?;
+    // A condition that failed was left out; the result says so instead of hiding it.
+    let failed: Vec<&str> = kept.failed.iter().map(|f| f.id.as_str()).collect();
+    batch.schema_metadata_mut().insert(
+        meta::FAILED_CONDITIONS.to_string(),
+        serde_json::json!(failed).to_string(),
+    );
+    Ok(batch)
+}
+
+fn run_kind(
+    ctx: &Ctx,
+    req: &QueryRequest,
+    keep: Option<&[Interval]>,
+) -> Result<RecordBatch, QueryError> {
     match req.view.kind {
         ViewKind::TimeSeries => timeseries::timeseries(ctx, req, keep),
         ViewKind::Table => table::table(ctx, req, keep),

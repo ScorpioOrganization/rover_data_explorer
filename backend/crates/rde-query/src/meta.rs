@@ -12,6 +12,9 @@ pub const ROWS_IN_WINDOW: &str = "rde.rows_in_window";
 pub const ROWS_AFTER_CONDITIONS: &str = "rde.rows_after_conditions";
 /// JSON array of the series names with no matched value, "[]" if none.
 pub const UNMATCHED_SERIES: &str = "rde.unmatched_series";
+/// View queries: JSON array of the ids of the conditions in effect that could not be evaluated
+/// and were left out, in request order, "[]" if none (M3.24).
+pub const FAILED_CONDITIONS: &str = "rde.failed_conditions";
 /// Bucket width in ns when downsampled, else "0".
 pub const BUCKET_NS: &str = "rde.bucket_ns";
 /// Table: "true" when the rows were capped.

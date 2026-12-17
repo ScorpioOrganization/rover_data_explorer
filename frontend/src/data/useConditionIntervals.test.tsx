@@ -64,6 +64,7 @@ describe("useConditionIntervals", () => {
     await waitFor(() => expect(result.current.keep).not.toBeNull());
     expect(result.current).toEqual({
       byId: { c1: [iv(10, 20)] },
+      errors: {},
       keep: [iv(0, 600)],
       highlight: [iv(10, 20)],
       loading: false,
@@ -76,6 +77,24 @@ describe("useConditionIntervals", () => {
     } satisfies ConditionsRequest);
   });
 
+  it("exposes the errors by condition id", async () => {
+    useWorkspaceStore.setState({ conditions: [condition("c1"), condition("c2")] });
+    const error = { code: "unknown_field", message: "unknown field a.b" };
+    mockFetch({
+      [CONDITIONS]: () =>
+        Response.json([
+          { id: "c1", intervals: [iv(10, 20)] },
+          { id: "c2", intervals: [], error },
+          { id: "@highlight", intervals: [iv(10, 20)] },
+        ]),
+    });
+    const { result } = renderHook(() => useConditionIntervals(), { wrapper });
+    await waitFor(() => expect(result.current.errors).toEqual({ c2: error }));
+    expect(result.current.byId).toEqual({ c1: [iv(10, 20)] });
+    expect(result.current.highlight).toEqual([iv(10, 20)]);
+    expect(result.current.error).toBeNull();
+  });
+
   it("asks nothing without enabled conditions", async () => {
     useWorkspaceStore.setState({ conditions: [condition("c1", false)] });
     const { calls } = mockFetch({});
@@ -84,6 +103,7 @@ describe("useConditionIntervals", () => {
     expect(calls).toHaveLength(0);
     expect(result.current).toEqual({
       byId: {},
+      errors: {},
       keep: null,
       highlight: null,
       loading: false,
@@ -118,7 +138,14 @@ describe("useConditionIntervals", () => {
         { id: "@highlight", intervals: [iv(10, 20)] },
       ]);
     mockFetch({ [CONDITIONS]: answer });
-    const empty = { byId: {}, keep: null, highlight: null, loading: false, error: null };
+    const empty = {
+      byId: {},
+      errors: {},
+      keep: null,
+      highlight: null,
+      loading: false,
+      error: null,
+    };
 
     const whole = renderHook(() => useConditionIntervals(), { wrapper });
     await waitFor(() => expect(whole.result.current.keep).not.toBeNull());

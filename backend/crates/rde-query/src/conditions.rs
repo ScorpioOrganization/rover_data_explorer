@@ -9,8 +9,8 @@ use std::cmp::Ordering;
 use std::collections::HashMap;
 
 use rde_model::{
-    ColumnType, CondExpr, CondMode, CondOp, Condition, ConditionResult, FieldRef, HIGHLIGHT_ID,
-    Interval, KEEP_ID,
+    ColumnType, CondExpr, CondMode, CondOp, Condition, ConditionError, ConditionResult, FieldRef,
+    HIGHLIGHT_ID, Interval, KEEP_ID,
 };
 use serde_json::Value;
 
@@ -256,13 +256,23 @@ fn changed_intervals(s: &Samples, mark_ns: i64) -> Vec<Interval> {
     intervals::normalize(out)
 }
 
-/// Intervals of a comparison on a topic field.
-fn field_intervals(
+/// A condition whose fields and values were checked against the schema; no sample was read yet.
+enum Prepared {
+    /// `changed`: the length of a mark in ns.
+    Changed(ResolvedField, i64),
+    Compare(ResolvedField, CondOp, Vec<Scalar>),
+    /// A comparison on `@time` needs no samples.
+    Time(Vec<Interval>),
+    Area(Box<area::Area>),
+}
+
+/// Checks a comparison on a topic field.
+fn prepare_field(
     ctx: &Ctx,
     field: &str,
     op: CondOp,
     value: &Value,
-) -> Result<Vec<Interval>, QueryError> {
+) -> Result<Prepared, QueryError> {
     let rf = resolve(ctx, field)?;
     // A whole list has no single value; `changed` would otherwise read nothing and match nothing.
     if matches!(
@@ -276,17 +286,27 @@ fn field_intervals(
     }
     if op == CondOp::Changed {
         let mark = change_mark_ns(field, value)?;
-        return Ok(changed_intervals(&samples(ctx, &rf)?, mark));
+        return Ok(Prepared::Changed(rf, mark));
     }
     let targets = targets(&rf, op, value)?;
-    let s = samples(ctx, &rf)?;
+    Ok(Prepared::Compare(rf, op, targets))
+}
+
+/// Intervals of a comparison on a topic field.
+fn field_intervals(
+    ctx: &Ctx,
+    rf: &ResolvedField,
+    op: CondOp,
+    targets: &[Scalar],
+) -> Result<Vec<Interval>, QueryError> {
+    let s = samples(ctx, rf)?;
     let ends = hold::sample_ends(&s.times, &rf.timing, hold::session_end_ns(ctx.schema));
     let hits = s
         .times
         .iter()
         .zip(&ends)
         .zip(&s.values)
-        .filter(|(_, values)| values.iter().any(|v| matches(v, op, &targets)))
+        .filter(|(_, values)| values.iter().any(|v| matches(v, op, targets)))
         .map(|((&t0_ns, &t1_ns), _)| Interval { t0_ns, t1_ns })
         .collect();
     Ok(intervals::normalize(hits))
@@ -346,16 +366,13 @@ fn time_intervals(ctx: &Ctx, op: CondOp, value: &Value) -> Result<Vec<Interval>,
     Ok(intervals::clip(&intervals::normalize(raw), span))
 }
 
-/// The matched time of `cond` over the whole session (not clipped), `min_duration_s` applied.
-pub(crate) fn condition_intervals(
-    ctx: &Ctx,
-    cond: &Condition,
-) -> Result<Vec<Interval>, QueryError> {
-    let (field, ivs) = match &cond.expr {
+/// Checks `cond` without reading a sample: what it reads, and its minimum duration in ns.
+fn prepare(ctx: &Ctx, cond: &Condition) -> Result<(Prepared, Option<i64>), QueryError> {
+    let (field, prepared) = match &cond.expr {
         CondExpr::Compare { field, op, value } if field == FieldRef::TIME => {
-            (field, time_intervals(ctx, *op, value)?)
+            (field, Prepared::Time(time_intervals(ctx, *op, value)?))
         }
-        CondExpr::Compare { field, op, value } => (field, field_intervals(ctx, field, *op, value)?),
+        CondExpr::Compare { field, op, value } => (field, prepare_field(ctx, field, *op, value)?),
         CondExpr::InArea {
             x,
             y,
@@ -363,18 +380,40 @@ pub(crate) fn condition_intervals(
             x1,
             y0,
             y1,
-        } => (x, area::eval(ctx, x, y, [*x0, *x1, *y0, *y1])?),
-    };
-    match cond.min_duration_s {
-        None => Ok(ivs),
-        Some(s) if s.is_finite() && s >= 0.0 => {
-            Ok(intervals::drop_shorter_than(&ivs, secs_to_ns(s)))
+        } => {
+            let area = area::prepare(ctx, x, y, [*x0, *x1, *y0, *y1])?;
+            (x, Prepared::Area(Box::new(area)))
         }
-        Some(_) => Err(bad_value(
-            field,
-            "min_duration_s must be a non negative number",
-        )),
-    }
+    };
+    let min_ns = match cond.min_duration_s {
+        None => None,
+        Some(s) if s.is_finite() && s >= 0.0 => Some(secs_to_ns(s)),
+        Some(_) => {
+            return Err(bad_value(
+                field,
+                "min_duration_s must be a non negative number",
+            ));
+        }
+    };
+    Ok((prepared, min_ns))
+}
+
+/// The matched time of `cond` over the whole session (not clipped), `min_duration_s` applied.
+pub(crate) fn condition_intervals(
+    ctx: &Ctx,
+    cond: &Condition,
+) -> Result<Vec<Interval>, QueryError> {
+    let (prepared, min_ns) = prepare(ctx, cond)?;
+    let ivs = match &prepared {
+        Prepared::Changed(rf, mark) => changed_intervals(&samples(ctx, rf)?, *mark),
+        Prepared::Compare(rf, op, targets) => field_intervals(ctx, rf, *op, targets)?,
+        Prepared::Time(ivs) => ivs.clone(),
+        Prepared::Area(area) => area::eval(ctx, area)?,
+    };
+    Ok(match min_ns {
+        None => ivs,
+        Some(min) => intervals::drop_shorter_than(&ivs, min),
+    })
 }
 
 /// The intersection of `sets`; None when there are none.
@@ -406,35 +445,47 @@ fn combine_keep(
     ))
 }
 
-/// Evaluates the enabled conditions among `conds` that `wanted` selects, in input order.
-fn evaluate<'a>(
-    ctx: &Ctx,
-    conds: &'a [Condition],
-    wanted: impl Fn(&Condition) -> bool,
-) -> Result<Vec<(&'a Condition, Vec<Interval>)>, QueryError> {
-    conds
-        .iter()
-        .filter(|c| c.enabled && wanted(c))
-        .map(|c| Ok((c, condition_intervals(ctx, c)?)))
-        .collect()
+/// A failure of the condition itself is kept (inner `Err`); an internal one (DuckDB, a cache
+/// file) says nothing about the condition and fails the request.
+fn own_failure<T>(result: Result<T, QueryError>) -> Result<Result<T, QueryError>, QueryError> {
+    match result {
+        Err(e) if e.code() == "internal" => Err(e),
+        other => Ok(other),
+    }
 }
 
-/// One entry per enabled condition in input order, then "@keep" when an enabled Only or
-/// Exclude condition exists, then "@highlight" when an enabled Highlight condition exists.
+/// One entry per enabled condition in input order, with its error when it cannot be evaluated;
+/// then "@keep" when an enabled Only or Exclude condition is left, then "@highlight" when an
+/// enabled Highlight condition is left.
 pub(crate) fn conditions(
     ctx: &Ctx,
     conds: &[Condition],
     window: Interval,
 ) -> Result<Vec<ConditionResult>, QueryError> {
     window.check()?;
-    let evaluated = evaluate(ctx, conds, |_| true)?;
-    let mut out: Vec<ConditionResult> = evaluated
-        .iter()
-        .map(|(c, ivs)| ConditionResult {
+    let mut evaluated: Vec<(&Condition, Vec<Interval>)> = Vec::new();
+    let mut out: Vec<ConditionResult> = Vec::new();
+    for c in conds.iter().filter(|c| c.enabled) {
+        let (intervals, error) = match own_failure(condition_intervals(ctx, c))? {
+            Ok(ivs) => {
+                let clipped = intervals::clip(&ivs, window);
+                evaluated.push((c, ivs));
+                (clipped, None)
+            }
+            Err(e) => {
+                let error = ConditionError {
+                    code: e.code().to_string(),
+                    message: e.to_string(),
+                };
+                (Vec::new(), Some(error))
+            }
+        };
+        out.push(ConditionResult {
             id: c.id.clone(),
-            intervals: intervals::clip(ivs, window),
-        })
-        .collect();
+            intervals,
+            error,
+        });
+    }
     let keep = combine_keep(&evaluated, window);
     let highlights = evaluated
         .iter()
@@ -447,29 +498,58 @@ pub(crate) fn conditions(
             None => h,
         }
     });
-    if let Some(k) = keep {
-        out.push(ConditionResult {
-            id: KEEP_ID.to_string(),
-            intervals: k,
-        });
-    }
-    if let Some(h) = highlight {
-        out.push(ConditionResult {
-            id: HIGHLIGHT_ID.to_string(),
-            intervals: h,
-        });
-    }
+    let combined = |id: &str, intervals| ConditionResult {
+        id: id.to_string(),
+        intervals,
+        error: None,
+    };
+    out.extend(keep.map(|k| combined(KEEP_ID, k)));
+    out.extend(highlight.map(|h| combined(HIGHLIGHT_ID, h)));
     Ok(out)
 }
 
-/// The keep set of `conds` inside `window`: None when no enabled Only/Exclude condition.
-/// Highlight conditions do not change the data and are not evaluated here.
+/// A condition of a view that could not be evaluated.
+pub(crate) struct Failed {
+    pub id: String,
+    pub mode: CondMode,
+    pub error: QueryError,
+}
+
+/// What the conditions leave of the window.
+#[derive(Default)]
+pub(crate) struct Kept {
+    /// None when no enabled Only or Exclude condition is left.
+    pub keep: Option<Vec<Interval>>,
+    /// The enabled conditions that failed, in input order; `keep` does not know of them.
+    pub failed: Vec<Failed>,
+}
+
+/// The keep set of `conds` inside `window`. Highlight conditions do not change the data: they
+/// are checked, but their samples are not read.
 pub(crate) fn keep_intervals(
     ctx: &Ctx,
     conds: &[Condition],
     window: Interval,
-) -> Result<Option<Vec<Interval>>, QueryError> {
+) -> Result<Kept, QueryError> {
     window.check()?;
-    let evaluated = evaluate(ctx, conds, |c| c.mode != CondMode::Highlight)?;
-    Ok(combine_keep(&evaluated, window))
+    let mut evaluated: Vec<(&Condition, Vec<Interval>)> = Vec::new();
+    let mut failed = Vec::new();
+    for c in conds.iter().filter(|c| c.enabled) {
+        let result = if c.mode == CondMode::Highlight {
+            own_failure(prepare(ctx, c))?.map(|_| ())
+        } else {
+            own_failure(condition_intervals(ctx, c))?.map(|ivs| evaluated.push((c, ivs)))
+        };
+        if let Err(error) = result {
+            failed.push(Failed {
+                id: c.id.clone(),
+                mode: c.mode,
+                error,
+            });
+        }
+    }
+    Ok(Kept {
+        keep: combine_keep(&evaluated, window),
+        failed,
+    })
 }

@@ -12,6 +12,8 @@ export interface ResultMeta {
   rowsAfterConditions: number;
   /** rde.unmatched_series: series with no sample within the alignment tolerance. */
   unmatchedSeries: string[];
+  /** rde.failed_conditions: ids of conditions left out because they could not be evaluated. */
+  failedConditions: string[];
   /** rde.bucket_ns, the width of a downsampling bucket. */
   bucketNs: number;
   /** rde.truncated (Table): more rows than the server sends. */
@@ -46,6 +48,7 @@ export function parseResultMeta(t: Table): ResultMeta {
     rowsInWindow: num(get("rows_in_window")),
     rowsAfterConditions: num(get("rows_after_conditions")),
     unmatchedSeries: list(get("unmatched_series")),
+    failedConditions: list(get("failed_conditions")),
     bucketNs: num(get("bucket_ns")),
     truncated: get("truncated") === "true",
     totalRows: num(get("total_rows")),

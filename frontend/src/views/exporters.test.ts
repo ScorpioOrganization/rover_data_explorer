@@ -15,6 +15,7 @@ import { registerView } from "./registry";
 import type { ViewType } from "./types";
 import {
   getViewHandle,
+  reportFailedConditions,
   reportViewWidth,
   useRegisterViewHandle,
   type ViewHandle,
@@ -123,6 +124,25 @@ describe("exporters", () => {
     const second = calls[1]?.body as ExportRequest;
     expect(second.format).toBe("json");
     expect(second.request.window).toEqual({ t0_ns: at(100), t1_ns: at(200) });
+  });
+
+  it("refuses to export a view that leaves out a failed Only or Exclude condition", async () => {
+    const { calls } = mockFetch({});
+    const handle: ViewHandle = { toPng: vi.fn(async () => new Blob()), toSvg: vi.fn() };
+    const id = addView(addFieldToSpec(emptyViewSpec(), "vesc1_current.data"));
+    renderHook(() => useRegisterViewHandle(id, handle));
+    useWorkspaceStore.getState().addCondition(condition("bad", true));
+    useWorkspaceStore.getState().addCondition({ ...condition("band", true), mode: "highlight" });
+    reportFailedConditions(id, ["bad", "band"]);
+    for (const format of ["png", "svg", "csv", "json"] as const) await runExporter(id, format);
+    expect(handle.toPng).not.toHaveBeenCalled();
+    expect(calls).toEqual([]);
+    expect(downloads).toEqual([]);
+    expect(document.querySelector(".rde-toasts")).toHaveTextContent("could not be evaluated");
+    // a highlight removes no rows
+    reportFailedConditions(id, ["band"]);
+    await runExporter(id, "png");
+    expect(downloads).toHaveLength(1);
   });
 
   it("image exporters use the registered view handle", async () => {

@@ -41,6 +41,15 @@
   color: var(--rde-accent);
 }
 
+.rde-view-conditions-failed {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  color: var(--rde-error);
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
 .rde-view-body {
   position: relative;
   flex: 1;
