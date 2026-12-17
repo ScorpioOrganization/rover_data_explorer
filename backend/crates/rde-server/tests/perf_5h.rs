@@ -631,6 +631,16 @@ fn two_d_kinds_on_whole_session_under_200_ms() {
         );
         fast.encodings.x = Some(binned(FieldRef::TIME, Bin::TimeNs(NS_PER_S)));
 
+        let summary = view(
+            ViewKind::Summary,
+            vec![
+                of("vesc1_current.data", Aggregate::Median),
+                enc("autonomy_manager_state.state"),
+                enc("obrotowa_enabled.data"),
+                enc("rover_can_driver_devices_status.data[].restart_counter"),
+            ],
+        );
+
         let mut lines = Vec::new();
         for (case, spec, min_rows) in [
             (
@@ -663,6 +673,12 @@ fn two_d_kinds_on_whole_session_under_200_ms() {
                 "bar: @time in 1 s bins, mean obrotowa_enabled.data (9 Hz, the topic with most samples)",
                 fast,
                 17_500,
+            ),
+            (
+                "summary: median current, time in state of an enum and of a 9 Hz bool, \
+                 default statistics of a child table field",
+                summary,
+                10,
             ),
         ] {
             let body = query(spec, whole(&s), vec![]);

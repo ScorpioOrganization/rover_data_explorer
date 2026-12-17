@@ -29,5 +29,5 @@ pub const BIN_X: &str = "rde.bin_x";
 pub const BIN_Y: &str = "rde.bin_y";
 /// Binned results: "true" when the bins were made wider to stay below `max_bins` (M3.4).
 pub const BINS_RAISED: &str = "rde.bins_raised";
-/// Summary: JSON array of the fields the session does not have (M3.5).
+/// Summary: the fields the session does not have, comma separated; "" if none (M3.5).
 pub const MISSING_FIELDS: &str = "rde.missing_fields";
