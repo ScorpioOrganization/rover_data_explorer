@@ -28,8 +28,8 @@ use crate::{QueryError, intervals, meta};
 const MAX_SPLITS: usize = 15;
 /// The reserved split value of the groups beyond [`MAX_SPLITS`].
 const OTHER: &str = "__other__";
-/// How often the bins are doubled to stay below `max_bins`.
-const MAX_DOUBLINGS: u32 = 8;
+/// From here on a float cannot count bins one by one.
+const MAX_BIN_NUMBER: f64 = (1u64 << 53) as f64;
 /// Bins an axis without a width aims at.
 const AUTO_BINS: f64 = 20.0;
 
@@ -134,29 +134,30 @@ pub(crate) fn bins(
     let Some((mut x_axis, mut y_axis)) = axes else {
         return invalid("x_required");
     };
-    x_axis.settle(samples.iter().map(|s| s.x));
+    let mut raised = x_axis.settle(samples.iter().map(|s| s.x));
     if let Some(axis) = &mut y_axis {
-        axis.settle(samples.iter().map(|s| s.y));
+        raised |= axis.settle(samples.iter().map(|s| s.y));
     }
     let names = groups.rank(&mut samples, e.y.len() > 1 && flat);
 
     let max = usize::try_from(ctx.opts.max_bins)
         .unwrap_or(usize::MAX)
         .max(1);
-    let mut raised = false;
-    let mut cells = cells(&samples, &aggregates, &x_axis, y_axis.as_ref());
-    for _ in 0..MAX_DOUBLINGS {
-        if cells.len() <= max {
-            break;
+    let mut limit = max;
+    let cells = loop {
+        // Stops as soon as there are too many, so a try with far too narrow bins costs little.
+        if let Some(cells) = cells(&samples, &aggregates, &x_axis, y_axis.as_ref(), limit) {
+            break cells;
         }
         let x_wider = x_axis.double();
         let y_wider = y_axis.as_mut().is_some_and(Axis::double);
-        if !x_wider && !y_wider {
-            break;
+        if x_wider || y_wider {
+            raised = true;
+        } else {
+            // Only named categories and splits are left, which are never merged.
+            limit = usize::MAX;
         }
-        raised = true;
-        cells = self::cells(&samples, &aggregates, &x_axis, y_axis.as_ref());
-    }
+    };
 
     let base = match bases.as_slice() {
         [one] => one.as_str(),
@@ -392,12 +393,17 @@ impl Groups {
     }
 }
 
+/// The range of no values.
+const NO_RANGE: (f64, f64) = (f64::INFINITY, f64::NEG_INFINITY);
+
 /// How the values of an axis fall into bins. A time is held as ns since the session start, which
 /// a float holds exactly.
 struct Axis {
     kind: AxisKind,
     /// Bin width; None for categories, and for a number until [`Axis::settle`].
     width: Option<f64>,
+    /// The smallest and the largest value, from [`Axis::settle`] on.
+    range: (f64, f64),
 }
 
 enum AxisKind {
@@ -406,6 +412,8 @@ enum AxisKind {
     },
     Number,
     Category {
+        /// An enum or a bool; else a whole number, which can have bins as well.
+        named: bool,
         bool_labels: bool,
         labels: HashMap<i64, String>,
     },
@@ -421,7 +429,7 @@ impl Axis {
         let Some((_, field)) = column_of(frame, enc) else {
             let width = match enc.bin {
                 Some(Bin::TimeNs(ns)) if ns > 0 => ns as f64,
-                None => nice_time_ns(window.len_ns()),
+                None => nice_time_ns(window.t1_ns as f64 - window.t0_ns as f64),
                 Some(bin) => return invalid(format!("not a bin of time: {bin:?}")),
             };
             return Ok(Axis {
@@ -429,6 +437,7 @@ impl Axis {
                     start_ns: ctx.schema.start_ns,
                 },
                 width: Some(width),
+                range: NO_RANGE,
             });
         };
         if field.ty != ColumnType::Text {
@@ -448,6 +457,7 @@ impl Axis {
             },
             _ if width.is_some() || field.ty == ColumnType::Float => AxisKind::Number,
             _ => AxisKind::Category {
+                named: matches!(field.ty, ColumnType::Enum | ColumnType::Bool),
                 bool_labels: field.ty == ColumnType::Bool,
                 labels: field
                     .info
@@ -458,7 +468,11 @@ impl Axis {
                     .collect(),
             },
         };
-        Ok(Axis { kind, width })
+        Ok(Axis {
+            kind,
+            width,
+            range: NO_RANGE,
+        })
     }
 
     /// The values of `enc` on this axis, one per row.
@@ -496,15 +510,10 @@ impl Axis {
     }
 
     /// Fixes what depends on the values that lie in cells: the automatic width of a number and
-    /// the ranks of texts.
-    fn settle(&mut self, values: impl Iterator<Item = f64>) {
+    /// the ranks of texts. True when the width of the request was too narrow to count the bins
+    /// and is now wider.
+    fn settle(&mut self, values: impl Iterator<Item = f64>) -> bool {
         match &mut self.kind {
-            AxisKind::Number if self.width.is_none() => {
-                let (min, max) = values.fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), v| {
-                    (lo.min(v), hi.max(v))
-                });
-                self.width = Some(nice_width((max - min) / AUTO_BINS));
-            }
             AxisKind::Text { texts, rank } => {
                 let mut used = vec![false; texts.len()];
                 for v in values {
@@ -517,19 +526,45 @@ impl Axis {
                     rank[i] = place as f64;
                 }
                 *texts = order.iter().map(|&i| texts[i].clone()).collect();
+                false
             }
-            _ => {}
+            kind => {
+                let (lo, hi) = values.fold(NO_RANGE, |(lo, hi), v| (lo.min(v), hi.max(v)));
+                self.range = (lo, hi);
+                if matches!(kind, AxisKind::Number) && self.width.is_none() {
+                    self.width = Some(nice_width(hi / AUTO_BINS - lo / AUTO_BINS));
+                }
+                let mut raised = false;
+                if let Some(w) = &mut self.width {
+                    let far = lo.abs().max(hi.abs());
+                    while far.is_finite() && far / *w >= MAX_BIN_NUMBER {
+                        *w *= 2.0;
+                        raised = true;
+                    }
+                }
+                raised
+            }
         }
     }
 
-    /// Doubles the width; false for categories, which have none.
+    /// Doubles the width, for whole numbers without one after a width of 1. False when that merges
+    /// nothing: all values are in one bin or in the two beside 0, or they are named categories.
     fn double(&mut self) -> bool {
-        match &mut self.width {
-            Some(w) => {
-                *w *= 2.0;
+        match (&self.kind, self.width) {
+            (_, Some(w)) => {
+                let (lo, hi) = ((self.range.0 / w).floor(), (self.range.1 / w).floor());
+                if lo == hi || (lo >= -1.0 && hi <= 0.0) {
+                    return false;
+                }
+                self.width = Some(w * 2.0);
                 true
             }
-            None => false,
+            (AxisKind::Category { named: false, .. }, None) => {
+                self.kind = AxisKind::Number;
+                self.width = Some(2.0);
+                true
+            }
+            (_, None) => false,
         }
     }
 
@@ -562,6 +597,7 @@ impl Axis {
             AxisKind::Category {
                 bool_labels,
                 labels,
+                ..
             } => Some(if *bool_labels {
                 (bin != 0.0).to_string()
             } else {
@@ -602,14 +638,14 @@ fn nice_width(raw: f64) -> f64 {
 
 /// The width of the bins of Time without a bin: a 20th of the window, rounded up to a time people
 /// count in. It depends on the window only, so all series and queries of a view agree.
-fn nice_time_ns(window_ns: i64) -> f64 {
+fn nice_time_ns(window_ns: f64) -> f64 {
     const SECOND: f64 = 1e9;
     const DAY: f64 = 86_400.0;
     const STEPS_S: [f64; 18] = [
         1.0, 2.0, 5.0, 10.0, 15.0, 30.0, 60.0, 120.0, 300.0, 600.0, 900.0, 1800.0, 3600.0, 7200.0,
         10_800.0, 21_600.0, 43_200.0, DAY,
     ];
-    let raw_s = window_ns as f64 / AUTO_BINS / SECOND;
+    let raw_s = window_ns / AUTO_BINS / SECOND;
     if raw_s <= 0.5 {
         return nice_width(raw_s * SECOND).max(1.0);
     }
@@ -662,8 +698,15 @@ impl Stats {
     }
 }
 
-/// The cells of `samples` (in time order within a series), ordered by group, x and y.
-fn cells(samples: &[Sample], aggregates: &[Aggregate], x: &Axis, y: Option<&Axis>) -> Vec<Cell> {
+/// The cells of `samples` (in time order within a series), ordered by group, x and y; None when
+/// there are more than `limit`.
+fn cells(
+    samples: &[Sample],
+    aggregates: &[Aggregate],
+    x: &Axis,
+    y: Option<&Axis>,
+    limit: usize,
+) -> Option<Vec<Cell>> {
     let mut index: HashMap<(u32, u32, u64, u64), usize> = HashMap::new();
     let mut found: Vec<((u32, f64, f64), u32, Stats)> = Vec::new();
     let mut last: Option<((u32, u32, u64, u64), usize)> = None;
@@ -687,6 +730,9 @@ fn cells(samples: &[Sample], aggregates: &[Aggregate], x: &Axis, y: Option<&Axis
                 found.len() - 1
             }),
         };
+        if found.len() > limit {
+            return None;
+        }
         last = Some((key, at));
         let stats = &mut found[at].2;
         stats.count += 1;
@@ -704,7 +750,7 @@ fn cells(samples: &[Sample], aggregates: &[Aggregate], x: &Axis, y: Option<&Axis
             .then(a.2.total_cmp(&b.2))
             .then(sa.cmp(sb))
     });
-    found
+    let cells = found
         .into_iter()
         .map(|((group, x, y), series, mut stats)| Cell {
             group,
@@ -713,7 +759,8 @@ fn cells(samples: &[Sample], aggregates: &[Aggregate], x: &Axis, y: Option<&Axis
             value: stats.aggregate(aggregates[series as usize]),
             count: stats.count,
         })
-        .collect()
+        .collect();
+    Some(cells)
 }
 
 fn batch(

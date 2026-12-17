@@ -4,7 +4,9 @@ mod common;
 
 use arrow::record_batch::RecordBatch;
 use common::{align, cond_exclude_eq, map2d, req, req_with, scatter};
-use rde_model::{Aggregate, Bin, Encoding, Encodings, FieldRef, Interval, ViewKind, ViewSpec};
+use rde_model::{
+    Aggregate, Bin, Encoding, Encodings, ExportFormat, FieldRef, Interval, ViewKind, ViewSpec,
+};
 use rde_query::test_support::{
     Col, TestCache, at, build_session, col_f64, col_str, col_u64, enc, meta, null_stamps,
     on_change, open_fixture, open_fixture_with, periodic, start_ns, win,
@@ -615,17 +617,99 @@ fn time_bins_are_raised_too_and_start_at_the_session_start() {
     assert_eq!(col_u64(&b, "count"), [3, 4, 2].map(Some));
 }
 
-#[test]
-fn categories_are_never_raised() {
-    let tc = small();
+fn limited(tc: &TestCache, max_bins: u32) -> SessionQuery {
     let opts = QueryOptions {
-        max_bins: 1,
+        max_bins,
         ..QueryOptions::default()
     };
-    let q = SessionQuery::open_with(&tc.cache, opts).unwrap();
-    let b = q.run(&req(hist("s.n", None), sec(0.0, 10.0))).unwrap();
-    assert_eq!(b.num_rows(), 3);
-    assert_eq!(meta(&b, "rde.bins_raised"), "false");
+    SessionQuery::open_with(&tc.cache, opts).unwrap()
+}
+
+#[test]
+fn named_categories_are_never_raised() {
+    let tc = small();
+    let q = limited(&tc, 1);
+    for (field, n) in [("s.name", 3), ("slow.ok", 2)] {
+        let b = q.run(&req(hist(field, None), sec(0.0, 10.0))).unwrap();
+        assert_eq!(b.num_rows(), n);
+        assert_eq!(meta(&b, "rde.bins_raised"), "false");
+        assert_eq!(meta(&b, "rde.bin_x"), "");
+    }
+}
+
+#[test]
+fn too_many_whole_numbers_become_bins() {
+    let tc = small();
+    // 0, 1 and 7 are three categories; two bins of 2 or 4 hold them.
+    let b = limited(&tc, 2)
+        .run(&req(hist("s.n", None), sec(0.0, 10.0)))
+        .unwrap();
+    assert_eq!(meta(&b, "rde.bins_raised"), "true");
+    assert_eq!(meta(&b, "rde.bin_x"), "2");
+    assert_eq!(col_f64(&b, "x0"), [0.0, 6.0].map(Some));
+    assert_eq!(col_f64(&b, "x1"), [2.0, 8.0].map(Some));
+    assert_eq!(col_u64(&b, "count"), [6, 4].map(Some));
+    assert_eq!(col_str(&b, "label"), [None, None]);
+}
+
+#[test]
+fn bins_grow_until_the_result_fits() {
+    let tc = small();
+    for width in [1e-3, 1e-12, 1e-300] {
+        let spec = hist("s.v", Some(Bin::Width(width)));
+        let b = limited(&tc, 4).run(&req(spec, sec(0.0, 10.0))).unwrap();
+        assert!(b.num_rows() <= 4, "{width}: {} rows", b.num_rows());
+        assert_eq!(meta(&b, "rde.bins_raised"), "true");
+        let edges = [col_f64(&b, "x0"), col_f64(&b, "x1")].concat();
+        assert!(edges.iter().all(|v| v.is_some_and(f64::is_finite)));
+        assert_eq!(col_u64(&b, "count").iter().flatten().sum::<u64>(), 9);
+    }
+}
+
+#[test]
+fn a_width_below_the_resolution_of_the_values_is_raised_without_a_limit_too() {
+    let tc = small();
+    let q = SessionQuery::open(&tc.cache).unwrap();
+    let spec = hist("s.v", Some(Bin::Width(1e-310)));
+    let mut out = Vec::new();
+    q.export(&req(spec, sec(0.0, 10.0)), ExportFormat::Csv, &mut out)
+        .unwrap();
+    let text = String::from_utf8(out).unwrap();
+    assert_eq!(text.lines().count(), 10, "{text}");
+    assert!(!text.to_lowercase().contains("inf") && !text.to_lowercase().contains("nan"));
+}
+
+#[test]
+fn the_export_has_every_bin() {
+    let tc = small();
+    let q = limited(&tc, 1);
+    let spec = hist("s.v", Some(Bin::Width(1.0)));
+    let mut out = Vec::new();
+    q.export(&req(spec, sec(0.0, 10.0)), ExportFormat::Csv, &mut out)
+        .unwrap();
+    let text = String::from_utf8(out).unwrap();
+    // The header and the values 0 to 8.
+    assert_eq!(text.lines().count(), 10, "{text}");
+}
+
+#[test]
+fn stamps_before_the_session_start_have_bins_before_it() {
+    let mut pose = periodic("pose", 1.0);
+    pose.t_ns = (0..4).map(|s| at(f64::from(s))).collect();
+    pose.stamp_ns = Some((0..4).map(|s| at(f64::from(s) - 2.5)).collect());
+    pose.cols = vec![("x", Col::F64((0..4).map(|s| Some(f64::from(s))).collect()))];
+    let tc = build_session(10.0, vec![pose], vec![]);
+    let q = SessionQuery::open(&tc.cache).unwrap();
+    let ys = [("pose.x", Aggregate::Count)];
+    let mut spec = bar("@time", Some(Bin::TimeNs(2_000_000_000)), &ys);
+    spec.encodings.x.as_mut().unwrap().use_stamp = true;
+    let b = q.run(&req(spec, sec(-5.0, 10.0))).unwrap();
+    // Stamps -2.5, -1.5, -0.5 and 0.5 s.
+    assert_eq!(
+        col_f64(&b, "x0"),
+        [-4.0, -2.0, 0.0].map(|s| Some(at(s) as f64))
+    );
+    assert_eq!(col_u64(&b, "count"), [1, 2, 1].map(Some));
 }
 
 #[test]

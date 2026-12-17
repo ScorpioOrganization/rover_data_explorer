@@ -6,7 +6,7 @@ A `map2d` or `scatter` view with a bin on X or Y, a `bar` and a `histogram` give
 |---|---|---|
 | `x0`, `x1` | Float64 | the edges of the bin on X; equal for a category |
 | `y0`, `y1` | Float64, nullable | the same on Y; null for `bar` and `histogram`, which have bins on X only |
-| `value` | Float64, nullable | the aggregate; null only when a sum leaves the range of a float |
+| `value` | Float64, nullable | the aggregate; null only when the sum behind a sum or a mean leaves the range of a float |
 | `count` | UInt64 | how many values the cell holds |
 | `split` | Utf8, nullable | the split value, or the Y field of a bar with several; null without a split, or where no split value matched |
 | `label` | Utf8, nullable | the name of the category on X, else of the one on Y; null when both axes have a width |
@@ -23,7 +23,7 @@ X is the X field, Y the first Y field (`map2d` and `scatter` only).
 | number, enum or bool | `width: w` | `[floor(v / w) * w, + w)`, counted from 0 |
 | Float | none | automatic width: a 20th of the range of the values, rounded up to 1, 2 or 5 times a power of ten (1 when all values are equal) |
 | `@time` | `time_ns: n` | `n` ns wide, counted from the start of the session |
-| `@time` | none | automatic width: a 20th of the window, rounded up to a time people count in (1, 2, 5, 10, 15, 30 s, the same in minutes, 1, 2, 3, 6, 12 h, days) |
+| `@time` | none | automatic width: a 20th of the window, rounded up to a time people count in (1, 2, 5, 10, 15, 30 s, the same in minutes, 1, 2, 3, 6, 12 h, days; below a second 1, 2 or 5 times a power of ten) |
 | enum, bool, Int, UInt | none | one category per value: the code, or 0 and 1 |
 | Text | none | one category per text: its rank in the sort order of this result |
 
@@ -63,8 +63,11 @@ The 15 values with the most samples are groups of their own; the rest share the 
 ## Limit
 
 A result has at most `max_bins` cells (20000 by default). When it has more, the widths of both axes are
-doubled, at most 8 times; `rde.bins_raised` is then `true`. Categories cannot be made wider, so a
-result with many of them can stay above the limit. The export has no limit.
+doubled until it fits; `rde.bins_raised` is then `true`. Whole numbers without a width, which are one
+category per value, get bins with a width in this case and lose their labels. The states of an enum or a
+bool, texts and splits are never merged, so a result with very many texts can stay above the limit.
+The export has no limit. Only a width so narrow that a float cannot count the bins (2^53 of them) is
+made wider there too.
 
 ## Metadata
 
