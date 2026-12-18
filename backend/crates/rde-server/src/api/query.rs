@@ -222,9 +222,13 @@ pub async fn export(
     } = parse_body(&body)?;
     // An export is at full resolution and ignores the width; any value passes validation.
     request.pixel_width = 1;
+    // A bad request (a view of another spec_version) is answered before anything is opened.
+    request.validate()?;
     let key = key_of(path)?;
-    let pool = state.queries.get(&key).await?;
+    // One lookup of the session: its name for the file and its path for the cache status.
     let candidate = lookup_candidate(&state, &key).await?;
+    let source_path = rde_ingest::source_path_text(&candidate.info.path);
+    let pool = state.queries.get_for(&key, source_path).await?;
     let file_name = export_file_name(&candidate.info.name, &request.view, format);
     let tmp_dir = state.config.cache_dir.join("tmp");
     let file = pool

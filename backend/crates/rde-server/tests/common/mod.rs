@@ -255,6 +255,32 @@ pub fn served_session_with(
     }
 }
 
+/// One more session like `served_session` in the dirs of `t`, named `name` (a session folder
+/// name of the data dir); the index is rebuilt. Returns its key.
+pub fn add_served_session(
+    t: &TestApp,
+    name: &str,
+    end_s: f64,
+    topics: Vec<TopicSpec>,
+    events: Vec<EventRow>,
+) -> String {
+    let dir = t.data_dir().join(name);
+    let spec = EntrySpec {
+        name: "robot_pose".to_owned(),
+        version: FormatVersion::V3,
+        type_name: Some("geometry_msgs/PoseStamped".to_owned()),
+        start_ns: S0,
+        compression: Compression::Plain,
+        last_only: false,
+    };
+    write_entry(&dir, &spec, &[], true).unwrap();
+    let source = rde_formats::open_source(&dir).unwrap();
+    let key = SessionKey::new(name, &rde_ingest::fingerprint(source.as_ref()).unwrap());
+    build_session_in(t.cache_dir(), &key, name, end_s, topics, events);
+    t.state.sessions.rebuild(t.data_dir(), None).unwrap();
+    key.0
+}
+
 /// Sends a request with an optional JSON body and returns the whole response.
 pub async fn request(
     app: &Router,

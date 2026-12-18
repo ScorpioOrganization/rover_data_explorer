@@ -76,6 +76,9 @@ pub struct Config {
     pub query_duckdb_memory_limit_mib: u64,
     /// Parallel query connections per open session (at least 1).
     pub query_pool_size: usize,
+    /// Most sessions with open query connections at once (at least 1); opening one more closes
+    /// the least recently used one.
+    pub query_max_open_sessions: usize,
     /// Folder whose `*.json` workspace templates `GET /api/v1/templates` returns.
     pub templates_dir: PathBuf,
     pub timing_periodic_hold_factor: f64,
@@ -117,6 +120,7 @@ struct QueryLayer {
     duckdb_threads: Option<usize>,
     duckdb_memory_limit_mib: Option<u64>,
     pool_size: Option<usize>,
+    max_open_sessions: Option<usize>,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -195,6 +199,7 @@ impl Layer {
                     parse_number,
                 )?,
                 pool_size: env_value(env, "query.pool_size", parse_number)?,
+                max_open_sessions: env_value(env, "query.max_open_sessions", parse_number)?,
             },
             timing: TimingLayer {
                 periodic_hold_factor: env_value(env, "timing.periodic_hold_factor", parse_number)?,
@@ -234,6 +239,7 @@ impl Config {
         "query.duckdb_threads",
         "query.duckdb_memory_limit_mib",
         "query.pool_size",
+        "query.max_open_sessions",
         "templates_dir",
         "timing.periodic_hold_factor",
         "timing.on_change_cv",
@@ -262,6 +268,7 @@ impl Config {
             query_duckdb_threads: if small { 2 } else { 0 },
             query_duckdb_memory_limit_mib: if small { 768 } else { 2048 },
             query_pool_size: if small { 2 } else { 4 },
+            query_max_open_sessions: if small { 3 } else { 8 },
             templates_dir: PathBuf::from("/usr/share/rde/templates"),
             timing_periodic_hold_factor: 2.5,
             timing_on_change_cv: 1.0,
@@ -344,6 +351,10 @@ impl Config {
             layer.query.duckdb_memory_limit_mib,
         );
         set(&mut self.query_pool_size, layer.query.pool_size);
+        set(
+            &mut self.query_max_open_sessions,
+            layer.query.max_open_sessions,
+        );
         set(&mut self.templates_dir, layer.templates_dir);
         set(
             &mut self.timing_periodic_hold_factor,
@@ -399,21 +410,25 @@ impl Config {
         if self.query_pool_size < 1 {
             return Err(invalid("query.pool_size", "must be at least 1"));
         }
+        if self.query_max_open_sessions < 1 {
+            return Err(invalid("query.max_open_sessions", "must be at least 1"));
+        }
         for host in &self.allowed_hosts {
-            let bad = host.is_empty()
-                || host
-                    .chars()
-                    .any(|c| c.is_whitespace() || c == '/' || c == ':');
-            if bad {
-                return Err(invalid(
-                    "allowed_hosts",
-                    &format!(
-                        "{host:?} must be a non empty host name without port, scheme, `/` or whitespace"
-                    ),
-                ));
+            if let Some(problem) = host_problem(host) {
+                return Err(invalid("allowed_hosts", &problem));
             }
         }
         Ok(())
+    }
+
+    /// The `timing.*` keys as the ingest takes them; also what `CacheDir::status` compares with
+    /// the `timing` of a cache.
+    pub fn timing(&self) -> rde_ingest::TimingConfig {
+        rde_ingest::TimingConfig {
+            periodic_hold_factor: self.timing_periodic_hold_factor,
+            on_change_cv: self.timing_on_change_cv,
+            outlier_factor: self.timing_outlier_factor,
+        }
     }
 
     /// Threads one ingest uses: `ingest_threads`, or the number of available cores when it is 0.
@@ -423,6 +438,30 @@ impl Config {
         }
         std::thread::available_parallelism().map_or(1, |n| n.get())
     }
+}
+
+/// What is wrong with an `allowed_hosts` entry, None when it is fine: a host name, or an IPv6
+/// address in brackets as the `Host` header writes it (`[fd00::5]`); no port, scheme, `/` or
+/// whitespace.
+fn host_problem(host: &str) -> Option<String> {
+    if let Some(inner) = host.strip_prefix('[').and_then(|h| h.strip_suffix(']')) {
+        return match inner.parse::<std::net::Ipv6Addr>() {
+            Ok(_) => None,
+            Err(_) => Some(format!("{host:?} is not an IPv6 address in brackets")),
+        };
+    }
+    if host.parse::<std::net::Ipv6Addr>().is_ok() {
+        return Some(format!(
+            "{host:?} is an IPv6 address: write it in brackets, [{host}]"
+        ));
+    }
+    let bad = host.is_empty()
+        || host
+            .chars()
+            .any(|c| c.is_whitespace() || matches!(c, '/' | ':' | '[' | ']'));
+    bad.then(|| {
+        format!("{host:?} must be a non empty host name without port, scheme, `/` or whitespace")
+    })
 }
 
 #[cfg(test)]

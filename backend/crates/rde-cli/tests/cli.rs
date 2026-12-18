@@ -402,3 +402,25 @@ fn profile_table_matches_server_config() {
         assert_eq!(limits.threads, config.ingest_threads);
     }
 }
+
+#[test]
+fn cli_ingest_records_its_timing_in_meta() {
+    let tmp = tempfile::tempdir().unwrap();
+    let cache = tmp.path().join("cache");
+    ingest(&case_session("v3_basic"), &cache).assert().success();
+    let dir = std::fs::read_dir(cache.join("sessions"))
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .find(|p| p.join("meta.json").is_file())
+        .unwrap();
+    let meta: Json =
+        serde_json::from_str(&std::fs::read_to_string(dir.join("meta.json")).unwrap()).unwrap();
+    assert_eq!(
+        meta["timing"],
+        serde_json::json!({
+            "periodic_hold_factor": 2.5,
+            "on_change_cv": 1.0,
+            "outlier_factor": 10.0,
+        })
+    );
+}

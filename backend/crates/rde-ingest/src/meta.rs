@@ -6,9 +6,11 @@ use serde::{Deserialize, Serialize};
 
 use rde_formats::SourceKind;
 
+use crate::stats::TimingConfig;
+
 /// What `meta.json` records about an ingest. It is written last into the staging dir, so a dir
 /// with a `meta.json` is a complete cache.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Meta {
     pub cache_version: u32,
     pub ingest_version: u32,
@@ -24,6 +26,10 @@ pub struct Meta {
     pub ingested_at: String,
     pub start_ns: i64,
     pub end_ns: i64,
+    /// The timing numbers of the ingest (the `timing.*` keys); `CacheDir::status` answers
+    /// `Stale` when they differ from the caller's or are missing (a cache from before M3.30).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub timing: Option<TimingConfig>,
 }
 
 /// The text that names a source in `meta.json` and in the `source_path` arguments of

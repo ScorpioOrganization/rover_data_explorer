@@ -137,11 +137,12 @@ under `[query]` or `[timing]` (the section line is commented out too).
 | `query.duckdb_threads` | `RDE_QUERY__DUCKDB_THREADS` | `0` | `2` | Threads of the query engine (DuckDB) per open session; 0 means the number of cores, at most 4. |
 | `query.duckdb_memory_limit_mib` | `RDE_QUERY__DUCKDB_MEMORY_LIMIT_MIB` | `2048` | `768` | Memory limit of the query engine per open session, in MiB; above it the engine spills to `<cache_dir>/tmp/duckdb`. At least 64. |
 | `query.pool_size` | `RDE_QUERY__POOL_SIZE` | `4` | `2` | How many queries of one session run at the same time (query connections per open session); the others wait. At least 1. |
+| `query.max_open_sessions` | `RDE_QUERY__MAX_OPEN_SESSIONS` | `8` | `3` | How many sessions keep their query engine open at the same time; opening one more closes the one used longest ago, which opens again on its next query. Each open session can use up to `query.duckdb_memory_limit_mib`. At least 1. |
 | `templates_dir` | `RDE_TEMPLATES_DIR` | `"/usr/share/rde/templates"` | same | Folder with the workspace templates (`*.json`) that `GET /api/v1/templates` returns, sorted by file name. Read on every request; a file that is not a valid workspace is left out with a log warning, a missing folder means no templates. `./run.sh dev` sets `RDE_TEMPLATES_DIR=/work/templates` (the working tree). |
 | `timing.periodic_hold_factor` | `RDE_TIMING__PERIODIC_HOLD_FACTOR` | `2.5` | same | A periodic topic holds its last value for this many times its median interval. Above 1. |
 | `timing.on_change_cv` | `RDE_TIMING__ON_CHANGE_CV` | `1.0` | same | A topic whose coefficient of variation of the intervals is above this is "on change". Above 0. |
-| `timing.outlier_factor` | `RDE_TIMING__OUTLIER_FACTOR` | `10.0` | same | Intervals longer than this many times the median are left out of that coefficient of variation. Above 1. |
-| `allowed_hosts` | `RDE_ALLOWED_HOSTS` | `[]` | same | Extra host names the Host header check accepts, besides `localhost`, `127.0.0.1` and `[::1]`, which are always accepted (protection against DNS rebinding). Host names only: no port, scheme, `/` or whitespace. |
+| `timing.outlier_factor` | `RDE_TIMING__OUTLIER_FACTOR` | `10.0` | same | Intervals longer than this many times the median are left out of that coefficient of variation. Above 1. Changing a `timing.*` value makes every cache stale, so each session is ingested again when it is opened; `rde ingest` always uses the default values. |
+| `allowed_hosts` | `RDE_ALLOWED_HOSTS` | `[]` | same | Extra host names the Host header check accepts, besides `localhost`, `127.0.0.1` and `[::1]`, which are always accepted (protection against DNS rebinding). Host names or IP addresses only: no port, scheme, `/` or whitespace. An IPv6 address goes in brackets, as in the Host header (`[fd00::5]`); a bare one is refused. |
 
 `allowed_hosts` is a list in the file (`allowed_hosts = ["app", "rde.lan"]`); in the environment it
 is comma separated (`RDE_ALLOWED_HOSTS=app,rde.lan`), an empty value is the empty list and an item
@@ -165,6 +166,7 @@ file; keys set in the file or the environment override the profile's values.
 | `query.duckdb_threads` | 0 | 2 | Query engine threads per open session; 0 means the number of cores, at most 4. |
 | `query.duckdb_memory_limit_mib` | 2048 | 768 | Query engine memory limit per open session, in MiB. |
 | `query.pool_size` | 4 | 2 | Queries of one session that run at the same time. |
+| `query.max_open_sessions` | 8 | 3 | Sessions whose query engine stays open; the oldest closes first. |
 
 ## Compose settings (`docker/compose.yml`)
 
