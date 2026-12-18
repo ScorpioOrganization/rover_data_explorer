@@ -61,7 +61,7 @@ pub(crate) fn query_batch(
     sql: &str,
     metadata: HashMap<String, String>,
 ) -> Result<RecordBatch, QueryError> {
-    let mut stmt = ctx.conn.prepare(sql)?;
+    let mut stmt = ctx.prepare(sql)?;
     let arrow = stmt.query_arrow([])?;
     let schema = arrow.get_schema();
     let batches: Vec<RecordBatch> = arrow.collect();
@@ -72,7 +72,7 @@ pub(crate) fn query_batch(
 
 /// The single count of `sql`.
 pub(crate) fn count(ctx: &Ctx, sql: &str) -> Result<u64, QueryError> {
-    let n: i64 = ctx.conn.query_row(sql, [], |r| r.get(0))?;
+    let n: i64 = ctx.query_row(sql, |r| r.get(0))?;
     Ok(u64::try_from(n).unwrap_or(0))
 }
 

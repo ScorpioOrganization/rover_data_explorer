@@ -316,21 +316,31 @@ pub(crate) fn keep_window(ctx: &Ctx, req: &QueryRequest) -> Result<Interval, Que
     }
     entries.sort();
     entries.dedup();
-    let mut margin = 0i64;
-    for topic in &ctx.schema.topics {
-        if !topic.has_stamp || !entries.contains(&topic.entry) {
-            continue;
-        }
+    // The largest latency of every such topic, in one statement.
+    let parts: Vec<String> = ctx
+        .schema
+        .topics
+        .iter()
+        .filter(|topic| topic.has_stamp && entries.contains(&topic.entry))
+        .map(|topic| {
+            format!(
+                "SELECT max(abs(\"t_ns\" - \"stamp_ns\")) AS m FROM {} \
+                 WHERE \"stamp_ns\" >= {} AND \"stamp_ns\" < {}",
+                ident(&topic.entry),
+                window.t0_ns,
+                window.t1_ns
+            )
+        })
+        .collect();
+    let margin: i64 = if parts.is_empty() {
+        0
+    } else {
         let sql = format!(
-            "SELECT coalesce(max(abs(\"t_ns\" - \"stamp_ns\")), 0) FROM {} \
-             WHERE \"stamp_ns\" >= {} AND \"stamp_ns\" < {}",
-            ident(&topic.entry),
-            window.t0_ns,
-            window.t1_ns
+            "SELECT coalesce(max(m), 0) FROM ({})",
+            parts.join(" UNION ALL ")
         );
-        let m: i64 = ctx.conn.query_row(&sql, [], |r| r.get(0))?;
-        margin = margin.max(m);
-    }
+        ctx.query_row(&sql, |r| r.get(0))?
+    };
     Ok(Interval {
         t0_ns: window.t0_ns.saturating_sub(margin),
         t1_ns: window.t1_ns.saturating_add(margin),

@@ -25,7 +25,7 @@ pub(crate) fn timeline_events(ctx: &Ctx, window: Interval) -> Result<RecordBatch
          ORDER BY \"t0_ns\", \"t1_ns\", 1",
         events_view()
     );
-    let mut stmt = ctx.conn.prepare(&sql)?;
+    let mut stmt = ctx.prepare(&sql)?;
     let mut lane = StringBuilder::new();
     let mut t0 = Int64Builder::new();
     let mut t1 = Int64Builder::new();

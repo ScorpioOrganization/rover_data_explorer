@@ -229,7 +229,7 @@ fn silences(
             window.t0_ns.saturating_sub(margin),
             window.t1_ns.saturating_add(margin)
         );
-        let mut stmt = ctx.conn.prepare(&sql)?;
+        let mut stmt = ctx.prepare(&sql)?;
         for s in stmt.query_map([], |r| r.get::<_, i64>(0))? {
             out.push(s?);
         }

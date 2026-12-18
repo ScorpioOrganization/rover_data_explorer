@@ -15,7 +15,8 @@ pub const UNMATCHED_SERIES: &str = "rde.unmatched_series";
 /// View queries: JSON array of the ids of the conditions in effect that could not be evaluated
 /// and were left out, in request order, "[]" if none (M3.24).
 pub const FAILED_CONDITIONS: &str = "rde.failed_conditions";
-/// Bucket width in ns when downsampled, else "0".
+/// Bucket width in ns when downsampled; for time bins of a time series the bin width used (wider
+/// than asked when the bins were over the point cap); else "0".
 pub const BUCKET_NS: &str = "rde.bucket_ns";
 /// Table: "true" when the rows were capped.
 pub const TRUNCATED: &str = "rde.truncated";

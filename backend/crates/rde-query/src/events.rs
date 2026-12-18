@@ -123,7 +123,7 @@ fn samples(
         w0 = window.t0_ns,
         w1 = window.t1_ns,
     );
-    let mut stmt = ctx.conn.prepare(&sql)?;
+    let mut stmt = ctx.prepare(&sql)?;
     let mut times = Vec::new();
     let mut keys = Vec::new();
     let mut rows = stmt.query([])?;
@@ -142,7 +142,7 @@ fn distinct_texts(ctx: &Ctx, rf: &ResolvedField) -> Result<Vec<String>, QueryErr
         ident(&rf.entry),
         rf.column_sql
     );
-    let mut stmt = ctx.conn.prepare(&sql)?;
+    let mut stmt = ctx.prepare(&sql)?;
     let mut out: Vec<String> = stmt
         .query_map([], |r| r.get(0))?
         .collect::<Result<_, _>>()?;

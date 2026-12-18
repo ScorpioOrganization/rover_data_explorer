@@ -28,7 +28,7 @@ fn times(ctx: &Ctx, entry: &str, window: Interval) -> Result<Vec<i64>, QueryErro
          AND \"t_ns\" <= coalesce((SELECT min(\"t_ns\") FROM {table} WHERE \"t_ns\" >= {w1}), {w1}) \
          ORDER BY \"t_ns\", \"row\""
     );
-    let mut stmt = ctx.conn.prepare(&sql)?;
+    let mut stmt = ctx.prepare(&sql)?;
     let mut out = Vec::new();
     for batch in stmt.query_arrow([])? {
         let column = batch.column(0);
