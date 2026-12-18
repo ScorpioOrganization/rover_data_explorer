@@ -18,6 +18,7 @@ import type { SchemaContext } from "../../model/schemaContext";
 import { effectiveTimeFormat, formatTime, type TimeMode } from "../../model/time";
 import { markerKind } from "../../timeline/lanes";
 import type { EChartsOption } from "../common/echarts";
+import { textWidth } from "../common/textWidth";
 import { OVERLAY_ID, excluded, overlayLines } from "../timeseries/buildOption";
 import { formatNumber } from "../timeseries/format";
 import { shownLanes, type EventsStyle } from "./style";
@@ -33,8 +34,8 @@ export const GRID = { right: 24, top: 8, bottom: 28 };
 export const BANDS_ID = "bands";
 export const MARKERS_ID = "markers";
 
-/** Width of one character of a lane or band label (11 px sans serif), for layout estimates. */
-const CHAR_PX = 6.5;
+/** Font size of the lane and band labels. */
+const LABEL_FONT_PX = 11;
 /** Width of the enum badge after a lane label, with its gap. */
 const BADGE_PX = 40;
 /** Gap between a lane label and the plot. */
@@ -87,7 +88,8 @@ export interface EventLane {
 
 export interface BuildArgs {
   table: Table;
-  spec: ViewSpec;
+  /** Only the encodings: a new title is not a new chart. */
+  spec: Pick<ViewSpec, "encodings">;
   ctx: SchemaContext;
   style: EventsStyle;
   window: Interval;
@@ -148,7 +150,11 @@ function itemsByLane(table: Table): Map<string, EventItem[]> {
 }
 
 /** The lanes drawn (shownLanes order) with their items; a lane without rows has no items. */
-export function eventLanes(table: Table, spec: ViewSpec, style: EventsStyle): EventLane[] {
+export function eventLanes(
+  table: Table,
+  spec: Pick<ViewSpec, "encodings">,
+  style: EventsStyle,
+): EventLane[] {
   const items = itemsByLane(table);
   return shownLanes(spec, style).map((field) => ({ field, items: items.get(field) ?? [] }));
 }
@@ -229,17 +235,19 @@ function isEnum(field: string, ctx: SchemaContext): boolean {
 export function laneLabelWidth(fields: string[], ctx: SchemaContext, viewWidth?: number): number {
   let widest = 0;
   for (const f of fields) {
-    widest = Math.max(widest, f.length * CHAR_PX + (isEnum(f, ctx) ? BADGE_PX : 0));
+    widest = Math.max(widest, textWidth(f, LABEL_FONT_PX) + (isEnum(f, ctx) ? BADGE_PX : 0));
   }
   const max =
     viewWidth === undefined ? LABEL_MAX_PX : Math.min(LABEL_MAX_PX, viewWidth * LABEL_SHARE);
-  return Math.round(Math.max(LABEL_MIN_PX, Math.min(max, widest + LABEL_GAP_PX)));
+  return Math.ceil(Math.max(LABEL_MIN_PX, Math.min(max, widest + LABEL_GAP_PX)));
 }
 
-/** A label cut at its start to `chars` characters ("..manager_state.state"), the end is kept. */
-function cutStart(text: string, chars: number): string {
-  if (text.length <= chars) return text;
-  return `..${text.slice(text.length - Math.max(1, chars - 2))}`;
+/** A label cut at its start to `px` pixels ("..manager_state.state"); its end is kept. */
+function cutStart(text: string, px: number): string {
+  if (textWidth(text, LABEL_FONT_PX) <= px) return text;
+  let from = 1;
+  while (from < text.length - 1 && textWidth(`..${text.slice(from)}`, LABEL_FONT_PX) > px) from++;
+  return `..${text.slice(from)}`;
 }
 
 /** The plot rectangle of a custom series' coordinate system. */
@@ -292,7 +300,7 @@ export function buildEventsOption(a: BuildArgs): EChartsOption {
       width: Math.max(MIN_BAND_PX, x1 - x0),
       height: h * BAND_SHARE,
     };
-    const fits = shape.width > item.name.length * CHAR_PX + 2 * BAND_TEXT_PAD_PX;
+    const fits = shape.width > textWidth(item.name, LABEL_FONT_PX) + 2 * BAND_TEXT_PAD_PX;
     return {
       type: "group",
       children: [
@@ -308,7 +316,7 @@ export function buildEventsOption(a: BuildArgs): EChartsOption {
                   y,
                   verticalAlign: "middle" as const,
                   fill: colors.bg,
-                  fontSize: 11,
+                  fontSize: LABEL_FONT_PX,
                 },
               },
             ]
@@ -444,12 +452,12 @@ export function buildEventsOption(a: BuildArgs): EChartsOption {
       axisLabel: {
         formatter: (field: string) => {
           const enumField = isEnum(field, ctx);
-          const chars = Math.floor((left - LABEL_GAP_PX - (enumField ? BADGE_PX : 0)) / CHAR_PX);
-          const name = `{name|${cutStart(field, chars)}}`;
+          const room = left - LABEL_GAP_PX - (enumField ? BADGE_PX : 0);
+          const name = `{name|${cutStart(field, room)}}`;
           return enumField ? `${name} {badge|${badge}}` : name;
         },
         rich: {
-          name: { color: colors.text, fontSize: 11 },
+          name: { color: colors.text, fontSize: LABEL_FONT_PX },
           badge: {
             color: colors.accent,
             borderColor: colors.accent,

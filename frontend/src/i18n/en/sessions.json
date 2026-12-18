@@ -7,7 +7,7 @@
     "noMatch": "No session matches the search.",
     "column": {
       "name": "Name",
-      "start": "Start",
+      "start": "Rover time",
       "duration": "Duration",
       "size": "Size",
       "format": "Format",
@@ -16,6 +16,7 @@
       "status": "Cache",
       "actions": "Actions"
     },
+    "startHint": "Start of the recording in the rover's local time, as in the session name. An open session shows its time in your time zone or UTC.",
     "sizeMiB": "{{size}} MiB",
     "none": "-",
     "voxels": {

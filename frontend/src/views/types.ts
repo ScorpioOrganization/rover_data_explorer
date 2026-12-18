@@ -111,6 +111,11 @@ export interface ViewType<S extends ViewSpec = ViewSpec> {
    */
   asked?(spec: S): ViewSpec | null;
   /**
+   * True when the view as it is set up draws nothing at all (every lane hidden): there is nothing
+   * to export. Default: never.
+   */
+  nothingShown?(spec: S): boolean;
+  /**
    * The view reads receive times only and ignores `use_stamp` (table, events): the builder offers
    * no "Use header stamp" switch on its chips. Default false.
    */

@@ -33,7 +33,13 @@ describe("lint rules", { timeout: 60_000 }, () => {
     expect(messages[0]?.ruleId).toBe("i18next/no-literal-string");
   });
 
-  it("accepts literal union props and i18n keys", async () => {
+  it("rejects a bare i18n key", async () => {
+    const messages = await lintFixture("KeyShaped.tsx");
+    expect(messages).toHaveLength(1);
+    expect(messages[0]?.ruleId).toBe("i18next/no-literal-string");
+  });
+
+  it("accepts literal union props", async () => {
     expect(await lintFixture("Identifiers.tsx")).toHaveLength(0);
   });
 

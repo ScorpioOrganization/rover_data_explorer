@@ -15,9 +15,10 @@ import "./sessions.css";
 import { WelcomeCard } from "./WelcomeCard";
 import { refreshSessions, reloadSessions, useSessions } from "./useSessions";
 
+const START_COLUMN = i18nKey.t("sessions.column.start");
 const COLUMNS = [
   i18nKey.t("sessions.column.name"),
-  i18nKey.t("sessions.column.start"),
+  START_COLUMN,
   i18nKey.t("sessions.column.duration"),
   i18nKey.t("sessions.column.size"),
   i18nKey.t("sessions.column.format"),
@@ -177,7 +178,11 @@ export function SessionPicker(p: { onOpen(key: string): void }) {
           <thead>
             <tr>
               {COLUMNS.map((c) => (
-                <th key={c} scope="col">
+                <th
+                  key={c}
+                  scope="col"
+                  title={c === START_COLUMN ? t("sessions.startHint") : undefined}
+                >
                   {t(c)}
                 </th>
               ))}

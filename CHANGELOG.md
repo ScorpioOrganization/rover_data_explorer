@@ -12,6 +12,8 @@ Versions of Rover Data Explorer (RDE). The plan of each milestone is in
 - Configuration: `allowed_hosts` takes an IPv6 address in brackets (`[fd00::5]`).
 - Events view: a Tooltip shelf; hovering an event shows the value each of its fields had at the
   start of the event.
+- Shelves: the fields of Y and Tooltip are reordered by dragging a chip onto another one, or with
+  Alt+Up and Alt+Down; the help lists the keys.
 
 ### Changed
 
@@ -24,6 +26,8 @@ Versions of Rover Data Explorer (RDE). The plan of each milestone is in
 - The events socket closes a client that fell behind (code 1013, `lagged`); the UI reconnects and
   reloads the session list instead of missing ingest events.
 - `./run.sh demo` and `./run.ps1 demo` stop a running RDE before they replace the demo data.
+- Session picker: the start column is called "Rover time" and says that it is the rover's local time.
+- Timeline: the topic names of the data lane stand beside the bars instead of on them.
 
 ### Fixed
 
@@ -80,6 +84,14 @@ Versions of Rover Data Explorer (RDE). The plan of each milestone is in
 - Alignment: a split sample matched from another topic whose value is null no longer counts as
   unmatched.
 - Conditions: a whole number above 2^53 is compared exactly with a fractional value.
+- Opening a view sends one query instead of two, and a view behind another tab none until it is
+  shown.
+- Events view: hidden lanes are no longer requested or exported; with every lane hidden the export
+  is disabled and says why; typing a title no longer redraws the chart.
+- Time series: long Y labels are no longer cut or drawn over the axis name; no empty margin when
+  every field is on the right axis; two fields with the same split values get different colours.
+- "Show the whole session" works on a view with a pinned time window: it unpins the view.
+- Ingest: a session list loaded before an ingest started no longer ends its progress bar.
 - Version errors of views and workspaces print the version the file has, also a very large one.
 
 ## 0.1.0 (2026-12-09)

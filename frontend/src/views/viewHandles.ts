@@ -49,3 +49,9 @@ export function reportFailedConditions(viewId: string, ids: string[]): void {
 export function failedConditions(viewId: string): string[] {
   return failed.get(viewId) ?? [];
 }
+
+/** Forgets what the frame of a view reported (its width and failed conditions): it was removed. */
+export function forgetView(viewId: string): void {
+  widths.delete(viewId);
+  failed.delete(viewId);
+}

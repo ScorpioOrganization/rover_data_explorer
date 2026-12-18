@@ -12,8 +12,11 @@ import { encodingEntries } from "../model/viewSpec";
 import { ApiError, queryView } from "./api";
 import { parseResultMeta, type ResultMeta } from "./resultMeta";
 
-/** Size of the plot area of a view in CSS pixels; the width drives downsampling. */
-export const ViewSizeContext = createContext<{ width: number; height: number }>({
+/**
+ * Size of the plot area of a view in CSS pixels; the width drives downsampling. Null while it is
+ * not measured: nothing is queried then (a query with a guessed width would be thrown away).
+ */
+export const ViewSizeContext = createContext<{ width: number; height: number } | null>({
   width: 800,
   height: 400,
 });
@@ -76,7 +79,7 @@ function pixelWidth(width: number): number {
  * Queries the data of a view. The query key holds the session, the spec without title and style
  * (they do not change the data), the window (debounced 150 ms), the conditions sent and the width
  * rounded up to 50 px. The previous result stays while the next loads. A view whose encodings name
- * no field of a topic (empty, or Time alone) is not queried.
+ * no field of a topic (empty, or Time alone) is not queried, nor one whose size is not known yet.
  */
 export function useViewData(spec: ViewSpec): {
   table: Table | null;
@@ -89,18 +92,19 @@ export function useViewData(spec: ViewSpec): {
   const sessionKey = useSessionStore((s) => s.key);
   const window = useViewWindow(spec);
   const conditions = useWorkspaceConditions(spec.ignore_workspace_conditions);
-  const width = pixelWidth(useContext(ViewSizeContext).width);
+  const size = useContext(ViewSizeContext);
+  const width = size ? pixelWidth(size.width) : null;
   const hasField = encodingEntries(spec).length > 0;
 
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const { title, style, ...dataSpec } = spec;
-  const enabled = sessionKey !== null && window !== null && hasField;
+  const enabled = sessionKey !== null && window !== null && width !== null && hasField;
   const query = useQuery({
     queryKey: ["view", sessionKey, dataSpec, window, conditions, width],
     queryFn: ({ signal }) =>
       queryView(
         sessionKey as string,
-        { view: spec, window: window as Interval, pixel_width: width, conditions },
+        { view: spec, window: window as Interval, pixel_width: width as number, conditions },
         signal,
       ),
     enabled,

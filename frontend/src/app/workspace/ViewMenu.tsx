@@ -22,12 +22,13 @@ export function ViewMenu(p: {
   const { t } = useTranslation();
   const anchor = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState<"main" | "export" | null>(null);
-  const window = useTimeStore((s) => s.window);
+  const timeWindow = useTimeStore((s) => s.window);
   const { spec, type, ctx } = p;
   const id = spec.id;
   const store = useWorkspaceStore.getState;
   const pinned = spec.time.scope === "pinned";
   const exporters = type?.exporters ?? [];
+  const nothingShown = type?.nothingShown?.(spec) === true;
 
   const main: MenuItem[] = [
     {
@@ -53,10 +54,10 @@ export function ViewMenu(p: {
           id: "pin",
           label: i18nKey.t("views.menu.pin"),
           icon: "pin",
-          disabled: window === null,
+          disabled: timeWindow === null,
           run: () => {
-            if (!window) return;
-            store().updateView(id, (s) => ({ ...s, time: { scope: "pinned", ...window } }));
+            if (!timeWindow) return;
+            store().updateView(id, (s) => ({ ...s, time: { scope: "pinned", ...timeWindow } }));
           },
         },
     {
@@ -78,6 +79,7 @@ export function ViewMenu(p: {
   const exportItems: MenuItem[] = exporters.map((e) => ({
     id: e.id,
     label: e.label,
+    ...(nothingShown ? { disabled: true, hint: i18nKey.t("views.export.nothingShown") } : {}),
     run: () => void runExporter(id, e.id),
   }));
 

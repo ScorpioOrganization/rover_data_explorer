@@ -13,11 +13,15 @@ import { S0, at, testSchema } from "../test/fixtures/schema";
 import { dataExporters, imageExporters, runExporter } from "./exporters";
 import { registerView } from "./registry";
 import type { ViewType } from "./types";
+import { eventsType } from "./events";
 import {
+  DEFAULT_VIEW_WIDTH,
+  failedConditions,
   getViewHandle,
   reportFailedConditions,
   reportViewWidth,
   useRegisterViewHandle,
+  viewWidth,
   type ViewHandle,
 } from "./viewHandles";
 
@@ -38,6 +42,7 @@ const testType: ViewType = {
   exporters: [...imageExporters(), ...dataExporters()],
 };
 registerView(testType);
+registerView(eventsType);
 
 function condition(id: string, enabled: boolean): Condition {
   return {
@@ -191,5 +196,35 @@ describe("exporters", () => {
     expect(document.querySelectorAll(".rde-toast")).toHaveLength(2);
     expect(logged).toHaveBeenCalledTimes(1);
     expect(logged.mock.calls[0]?.[0]).toBeInstanceOf(Error);
+  });
+
+  it("the data export leaves out hidden event lanes", async () => {
+    const { calls } = mockFetch({ [EXPORT]: () => new Response("lane\n") });
+    let spec = emptyViewSpec("events");
+    spec = addFieldToSpec(spec, "autonomy_manager_state.state", "y");
+    spec = addFieldToSpec(spec, "errors_counter.data", "y");
+    const id = addView({ ...spec, style: { hidden: ["errors_counter.data"] } });
+    await runExporter(id, "csv");
+    const view = (calls[0]?.body as ExportRequest).request.view;
+    expect(view.encodings.y.map((e) => e.field)).toEqual(["autonomy_manager_state.state"]);
+  });
+
+  it("refuses to export a view that shows nothing", async () => {
+    const { calls } = mockFetch({});
+    const spec = addFieldToSpec(emptyViewSpec("events"), "autonomy_manager_state.state", "y");
+    const id = addView({ ...spec, style: { hidden: ["autonomy_manager_state.state"] } });
+    await runExporter(id, "csv");
+    expect(calls).toHaveLength(0);
+    expect(document.querySelector(".rde-toasts")?.textContent).toContain("Nothing to export");
+  });
+
+  it("forgets what a removed view reported", () => {
+    const id = addView(emptyViewSpec());
+    reportViewWidth(id, 640);
+    reportFailedConditions(id, ["c1"]);
+    expect(viewWidth(id)).toBe(640);
+    useWorkspaceStore.getState().removeView(id);
+    expect(viewWidth(id)).toBe(DEFAULT_VIEW_WIDTH);
+    expect(failedConditions(id)).toEqual([]);
   });
 });

@@ -7,6 +7,7 @@ import { useSessionStore } from "../../app/stores/sessionStore";
 import { useTimeStore } from "../../app/stores/timeStore";
 import { useWorkspaceStore } from "../../app/stores/workspaceStore";
 import { createQueryClient } from "../../data/queryClient";
+import type { QueryRequest } from "../../model/generated/QueryRequest";
 import type { ViewSpec } from "../../model/generated/ViewSpec";
 import { addFieldToSpec, emptyViewSpec } from "../../model/viewSpec";
 import { arrowResponse } from "../../test/arrow";
@@ -289,5 +290,36 @@ describe("Renderer", () => {
     expect(screen.queryByTestId("events-plot")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Show all lanes" }));
     expect(onChange.mock.calls[0]?.[0].style).toEqual({ hidden: [] });
+  });
+
+  it("hidden event lanes are not requested", async () => {
+    const { calls } = mockFetch({ [QUERY]: () => arrowResponse(eventsTable(sampleRows)) });
+    const spec = { ...specOf(), style: { hidden: ["errors_counter.data"] } };
+    const { container } = show(spec);
+    await loaded(container);
+    expect(calls).toHaveLength(1);
+    const asked = (calls[0]?.body as QueryRequest).view.encodings.y.map((e) => e.field);
+    expect(asked).toEqual(["autonomy_manager_state.state", "warnings_counter.data"]);
+  });
+
+  it("a view with every lane hidden asks the server for nothing", async () => {
+    const { calls } = mockFetch({ [QUERY]: () => arrowResponse(eventsTable(sampleRows)) });
+    show({ ...specOf(), style: { hidden: [...FIELDS] } });
+    await act(() => new Promise((done) => setTimeout(done, 20)));
+    expect(calls).toHaveLength(0);
+  });
+
+  it("typing a title does not rebuild the option", async () => {
+    mockFetch({ [QUERY]: () => arrowResponse(eventsTable(sampleRows)) });
+    const spec = specOf();
+    const { container, rerender } = show(spec);
+    await loaded(container);
+    const chart = echarts.getInstanceByDom(screen.getByTestId("events-chart"));
+    const setOption = vi.spyOn(chart as echarts.ECharts, "setOption");
+    const next = { ...spec, title: "State" };
+    rerender(
+      <EventsRenderer spec={next} ctx={ctx} width={WIDTH} height={HEIGHT} onChange={vi.fn()} />,
+    );
+    expect(setOption).not.toHaveBeenCalled();
   });
 });

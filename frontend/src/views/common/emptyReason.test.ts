@@ -146,4 +146,14 @@ describe("emptyReason", () => {
       tolerance_s: null,
     });
   });
+
+  it("Match nearest picks the first topic without a default base", () => {
+    // topics this session does not have: no default base
+    const spec = withY("gone_a.data", "gone_b.data");
+    expect(fixTolerance(spec, ctx).align).toEqual({
+      base: "gone_a",
+      method: "nearest",
+      tolerance_s: null,
+    });
+  });
 });

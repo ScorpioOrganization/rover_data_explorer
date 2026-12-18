@@ -212,6 +212,20 @@ describe("Timeline", () => {
     expect(markers.map((m) => m.getAttribute("data-kind"))).toEqual(["error", "warn"]);
   });
 
+  it("names the topics of the data lane beside their bars, not over them", async () => {
+    routes({});
+    view("vesc1_current.data", "robot_pose.position.x");
+    renderTimeline();
+    const row = await screen.findByTestId("availability-row-vesc1_current");
+    expect(row.querySelector("text")).toBeNull();
+    expect(row.querySelector("title")?.textContent).toBe("vesc1_current");
+    const names = screen.getAllByTestId("timeline-row-name");
+    expect(names.map((e) => [e.textContent, e.title])).toEqual([
+      ["vesc1_current", "vesc1_current"],
+      ["robot_pose", "robot_pose"],
+    ]);
+  });
+
   it("names the list element of a counter marker", async () => {
     const lane = "counter:rover_can_driver_devices_status.data[].restart_counter@mast";
     routes({ events: [{ lane, t0: at(426), t1: at(426), label: "+1", value: 1 }] });

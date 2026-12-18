@@ -122,6 +122,7 @@ export function AvailabilityLane(p: LaneProps) {
             data-testid={`availability-row-${entry}`}
             transform={`translate(0, ${i * AVAILABILITY_ROW_PX})`}
           >
+            <title>{entry}</title>
             <rect
               className="rde-timeline-row-bg"
               x={0}
@@ -142,9 +143,6 @@ export function AvailabilityLane(p: LaneProps) {
                   fillOpacity={r.level}
                 />
               ))}
-            <text className="rde-timeline-row-label" x={2} y={AVAILABILITY_ROW_PX / 2}>
-              {entry}
-            </text>
           </g>
         );
       })}

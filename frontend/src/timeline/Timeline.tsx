@@ -58,6 +58,24 @@ function useWidth<T extends HTMLElement>(): [React.RefObject<T | null>, number] 
   return [ref, width];
 }
 
+/** The names of the rows of a lane, one per row height; a long name is cut, its title has it all. */
+function RowNames(p: { label: string; rows: string[] }) {
+  return (
+    <div className="rde-timeline-rows" role="group" aria-label={p.label}>
+      {p.rows.map((row) => (
+        <div
+          key={row}
+          className="rde-timeline-row-name"
+          data-testid="timeline-row-name"
+          title={row}
+        >
+          {row}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function Timeline() {
   const { t } = useTranslation();
   const session = useTimeStore((s) => s.session);
@@ -143,7 +161,7 @@ export function Timeline() {
               className="rde-timeline-label"
               style={{ height: l.height, marginBottom: LANE_GAP_PX }}
             >
-              {t(l.label)}
+              {l.rows ? <RowNames label={t(l.label)} rows={l.rows()} /> : t(l.label)}
             </div>
           ))}
         </div>

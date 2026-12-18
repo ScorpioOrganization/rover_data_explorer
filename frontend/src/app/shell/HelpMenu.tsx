@@ -36,6 +36,10 @@ function keyText(key: string, t: T, mac: boolean): string {
       return t("app.key.arrowLeft");
     case "ArrowRight":
       return t("app.key.arrowRight");
+    case "ArrowUp":
+      return t("app.key.arrowUp");
+    case "ArrowDown":
+      return t("app.key.arrowDown");
     case "Escape":
       return t("app.key.escape");
     default:

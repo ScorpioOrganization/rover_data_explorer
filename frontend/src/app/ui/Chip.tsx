@@ -16,6 +16,10 @@ export function Chip(p: {
   onRemove?: () => void;
   /** Accessible name of the body button, translated text. */
   label?: string;
+  /** Accessible name of the x, translated text; default "Remove". */
+  removeLabel?: string;
+  /** The body button opens a dialog; the value says whether it is open. */
+  expanded?: boolean;
   title?: string;
   className?: string;
 }) {
@@ -26,7 +30,14 @@ export function Chip(p: {
   return (
     <span className={classes} title={p.title}>
       {p.onClick ? (
-        <button type="button" className="rde-chip-body" aria-label={p.label} onClick={p.onClick}>
+        <button
+          type="button"
+          className="rde-chip-body"
+          aria-label={p.label}
+          aria-haspopup={p.expanded === undefined ? undefined : "dialog"}
+          aria-expanded={p.expanded}
+          onClick={p.onClick}
+        >
           {p.children}
         </button>
       ) : (
@@ -36,7 +47,7 @@ export function Chip(p: {
         <IconButton
           icon="close"
           size={12}
-          label={t("ui.remove")}
+          label={p.removeLabel ?? t("ui.remove")}
           className="rde-chip-remove"
           onClick={p.onRemove}
         />

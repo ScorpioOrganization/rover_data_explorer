@@ -11,7 +11,7 @@ import { emptyViewSpec } from "../../model/viewSpec";
 import { dataExporters, imageExporters } from "../exporters";
 import type { MarkDef, ShelfDef, ViewType } from "../types";
 import { EventsRenderer } from "./Renderer";
-import { keepLanesValid } from "./style";
+import { askedLanes, keepLanesValid } from "./style";
 import { EventsStyleInspector } from "./StyleInspector";
 
 /** Column types a lane can show: states (enum, bool, text) and counters or other integers. */
@@ -106,7 +106,9 @@ export const eventsType: ViewType = {
   shelves,
   Inspector: EventsStyleInspector,
   Renderer: EventsRenderer,
-  exporters: [...imageExporters<ViewSpec>(), ...dataExporters<ViewSpec>()],
+  exporters: [...imageExporters<ViewSpec>(), ...dataExporters<ViewSpec>(askedLanes)],
+  asked: askedLanes,
+  nothingShown: (spec) => askedLanes(spec) === null,
   // lanes are on receive time; the query ignores use_stamp
   ignoresStamp: true,
   keepStyleValid: keepLanesValid,

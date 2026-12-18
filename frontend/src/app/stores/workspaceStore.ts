@@ -11,6 +11,7 @@ import { addFieldChecked } from "../../builder/shelfLogic";
 import { sameJson } from "../../model/sameJson";
 import { SPEC_VERSION, emptyViewSpec } from "../../model/viewSpec";
 import { keepViewValid } from "../../views/keepViewValid";
+import { forgetView } from "../../views/viewHandles";
 import { useSessionStore } from "./sessionStore";
 import { useTimeStore } from "./timeStore";
 import { newId } from "../../model/ids";
@@ -110,6 +111,7 @@ export const useWorkspaceStore = create<WorkspaceState>()((set, get) => {
       delete views[id];
       const selectedViewId = get().selectedViewId === id ? null : get().selectedViewId;
       change({ views, viewOrder: get().viewOrder.filter((v) => v !== id), selectedViewId });
+      forgetView(id);
     },
     duplicateView(id) {
       const spec = get().views[id];
@@ -158,6 +160,7 @@ export const useWorkspaceStore = create<WorkspaceState>()((set, get) => {
       // until the next edit
       const ctx = useSessionStore.getState().ctx;
       const views = Object.fromEntries(ws.views.map((v) => [v.id, keepViewValid(v, ctx)]));
+      for (const id of Object.keys(get().views)) if (!(id in views)) forgetView(id);
       set({
         name: ws.name,
         views,

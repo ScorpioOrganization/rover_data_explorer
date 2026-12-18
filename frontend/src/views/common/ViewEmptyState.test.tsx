@@ -55,6 +55,17 @@ describe("ViewEmptyState", () => {
     expect(useTimeStore.getState().window).toEqual({ t0_ns: S0, t1_ns: at(600) });
   });
 
+  it("Show whole session unpins a pinned view", () => {
+    const pinned: ViewSpec = {
+      ...spec,
+      time: { scope: "pinned", t0_ns: at(10), t1_ns: at(20) },
+    };
+    const { onChange } = show({ kind: "no_data" }, pinned);
+    fireEvent.click(screen.getByRole("button", { name: "Show the whole session" }));
+    expect(onChange).toHaveBeenCalledWith({ ...pinned, time: { scope: "global" } });
+    expect(useTimeStore.getState().window).toEqual({ t0_ns: S0, t1_ns: at(600) });
+  });
+
   it("all excluded offers to ignore the workspace conditions", () => {
     const { onChange } = show({ kind: "all_excluded" });
     fireEvent.click(screen.getByRole("button", { name: /ignore the workspace conditions/i }));

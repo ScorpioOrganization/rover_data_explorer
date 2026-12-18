@@ -529,6 +529,45 @@ describe("SessionPicker", () => {
     ).toBeInTheDocument();
   });
 
+  it("a stale list answer does not mark a started ingest finished", async () => {
+    const idle = summary({ key: "a-1", name: "drive_a", status: { type: "not_ingested" } });
+    let answer: (r: Response) => void = () => {};
+    let n = 0;
+    const stub = serve([[idle]]);
+    const real = globalThis.fetch;
+    vi.stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = input instanceof Request ? input.url : String(input);
+      n += url.endsWith("/api/v1/sessions") ? 1 : 0;
+      if (url.endsWith("/api/v1/sessions") && n === 2) {
+        return new Promise<Response>((done) => (answer = done));
+      }
+      return real(input, init);
+    });
+    renderPicker();
+    await row("drive_a");
+    act(() => FakeSocket.last().open());
+    sendIngestEvent("a-1", { type: "progress", fraction: 0.2 });
+    dropAndRetry();
+    act(() => FakeSocket.last().open());
+    await waitFor(() => expect(n).toBe(2));
+    // a new ingest starts while the list of the reconnect is on its way
+    sendIngestEvent("a-1", { type: "started", entries: 1 });
+    await act(async () => {
+      answer(Response.json([idle]));
+      await new Promise((done) => setTimeout(done, 20));
+    });
+    expect(useSessionStore.getState().ingest["a-1"]?.finished).toBeUndefined();
+    expect(stub.calls.length).toBeGreaterThan(0);
+  });
+
+  it("the start column is the rover's local time and says so", async () => {
+    serve([[summary({ key: "a-1", name: "drive_a" })]]);
+    renderPicker();
+    await row("drive_a");
+    const head = screen.getByRole("columnheader", { name: "Rover time" });
+    expect(head.title).toContain("local time");
+  });
+
   it("loads the list again when the picker is shown again", async () => {
     const { calls } = serve([[summary({ key: "a-1", name: "drive_a" })]]);
     const client = createQueryClient();

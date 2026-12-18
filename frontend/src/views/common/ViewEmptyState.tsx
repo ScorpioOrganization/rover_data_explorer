@@ -44,7 +44,14 @@ export function ViewEmptyState(p: {
       break;
     case "no_data":
       text = t("empty.noData");
-      fix = { label: t("empty.showWholeSession"), run: resetWindow };
+      fix = {
+        label: t("empty.showWholeSession"),
+        run: () => {
+          // a pinned view does not follow the window
+          if (spec.time.scope === "pinned") onChange({ ...spec, time: { scope: "global" } });
+          resetWindow();
+        },
+      };
       break;
     case "all_excluded":
       text = t("empty.allExcluded");
