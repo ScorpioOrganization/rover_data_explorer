@@ -5,8 +5,8 @@ use std::time::Duration;
 
 use rde_formats::{DirSource, EntryInfo, FormatError, Source, SourceInfo, SourceKind, open_source};
 use rde_ingest::{
-    CACHE_VERSION, CacheDir, CacheStatus, INGEST_VERSION, Meta, SessionKey, fingerprint,
-    source_path_text,
+    CACHE_VERSION, CacheDir, CacheStatus, INGEST_VERSION, Meta, SessionKey, TimingConfig,
+    fingerprint, source_path_text,
 };
 
 const SESSION: &str = "00000000000000000000_2026-11-29_10_00_00";
@@ -41,6 +41,7 @@ fn meta(session_name: &str, ingest_version: u32) -> Meta {
         ingested_at: "2026-11-30T12:00:00Z".to_string(),
         start_ns: 1,
         end_ns: 2,
+        timing: Some(TimingConfig::default()),
     }
 }
 
@@ -157,26 +158,38 @@ fn status_transitions() {
     let tmp = tempfile::tempdir().unwrap();
     let cache = CacheDir::new(tmp.path().to_path_buf());
     let key = SessionKey::new("name", &"c".repeat(64));
-    assert_eq!(cache.status(&key, "/data/name"), CacheStatus::NotIngested);
+    assert_eq!(
+        cache.status(&key, "/data/name", &TimingConfig::default()),
+        CacheStatus::NotIngested
+    );
 
     commit_meta(&cache, &key, &meta("name", INGEST_VERSION));
-    assert_eq!(cache.status(&key, "/data/name"), CacheStatus::Ingested);
+    assert_eq!(
+        cache.status(&key, "/data/name", &TimingConfig::default()),
+        CacheStatus::Ingested
+    );
 
     // A cache of an older ingest is stale, whatever else is in it.
     let old = SessionKey::new("old", &"d".repeat(64));
     commit_meta(&cache, &old, &meta("old", 0));
-    assert_eq!(cache.status(&old, "/data/old"), CacheStatus::Stale);
+    assert_eq!(
+        cache.status(&old, "/data/old", &TimingConfig::default()),
+        CacheStatus::Stale
+    );
 
     let mut other_layout = meta("layout", INGEST_VERSION);
     other_layout.cache_version = CACHE_VERSION + 1;
     let layout = SessionKey::new("layout", &"e".repeat(64));
     commit_meta(&cache, &layout, &other_layout);
-    assert_eq!(cache.status(&layout, "/data/layout"), CacheStatus::Stale);
+    assert_eq!(
+        cache.status(&layout, "/data/layout", &TimingConfig::default()),
+        CacheStatus::Stale
+    );
 
     let failed = SessionKey::new("bad", &"f".repeat(64));
     cache.write_failed(&failed, "ingest_io", "boom").unwrap();
     assert_eq!(
-        cache.status(&failed, "/data/bad"),
+        cache.status(&failed, "/data/bad", &TimingConfig::default()),
         CacheStatus::Failed {
             code: "ingest_io".to_string(),
             reason: "boom".to_string()
@@ -191,7 +204,7 @@ fn status_transitions() {
     )
     .unwrap();
     assert_eq!(
-        cache.status(&failed, "/data/bad"),
+        cache.status(&failed, "/data/bad", &TimingConfig::default()),
         CacheStatus::Failed {
             code: "internal".to_string(),
             reason: "old".to_string()
@@ -200,10 +213,16 @@ fn status_transitions() {
 
     // A committed ingest replaces the failure of an earlier run.
     commit_meta(&cache, &failed, &meta("bad", INGEST_VERSION));
-    assert_eq!(cache.status(&failed, "/data/bad"), CacheStatus::Ingested);
+    assert_eq!(
+        cache.status(&failed, "/data/bad", &TimingConfig::default()),
+        CacheStatus::Ingested
+    );
 
     cache.remove(&key).unwrap();
-    assert_eq!(cache.status(&key, "/data/name"), CacheStatus::NotIngested);
+    assert_eq!(
+        cache.status(&key, "/data/name", &TimingConfig::default()),
+        CacheStatus::NotIngested
+    );
     cache.remove(&key).unwrap();
 }
 
@@ -214,8 +233,14 @@ fn status_source_changed_is_stale() {
     let ingested = SessionKey("name-aaaaaaaaaaaa".to_string());
     commit_meta(&cache, &ingested, &meta("name", INGEST_VERSION));
     let changed = SessionKey("name-bbbbbbbbbbbb".to_string());
-    assert_eq!(cache.status(&changed, "/data/name"), CacheStatus::Stale);
-    assert_eq!(cache.status(&ingested, "/data/name"), CacheStatus::Ingested);
+    assert_eq!(
+        cache.status(&changed, "/data/name", &TimingConfig::default()),
+        CacheStatus::Stale
+    );
+    assert_eq!(
+        cache.status(&ingested, "/data/name", &TimingConfig::default()),
+        CacheStatus::Ingested
+    );
 
     // A session whose name only starts the same is not a sibling: `name-more-cccccccccccc` has
     // 17 characters after `name-`, not 12 hex digits.
@@ -223,7 +248,7 @@ fn status_source_changed_is_stale() {
     commit_meta(&cache, &longer, &meta("name-more", INGEST_VERSION));
     let other = SessionKey("name-dddddddddddd".to_string());
     assert_eq!(
-        cache.status(&other, "/data/name"),
+        cache.status(&other, "/data/name", &TimingConfig::default()),
         CacheStatus::Stale,
         "sibling aaaa"
     );
@@ -234,7 +259,7 @@ fn status_source_changed_is_stale() {
         &meta("lonely-more", INGEST_VERSION),
     );
     assert_eq!(
-        cache.status(&lonely, "/data/lonely"),
+        cache.status(&lonely, "/data/lonely", &TimingConfig::default()),
         CacheStatus::NotIngested
     );
 }
@@ -252,8 +277,14 @@ fn status_sibling_of_another_source_is_not_stale() {
         &nested,
     );
     let top = SessionKey("name-bbbbbbbbbbbb".to_string());
-    assert_eq!(cache.status(&top, "/data/name"), CacheStatus::NotIngested);
-    assert_eq!(cache.status(&top, "/data/sub/name"), CacheStatus::Stale);
+    assert_eq!(
+        cache.status(&top, "/data/name", &TimingConfig::default()),
+        CacheStatus::NotIngested
+    );
+    assert_eq!(
+        cache.status(&top, "/data/sub/name", &TimingConfig::default()),
+        CacheStatus::Stale
+    );
 }
 
 fn session_names(cache: &CacheDir) -> Vec<String> {
@@ -292,7 +323,10 @@ fn remove_superseded_deletes_older_caches_of_the_source() {
         fs::read(cache.session(&new).workspaces_dir().join("w.json")).unwrap(),
         b"{}"
     );
-    assert_eq!(cache.status(&new, "/data/name"), CacheStatus::Ingested);
+    assert_eq!(
+        cache.status(&new, "/data/name", &TimingConfig::default()),
+        CacheStatus::Ingested
+    );
     assert_eq!(cache.remove_superseded(&new, "/data/name").unwrap(), 0);
 }
 
@@ -479,14 +513,20 @@ fn staging_commit_is_atomic_and_cleanup_removes_leftovers() {
     assert!(committed.meta_path().is_file());
     assert!(!committed.dir.join("old_only.txt").exists());
     assert!(tmp_dirs(&cache).is_empty(), "{:?}", tmp_dirs(&cache));
-    assert_eq!(cache.status(&key, "/data/name"), CacheStatus::Ingested);
+    assert_eq!(
+        cache.status(&key, "/data/name", &TimingConfig::default()),
+        CacheStatus::Ingested
+    );
 
     // A staging dir that is dropped without a commit is removed.
     let staging = cache.begin(&key).unwrap();
     let dir = staging.cache.dir.clone();
     drop(staging);
     assert!(!dir.exists());
-    assert_eq!(cache.status(&key, "/data/name"), CacheStatus::Ingested);
+    assert_eq!(
+        cache.status(&key, "/data/name", &TimingConfig::default()),
+        CacheStatus::Ingested
+    );
 
     // A leftover with this process id that no `Staging` owns (a previous run in the same
     // container) is removed too.
@@ -539,7 +579,11 @@ fn cleanup_without_a_cache_dir_is_zero() {
     let cache = CacheDir::new(tmp.path().join("missing"));
     assert_eq!(cache.cleanup_staging().unwrap(), 0);
     assert_eq!(
-        cache.status(&SessionKey("a-000000000000".to_string()), "/data/a"),
+        cache.status(
+            &SessionKey("a-000000000000".to_string()),
+            "/data/a",
+            &TimingConfig::default()
+        ),
         CacheStatus::NotIngested
     );
 }
@@ -565,6 +609,7 @@ fn meta_json_fields() {
         "ingested_at",
         "start_ns",
         "end_ns",
+        "timing",
     ];
     expected.sort_unstable();
     assert_eq!(keys, expected);
@@ -601,4 +646,125 @@ fn same_key_commit_keeps_saved_workspaces() {
         .collect();
     names.sort();
     assert_eq!(names, std::slice::from_ref(&key.0));
+}
+
+fn names_in(dir: &Path) -> Vec<String> {
+    let mut names: Vec<String> = fs::read_dir(dir)
+        .unwrap()
+        .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    names.sort();
+    names
+}
+
+#[test]
+fn two_commits_of_one_key_both_succeed() {
+    let tmp = tempfile::tempdir().unwrap();
+    let cache = CacheDir::new(tmp.path().to_path_buf());
+    let key = SessionKey("name-0123456789ab".to_string());
+    for round in 0..40 {
+        let barrier = std::sync::Barrier::new(2);
+        std::thread::scope(|s| {
+            for _ in 0..2 {
+                s.spawn(|| {
+                    let staging = cache.begin(&key).unwrap();
+                    fs::write(
+                        staging.cache.meta_path(),
+                        serde_json::to_vec(&meta("name", INGEST_VERSION)).unwrap(),
+                    )
+                    .unwrap();
+                    barrier.wait();
+                    staging
+                        .commit()
+                        .unwrap_or_else(|e| panic!("round {round}: {e}"));
+                });
+            }
+        });
+        assert!(cache.session(&key).meta_path().exists(), "round {round}");
+    }
+    let names = names_in(&cache.root.join("sessions"));
+    assert!(
+        !names.iter().any(|n| n.ends_with(".failed.json")),
+        "{names:?}"
+    );
+    assert!(
+        !names
+            .iter()
+            .any(|n| n.contains(".tmp-") || n.contains(".kept-")),
+        "{names:?}"
+    );
+}
+
+#[test]
+fn kept_fallback_keeps_the_workspaces() {
+    let tmp = tempfile::tempdir().unwrap();
+    let cache = CacheDir::new(tmp.path().to_path_buf());
+    let key = SessionKey("name-0123456789ab".to_string());
+    commit_meta(&cache, &key, &meta("name", INGEST_VERSION));
+    let ws = cache.session(&key).workspaces_dir();
+    fs::create_dir_all(ws.join("stuck")).unwrap();
+    fs::write(ws.join("default.json"), b"{\"a\":1}").unwrap();
+    // a directory cannot move file by file (hard link), so the old cache is kept
+    commit_meta(&cache, &key, &meta("name", INGEST_VERSION));
+    let moved = cache.session(&key).workspaces_dir().join("default.json");
+    assert_eq!(fs::read(moved).unwrap(), b"{\"a\":1}");
+    let kept = cache.kept_dirs().unwrap();
+    assert_eq!(kept.len(), 1, "{kept:?}");
+    assert!(kept[0].join("workspaces/stuck").is_dir());
+    assert!(
+        kept[0]
+            .file_name()
+            .unwrap()
+            .to_string_lossy()
+            .starts_with("name-0123456789ab.kept-")
+    );
+    // cleanup leaves it alone
+    cache.cleanup_staging().unwrap();
+    assert!(kept[0].is_dir());
+}
+
+#[test]
+fn cleanup_keeps_workspaces_of_a_leftover_tmp_dir() {
+    let tmp = tempfile::tempdir().unwrap();
+    let cache = CacheDir::new(tmp.path().to_path_buf());
+    let sessions = tmp.path().join("sessions");
+    let with = sessions.join("name-0123456789ab.tmp-1-1");
+    fs::create_dir_all(with.join("workspaces")).unwrap();
+    fs::write(with.join("workspaces/default.json"), b"{}").unwrap();
+    let without = sessions.join("name-0123456789ab.tmp-1-2");
+    fs::create_dir_all(&without).unwrap();
+    assert_eq!(cache.cleanup_staging().unwrap(), 1);
+    let names = names_in(&sessions);
+    assert_eq!(names.len(), 1, "{names:?}");
+    assert!(names[0].starts_with("name-0123456789ab.kept-"), "{names:?}");
+    assert_eq!(
+        fs::read(sessions.join(&names[0]).join("workspaces/default.json")).unwrap(),
+        b"{}"
+    );
+}
+
+#[test]
+fn status_is_stale_when_the_timing_differs() {
+    let tmp = tempfile::tempdir().unwrap();
+    let cache = CacheDir::new(tmp.path().to_path_buf());
+    let key = SessionKey("name-0123456789ab".to_string());
+    commit_meta(&cache, &key, &meta("name", INGEST_VERSION));
+    let default = TimingConfig::default();
+    assert_eq!(
+        cache.status(&key, "/data/name", &default),
+        CacheStatus::Ingested
+    );
+    let other = TimingConfig {
+        periodic_hold_factor: 4.0,
+        ..default
+    };
+    assert_eq!(cache.status(&key, "/data/name", &other), CacheStatus::Stale);
+    // a cache from before the field existed is stale too
+    let mut old = meta("name", INGEST_VERSION);
+    old.timing = None;
+    commit_meta(&cache, &key, &old);
+    assert_eq!(
+        cache.status(&key, "/data/name", &default),
+        CacheStatus::Stale
+    );
 }

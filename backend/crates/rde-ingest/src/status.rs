@@ -6,6 +6,7 @@ pub use rde_model::CacheStatus;
 
 use crate::cache::{CACHE_VERSION, CacheDir, INGEST_VERSION};
 use crate::key::{SessionKey, has_name, sanitized_name};
+use crate::stats::TimingConfig;
 
 /// Text of `Failed` when the failure record cannot be read.
 const UNREADABLE_FAILURE: &str = "unreadable failure record";
@@ -24,6 +25,12 @@ fn versions(text: &str) -> Option<(u64, u64)> {
     ))
 }
 
+/// `timing` of a `meta.json`, `None` when it is missing or unreadable.
+fn timing_of(text: &str) -> Option<TimingConfig> {
+    let json: serde_json::Value = serde_json::from_str(text).ok()?;
+    serde_json::from_value(json.get("timing")?.clone()).ok()
+}
+
 /// `source_path` of a `meta.json`, `None` when it is unreadable or lacks it.
 fn source_path_of(text: &str) -> Option<String> {
     let json: serde_json::Value = serde_json::from_str(text).ok()?;
@@ -35,7 +42,9 @@ impl CacheDir {
     /// in `meta.json`: `source_path_text` of `SourceInfo::path`).
     ///
     /// 1. `<key>/meta.json` exists: `Ingested` when `cache_version` and `ingest_version` are the
-    ///    current ones, else `Stale`.
+    ///    current ones and its `timing` equals `timing` (the caller's `timing.*` keys), else
+    ///    `Stale`: the CLI and a server with other timing keys re-ingest instead of reading a
+    ///    cache that means something else.
     /// 2. `<key>.failed.json` exists: `Failed`.
     /// 3. A sibling `<same name>-<other 12 hex>/meta.json` with the same `source_path` exists:
     ///    `Stale` (the source changed since that ingest). A session of the same name in another
@@ -43,11 +52,18 @@ impl CacheDir {
     /// 4. Else `NotIngested`.
     ///
     /// `Ingesting` is never returned here; the server knows which ingests run.
-    pub fn status(&self, key: &SessionKey, source_path: &str) -> CacheStatus {
+    pub fn status(
+        &self,
+        key: &SessionKey,
+        source_path: &str,
+        timing: &TimingConfig,
+    ) -> CacheStatus {
         if let Ok(text) = fs::read_to_string(self.session(key).meta_path()) {
             return match versions(&text) {
                 Some((cache, ingest))
-                    if cache == u64::from(CACHE_VERSION) && ingest == u64::from(INGEST_VERSION) =>
+                    if cache == u64::from(CACHE_VERSION)
+                        && ingest == u64::from(INGEST_VERSION)
+                        && timing_of(&text).as_ref() == Some(timing) =>
                 {
                     CacheStatus::Ingested
                 }

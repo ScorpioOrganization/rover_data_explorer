@@ -168,6 +168,8 @@ struct Inner {
     sample_dir: Option<PathBuf>,
     opts: QueryOptions,
     pool_size: usize,
+    /// The `timing.*` keys, for `CacheDir::status`.
+    timing: rde_ingest::TimingConfig,
 }
 
 /// The pools of the open sessions; clones share them.
@@ -200,6 +202,7 @@ impl SessionQueries {
                 sample_dir: config.sample_dir.clone(),
                 opts: query_options(config),
                 pool_size: config.query_pool_size,
+                timing: config.timing(),
             }),
         }
     }
@@ -220,7 +223,10 @@ impl SessionQueries {
             key,
         )?;
         let source_path = rde_ingest::source_path_text(&candidate.info.path);
-        Ok(self.inner.cache.status(key, &source_path))
+        Ok(self
+            .inner
+            .cache
+            .status(key, &source_path, &self.inner.timing))
     }
 
     /// `Ok` for an ingested session, `409 stale` or `409 not_ingested` otherwise.

@@ -65,9 +65,11 @@ fn ingested_files(state: &AppState, key: &SessionKey) -> Option<(SessionSchema, 
 fn summary(state: &AppState, session: &IndexedSession) -> SessionSummary {
     let key = &session.key;
     let info = &session.candidate.info;
-    let cache_status = state
-        .cache
-        .status(key, &rde_ingest::source_path_text(&info.path));
+    let cache_status = state.cache.status(
+        key,
+        &rde_ingest::source_path_text(&info.path),
+        &state.config.timing(),
+    );
     let status = match state.queue.progress(key) {
         Some(progress) => CacheStatus::Ingesting { progress },
         None => cache_status.clone(),
@@ -265,7 +267,10 @@ where
 {
     let source_path = lookup(&state, &key).await?;
     blocking(move || {
-        match state.cache.status(&key, &source_path) {
+        match state
+            .cache
+            .status(&key, &source_path, &state.config.timing())
+        {
             CacheStatus::Ingested => {}
             CacheStatus::Stale => return Err(ApiError::stale(&key.0)),
             _ => return Err(ApiError::not_ingested(&key.0)),

@@ -416,6 +416,16 @@ impl Config {
         Ok(())
     }
 
+    /// The `timing.*` keys as the ingest takes them; also what `CacheDir::status` compares with
+    /// the `timing` of a cache.
+    pub fn timing(&self) -> rde_ingest::TimingConfig {
+        rde_ingest::TimingConfig {
+            periodic_hold_factor: self.timing_periodic_hold_factor,
+            on_change_cv: self.timing_on_change_cv,
+            outlier_factor: self.timing_outlier_factor,
+        }
+    }
+
     /// Threads one ingest uses: `ingest_threads`, or the number of available cores when it is 0.
     pub fn effective_threads(&self) -> usize {
         if self.ingest_threads > 0 {

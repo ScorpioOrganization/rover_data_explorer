@@ -201,7 +201,10 @@ fn clean_fixture_bytes() -> Vec<u8> {
 #[test]
 fn reader_io_error_is_an_error() {
     let warnings = sink();
-    let raw = FailingReader { data: Cursor::new(clean_fixture_bytes()), ok_bytes: 100 };
+    let raw = FailingReader {
+        data: Cursor::new(clean_fixture_bytes()),
+        ok_bytes: 100,
+    };
     let mut reader = ZstdStreamDecoder.decode(Box::new(raw), warnings.clone());
     let mut out = Vec::new();
     let err = reader.read_to_end(&mut out).unwrap_err();

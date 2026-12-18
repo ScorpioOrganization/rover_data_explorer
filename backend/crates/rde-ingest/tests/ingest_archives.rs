@@ -198,13 +198,15 @@ fn cut_archive(dir: &Path, fraction: f64) -> (PathBuf, Vec<String>) {
     let cut = dir.join(archive_path(0).file_name().unwrap());
     std::fs::write(&cut, &bytes[..keep]).unwrap();
     let mut complete = Vec::new();
-    let _ = TarXzSource::open(&cut).unwrap().for_each_entry(&mut |entry, reader| {
-        std::io::copy(reader, &mut std::io::sink())?;
-        if entry.role == rde_formats::EntryRole::Main {
-            complete.push(entry.entry_name.clone());
-        }
-        Ok(())
-    });
+    let _ = TarXzSource::open(&cut)
+        .unwrap()
+        .for_each_entry(&mut |entry, reader| {
+            std::io::copy(reader, &mut std::io::sink())?;
+            if entry.role == rde_formats::EntryRole::Main {
+                complete.push(entry.entry_name.clone());
+            }
+            Ok(())
+        });
     (cut, complete)
 }
 
@@ -216,11 +218,19 @@ fn cut_tar_xz_keeps_entries_before_the_damage() {
     let cache = CacheDir::new(tmp.path().join("cache"));
     let source = TarXzSource::open(&cut).unwrap();
     let (report, session) = run(&source, &cache);
-    let topics: Vec<String> = schema(&session).topics.into_iter().map(|t| t.entry).collect();
+    let topics: Vec<String> = schema(&session)
+        .topics
+        .into_iter()
+        .map(|t| t.entry)
+        .collect();
     for name in &complete {
         assert!(topics.contains(name), "{name} missing from {topics:?}");
     }
-    assert_eq!(topics.len(), complete.len(), "the damaged entry is not kept");
+    assert_eq!(
+        topics.len(),
+        complete.len(),
+        "the damaged entry is not kept"
+    );
     let damaged: Vec<_> = report
         .entries
         .iter()

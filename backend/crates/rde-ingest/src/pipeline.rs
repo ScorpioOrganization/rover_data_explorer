@@ -595,6 +595,7 @@ fn finalize(
             ingested_at: now_rfc3339(),
             start_ns,
             end_ns,
+            timing: Some(opts.timing),
         },
     )?;
     staging.commit()?;

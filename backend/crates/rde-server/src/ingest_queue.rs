@@ -161,11 +161,7 @@ impl IngestQueue {
         let opts = IngestOptions {
             memory_budget_mib: config.ingest_memory_budget_mib,
             threads: config.effective_threads(),
-            timing: TimingConfig {
-                periodic_hold_factor: config.timing_periodic_hold_factor,
-                on_change_cv: config.timing_on_change_cv,
-                outlier_factor: config.timing_outlier_factor,
-            },
+            timing: config.timing(),
             registry: Arc::clone(&state.registry),
             semantics: Arc::clone(&state.semantics),
         };

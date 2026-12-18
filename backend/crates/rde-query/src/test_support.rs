@@ -385,6 +385,8 @@ pub fn build_session_in(
         ingested_at: "2026-01-01T00:00:00.000000000Z".to_string(),
         start_ns: S0,
         end_ns,
+        // the default timing keys, which a server of the default configuration expects
+        timing: Some(rde_ingest::TimingConfig::default()),
     };
     std::fs::write(
         cache.meta_path(),

@@ -679,7 +679,7 @@ fn ingest_failure_leaves_no_partial_cache() {
     assert!(!cache.session(&key).dir.exists());
     // The failure record carries the code of the error and its text.
     assert_eq!(
-        cache.status(&key, ""),
+        cache.status(&key, "", &TimingConfig::default()),
         rde_ingest::CacheStatus::Failed {
             code: error.code().to_string(),
             reason: error.to_string(),
