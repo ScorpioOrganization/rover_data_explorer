@@ -12,7 +12,7 @@
 # every second into a CSV file whose path is printed; a peak between two samples is missed.
 #
 # For a container on another machine set DOCKER_HOST, for example DOCKER_HOST=ssh://pi@raspberrypi.
-# Needs bash, curl, docker and the usual awk, grep, sed and sort. Exit codes: 0 ok, 1 a request or
+# Needs bash, curl, docker and GNU awk, grep, sed, sort, date and mktemp (Linux; macOS tools differ). Exit codes: 0 ok, 1 a request or
 # the ingest failed, 2 wrong arguments.
 set -euo pipefail
 export LC_ALL=C                  # times with a decimal point, whatever the locale of the caller
@@ -43,7 +43,15 @@ STATS_PID=""
 DONE=""
 cleanup() {
   if [ -n "$STATS_PID" ]; then kill "$STATS_PID" 2>/dev/null || true; fi
-  if [ -z "$DONE" ]; then rm -f "$CSV"; fi
+  # On a failure the samples are kept when there are any: a container killed for lack of memory
+  # fails a query, and the climb before it is what the check is for.
+  if [ -z "$DONE" ]; then
+    if [ "$(wc -l <"$CSV" 2>/dev/null || echo 0)" -gt 1 ]; then
+      echo "server_check: memory samples so far: $CSV" >&2
+    else
+      rm -f "$CSV"
+    fi
+  fi
   rm -rf "$TMP"
 }
 trap cleanup EXIT
@@ -149,6 +157,8 @@ echo "time_s,memory_mib" >"$CSV"
 sample_memory &
 STATS_PID=$!
 
+# When another client queued an ingest of this session already, the POST changes nothing and the
+# time below is that of the other ingest, from this point on.
 started="$(date +%s.%N)"
 request POST "/sessions/$KEY/ingest" >/dev/null
 while true; do
@@ -190,7 +200,8 @@ kill "$STATS_PID" 2>/dev/null || true
 wait "$STATS_PID" 2>/dev/null || true
 STATS_PID=""
 # one more sample, so a short check has one after its queries
-echo "$(date +%s),$(memory_mib)" >>"$CSV"
+mib="$(memory_mib)"
+echo "$(date +%s),$mib" >>"$CSV"
 awk -F, 'NR > 1 && $2 > peak { peak = $2 } END { printf "peak memory %.0f MiB (%d samples)\n", peak, NR - 1 }' "$CSV"
 echo "memory samples: $CSV"
 DONE=1
