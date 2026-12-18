@@ -298,3 +298,31 @@ async fn vanished_session_ends_with_one_finished() {
     assert_eq!(event_type(&events[0]), "finished");
     assert_eq!(events[0]["event"]["ok"], false);
 }
+
+#[tokio::test]
+async fn lagged_client_is_closed() {
+    let (_cache, state, _app) = app(&case("v3_basic"));
+    let addr = serve(state.clone()).await;
+    let mut client = connect(addr).await;
+    // Let the server task subscribe and wait, then overrun its queue without yielding to it.
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    for i in 0..5000 {
+        let _ = state.events.send(rde_model::api::EventMessage {
+            session_key: rde_model::ingest_types::SessionKey(format!("k-{i}")),
+            event: rde_model::ingest_types::IngestEvent::Progress { fraction: 0.5 },
+        });
+    }
+    let close = loop {
+        let message = tokio::time::timeout(Duration::from_secs(5), client.next())
+            .await
+            .expect("no close frame within 5 s");
+        match message {
+            Some(Ok(Message::Close(frame))) => break frame,
+            Some(Ok(_)) => {}
+            other => panic!("expected a close frame, got {other:?}"),
+        }
+    };
+    let frame = close.expect("a close frame with a code");
+    assert_eq!(u16::from(frame.code), 1013);
+    assert_eq!(frame.reason.as_str(), "lagged");
+}

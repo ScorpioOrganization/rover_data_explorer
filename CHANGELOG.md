@@ -4,13 +4,36 @@ Versions of Rover Data Explorer (RDE). The plan of each milestone is in
 
 ## Unreleased
 
+### Added
+
+- Configuration: `query.max_open_sessions` (default 8, profile small 3) limits how many sessions
+  keep their query engine open; opening one more closes the one used longest ago, so a long
+  running server no longer holds the memory of every session it ever showed.
+- Configuration: `allowed_hosts` takes an IPv6 address in brackets (`[fd00::5]`).
+
 ### Changed
 
 - API: `GET .../workspaces/{name}` answers `204 No Content` when no workspace of that name is
   saved, instead of `404 workspace_not_found` (the code is gone).
+- Ingest: a cache records the `[timing]` settings it was made with; a server or CLI with other
+  settings sees it as stale and ingests it again, instead of reading a cache that means something
+  else. Caches of earlier versions are stale once.
+- Session warnings: a code lists at most 20 different details per file, then one `<N> more`.
+- The events socket closes a client that fell behind (code 1013, `lagged`); the UI reconnects and
+  reloads the session list instead of missing ingest events.
+- `./run.sh demo` and `./run.ps1 demo` stop a running RDE before they replace the demo data.
 
 ### Fixed
 
+- Ingest: a cut or damaged `.tar.xz` keeps every file before the damage, with the warning
+  "An archive part is damaged", instead of failing the whole session.
+- Ingest: a read error of a `.zst` file (a dropped network share) fails the ingest instead of
+  being reported as a file that ends early.
+- Ingest: two ingests of the same session at the same time (the CLI and the server) both succeed.
+- Cache: saved workspaces of an old cache are kept when the process dies while they move; such
+  `.kept-` dirs are logged at every server start, and docs/cache.md says how to recover them.
+- Export: a view of another spec version answers `unsupported_version`.
+- `GET /sessions` reads each cached summary once while the cache is unchanged.
 - Workspace: while the saved workspace of a session loads, the views, the data tree, the inspector,
   the condition bar, the timeline and New view cannot be used and the docking area says so, so an
   edit can no longer be replaced by the load. A failed load offers Retry.

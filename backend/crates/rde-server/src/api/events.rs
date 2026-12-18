@@ -1,5 +1,7 @@
 //! `GET /api/v1/events`: a WebSocket with one text message per `EventMessage` (JSON). It closes
-//! with code 1001 (going away) when the server shuts down.
+//! with code 1001 (going away) when the server shuts down, and with code 1013 (try again later,
+//! reason "lagged") when the client fell so far behind that events were lost: the client then
+//! reconnects and reloads the session list instead of showing a state with holes.
 
 use axum::extract::State;
 use axum::extract::ws::rejection::WebSocketUpgradeRejection;
@@ -34,7 +36,11 @@ async fn stopped(shutdown: &mut watch::Receiver<bool>) {
     let _ = shutdown.wait_for(|stop| *stop).await;
 }
 
-/// Sends every event to the socket until the client leaves or the server shuts down.
+/// Close code 1013 "try again later" (RFC 6455 registry): the client missed events.
+const TRY_AGAIN_LATER: u16 = 1013;
+
+/// Sends every event to the socket until the client leaves, falls behind or the server shuts
+/// down.
 async fn forward(
     mut socket: WebSocket,
     mut events: broadcast::Receiver<EventMessage>,
@@ -64,7 +70,15 @@ async fn forward(
                     }
                 }
                 Err(broadcast::error::RecvError::Lagged(missed)) => {
-                    tracing::warn!("an events WebSocket fell behind and missed {missed} events");
+                    tracing::warn!(
+                        "an events WebSocket fell behind and missed {missed} events; closing it"
+                    );
+                    let close = CloseFrame {
+                        code: TRY_AGAIN_LATER,
+                        reason: "lagged".into(),
+                    };
+                    let _ = socket.send(Message::Close(Some(close))).await;
+                    break;
                 }
                 Err(broadcast::error::RecvError::Closed) => break,
             },

@@ -12,7 +12,7 @@ use crate::config::Config;
 use crate::error::ApiError;
 use crate::ingest_queue::IngestQueue;
 use crate::queries::SessionQueries;
-use crate::sessions_index::SessionIndex;
+use crate::sessions_index::{FactsCache, SessionIndex};
 
 /// Messages a slow events WebSocket may fall behind before it misses some.
 const EVENTS_CAPACITY: usize = 1024;
@@ -32,6 +32,8 @@ pub struct AppState {
     pub queue: IngestQueue,
     /// The query connections of the open sessions.
     pub queries: SessionQueries,
+    /// What `GET /sessions` read from the ingested caches, by key and `meta.json` time.
+    pub facts: FactsCache,
     /// Every ingest event, for the events WebSockets.
     pub events: broadcast::Sender<EventMessage>,
     /// `true` once the server shuts down; every events WebSocket closes then.
@@ -89,12 +91,26 @@ impl AppState {
             Ok(n) => tracing::info!("removed {n} leftover staging dirs"),
             Err(e) => tracing::warn!("cannot clean the staging dirs of the cache: {e}"),
         }
+        // A kept dir holds workspaces a failed commit could not move; docs/cache.md says how to
+        // get them back. Nothing removes it, so it is reported at every start until it is gone.
+        match cache.kept_dirs() {
+            Ok(dirs) => {
+                for dir in dirs {
+                    tracing::warn!(
+                        dir = %dir.display(),
+                        "kept cache dir with saved workspaces; see docs/cache.md to recover them"
+                    );
+                }
+            }
+            Err(e) => tracing::warn!("cannot list the kept dirs of the cache: {e}"),
+        }
         let (events, _) = broadcast::channel(EVENTS_CAPACITY);
         let (shutdown, _) = watch::channel(false);
         let sessions = SessionIndex::default();
         Ok(Self {
             queue: IngestQueue::new(config.max_parallel_ingests),
             queries: SessionQueries::new(&config, cache.clone(), sessions.clone()),
+            facts: FactsCache::default(),
             config: Arc::new(config),
             cache,
             registry: Arc::new(registry),

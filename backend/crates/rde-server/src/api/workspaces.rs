@@ -65,10 +65,15 @@ async fn require_ingested(state: &AppState, key: &SessionKey) -> Result<(), ApiE
     let source_path = lookup(state, key).await?;
     let state = state.clone();
     let key = key.clone();
-    blocking(move || match state.cache.status(&key, &source_path) {
-        CacheStatus::Ingested => Ok(()),
-        CacheStatus::Stale => Err(ApiError::stale(&key.0)),
-        _ => Err(ApiError::not_ingested(&key.0)),
+    blocking(move || {
+        match state
+            .cache
+            .status(&key, &source_path, &state.config.timing())
+        {
+            CacheStatus::Ingested => Ok(()),
+            CacheStatus::Stale => Err(ApiError::stale(&key.0)),
+            _ => Err(ApiError::not_ingested(&key.0)),
+        }
     })
     .await
 }

@@ -11,7 +11,8 @@ use rde_schema::TimingRule;
 use crate::timing::classify;
 
 /// The three numbers of the timing decision (`timing.*` keys of the configuration).
-#[derive(Debug, Clone, Copy, PartialEq)]
+/// Recorded in `meta.json` (`Meta::timing`): a cache made with other numbers is stale.
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct TimingConfig {
     /// A periodic topic holds its value this many median intervals (`timing.periodic_hold_factor`).
     pub periodic_hold_factor: f64,

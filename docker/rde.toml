@@ -40,7 +40,8 @@
 # ingest_threads = 0
 
 # Extra host names the server accepts in the Host header, besides localhost, 127.0.0.1 and [::1],
-# which are always accepted. Guards against DNS rebinding. Names only: no port, scheme or slash.
+# which are always accepted. Guards against DNS rebinding. Names or IP addresses only: no port,
+# scheme or slash. An IPv6 address goes in brackets, as in the Host header: "[fd00::5]".
 # In the environment: RDE_ALLOWED_HOSTS=app,rde.lan (comma separated, an empty value is none).
 # allowed_hosts = []
 
@@ -75,6 +76,10 @@
 # How many queries of one session run at the same time (connections per open session); the
 # others wait. At least 1. Profile small: 2.
 # pool_size = 4
+
+# How many sessions keep their query engine open at the same time; opening one more closes the
+# one used longest ago (it opens again on its next query). At least 1. Profile small: 3.
+# max_open_sessions = 8
 
 # [timing]
 # A topic recorded at a steady rate is "periodic"; its last value holds for this many times the

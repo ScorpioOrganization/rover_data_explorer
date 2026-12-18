@@ -234,15 +234,23 @@ run_step() {
 # cmd_demo: rebuild the demo data folder from the fixtures (so it always matches the checkout and
 # is never edited by hand), then start exactly like `start`. The folder itself is kept and only its
 # content replaced: a running demo container has it bind mounted, and a new folder would not show.
+# A running RDE container is stopped before the folder is emptied.
 cmd_demo() {
   local fx="$ROOT/fixtures" f
   if [ -z "$(ls "$fx"/sample/*.tar.xz 2>/dev/null)" ] || [ ! -d "$fx/real/local-v1" ]; then
     die 1 "The demo data is missing: fixtures/sample and fixtures/real/local-v1 are not in $ROOT."
   fi
   if [ -n "$DRY_RUN" ]; then
-    echo "# dry run: rebuild the demo data folder from the fixtures"
+    echo "# dry run: stop RDE when it runs, then rebuild the demo data folder from the fixtures"
+    run_docker "${COMPOSE[@]:1}" stop
   else
     check_docker
+    # A running container has the folder mounted: stop it first so it never serves the folder
+    # half emptied. The start below brings it up again on the new content.
+    if container_running; then
+      echo "Stopping the running RDE before the demo data is replaced..."
+      "${COMPOSE[@]}" stop
+    fi
   fi
   run_step mkdir -p "$RDE_DATA_DIR"
   run_step find "$RDE_DATA_DIR" -mindepth 1 -delete

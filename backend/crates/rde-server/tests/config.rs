@@ -357,7 +357,10 @@ fn invalid_allowed_hosts_rejected() {
         "a b",
         "app, rde.lan",
         "app,,x",
-        "[::1]",
+        // an IPv6 address needs its brackets, as the Host header writes it
+        "fd00::5",
+        "[fd00::5]:8080",
+        "[not-an-ip]",
     ] {
         let err = load_file("", &[("RDE_ALLOWED_HOSTS", bad)]).unwrap_err();
         assert!(
@@ -429,4 +432,38 @@ fn every_key_documented() {
             "{env} is not in docs/configuration.md"
         );
     }
+}
+
+#[test]
+fn allowed_hosts_take_a_bracketed_ipv6() {
+    let c = load_file("", &[("RDE_ALLOWED_HOSTS", "[fd00::5],[::1]")]).unwrap();
+    assert_eq!(
+        c.allowed_hosts,
+        vec!["[fd00::5]".to_owned(), "[::1]".to_owned()]
+    );
+    let err = load_file("", &[("RDE_ALLOWED_HOSTS", "fd00::5")]).unwrap_err();
+    // the error says how to write it
+    assert!(format!("{err}").contains("[fd00::5]"), "{err}");
+    assert!(rde_server::host_guard::host_allowed(
+        "[FD00::5]:8080",
+        &c.allowed_hosts
+    ));
+}
+
+#[test]
+fn max_open_sessions_has_profile_defaults() {
+    assert_eq!(
+        Config::defaults(Profile::Default).query_max_open_sessions,
+        8
+    );
+    assert_eq!(Config::defaults(Profile::Small).query_max_open_sessions, 3);
+    let c = load_file("", &[("RDE_QUERY__MAX_OPEN_SESSIONS", "2")]).unwrap();
+    assert_eq!(c.query_max_open_sessions, 2);
+    let c = load_file("[query]\nmax_open_sessions = 5\n", &[]).unwrap();
+    assert_eq!(c.query_max_open_sessions, 5);
+    let err = load_file("", &[("RDE_QUERY__MAX_OPEN_SESSIONS", "0")]).unwrap_err();
+    assert!(
+        matches!(err, ConfigError::Invalid { ref key, .. } if key == "query.max_open_sessions"),
+        "{err:?}"
+    );
 }

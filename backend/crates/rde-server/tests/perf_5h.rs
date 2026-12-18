@@ -107,7 +107,9 @@ fn prepared() -> &'static Prepared {
         );
         let cache_dir = CacheDir::new(cache.clone());
         let source_path = rde_ingest::source_path_text(&source.info().path);
-        if cache_dir.status(&key, &source_path) != CacheStatus::Ingested {
+        if cache_dir.status(&key, &source_path, &rde_ingest::TimingConfig::default())
+            != CacheStatus::Ingested
+        {
             // The state loads the message types and semantics exactly as the server does.
             let state = AppState::new(config(&data, &cache)).unwrap();
             let c = &state.config;

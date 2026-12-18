@@ -152,7 +152,7 @@ impl From<rde_query::QueryError> for ApiError {
             "session_not_found" => StatusCode::NOT_FOUND,
             "not_ingested" | "ingesting" => StatusCode::CONFLICT,
             // unknown_entry, unknown_field, unknown_enum_label, bad_value, no_stamp, unsupported,
-            // invalid_request and any code a later variant adds.
+            // invalid_request, unsupported_version and any code a later variant adds.
             _ => StatusCode::BAD_REQUEST,
         };
         Self::new(status, code, e.to_string())

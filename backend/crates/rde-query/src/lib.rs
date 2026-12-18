@@ -52,6 +52,9 @@ pub enum QueryError {
     Unsupported(String),
     #[error("invalid request: {0}")]
     InvalidRequest(String),
+    /// A view of a `spec_version` this build does not read.
+    #[error("{0}")]
+    UnsupportedVersion(String),
     /// The session's schema.json is unreadable or does not fit the cache.
     #[error("session schema: {0}")]
     Schema(String),
@@ -74,6 +77,7 @@ impl QueryError {
             QueryError::NoStamp(_) => "no_stamp",
             QueryError::Unsupported(_) => "unsupported",
             QueryError::InvalidRequest(_) => "invalid_request",
+            QueryError::UnsupportedVersion(_) => "unsupported_version",
             QueryError::Schema(_)
             | QueryError::DuckDb(_)
             | QueryError::Arrow(_)
@@ -84,6 +88,11 @@ impl QueryError {
 
 impl From<rde_model::ModelError> for QueryError {
     fn from(e: rde_model::ModelError) -> Self {
-        QueryError::InvalidRequest(e.to_string())
+        match e {
+            rde_model::ModelError::UnsupportedVersion { .. } => {
+                QueryError::UnsupportedVersion(e.to_string())
+            }
+            _ => QueryError::InvalidRequest(e.to_string()),
+        }
     }
 }

@@ -6,6 +6,8 @@
 //! sessions/<key>/                  a complete cache (meta.json is written last)
 //! sessions/<key>.tmp-<pid>-<n>/    an ingest in progress (staging), or a dir being removed
 //! sessions/<key>.failed.json       {"reason": "..."} of an ingest that failed
+//! sessions/<key>.kept-<pid>-<n>/   an older cache kept for its saved workspaces (never removed)
+//! locks/<key>.commit.lock          lock file that orders the commits of one key (stays)
 //! ```
 //!
 //! A staging dir holds a file `.lock` with an exclusive advisory lock (`flock`, taken with the
@@ -30,10 +32,15 @@ pub const CACHE_VERSION: u32 = 2;
 pub const INGEST_VERSION: u32 = 4;
 
 const SESSIONS: &str = "sessions";
+/// Lock files of the commits, one per key, next to `sessions/`.
+const LOCKS: &str = "locks";
 const TMP_MARK: &str = ".tmp-";
 /// `<key>.kept-<pid>-<n>`: a replaced cache kept because its saved workspaces could not move.
 const KEPT_MARK: &str = ".kept-";
 const FAILED_SUFFIX: &str = ".failed.json";
+/// `<key>.commit.lock`: held (exclusive `flock`) for the whole of a commit of the key. It is
+/// never deleted: a waiter holds its handle, and a new file would not be the same lock.
+const COMMIT_LOCK_SUFFIX: &str = ".commit.lock";
 const LOCK_FILE: &str = ".lock";
 const WORKSPACES_DIR: &str = "workspaces";
 
@@ -112,11 +119,18 @@ impl Staging {
     /// older cache is kept as `<key>.kept-<pid>-<n>/` (no staging name, so nothing removes it)
     /// and a warning names it. A `<key>.failed.json` of an earlier run is removed. A failure to
     /// remove it is only logged, the commit has taken effect by then.
+    ///
+    /// Commits of one key wait for each other (`locks/<key>.commit.lock`, any process), so two
+    /// ingests of one key that end together both succeed: the later one replaces the earlier.
     pub fn commit(mut self) -> Result<SessionCache, IngestError> {
         let staging = self.cache.dir.clone();
         let target = self.target.clone();
         let sessions = target.parent().map(Path::to_path_buf).unwrap_or_default();
         let key = file_name(&target);
+        let locks = sessions
+            .parent()
+            .map_or_else(|| PathBuf::from(LOCKS), |root| root.join(LOCKS));
+        let _commit_lock = commit_lock(&locks, &key)?;
         let old = if target.exists() {
             let trash = unique_tmp(&sessions, &key);
             fs::rename(&target, &trash)?;
@@ -200,6 +214,18 @@ fn file_name(path: &Path) -> String {
     path.file_name()
         .map(|n| n.to_string_lossy().into_owned())
         .unwrap_or_default()
+}
+
+/// Takes the commit lock of `key` in `locks`, waiting for another commit of it to end.
+fn commit_lock(locks: &Path, key: &str) -> std::io::Result<File> {
+    fs::create_dir_all(locks)?;
+    let file = OpenOptions::new()
+        .create(true)
+        .write(true)
+        .truncate(false)
+        .open(locks.join(format!("{key}{COMMIT_LOCK_SUFFIX}")))?;
+    file.lock()?;
+    Ok(file)
 }
 
 fn failed_path(sessions: &Path, key: &str) -> PathBuf {
@@ -305,8 +331,10 @@ impl CacheDir {
     /// Removes the `.tmp-` dirs that no ingest uses any more: leftovers of runs that were killed,
     /// and old caches that a `commit` or `remove` could not delete. A dir is in use while its
     /// `.lock` is locked, by any process; the pid in the name is not looked at, so a cache dir
-    /// shared by processes of different pid namespaces is safe. Call it at startup. Returns how
-    /// many dirs were removed.
+    /// shared by processes of different pid namespaces is safe. A leftover that holds saved
+    /// workspaces (`workspaces/` not empty: a crash between the rename of an old cache and the
+    /// move of its workspaces) is renamed to `<key>.kept-<pid>-<n>` instead (`kept_dirs`). The
+    /// server calls it at startup. Returns how many dirs were removed.
     pub fn cleanup_staging(&self) -> Result<u32, IngestError> {
         let entries = match fs::read_dir(self.sessions_dir()) {
             Ok(entries) => entries,
@@ -333,6 +361,17 @@ impl CacheDir {
                 Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
                 Err(e) => return Err(e.into()),
             };
+            if has_workspaces(&path) {
+                let key = name.split(TMP_MARK).next().unwrap_or(&name);
+                let kept = unique_name(&self.sessions_dir(), key, KEPT_MARK);
+                drop(lock);
+                fs::rename(&path, &kept)?;
+                tracing::warn!(
+                    "kept {} with saved workspaces of an interrupted commit",
+                    kept.display()
+                );
+                continue;
+            }
             let result = fs::remove_dir_all(&path);
             drop(lock);
             match result {
@@ -342,6 +381,30 @@ impl CacheDir {
             }
         }
         Ok(removed)
+    }
+
+    /// The `<key>.kept-*` dirs: older caches a commit kept because their saved workspaces could
+    /// not move (docs/cache.md says how to recover them). Nothing removes them; the server logs
+    /// one warning per dir at startup. Sorted by name.
+    pub fn kept_dirs(&self) -> Result<Vec<PathBuf>, IngestError> {
+        let entries = match fs::read_dir(self.sessions_dir()) {
+            Ok(entries) => entries,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+            Err(e) => return Err(e.into()),
+        };
+        let mut kept = Vec::new();
+        for entry in entries {
+            let entry = entry?;
+            let is_kept = entry
+                .file_name()
+                .to_str()
+                .is_some_and(|name| name.contains(KEPT_MARK));
+            if is_kept && entry.file_type()?.is_dir() {
+                kept.push(entry.path());
+            }
+        }
+        kept.sort();
+        Ok(kept)
     }
 
     /// Removes the cache of `key` and its failure record. A missing cache is not an error.
@@ -489,6 +552,11 @@ fn files_seen_at(meta: &Path) -> Option<chrono::DateTime<chrono::Utc>> {
         Some(chrono::DateTime::parse_from_rfc3339(at).ok()?.to_utc())
     });
     from_field.or_else(|| Some(fs::metadata(meta).ok()?.modified().ok()?.into()))
+}
+
+/// Whether `dir/workspaces/` holds anything.
+fn has_workspaces(dir: &Path) -> bool {
+    fs::read_dir(dir.join(WORKSPACES_DIR)).is_ok_and(|mut entries| entries.next().is_some())
 }
 
 /// Moves the files of the workspaces dir `from` into `to` (created when needed) without ever

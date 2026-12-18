@@ -1,5 +1,7 @@
 //! The query connections of the sessions: one [`QueryPool`] per open session, opened on first use
-//! and dropped when the session is ingested again or its cache is removed.
+//! and dropped when the session is ingested again or its cache is removed. At most
+//! `query.max_open_sessions` pools are kept: opening one more drops the least recently used
+//! (its connections close when the last query on them ends).
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -149,6 +151,8 @@ impl QueryPool {
 #[derive(Default)]
 struct Pools {
     map: HashMap<SessionKey, Arc<QueryPool>>,
+    /// The keys of `map`, least recently used first.
+    order: Vec<SessionKey>,
     /// Grows with every `evict` of the key; a pool opened while it changed is not kept. A key
     /// never evicted is at 0.
     generations: HashMap<SessionKey, u64>,
@@ -157,6 +161,36 @@ struct Pools {
 impl Pools {
     fn generation(&self, key: &SessionKey) -> u64 {
         self.generations.get(key).copied().unwrap_or(0)
+    }
+
+    /// The pool of `key`, marked as the most recently used.
+    fn touch(&mut self, key: &SessionKey) -> Option<Arc<QueryPool>> {
+        let pool = Arc::clone(self.map.get(key)?);
+        self.order.retain(|k| k != key);
+        self.order.push(key.clone());
+        Some(pool)
+    }
+
+    /// Keeps `pool` for `key` (or the one kept meanwhile) and drops the least recently used
+    /// pools beyond `max`.
+    fn insert(&mut self, key: &SessionKey, pool: Arc<QueryPool>, max: usize) -> Arc<QueryPool> {
+        let kept = Arc::clone(self.map.entry(key.clone()).or_insert(pool));
+        self.order.retain(|k| k != key);
+        self.order.push(key.clone());
+        while self.order.len() > max.max(1) {
+            let oldest = self.order.remove(0);
+            self.map.remove(&oldest);
+            tracing::debug!(
+                "closed the query pool of {} (query.max_open_sessions)",
+                oldest.0
+            );
+        }
+        kept
+    }
+
+    fn remove(&mut self, key: &SessionKey) {
+        self.map.remove(key);
+        self.order.retain(|k| k != key);
     }
 }
 
@@ -168,6 +202,10 @@ struct Inner {
     sample_dir: Option<PathBuf>,
     opts: QueryOptions,
     pool_size: usize,
+    /// `query.max_open_sessions`: most pools kept.
+    max_open: usize,
+    /// The `timing.*` keys, for `CacheDir::status`.
+    timing: rde_ingest::TimingConfig,
 }
 
 /// The pools of the open sessions; clones share them.
@@ -200,6 +238,8 @@ impl SessionQueries {
                 sample_dir: config.sample_dir.clone(),
                 opts: query_options(config),
                 pool_size: config.query_pool_size,
+                max_open: config.query_max_open_sessions,
+                timing: config.timing(),
             }),
         }
     }
@@ -220,7 +260,14 @@ impl SessionQueries {
             key,
         )?;
         let source_path = rde_ingest::source_path_text(&candidate.info.path);
-        Ok(self.inner.cache.status(key, &source_path))
+        Ok(self.status_at(key, &source_path))
+    }
+
+    /// `CacheDir::status` of `key` whose source is at `source_path`. Blocking.
+    fn status_at(&self, key: &SessionKey, source_path: &str) -> CacheStatus {
+        self.inner
+            .cache
+            .status(key, source_path, &self.inner.timing)
     }
 
     /// `Ok` for an ingested session, `409 stale` or `409 not_ingested` otherwise.
@@ -236,12 +283,35 @@ impl SessionQueries {
     /// `409 stale`, and `409 not_ingested` unless the cache status is `Ingested`; a cache that
     /// vanishes while the pool opens (a commit or a removal at that moment) is `not_ingested` too.
     pub async fn get(&self, key: &SessionKey) -> Result<Arc<QueryPool>, ApiError> {
+        self.get_at(key, None).await
+    }
+
+    /// `get` for a caller that looked the session up already: `source_path` is its
+    /// `source_path_text`, so the index is not asked again.
+    pub async fn get_for(
+        &self,
+        key: &SessionKey,
+        source_path: String,
+    ) -> Result<Arc<QueryPool>, ApiError> {
+        self.get_at(key, Some(source_path)).await
+    }
+
+    async fn get_at(
+        &self,
+        key: &SessionKey,
+        source_path: Option<String>,
+    ) -> Result<Arc<QueryPool>, ApiError> {
         let mut opened = None;
         for _ in 0..GET_ATTEMPTS {
             let generation = self.lock().generation(key);
             let this = self.clone();
             let k = key.clone();
-            let status = blocking(move || this.status(&k)).await?;
+            let path = source_path.clone();
+            let status = blocking(move || match path {
+                Some(path) => Ok(this.status_at(&k, &path)),
+                None => this.status(&k),
+            })
+            .await?;
             if let Err(e) = Self::require_ingested(key, &status) {
                 // A pool of a cache that is gone is of no use; a key without one stays as it is.
                 if self.lock().map.contains_key(key) {
@@ -249,16 +319,15 @@ impl SessionQueries {
                 }
                 return Err(e);
             }
-            if let Some(pool) = self.lock().map.get(key) {
-                return Ok(Arc::clone(pool));
+            if let Some(pool) = self.lock().touch(key) {
+                return Ok(pool);
             }
             let this = self.clone();
             let k = key.clone();
             let pool = blocking(move || this.open(&k)).await?;
             let mut pools = self.lock();
             if pools.generation(key) == generation {
-                let kept = pools.map.entry(key.clone()).or_insert(pool);
-                return Ok(Arc::clone(kept));
+                return Ok(pools.insert(key, pool, self.inner.max_open));
             }
             // Evicted meanwhile: the pool may belong to a cache that is gone now.
             opened = Some(pool);
@@ -299,7 +368,17 @@ impl SessionQueries {
     pub fn evict(&self, key: &SessionKey) {
         let mut pools = self.lock();
         *pools.generations.entry(key.clone()).or_insert(0) += 1;
-        pools.map.remove(key);
+        pools.remove(key);
+    }
+
+    /// How many sessions have an open pool (tests and logs).
+    pub fn open_count(&self) -> usize {
+        self.lock().map.len()
+    }
+
+    /// The keys with an open pool, least recently used first (tests and logs).
+    pub fn open_keys(&self) -> Vec<SessionKey> {
+        self.lock().order.clone()
     }
 }
 
