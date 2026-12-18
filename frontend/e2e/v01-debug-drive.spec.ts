@@ -81,10 +81,10 @@ test.describe.serial("v0.1: debug a drive", () => {
     await expect(row).toContainText("Ingested", { timeout: 30_000 });
     const seen = await page.evaluate(() => (window as unknown as { rdeSeen: string[] }).rdeSeen);
     expect(seen, "the row showed the ingest progress").toContain("progress");
-    // the saved workspace is asked for once on open (404: none yet); edits wait for that answer
+    // the saved workspace is asked for once on open (204: none yet); edits wait for that answer
     const firstLoad = page.waitForResponse((r) => r.url().includes("/workspaces/default"));
     await row.getByRole("button", { name: "Open", exact: true }).click();
-    expect((await firstLoad).status()).toBe(404);
+    expect((await firstLoad).status()).toBe(204);
     await expect(page.locator(".rde-empty-hint")).toContainText("No views yet");
   });
 
