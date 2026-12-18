@@ -576,3 +576,26 @@ fn nearest_and_linear_with_unbounded_tolerance() {
     assert_eq!(value_at(&b, TARGET, at(5.0)), None);
     assert_eq!(value_at(&b, TARGET, at(99.5)), None);
 }
+
+#[test]
+fn a_split_alone_under_linear_reads_no_next_sample() {
+    // The split is matched with previous (R-M2-14): the next sample of its topic is never used.
+    let tc = session(vec![current(), gear(), temperature_six()]);
+    let q = query(&tc);
+    let mut view = spec(
+        &[CURRENT],
+        Some(("vesc1_current", AlignMethod::Linear, None)),
+    );
+    view.encodings.split = Some(enc("rover_gear.data"));
+    let sql = frame_sql(&q, &view, (0.0, 100.0));
+    assert!(!sql.contains("AS n0"), "{sql}");
+    // A Y of another topic is interpolated: its topic needs the next sample.
+    let mut view = spec(
+        &[CURRENT, TEMP],
+        Some(("vesc1_current", AlignMethod::Linear, None)),
+    );
+    view.encodings.split = Some(enc("rover_gear.data"));
+    let sql = frame_sql(&q, &view, (0.0, 100.0));
+    assert!(sql.contains("AS n0"), "{sql}");
+    assert!(!sql.contains("AS n1"), "{sql}");
+}

@@ -112,3 +112,87 @@ fn split_by_another_topic_runs_few_statements() {
         names.len()
     );
 }
+
+/// A stamped periodic topic `entry` with samples every second from 0 to 100 s, stamps 0.1 s early.
+fn stamped(entry: &'static str) -> TopicSpec {
+    let mut t = periodic(entry, 1.0);
+    t.t_ns = (0..100).map(|i| at(f64::from(i))).collect();
+    t.cols = vec![(
+        "data",
+        Col::F64((0..100).map(|i| Some(f64::from(i))).collect()),
+    )];
+    t.stamp_ns = Some(t.t_ns.iter().map(|t| t - 100_000_000).collect());
+    t
+}
+
+/// A session of two stamped topics and the autonomy state (on change).
+fn stamped_session() -> TestCache {
+    let mut state = on_change("autonomy_manager_state");
+    state.t_ns = vec![at(10.0), at(50.0)];
+    state.cols = vec![(
+        "state",
+        Col::Enum(vec![Some(1), Some(2)], vec![(1, "EXECUTE"), (2, "HALT")]),
+    )];
+    build_session(
+        100.0,
+        vec![
+            stamped("vesc1_current"),
+            stamped("vesc1_temperature"),
+            state,
+        ],
+        vec![],
+    )
+}
+
+/// A time series of vesc1_current and vesc1_temperature on their stamps.
+fn on_stamps() -> rde_model::QueryRequest {
+    let mut req = ts_request(
+        &["vesc1_current.data", "vesc1_temperature.data"],
+        (20.0, 80.0),
+        1200,
+    );
+    let mut x = enc("@time");
+    x.use_stamp = true;
+    req.view.encodings.x = Some(x);
+    req
+}
+
+#[test]
+fn highlight_conditions_read_no_stamp_margin() {
+    let tc = stamped_session();
+    let q = rde_query::SessionQuery::open(&tc.cache).expect("open");
+    let mut req = on_stamps();
+    let count = |req: &rde_model::QueryRequest| {
+        let before = q.statements_run();
+        q.run(req).expect("run");
+        q.statements_run() - before
+    };
+    let plain = count(&req);
+    // A highlight changes no row: no keep set, so no window widened by the stamp latency.
+    req.conditions = vec![state_is("h", "HALT")];
+    assert_eq!(count(&req), plain);
+}
+
+#[test]
+fn the_stamp_margin_of_all_topics_is_read_in_one_statement() {
+    let tc = stamped_session();
+    let q = rde_query::SessionQuery::open(&tc.cache).expect("open");
+    let mut req = on_stamps();
+    let mut only = state_is("o", "EXECUTE");
+    only.mode = CondMode::Only;
+    req.conditions = vec![only];
+    // warm the condition cache: its read is not counted below
+    q.run(&req).expect("warm");
+    let before = q.statements_run();
+    q.run(&req).expect("run");
+    let with_keep = q.statements_run() - before;
+    req.conditions.clear();
+    let before = q.statements_run();
+    q.run(&req).expect("run");
+    let plain = q.statements_run() - before;
+    assert_eq!(
+        with_keep,
+        plain + 1,
+        "{with_keep} with the keep set, {plain} without"
+    );
+}

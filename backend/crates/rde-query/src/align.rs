@@ -71,6 +71,15 @@ fn within(distance: &str, tol: Option<i64>) -> String {
     }
 }
 
+/// Whether `matched_value` of a field of type `ty` reads the next sample under `method`.
+fn uses_next(method: AlignMethod, ty: ColumnType) -> bool {
+    match method {
+        AlignMethod::Previous => false,
+        AlignMethod::Nearest => true,
+        AlignMethod::Linear => interpolates(ty),
+    }
+}
+
 /// The matched value of column `v` of matched topic `j` at the base time.
 fn matched_value(
     j: usize,
@@ -163,9 +172,9 @@ pub(crate) fn aligned_frame(
         format!("{k2} AS \"k2\""),
     ];
 
-    // Matched topics in the order of their first field, each with its value columns and the
-    // largest tolerance of its fields (None: unbounded).
-    let mut matched: Vec<(&str, Vec<String>, Option<i64>)> = Vec::new();
+    // Matched topics in the order of their first field, each with its value columns, the
+    // largest tolerance of its fields (None: unbounded) and whether a field uses the next sample.
+    let mut matched: Vec<(&str, Vec<String>, Option<i64>, bool)> = Vec::new();
     // Output expression of each field, the split last.
     let mut out: Vec<String> = Vec::new();
     for (i, f) in all.iter().enumerate() {
@@ -176,22 +185,23 @@ pub(crate) fn aligned_frame(
             continue;
         }
         let tol = tolerance_ns(align, f);
-        let j = match matched.iter().position(|(e, _, _)| *e == f.entry) {
+        let j = match matched.iter().position(|(e, _, _, _)| *e == f.entry) {
             Some(j) => j,
             None => {
-                matched.push((&f.entry, Vec::new(), tol));
+                matched.push((&f.entry, Vec::new(), tol, false));
                 matched.len() - 1
             }
         };
-        let m = &mut matched[j];
-        m.1.push(format!("{BASE}.{} AS {name}", f.column_sql));
-        m.2 = m.2.zip(tol).map(|(a, b)| a.max(b));
         // The split (last) is categorical: previous whatever the method (R-M2-14).
         let method = if i < fields.len() {
             method
         } else {
             AlignMethod::Previous
         };
+        let m = &mut matched[j];
+        m.1.push(format!("{BASE}.{} AS {name}", f.column_sql));
+        m.2 = m.2.zip(tol).map(|(a, b)| a.max(b));
+        m.3 |= uses_next(method, f.ty);
         out.push(matched_value(j, &name, f.ty, method, tol));
     }
 
@@ -203,8 +213,7 @@ pub(crate) fn aligned_frame(
         window.t1_ns
     )];
     let mut joins = String::new();
-    let needs_next = matches!(method, AlignMethod::Nearest | AlignMethod::Linear);
-    for (j, (entry, columns, tol)) in matched.iter().enumerate() {
+    for (j, &(entry, ref columns, tol, needs_next)) in matched.iter().enumerate() {
         let tm = format!(
             "{BASE}.{}",
             ident(time_name(topic(ctx, entry)?, stamped(entry))?)
@@ -215,12 +224,12 @@ pub(crate) fn aligned_frame(
         if let Some(tol) = tol {
             bound.push_str(&format!(
                 " AND {tm} >= {}",
-                window.t0_ns.saturating_sub(*tol)
+                window.t0_ns.saturating_sub(tol)
             ));
             if needs_next {
                 bound.push_str(&format!(
                     " AND {tm} <= {}",
-                    window.t1_ns.saturating_add(*tol)
+                    window.t1_ns.saturating_add(tol)
                 ));
             }
         }

@@ -504,6 +504,24 @@ pub fn meta(batch: &RecordBatch, key: &str) -> String {
         .clone()
 }
 
+/// The SQL of build_frame for the encoding fields of `spec` (`@time` skipped).
+pub fn frame_sql(q: &SessionQuery, spec: &ViewSpec, window: (f64, f64)) -> String {
+    let e = &spec.encodings;
+    let mut fields: Vec<String> = Vec::new();
+    for enc in e.x.iter().chain(&e.y).chain(&e.tooltip) {
+        if enc.field != FieldRef::TIME && !fields.contains(&enc.field) {
+            fields.push(enc.field.clone());
+        }
+    }
+    let window = Interval {
+        t0_ns: at(window.0),
+        t1_ns: at(window.1),
+    };
+    build_frame(&q.ctx(), spec, &fields, window)
+        .expect("build_frame")
+        .sql
+}
+
 /// build_frame as a batch: `t_ns`, one Float64 column per field named by its FieldRef (the
 /// encoding fields x, y, color, size and tooltip, `@time` skipped), metadata rde.base_entry and
 /// rde.unmatched_series (matched fields with no value while the base had rows).
