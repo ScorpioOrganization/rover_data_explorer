@@ -84,7 +84,7 @@ Runs in this order and stops at the first failing step. It ends with `check: OK`
 1. `scripts/check_paths.sh` (path rule)
 2. `scripts/check_fixture_sizes.sh` (fixture size rule)
 3. `scripts/check_prose.sh` (prose rule)
-5. `shellcheck` over `dev`, `run.sh`, `docker/*.sh`, `scripts/*.sh`, `tests/**/*.sh`, `fixtures/golden/tools/*.sh`, `tools/*.sh`
+5. `shellcheck` over `dev`, `run.sh`, `docker/*.sh`, `docker/measure/*.sh`, `scripts/*.sh`, `tests/**/*.sh`, `fixtures/golden/tools/*.sh`, `tools/*.sh`
    (those that exist)
    `actionlint` over `.github/workflows` (skipped with `skip: .github/workflows missing` when it
    does not exist), see "CI"
