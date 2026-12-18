@@ -12,6 +12,7 @@ import { formatDateTime } from "../../model/time";
 import { useSessionStore } from "../stores/sessionStore";
 import { useTimeStore } from "../stores/timeStore";
 import { SHORTCUTS } from "../keyboard";
+import { useBuilderDialogs } from "../../builder/dialogs";
 import { Header } from "./Header";
 import "./register";
 
@@ -24,6 +25,7 @@ beforeEach(() => {
   useSessionStore.setState(initialSession, true);
   useTimeStore.setState(initialTime, true);
   useTimeStore.getState().setUtc(false);
+  useBuilderDialogs.setState({ ready: false });
   mockFetch({
     "GET /api/v1/health": () => Response.json({ status: "ok", version: "0.2.0", data_dir: "/d" }),
     "GET /api/v1/sessions": () =>
@@ -79,10 +81,29 @@ describe("Header", () => {
         registerMenuItem("newView", { id: "first", label: "app.title", order: 10, run: first }),
       );
     });
+    useBuilderDialogs.setState({ ready: true });
     renderHeader();
     fireEvent.click(screen.getByRole("button", { name: t("app.newView") }));
     expect(first).toHaveBeenCalledTimes(1);
     expect(second).not.toHaveBeenCalled();
+  });
+
+  it("New view is disabled until the saved workspace has loaded", () => {
+    const first = vi.fn();
+    act(() => {
+      unregister.push(
+        registerMenuItem("newView", { id: "first", label: "app.title", order: 10, run: first }),
+      );
+    });
+    useBuilderDialogs.setState({ ready: false });
+    renderHeader();
+    const main = screen.getByRole("button", { name: t("app.newView") });
+    expect(main).toBeDisabled();
+    fireEvent.click(main);
+    expect(first).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: t("ui.more") }));
+    expect(screen.getByRole("menuitem")).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByText("Loading the saved workspace...")).toBeInTheDocument();
   });
 
   it("registers no newView item of an earlier test", () => {

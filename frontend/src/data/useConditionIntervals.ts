@@ -29,7 +29,9 @@ export interface ConditionIntervals {
   error: ApiError | null;
 }
 
-function split(results: ConditionResult[] | undefined) {
+/** `results` sorted out; a condition no longer asked for (an older answer) is left out. */
+function split(results: ConditionResult[] | undefined, conditions: Condition[]) {
+  const asked = new Set(conditions.map((c) => c.id));
   const byId: Record<string, Interval[]> = {};
   const errors: Record<string, ConditionError> = {};
   let keep: Interval[] | null = null;
@@ -37,6 +39,7 @@ function split(results: ConditionResult[] | undefined) {
   for (const r of results ?? []) {
     if (r.id === KEEP_ID) keep = r.intervals;
     else if (r.id === HIGHLIGHT_ID) highlight = r.intervals;
+    else if (!asked.has(r.id)) continue;
     else if (r.error) errors[r.id] = r.error;
     else byId[r.id] = r.intervals;
   }
@@ -56,7 +59,7 @@ function useIntervals(conditions: Condition[], window: Interval | null): Conditi
   // placeholderData also applies to a disabled query: without a session, a window or conditions
   // the previous intervals must not stay.
   const data = enabled ? query.data : undefined;
-  const parts = useMemo(() => split(data), [data]);
+  const parts = useMemo(() => split(data, conditions), [data, conditions]);
   return {
     ...parts,
     loading: enabled && query.isFetching,

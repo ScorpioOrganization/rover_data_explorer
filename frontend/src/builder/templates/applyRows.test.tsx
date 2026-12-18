@@ -28,7 +28,11 @@ async function dock(rows: string[][]): Promise<DockviewApi> {
   const ids = rows.flat();
   const views = Object.fromEntries(ids.map((id) => [id, { ...emptyViewSpec(), id, title: id }]));
   const titles = Object.fromEntries(ids.map((id) => [id, `T ${id}`]));
-  useWorkspaceStore.setState({ views, layout: applyRows(rows, titles) });
+  useWorkspaceStore.setState({
+    views,
+    viewOrder: Object.keys(views),
+    layout: applyRows(rows, titles),
+  });
   let api: DockviewApi | null = null;
   render(
     <DockingArea

@@ -57,10 +57,10 @@ test.describe.serial("v0.1: two tabs on one session", () => {
     const row = sessionRow(a);
     await row.getByRole("button", { name: "Ingest", exact: true }).click();
     await expect(row).toContainText("Ingested", { timeout: 30_000 });
-    await open(a, 404);
+    await open(a, 204);
     await b.goto("/");
     await expect(sessionRow(b)).toContainText("Ingested");
-    await open(b, 404);
+    await open(b, 204);
     await expect(b.locator(".rde-empty-hint")).toContainText("No views yet");
   });
 

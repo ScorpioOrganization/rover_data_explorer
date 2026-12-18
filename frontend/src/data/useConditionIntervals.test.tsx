@@ -77,6 +77,29 @@ describe("useConditionIntervals", () => {
     } satisfies ConditionsRequest);
   });
 
+  it("removeCondition removes the id from byId, also before the next answer", async () => {
+    useWorkspaceStore.setState({ conditions: [condition("c1"), condition("c2")] });
+    let first = true;
+    mockFetch({
+      [CONDITIONS]: () => {
+        if (!first) return new Promise<Response>(() => {});
+        first = false;
+        return Response.json([
+          { id: "c1", intervals: [iv(10, 20)] },
+          { id: "c2", error: { code: "bad_value", message: "x" }, intervals: [] },
+        ]);
+      },
+    });
+    const { result } = renderHook(() => useConditionIntervals(), { wrapper });
+    await waitFor(() => expect(result.current.byId.c1).toBeDefined());
+    expect(result.current.errors.c2).toBeDefined();
+    act(() => useWorkspaceStore.getState().removeCondition("c2"));
+    act(() => useWorkspaceStore.getState().removeCondition("c1"));
+    act(() => useWorkspaceStore.getState().addCondition(condition("c3")));
+    expect(Object.keys(result.current.byId)).toEqual([]);
+    expect(result.current.errors).toEqual({});
+  });
+
   it("exposes the errors by condition id", async () => {
     useWorkspaceStore.setState({ conditions: [condition("c1"), condition("c2")] });
     const error = { code: "unknown_field", message: "unknown field a.b" };

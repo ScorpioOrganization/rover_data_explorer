@@ -1,6 +1,11 @@
 {
   "persistence": {
     "loadFailed": "The saved workspace could not be loaded. {{reason}} Changes in this session are not saved, so the saved workspace stays as it is.",
+    "loading": "Loading the saved workspace...",
+    "load": {
+      "failed": "The saved workspace could not be loaded. {{reason}} Changes are not saved until it is. If Retry finds a saved workspace, it replaces changes made since.",
+      "retry": "Retry"
+    },
     "saveFailed": "The workspace could not be saved. {{reason}} It is saved again with your next change.",
     "saveWaitsIngest": "This session is being ingested, so the workspace is saved once the ingest has finished. Your changes are kept.",
     "closeSaveFailed": "The changes of the session you left are not saved yet. {{reason}} They are kept while this page is open and saved as soon as the server takes them.",

@@ -1,7 +1,8 @@
 import { useTranslation } from "react-i18next";
 import { openBuilderDialog } from "../../builder/dialogs";
-import { TemplateList, useWorkspaceLoaded } from "../../builder/templates/TemplateList";
+import { TemplateList } from "../../builder/templates/TemplateList";
 import { useHelpStore } from "../../help/store";
+import { useWorkspaceLoaded } from "../persistence/loadState";
 import { workspaceSavingOff } from "../persistence/useWorkspacePersistence";
 import { useSessionStore } from "../stores/sessionStore";
 import { Button } from "../ui/Button";

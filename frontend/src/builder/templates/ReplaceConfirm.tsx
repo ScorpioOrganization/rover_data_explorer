@@ -66,8 +66,8 @@ export function openReplaceConfirm(p: {
   replaced: Replaced;
   onExport(): void;
   onReplace(): void;
-}): void {
-  openDialog((close) => (
+}): () => void {
+  return openDialog((close) => (
     <ReplaceConfirm
       open
       replaced={p.replaced}

@@ -221,15 +221,10 @@ export async function exportView(
 const workspacePath = (key: string, name: string) =>
   `${session(key)}/workspaces/${encodeURIComponent(name)}`;
 
-/** GET /sessions/{key}/workspaces/{name}; null when no workspace of this name is saved. */
+/** GET /sessions/{key}/workspaces/{name}; null when no workspace of this name is saved (204). */
 export async function getWorkspace(key: string, name: string): Promise<Workspace | null> {
-  try {
-    return await json<Workspace>(workspacePath(key, name));
-  } catch (e) {
-    // Only "no such workspace" is null; an unknown session (also a 404) stays an error.
-    if (e instanceof ApiError && e.status === 404 && e.code === "workspace_not_found") return null;
-    throw e;
-  }
+  const response = await call(workspacePath(key, name));
+  return response.status === 204 ? null : ((await response.json()) as Workspace);
 }
 
 /** PUT /sessions/{key}/workspaces/{name}; returns the saved workspace. */

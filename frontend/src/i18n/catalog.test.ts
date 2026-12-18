@@ -68,7 +68,6 @@ const API_ERROR_CODES = [
   "forbidden_host",
   "internal",
   "ingesting",
-  "workspace_not_found",
   "workspace_conflict",
   "template_not_found",
   "bad_workspace_name",

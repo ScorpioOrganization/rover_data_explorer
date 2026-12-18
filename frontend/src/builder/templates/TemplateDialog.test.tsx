@@ -3,7 +3,8 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import "../../app/plugins";
 import { exportWorkspace } from "../../app/persistence/exportMenu";
-import { workspaceLoaded, workspaceSavingOff } from "../../app/persistence/useWorkspacePersistence";
+import { useLoadState } from "../../app/persistence/loadState";
+import { workspaceSavingOff } from "../../app/persistence/useWorkspacePersistence";
 import { useSessionStore } from "../../app/stores/sessionStore";
 import { useTimeStore } from "../../app/stores/timeStore";
 import { useWorkspaceStore } from "../../app/stores/workspaceStore";
@@ -20,7 +21,6 @@ import { TemplateDialog } from "./TemplateDialog";
 
 vi.mock("../../app/persistence/useWorkspacePersistence", async (original) => ({
   ...(await original<object>()),
-  workspaceLoaded: vi.fn(() => true),
   workspaceSavingOff: vi.fn(() => false),
 }));
 vi.mock("../../app/persistence/exportMenu", async (original) => ({
@@ -38,7 +38,7 @@ const ws = () => useWorkspaceStore.getState();
 const viewIds = () => Object.keys(ws().views);
 
 beforeEach(() => {
-  vi.mocked(workspaceLoaded).mockReturnValue(true);
+  useLoadState.setState({ settledKey: KEY });
   vi.mocked(workspaceSavingOff).mockReturnValue(false);
   vi.mocked(exportWorkspace).mockClear();
   useSessionStore.setState(initial.session, true);
@@ -137,11 +137,11 @@ describe("TemplateDialog", () => {
   });
 
   it("Apply is disabled until the saved workspace has loaded", async () => {
-    vi.mocked(workspaceLoaded).mockReturnValue(false);
+    useLoadState.setState({ settledKey: null });
     await show();
     expect(apply()).toBeDisabled();
     expect(screen.getAllByText(/still loading/).length).toBeGreaterThan(0);
-    vi.mocked(workspaceLoaded).mockReturnValue(true);
+    act(() => useLoadState.setState({ settledKey: KEY }));
     await waitFor(() => expect(apply()).toBeEnabled());
   });
 

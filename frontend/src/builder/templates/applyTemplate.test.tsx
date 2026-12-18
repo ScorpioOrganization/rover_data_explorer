@@ -4,9 +4,9 @@ import "../../app/plugins";
 import {
   forgetPendingSaves,
   useWorkspacePersistence,
-  workspaceLoaded,
   workspaceSavingOff,
 } from "../../app/persistence/useWorkspacePersistence";
+import { workspaceLoaded } from "../../app/persistence/loadState";
 import { useSessionStore } from "../../app/stores/sessionStore";
 import { useTimeStore } from "../../app/stores/timeStore";
 import { useWorkspaceStore } from "../../app/stores/workspaceStore";

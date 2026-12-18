@@ -8,6 +8,8 @@ use axum::Json;
 use axum::body::Bytes;
 use axum::extract::rejection::PathRejection;
 use axum::extract::{self, State};
+use axum::http::StatusCode;
+use axum::response::{IntoResponse, Response};
 use rde_ingest::{CacheStatus, SessionKey};
 use rde_model::{TimeScope, Workspace, parse_workspace};
 
@@ -84,13 +86,13 @@ fn check_intervals(workspace: &Workspace) -> Result<(), ApiError> {
     Ok(())
 }
 
-/// `GET /api/v1/sessions/{key}/workspaces/{name}`: the saved workspace, `404
-/// workspace_not_found` when there is none.
+/// `GET /api/v1/sessions/{key}/workspaces/{name}`: the saved workspace, `204 No Content` when
+/// there is none (a new session has none, which is no error).
 pub async fn get(
     _principal: Principal,
     State(state): State<AppState>,
     path: Result<extract::Path<(String, String)>, PathRejection>,
-) -> Result<Json<Workspace>, ApiError> {
+) -> Result<Response, ApiError> {
     let (key, name) = key_and_name(path)?;
     require_ingested(&state, &key).await?;
     blocking(move || {
@@ -102,7 +104,7 @@ pub async fn get(
         let text = match std::fs::read_to_string(&file) {
             Ok(text) => text,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-                return Err(ApiError::workspace_not_found(&name));
+                return Ok(StatusCode::NO_CONTENT.into_response());
             }
             Err(e) => {
                 return Err(ApiError::internal(format!(
@@ -113,7 +115,7 @@ pub async fn get(
         };
         let workspace = parse_workspace(&text)
             .map_err(|e| ApiError::internal(format!("saved workspace {}: {e}", file.display())))?;
-        Ok(Json(workspace))
+        Ok(Json(workspace).into_response())
     })
     .await
 }

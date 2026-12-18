@@ -9,7 +9,6 @@
     "forbidden_host": "The server refuses requests for this address. Add the host name to allowed_hosts in the server configuration.",
     "internal": "Something went wrong on the server. Its log has the details.",
     "ingesting": "This session is being ingested right now. Wait until the ingest has finished.",
-    "workspace_not_found": "There is no saved workspace with this name.",
     "template_not_found": "This template is not installed on the server, or its file cannot be read.",
     "workspace_conflict": "This workspace was changed in another tab or window.",
     "bad_workspace_name": "This workspace name is not allowed. Use letters, digits, dashes and underscores.",

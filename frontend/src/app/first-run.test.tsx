@@ -189,7 +189,8 @@ describe("first run", () => {
   it("the start panel waits for the saved workspace", async () => {
     server.holdWorkspace();
     await openWorkspace();
-    expect(document.querySelector(".rde-empty-hint")).toBeNull();
+    expect(screen.getByText("Loading the saved workspace...")).toBeInTheDocument();
+    expect(screen.queryByText(/No views yet/)).toBeNull();
     expect(server.binds).toEqual([]);
     server.releaseWorkspace();
     expect(await screen.findByText(/No views yet/)).toBeInTheDocument();

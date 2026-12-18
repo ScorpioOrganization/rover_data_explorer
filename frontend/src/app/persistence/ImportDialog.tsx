@@ -78,15 +78,15 @@ export function ImportDialog(p: {
  * Shows ImportDialog in a root of its own at the end of the body (the menu item that opens it
  * runs outside the React tree); `onImport` runs after Import anyway (or Import and save),
  * `onImportUnsaved` after Import without saving (offered only when given); the dialog closes on
- * every button.
+ * every button. Returns a function that closes it without a choice.
  */
 export function openImportDialog(
   result: ImportOk,
   ctx: SchemaContext | null,
   onImport: () => void,
   onImportUnsaved?: () => void,
-): void {
-  openDialog((close) => {
+): () => void {
+  return openDialog((close) => {
     const then = (f: () => void) => () => {
       close();
       f();

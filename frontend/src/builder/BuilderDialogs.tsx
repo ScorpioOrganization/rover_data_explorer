@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { closeBuilderDialog, useBuilderDialogs } from "./dialogs";
 import { TemplateDialog } from "./templates/TemplateDialog";
-import { useWorkspaceLoaded } from "./templates/TemplateList";
+import { useWorkspaceLoaded } from "../app/persistence/loadState";
 import { GuidedSetupDialog } from "./wizard/GuidedSetupDialog";
 
 /**

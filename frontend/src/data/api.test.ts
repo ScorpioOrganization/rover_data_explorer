@@ -117,14 +117,21 @@ describe("api", () => {
     expect((err as Error).name).toBe("AbortError");
   });
 
-  it("getWorkspace returns null on 404", async () => {
+  it("getWorkspace reads 204 as no saved workspace", async () => {
     mockFetch({
-      [`GET ${base}/workspaces/default`]: () => apiErrorResponse(404, "workspace_not_found"),
+      [`GET ${base}/workspaces/default`]: () => new Response(null, { status: 204 }),
     });
     expect(await getWorkspace(KEY, "default")).toBeNull();
   });
 
-  it("getWorkspace throws when the session is not found", async () => {
+  it("getWorkspace keeps a 404 as an error, whatever its code", async () => {
+    mockFetch({
+      [`GET ${base}/workspaces/default`]: () => apiErrorResponse(404, "workspace_not_found"),
+    });
+    await expect(getWorkspace(KEY, "default")).rejects.toMatchObject({ status: 404 });
+  });
+
+  it("getWorkspace keeps a 404 session_not_found as an error", async () => {
     mockFetch({
       [`GET ${base}/workspaces/default`]: () => apiErrorResponse(404, "session_not_found"),
     });

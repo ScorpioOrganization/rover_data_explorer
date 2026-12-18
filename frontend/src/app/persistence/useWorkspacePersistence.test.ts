@@ -21,9 +21,9 @@ import {
   forgetWorkspace,
   turnSavingOn,
   useWorkspacePersistence,
-  workspaceLoaded,
   workspaceSavingOff,
 } from "./useWorkspacePersistence";
+import { workspaceLoaded } from "./loadState";
 
 const KEY = testSchema.session_key;
 const PATH = `/api/v1/sessions/${KEY}/workspaces/default`;
@@ -63,6 +63,9 @@ async function flush() {
     for (let i = 0; i < 10; i++) await Promise.resolve();
   });
 }
+
+/** The answer of GET when no workspace is saved. */
+const none = () => new Response(null, { status: 204 });
 
 const puts = (calls: FetchCall[]) => calls.filter((c) => c.method === "PUT");
 const toasts = () => [...document.querySelectorAll(".rde-toast")].map((e) => e.textContent ?? "");
@@ -112,7 +115,7 @@ describe("useWorkspacePersistence", () => {
 
   it("starts empty when the server has none", async () => {
     const { calls } = mockFetch({
-      [`GET ${PATH}`]: () => apiErrorResponse(404, "workspace_not_found"),
+      [`GET ${PATH}`]: () => none(),
     });
     openSession();
     renderHook(() => useWorkspacePersistence());
@@ -126,7 +129,7 @@ describe("useWorkspacePersistence", () => {
 
   it("saves one second after the last change", async () => {
     const { calls } = mockFetch({
-      [`GET ${PATH}`]: () => apiErrorResponse(404, "workspace_not_found"),
+      [`GET ${PATH}`]: () => none(),
       [`PUT ${PATH}`]: (c) => Response.json(c.body),
     });
     openSession();
@@ -172,7 +175,7 @@ describe("useWorkspacePersistence", () => {
   it("shows a toast when saving fails", async () => {
     let fail = true;
     const { calls } = mockFetch({
-      [`GET ${PATH}`]: () => apiErrorResponse(404, "workspace_not_found"),
+      [`GET ${PATH}`]: () => none(),
       [`PUT ${PATH}`]: (c) => (fail ? apiErrorResponse(500, "internal") : Response.json(c.body)),
     });
     openSession();
@@ -202,7 +205,7 @@ describe("useWorkspacePersistence", () => {
   it("retries while the session is being ingested and keeps the edits", async () => {
     let ingesting = true;
     const { calls } = mockFetch({
-      [`GET ${PATH}`]: () => apiErrorResponse(404, "workspace_not_found"),
+      [`GET ${PATH}`]: () => none(),
       [`PUT ${PATH}`]: (c) =>
         ingesting ? apiErrorResponse(409, "ingesting") : Response.json(c.body),
     });
@@ -244,7 +247,7 @@ describe("useWorkspacePersistence", () => {
 
   it("saves pending changes when the session closes", async () => {
     const { calls } = mockFetch({
-      [`GET ${PATH}`]: () => apiErrorResponse(404, "workspace_not_found"),
+      [`GET ${PATH}`]: () => none(),
       [`PUT ${PATH}`]: (c) => Response.json(c.body),
     });
     openSession();
@@ -325,7 +328,7 @@ describe("useWorkspacePersistence fix round 1", () => {
   it("empties the store on close, so the next session never queries the old conditions", async () => {
     const { calls } = mockFetch({
       [`GET ${PATH}`]: () => Response.json(saved({ conditions: [condition()] })),
-      [`GET ${PATH_B}`]: () => apiErrorResponse(404, "workspace_not_found"),
+      [`GET ${PATH_B}`]: () => none(),
       [`POST /api/v1/sessions/${KEY}/conditions`]: () => Response.json([]),
       [`POST /api/v1/sessions/${KEY_B}/conditions`]: () => Response.json([]),
     });
@@ -347,7 +350,7 @@ describe("useWorkspacePersistence fix round 1", () => {
   it("saves to the old session on a switch, and the new one only after its load", async () => {
     const order: string[] = [];
     const { calls } = mockFetch({
-      [`GET ${PATH}`]: () => apiErrorResponse(404, "workspace_not_found"),
+      [`GET ${PATH}`]: () => none(),
       [`PUT ${PATH}`]: (c) => Response.json(c.body),
       [`GET ${PATH_B}`]: () => {
         order.push("GET B");
@@ -383,7 +386,7 @@ describe("useWorkspacePersistence fix round 1", () => {
   it("keeps a close-save that failed and retries it", async () => {
     let ingesting = true;
     const { calls } = mockFetch({
-      [`GET ${PATH}`]: () => apiErrorResponse(404, "workspace_not_found"),
+      [`GET ${PATH}`]: () => none(),
       [`PUT ${PATH}`]: (c) =>
         ingesting ? apiErrorResponse(409, "ingesting") : Response.json(c.body),
     });
@@ -421,7 +424,7 @@ describe("useWorkspacePersistence fix round 1", () => {
       [`GET ${PATH}`]: () => {
         order.push("GET");
         const last = puts(calls).at(-1)?.body as Workspace | undefined;
-        return fail || !last ? apiErrorResponse(404, "workspace_not_found") : Response.json(last);
+        return fail || !last ? none() : Response.json(last);
       },
       [`PUT ${PATH}`]: (c) => {
         order.push("PUT");
@@ -485,7 +488,7 @@ describe("useWorkspacePersistence fix round 1", () => {
     act(() => {
       useWorkspaceStore.getState().addView(specOf("timeseries", {}));
     });
-    answer(apiErrorResponse(404, "workspace_not_found"));
+    answer(none());
     await flush();
     await act(() => vi.advanceTimersByTimeAsync(SAVE_DELAY_MS));
     await flush();
@@ -500,7 +503,7 @@ describe("useWorkspacePersistence fix round 1", () => {
     const hook = renderHook(() => useWorkspacePersistence());
     await flush();
     expect(workspaceLoaded(KEY)).toBe(false);
-    answer(apiErrorResponse(404, "workspace_not_found"));
+    answer(none());
     await flush();
     expect(workspaceLoaded(KEY)).toBe(true);
     expect(workspaceLoaded(KEY_B)).toBe(false);
@@ -514,7 +517,7 @@ describe("useWorkspacePersistence fix round 2", () => {
     let answerFirst: (r: Response) => void = () => {};
     let n = 0;
     const { calls } = mockFetch({
-      [`GET ${PATH}`]: () => apiErrorResponse(404, "workspace_not_found"),
+      [`GET ${PATH}`]: () => none(),
       [`PUT ${PATH}`]: (c) => {
         n += 1;
         if (n === 1) return new Promise<Response>((r) => (answerFirst = r));
@@ -548,7 +551,7 @@ describe("useWorkspacePersistence fix round 2", () => {
     const view = specOf("timeseries", {});
     const accepted: Workspace[] = [];
     mockFetch({
-      [`GET ${PATH}`]: () => apiErrorResponse(404, "workspace_not_found"),
+      [`GET ${PATH}`]: () => none(),
       [`PUT ${PATH}`]: (c) => {
         if (fail) return apiErrorResponse(500, "internal");
         accepted.push(c.body as Workspace);
@@ -580,7 +583,7 @@ describe("useWorkspacePersistence fix round 2", () => {
 
   it("gives up a pending save the server refuses for good, and says so", async () => {
     const { calls } = mockFetch({
-      [`GET ${PATH}`]: () => apiErrorResponse(404, "workspace_not_found"),
+      [`GET ${PATH}`]: () => none(),
       [`PUT ${PATH}`]: () => apiErrorResponse(404, "session_not_found"),
     });
     openSession();
@@ -626,14 +629,13 @@ describe("useWorkspacePersistence fix round 2", () => {
 
 /**
  * A server that keeps one saved workspace with its revision, as rde-server does: GET answers it
- * (404 without one), PUT compares the revision of the body with the saved one (409
+ * (204 without one), PUT compares the revision of the body with the saved one (409
  * workspace_conflict on a mismatch) and answers the saved workspace with the next revision.
  */
 function revisionServer(start: Workspace | null) {
   const server = { saved: start };
   const routes = {
-    [`GET ${PATH}`]: () =>
-      server.saved ? Response.json(server.saved) : apiErrorResponse(404, "workspace_not_found"),
+    [`GET ${PATH}`]: () => (server.saved ? Response.json(server.saved) : none()),
     [`PUT ${PATH}`]: (c: FetchCall) => {
       const ws = c.body as Workspace;
       const current = server.saved?.revision ?? 0;
@@ -867,7 +869,7 @@ describe("workspace revision (final review I3)", () => {
 describe("Remove from cache (final review m1)", () => {
   it("drops the pending close-save of the removed session", async () => {
     const { calls } = mockFetch({
-      [`GET ${PATH}`]: () => apiErrorResponse(404, "workspace_not_found"),
+      [`GET ${PATH}`]: () => none(),
       [`PUT ${PATH}`]: () => apiErrorResponse(409, "not_ingested"),
     });
     openSession();
@@ -911,7 +913,7 @@ describe("Remove from cache (final review m1)", () => {
 
   it("drops the unsaved changes of the open session whose cache is removed", async () => {
     const { calls } = mockFetch({
-      [`GET ${PATH}`]: () => apiErrorResponse(404, "workspace_not_found"),
+      [`GET ${PATH}`]: () => none(),
       [`PUT ${PATH}`]: () => apiErrorResponse(409, "not_ingested"),
     });
     openSession();
@@ -929,5 +931,179 @@ describe("Remove from cache (final review m1)", () => {
     const event = new Event("beforeunload", { cancelable: true });
     window.dispatchEvent(event);
     expect(event.defaultPrevented).toBe(false);
+  });
+});
+
+describe("first load and failure toasts (M3.27)", () => {
+  it("Retry reruns the first load and turns saving on after a 204", async () => {
+    let fail = true;
+    const { calls } = mockFetch({
+      [`GET ${PATH}`]: () => (fail ? apiErrorResponse(500, "internal") : none()),
+      [`PUT ${PATH}`]: (c) => Response.json(c.body),
+    });
+    openSession();
+    renderHook(() => useWorkspacePersistence());
+    await flush();
+    expect(workspaceSavingOff(KEY)).toBe(true);
+    expect(toasts()).toHaveLength(1);
+    const retry = screen.getByRole("button", { name: "Retry" });
+    fail = false;
+    fireEvent.click(retry);
+    // no edits while it loads again
+    expect(workspaceLoaded(KEY)).toBe(false);
+    await flush();
+    expect(workspaceLoaded(KEY)).toBe(true);
+    expect(workspaceSavingOff(KEY)).toBe(false);
+    expect(toasts()).toEqual([]);
+    expect(calls.filter((c) => c.method === "GET")).toHaveLength(2);
+    act(() => {
+      useWorkspaceStore.getState().addView(specOf("timeseries", {}));
+    });
+    await act(() => vi.advanceTimersByTimeAsync(SAVE_DELAY_MS));
+    await flush();
+    expect(puts(calls)).toHaveLength(1);
+  });
+
+  it("Retry with 204 saves the edits made after the failed load", async () => {
+    let fail = true;
+    const { calls } = mockFetch({
+      [`GET ${PATH}`]: () => (fail ? apiErrorResponse(500, "internal") : none()),
+      [`PUT ${PATH}`]: (c) => Response.json(c.body),
+    });
+    openSession();
+    renderHook(() => useWorkspacePersistence());
+    await flush();
+    const view = specOf("timeseries", {});
+    act(() => {
+      useWorkspaceStore.getState().addView(view);
+    });
+    fail = false;
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    await flush();
+    await act(() => vi.advanceTimersByTimeAsync(SAVE_DELAY_MS));
+    await flush();
+    expect(puts(calls)).toHaveLength(1);
+    expect((puts(calls)[0]?.body as Workspace).views.map((v) => v.id)).toEqual([view.id]);
+  });
+
+  it("Retry with 200 replaces the edits made after the failed load and saves nothing", async () => {
+    let fail = true;
+    const ws = saved();
+    const { calls } = mockFetch({
+      [`GET ${PATH}`]: () => (fail ? apiErrorResponse(500, "internal") : Response.json(ws)),
+      [`PUT ${PATH}`]: (c) => Response.json(c.body),
+    });
+    openSession();
+    renderHook(() => useWorkspacePersistence());
+    await flush();
+    act(() => {
+      useWorkspaceStore.getState().addView(specOf("timeseries", {}));
+    });
+    fail = false;
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    await flush();
+    expect(useWorkspaceStore.getState().viewOrder).toEqual(ws.views.map((v) => v.id));
+    expect(useWorkspaceStore.getState().dirty).toBe(false);
+    await act(() => vi.advanceTimersByTimeAsync(5 * SAVE_DELAY_MS));
+    expect(puts(calls)).toHaveLength(0);
+  });
+
+  it("an answer of Retry after the session closed changes nothing", async () => {
+    let fail = true;
+    let answer: (r: Response) => void = () => {};
+    mockFetch({
+      [`GET ${PATH}`]: () =>
+        fail ? apiErrorResponse(500, "internal") : new Promise<Response>((r) => (answer = r)),
+    });
+    openSession();
+    const hook = renderHook(() => useWorkspacePersistence());
+    await flush();
+    fail = false;
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    await flush();
+    hook.unmount();
+    answer(Response.json(saved()));
+    await flush();
+    expect(useWorkspaceStore.getState().views).toEqual({});
+    expect(workspaceLoaded(KEY)).toBe(false);
+    expect(toasts()).toEqual([]);
+  });
+
+  it("a failed Retry offers Retry again", async () => {
+    mockFetch({ [`GET ${PATH}`]: () => apiErrorResponse(500, "internal") });
+    openSession();
+    renderHook(() => useWorkspacePersistence());
+    await flush();
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    await flush();
+    expect(toasts()).toHaveLength(1);
+    expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
+    expect(workspaceSavingOff(KEY)).toBe(true);
+  });
+
+  it("a second failure toast shows after the first one closed", async () => {
+    const { calls } = mockFetch({
+      [`GET ${PATH}`]: () => none(),
+      [`PUT ${PATH}`]: () => apiErrorResponse(500, "internal"),
+    });
+    openSession();
+    renderHook(() => useWorkspacePersistence());
+    await flush();
+    const edit = async () => {
+      act(() => {
+        useWorkspaceStore.getState().addView(specOf("timeseries", {}));
+      });
+      await act(() => vi.advanceTimersByTimeAsync(SAVE_DELAY_MS));
+      await flush();
+    };
+    await edit();
+    expect(toasts()).toHaveLength(1);
+    // still shown: the same failure adds none
+    await edit();
+    expect(toasts()).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(toasts()).toEqual([]);
+    await edit();
+    expect(puts(calls)).toHaveLength(3);
+    expect(toasts()).toHaveLength(1);
+  });
+
+  it("the same failure after a success adds no toast while the first is up", async () => {
+    let fail = true;
+    mockFetch({
+      [`GET ${PATH}`]: () => none(),
+      [`PUT ${PATH}`]: (c) => (fail ? apiErrorResponse(500, "internal") : Response.json(c.body)),
+    });
+    openSession();
+    renderHook(() => useWorkspacePersistence());
+    await flush();
+    const edit = async () => {
+      act(() => {
+        useWorkspaceStore.getState().addView(specOf("timeseries", {}));
+      });
+      await act(() => vi.advanceTimersByTimeAsync(SAVE_DELAY_MS));
+      await flush();
+    };
+    await edit();
+    fail = false;
+    await edit();
+    fail = true;
+    await edit();
+    expect(toasts()).toHaveLength(1);
+  });
+
+  it("beforeunload sets returnValue", async () => {
+    mockFetch({ [`GET ${PATH}`]: () => none() });
+    openSession();
+    renderHook(() => useWorkspacePersistence());
+    await flush();
+    act(() => {
+      useWorkspaceStore.getState().addView(specOf("timeseries", {}));
+    });
+    const event = new Event("beforeunload", { cancelable: true });
+    Object.defineProperty(event, "returnValue", { value: undefined, writable: true });
+    window.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+    expect((event as BeforeUnloadEvent).returnValue).toBe("");
   });
 });
