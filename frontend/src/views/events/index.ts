@@ -27,6 +27,18 @@ function laneReason(field: string, ctx: SchemaContext): true | string {
   return LANE_TYPES.has(info.ty) ? true : i18nKey.t("events.refuse.notState");
 }
 
+/** Column types of a list: no single value to show. */
+const LIST_TYPES = new Set(["float_list", "int_list", "text_list"]);
+
+/** A Tooltip field (one value at the time of an event): true, else the i18n key of the reason. */
+function tooltipReason(field: string, ctx: SchemaContext): true | string {
+  if (isTime(field)) return i18nKey.t("events.refuse.time");
+  const info = ctx.field(field);
+  if (!info) return i18nKey.t("events.refuse.unknown");
+  if (isChildField(field)) return i18nKey.t("events.refuse.child");
+  return LIST_TYPES.has(info.ty) ? i18nKey.t("events.refuse.tooltipList") : true;
+}
+
 function eventsAccepts(enc: Encodings, ctx: SchemaContext): boolean {
   if (enc.x !== null && !isTime(enc.x.field)) return false;
   return enc.y.length > 0 && enc.y.every((y) => laneReason(y.field, ctx) === true);
@@ -43,19 +55,19 @@ const events: MarkDef = {
   icon: "events",
   accepts: eventsAccepts,
   apply(from: ViewSpec, ctx: SchemaContext): ViewSpec {
-    const lanes = (list: Encoding[]) =>
-      list.filter((e) => laneReason(e.field, ctx) === true).map(canonical);
+    const fitting = (list: Encoding[], reason: typeof laneReason) =>
+      list.filter((e) => reason(e.field, ctx) === true).map(canonical);
     const e = from.encodings;
     return {
       ...from,
       kind: "events",
       encodings: {
         x: null,
-        y: lanes(e.y),
+        y: fitting(e.y, laneReason),
         color: null,
         size: null,
         split: null,
-        tooltip: [],
+        tooltip: fitting(e.tooltip, tooltipReason),
       },
       // every lane on its own topic's times: nothing to align
       align: null,
@@ -73,8 +85,14 @@ const shelves: ShelfDef[] = [
     bin: false,
     accepts: (field, ctx) => laneReason(field, ctx),
   },
-  // no Tooltip shelf in v0.1: the Events result has no tooltip data (R-M2-34)
   { id: "filter", multiple: true, aggregate: false, bin: false, accepts: () => true },
+  {
+    id: "tooltip",
+    multiple: true,
+    aggregate: false,
+    bin: false,
+    accepts: (field, ctx) => tooltipReason(field, ctx),
+  },
 ];
 
 export const eventsType: ViewType = {

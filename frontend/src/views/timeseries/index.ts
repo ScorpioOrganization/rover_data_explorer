@@ -23,10 +23,16 @@ function isNumeric(field: string, ctx: SchemaContext): boolean {
   return ty !== undefined && NUMERIC.has(ty);
 }
 
-/** A Y or Tooltip field: true, else the i18n key of the reason. */
+/** A Y field: true, else the i18n key of the reason. */
 function numericReason(field: string, ctx: SchemaContext): true | string {
   if (isTime(field)) return i18nKey.t("timeseries.refuse.timeIsX");
   return isNumeric(field, ctx) ? true : i18nKey.t("timeseries.refuse.notNumeric");
+}
+
+/** A Tooltip field: as a Y field; the server reads its values as numbers, so no text. */
+function tooltipReason(field: string, ctx: SchemaContext): true | string {
+  if (ctx.field(field)?.ty === "text") return i18nKey.t("shelves.refuse.textTooltip");
+  return numericReason(field, ctx);
 }
 
 function lineAccepts(enc: Encodings, ctx: SchemaContext): boolean {
@@ -91,7 +97,7 @@ const shelves: ShelfDef[] = [
     multiple: true,
     aggregate: true,
     bin: false,
-    accepts: (field, ctx) => numericReason(field, ctx),
+    accepts: (field, ctx) => tooltipReason(field, ctx),
   },
 ];
 

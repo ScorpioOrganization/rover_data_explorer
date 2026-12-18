@@ -112,8 +112,18 @@ fn matched_value(
     }
 }
 
+/// The type of the matched value of a field of type `ty`: an interpolated integer is a float.
+fn matched_type(method: AlignMethod, ty: ColumnType) -> ColumnType {
+    match method {
+        AlignMethod::Linear if interpolates(ty) => ColumnType::Float,
+        _ => ty,
+    }
+}
+
 /// Frame at the base topic's times; fields of other topics matched by method within tolerance.
-/// `split` (the view's split field) becomes the `"split"` column; `stamp_entries` are the topics
+/// `split` (the view's split field) becomes the `"split"` column, with `"split_matched"` (whether
+/// a sample was found for it, also one without a value); `"k1"` and `"k2"` order rows of equal
+/// time as in the base topic's file; `stamp_entries` are the topics
 /// whose time is `stamp_ns` instead of `t_ns` (rows with a null stamp are left out). Fields of
 /// child tables are allowed only of the base topic. The split of another topic is matched with
 /// `previous` whatever `align.method` (R-M2-14). `InvalidRequest` for a negative or NaN
@@ -170,6 +180,8 @@ pub(crate) fn aligned_frame(
     let mut matched: Vec<(&str, Vec<String>, Option<i64>, bool)> = Vec::new();
     // Output expression of each field, the split last.
     let mut out: Vec<String> = Vec::new();
+    // Whether the split found a sample; one of the base topic is in the row itself.
+    let mut split_matched = "true".to_string();
     for (i, f) in all.iter().enumerate() {
         let name = ident(&format!("c{i}"));
         if f.entry == base {
@@ -191,6 +203,13 @@ pub(crate) fn aligned_frame(
         } else {
             AlignMethod::Previous
         };
+        if i >= fields.len() {
+            let distance = format!("{BT}.\"t_ns\" - p{j}.\"t\"");
+            split_matched = format!(
+                "coalesce(p{j}.\"t\" IS NOT NULL{}, false)",
+                within(&distance, tol)
+            );
+        }
         let m = &mut matched[j];
         m.1.push(format!("{BASE}.{} AS {name}", f.column_sql));
         m.2 = m.2.zip(tol).map(|(a, b)| a.max(b));
@@ -246,7 +265,12 @@ pub(crate) fn aligned_frame(
     let mut select = vec![
         format!("{BT}.\"t_ns\" AS \"t_ns\""),
         format!("{BT}.\"rt_ns\" AS \"rt_ns\""),
+        format!("{BT}.\"k1\" AS \"k1\""),
+        format!("{BT}.\"k2\" AS \"k2\""),
     ];
+    if split.is_some() {
+        select.push(format!("{split_matched} AS \"split_matched\""));
+    }
     for (i, expr) in out.iter().enumerate() {
         let alias = if i < fields.len() {
             ident(&format!("c{i}"))
@@ -266,10 +290,17 @@ pub(crate) fn aligned_frame(
     let columns = fields
         .iter()
         .enumerate()
-        .map(|(i, f)| FrameColumn {
-            name: format!("c{i}"),
-            field: f.clone(),
-            matched: f.entry != base,
+        .map(|(i, f)| {
+            let matched = f.entry != base;
+            let mut field = f.clone();
+            if matched {
+                field.ty = matched_type(method, f.ty);
+            }
+            FrameColumn {
+                name: format!("c{i}"),
+                field,
+                matched,
+            }
         })
         .collect();
     Ok(Frame {

@@ -59,6 +59,18 @@ describe("timeSeriesType", () => {
     expect(typeof x?.accepts("vesc1_current.data", ctx, spec)).toBe("string");
   });
 
+  it("Tooltip shelf refuses Text fields", () => {
+    const tooltip = shelf("tooltip");
+    const spec = emptyViewSpec("timeseries");
+    expect(tooltip?.accepts("vesc1_temperature.data", ctx, spec)).toBe(true);
+    expect(tooltip?.accepts("rover_can_driver_devices_status.data[].device_name", ctx, spec)).toBe(
+      "shelves.refuse.textTooltip",
+    );
+    expect(tooltip?.accepts("joint_states.position", ctx, spec)).toBe(
+      "timeseries.refuse.notNumeric",
+    );
+  });
+
   it("apply keeps the fields that fit a line", () => {
     const line = timeSeriesType.marks[0];
     let from = emptyViewSpec("table");

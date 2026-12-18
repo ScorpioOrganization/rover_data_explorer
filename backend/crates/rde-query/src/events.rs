@@ -4,8 +4,8 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use arrow::array::{ArrayRef, Int64Builder, StringBuilder};
-use arrow::datatypes::{DataType, Field, Schema};
+use arrow::array::{ArrayRef, AsArray, Int64Builder, StringArray, StringBuilder};
+use arrow::datatypes::{DataType, Field, Int64Type, Schema};
 use arrow::record_batch::RecordBatch;
 use duckdb::types::Value;
 use rde_model::{ColumnType, FieldRef, Interval, QueryRequest};
@@ -281,8 +281,75 @@ fn markers(
     out
 }
 
+/// The tooltip texts of `field` at the event times `at`: the value of its last sample at or
+/// before the time when that sample is within its topic's hold, else null (also when that sample
+/// has no value). Numbers in their shortest form without the unit, enum values as labels.
+fn tooltip_column(
+    ctx: &Ctx,
+    field: &str,
+    window: Interval,
+    at: &[i64],
+) -> Result<StringArray, QueryError> {
+    let rf = resolve(ctx, field)?;
+    if rf.child {
+        return Err(QueryError::Unsupported(format!(
+            "{field}: tooltip of child table fields"
+        )));
+    }
+    // Refuses lists; every other type is read as a state, its value as it is.
+    lane_kind(&rf)?;
+    let (times, keys) = samples(ctx, &rf, LaneKind::State, window)?;
+    let hold = hold::hold_ns(&rf.timing);
+    Ok(at
+        .iter()
+        .map(|&t| {
+            let i = times.partition_point(|&s| s <= t).checked_sub(1)?;
+            if hold.is_some_and(|h| t - times[i] > h) {
+                return None;
+            }
+            keys[i].as_ref().map(|key| band_label(&rf, key, &[]).0)
+        })
+        .collect())
+}
+
+/// `batch` (Events rows) with one nullable Utf8 column `tooltip:<field>` per Tooltip field.
+fn with_tooltips(
+    ctx: &Ctx,
+    req: &QueryRequest,
+    window: Interval,
+    batch: RecordBatch,
+) -> Result<RecordBatch, QueryError> {
+    let mut names: Vec<&str> = Vec::new();
+    for tip in &req.view.encodings.tooltip {
+        if tip.field != FieldRef::TIME && !names.contains(&tip.field.as_str()) {
+            names.push(&tip.field);
+        }
+    }
+    if names.is_empty() {
+        return Ok(batch);
+    }
+    let at: Vec<i64> = batch
+        .column(batch.schema().index_of("t0_ns")?)
+        .as_primitive::<Int64Type>()
+        .values()
+        .to_vec();
+    let mut fields: Vec<Arc<Field>> = batch.schema().fields().iter().cloned().collect();
+    let mut columns: Vec<ArrayRef> = batch.columns().to_vec();
+    for name in names {
+        fields.push(Arc::new(Field::new(
+            format!("tooltip:{name}"),
+            DataType::Utf8,
+            true,
+        )));
+        columns.push(Arc::new(tooltip_column(ctx, name, window, &at)?));
+    }
+    let schema = Schema::new(fields).with_metadata(batch.schema().metadata().clone());
+    Ok(RecordBatch::try_new(Arc::new(schema), columns)?)
+}
+
 /// The Events of `req` with the keep set `keep` (None: no Only/Exclude condition): columns
-/// `lane, t0_ns, t1_ns, label, value`, lanes in Y order, rows by time within a lane. A marker
+/// `lane, t0_ns, t1_ns, label, value` and one per Tooltip field (`tooltip_column`), lanes in Y
+/// order, rows by time within a lane. A marker
 /// lane keeps its first `opts.max_table_rows` markers; `rde.truncated` says whether a lane was
 /// cut and `rde.total_rows` counts the rows before the cut.
 pub(crate) fn events(
@@ -358,7 +425,7 @@ pub(crate) fn events_rows(
             value.append_option(e.value);
         }
     }
-    events_batch(
+    let batch = events_batch(
         lane,
         t0,
         t1,
@@ -374,7 +441,8 @@ pub(crate) fn events_rows(
                 (meta::TOTAL_ROWS, total.to_string()),
             ],
         ),
-    )
+    )?;
+    with_tooltips(ctx, req, window, batch)
 }
 
 /// A batch of the Events layout: `lane` Utf8, `t0_ns` Int64, `t1_ns` Int64, `label` Utf8,

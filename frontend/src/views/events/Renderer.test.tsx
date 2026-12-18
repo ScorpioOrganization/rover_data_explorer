@@ -193,6 +193,35 @@ describe("Renderer", () => {
     expect(screen.queryByRole("tooltip")).toBeNull();
   });
 
+  it("offers a Tooltip shelf and shows its values on hover", async () => {
+    const tips = {
+      "vesc1_current.data": "12.300000190734863",
+      "errors_counter.data": "9007199254740993",
+      "estop.data": null,
+    };
+    const rows = sampleRows.map((r) => ({ ...r, tips }));
+    mockFetch({ [QUERY]: () => arrowResponse(eventsTable(rows)) });
+    let spec = specOf();
+    for (const f of Object.keys(tips)) spec = addFieldToSpec(spec, f, "tooltip");
+    const { container } = show(spec);
+    await loaded(container);
+    const plot = screen.getByTestId("events-plot");
+    fireEvent.mouseMove(plot, pointOf(at(140), 0));
+    const tip = await screen.findByRole("tooltip");
+    const texts = [...tip.querySelectorAll('[data-testid="events-tooltip-value"]')].map(
+      (e) => e.textContent,
+    );
+    // rounded for reading with the unit; a large integer keeps its digits; no sample says so
+    expect(texts).toEqual([
+      "vesc1_current.data: 12.3 A",
+      "errors_counter.data: 9007199254740993",
+      "estop.data: no sample",
+    ]);
+    // the same for the item chosen with the keyboard
+    fireEvent.keyDown(plot, { key: "ArrowRight" });
+    expect(screen.getByTestId("events-live")).toHaveTextContent("vesc1_current.data: 12.3 A");
+  });
+
   it("Enter on a focused lane item moves the playhead", async () => {
     mockFetch({ [QUERY]: () => arrowResponse(eventsTable(sampleRows)) });
     const { container } = show(specOf());

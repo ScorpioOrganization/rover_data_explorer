@@ -10,7 +10,7 @@ import type { ViewKind } from "./ViewKind";
  */
 export type ViewSpec = { 
 /**
- * [`ViewSpec::VERSION`].
+ * `ViewSpec::VERSION`.
  */
 spec_version: number, id: string, kind: ViewKind, title: string, encodings: Encodings, align: Align | null, 
 /**

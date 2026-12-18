@@ -24,6 +24,7 @@ import {
   buildEventsOption,
   eventLanes,
   itemAt,
+  tipText,
   type EventItem,
   type EventLane,
 } from "./buildOption";
@@ -228,6 +229,15 @@ export function EventsRenderer({ spec, ctx, width, height, onChange }: RendererP
         })
       : t("events.item.marker", { lane: field, label: it.label, at: timeText(it.t0) });
 
+  /** One line per Tooltip field of an item: field and value. */
+  const tipLines = (it: EventItem) =>
+    it.tips.map((tip) =>
+      t("events.tooltip.value", {
+        field: ctx.field(tip.field)?.label ?? tip.field,
+        value: tipText(tip, ctx, t("events.tooltip.noValue")),
+      }),
+    );
+
   const focused = focus ? lanes[focus.lane]?.items[focus.item] : undefined;
   const focusedLane = focus && focused ? lanes[focus.lane] : undefined;
 
@@ -379,11 +389,18 @@ export function EventsRenderer({ spec, ctx, width, height, onChange }: RendererP
                   })
                 : timeText(pointer.item.t0)}
             </div>
+            {tipLines(pointer.item).map((line, i) => (
+              <div key={i} data-testid="events-tooltip-value">
+                {line}
+              </div>
+            ))}
           </div>
         )}
       </div>
       <div className="rde-ev-live" data-testid="events-live" aria-live="polite">
-        {focused && focusedLane ? describe(focusedLane.field, focused) : ""}
+        {focused && focusedLane
+          ? [describe(focusedLane.field, focused), ...tipLines(focused)].join(", ")
+          : ""}
       </div>
     </div>
   );

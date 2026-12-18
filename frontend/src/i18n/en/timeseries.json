@@ -10,6 +10,9 @@
       "notNumeric": "A time series draws numbers, enums and true or false fields.",
       "splitCategorical": "Split by needs a field with few values: text, enum, integer or true or false."
     },
+    "split": {
+      "null": "no value"
+    },
     "tooltip": {
       "noValue": "no sample",
       "true": "true",

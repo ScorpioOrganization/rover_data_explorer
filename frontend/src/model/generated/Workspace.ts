@@ -9,7 +9,7 @@ import type { ViewSpec } from "./ViewSpec";
  */
 export type Workspace = { 
 /**
- * [`Workspace::VERSION`].
+ * `Workspace::VERSION`.
  */
 workspace_version: number, 
 /**

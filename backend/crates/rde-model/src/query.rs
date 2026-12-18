@@ -37,7 +37,7 @@ impl QueryRequest {
         if self.view.spec_version != ViewSpec::VERSION {
             return Err(ModelError::UnsupportedVersion {
                 what: "view",
-                found: self.view.spec_version,
+                found: u64::from(self.view.spec_version),
             });
         }
         self.window.check()?;
@@ -70,7 +70,7 @@ pub struct ConditionError {
     pub message: String,
 }
 
-/// The matched time of one condition, or of [`KEEP_ID`] / [`HIGHLIGHT_ID`].
+/// The matched time of one condition, or of `KEEP_ID` / `HIGHLIGHT_ID`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub struct ConditionResult {

@@ -654,7 +654,10 @@ fn int_above_2_pow_53_against_fractional_target_is_exact() {
     // 2^53 + 1 has no f64: rounded it would equal the target 2^53 (a JSON number with a
     // fraction part, so a float).
     let big = (1_i64 << 53) + 1;
-    let tc = probe(Col::I64(vec![Some(big - 1), Some(big), Some(5), Some(-5)]), 4);
+    let tc = probe(
+        Col::I64(vec![Some(big - 1), Some(big), Some(5), Some(-5)]),
+        4,
+    );
     let q = query(&tc);
     let of = |op, value: f64| eval(&q, highlight("probe.data", op, json!(value)), whole()).unwrap();
     let target = 9_007_199_254_740_992.0;

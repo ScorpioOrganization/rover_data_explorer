@@ -682,8 +682,7 @@ fn same_topic_split_counts_only_the_rows_left_out() {
     // no row out; only the Y on stamps does.
     let mut t = current();
     t.stamp_ns = Some(t.t_ns.clone());
-    t.cols
-        .push(("mode", Col::I64(vec![Some(1); t.t_ns.len()])));
+    t.cols.push(("mode", Col::I64(vec![Some(1); t.t_ns.len()])));
     let tc = session(vec![t]);
     null_stamps(&tc.cache, "vesc1_current", &[3, 4]);
     let q = query(&tc);
@@ -695,7 +694,10 @@ fn same_topic_split_counts_only_the_rows_left_out() {
         req.view.encodings.split = Some(split);
         let b = q.run(&req).unwrap();
         (
-            rows(&b, "vesc1_current.data|1").len(),
+            rows(&b, "vesc1_current.data|1")
+                .iter()
+                .filter(|r| r.1.is_some())
+                .count(),
             meta(&b, meta::NULL_STAMP_ROWS),
         )
     };

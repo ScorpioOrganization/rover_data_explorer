@@ -3,12 +3,17 @@
 // "<field>|<split value>" or "tooltip:<field>"; a row with a null `v` is a break of the line.
 import type { Table } from "apache-arrow";
 import { numberColumn } from "../../data/arrow";
+import i18n from "../../i18n";
 import { entryOf } from "../../model/fieldRef";
+import type { Interval } from "../../model/generated/Interval";
 import type { ViewSpec } from "../../model/generated/ViewSpec";
 import type { SchemaContext } from "../../model/schemaContext";
 
 /** Prefix of the undrawn series of the Tooltip shelf. */
 export const TOOLTIP_PREFIX = "tooltip:";
+
+/** The split value the server gives samples without a value of the split field. */
+const NULL_SPLIT = "__null__";
 
 export interface Series {
   name: string;
@@ -99,6 +104,54 @@ export function drawnSeries(all: Series[], spec: ViewSpec): Series[] {
   return out;
 }
 
+/**
+ * The rows of a series inside the window `w`, its line cut at the window edges. The server sends the
+ * sample next to each edge so that a slow line crosses it; drawn as it is, a spike just outside the
+ * window would widen the Y axis. Such a sample is replaced by the value of the line at the edge:
+ * held (`step`) or interpolated. Where the line breaks before the edge nothing is added.
+ */
+export function cutToWindow(s: Series, w: Interval, step: boolean): Series {
+  const n = s.t.length;
+  const time = (i: number) => s.t[i] as number;
+  let first = 0;
+  while (first < n && time(first) < w.t0_ns) first++;
+  let end = first;
+  while (end < n && time(end) < w.t1_ns) end++;
+  if (first === 0 && end === n) return s;
+
+  const inside = (a: number[]) => a.slice(first, end);
+  const out: Series = {
+    ...s,
+    t: inside(s.t),
+    v: inside(s.v),
+    vMin: inside(s.vMin),
+    vMax: inside(s.vMax),
+  };
+  /** The line between rows i and i + 1 at `ns`; null when one is missing or a break. */
+  const at = (i: number, ns: number) => {
+    const j = i + 1;
+    if (i < 0 || j >= n || Number.isNaN(s.v[i]) || Number.isNaN(s.v[j])) return null;
+    const f = step || time(j) === time(i) ? 0 : (ns - time(i)) / (time(j) - time(i));
+    const mix = (a: number[]) => (a[i] as number) + ((a[j] as number) - (a[i] as number)) * f;
+    return { t: ns, v: mix(s.v), vMin: mix(s.vMin), vMax: mix(s.vMax) };
+  };
+  const left = at(first - 1, w.t0_ns);
+  const right = at(end - 1, w.t1_ns);
+  if (left && out.t[0] !== w.t0_ns) {
+    out.t.unshift(left.t);
+    out.v.unshift(left.v);
+    out.vMin.unshift(left.vMin);
+    out.vMax.unshift(left.vMax);
+  }
+  if (right) {
+    out.t.push(right.t);
+    out.v.push(right.v);
+    out.vMin.push(right.vMin);
+    out.vMax.push(right.vMax);
+  }
+  return out;
+}
+
 /** True when the field's topic is on change (its values hold until the next sample). */
 export function isOnChange(field: string, ctx: SchemaContext): boolean {
   const entry = entryOf(field);
@@ -111,7 +164,8 @@ export function seriesLabel(
   ctx: SchemaContext,
 ): string {
   const base = ctx.field(s.field)?.label ?? s.field;
-  return s.split === null ? base : `${base} | ${s.split}`;
+  if (s.split === null) return base;
+  return `${base} | ${s.split === NULL_SPLIT ? i18n.t("timeseries.split.null") : s.split}`;
 }
 
 /** NaN (null in the result) as null. */
