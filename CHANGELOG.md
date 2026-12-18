@@ -4,7 +4,28 @@ Versions of Rover Data Explorer (RDE). The plan of each milestone is in
 
 ## Unreleased
 
+### Changed
+
+- API: `GET .../workspaces/{name}` answers `204 No Content` when no workspace of that name is
+  saved, instead of `404 workspace_not_found` (the code is gone).
+
 ### Fixed
+
+- Workspace: while the saved workspace of a session loads, the views, the data tree, the inspector,
+  the condition bar, the timeline and New view cannot be used and the docking area says so, so an
+  edit can no longer be replaced by the load. A failed load offers Retry.
+- Workspace: views keep the order they were added in, also with ids that look like numbers; an
+  edit that changes nothing no longer marks the workspace changed; a duplicated view gets new ids
+  for its filters; a loaded view drops style entries of fields it no longer has.
+- Workspace: a removed condition no longer keeps its intervals or error until the next answer.
+- Workspace import: a condition whose value does not fit its operator (`in` without a list,
+  `changed` with text) or that has an empty id is dropped and named; a condition id used in more
+  than one place (files of 0.1.0 copied the filter ids of duplicated views) gets a new id. The
+  import question closes when the session is left.
+- Workspace: a save that fails again after its message was closed shows a new message.
+- Workspace: when an ingest finds the autosave of an earlier version of the session next to a new
+  one, the older copy is kept as `default-<12 hex>.json` in the cache but not shown;
+  [docs/cache.md](docs/cache.md) says how to get it back with Import.
 
 - Table: enum cells show "HALT (2)" again instead of the bare number.
 - Server: every 5xx answer is logged with the request, the error code and the message; the answer

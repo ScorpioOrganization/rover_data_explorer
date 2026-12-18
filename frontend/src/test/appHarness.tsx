@@ -16,7 +16,7 @@ import type { ViewKind } from "../model/generated/ViewKind";
 import { TEST_SCHEMA } from "../views/common2d/testSchema";
 import { allViewTypes } from "../views/registry";
 import { FakeSocket } from "./fakeSocket";
-import { apiErrorResponse, mockFetch, type FetchCall } from "./fetchMock";
+import { mockFetch, type FetchCall } from "./fetchMock";
 import { summary } from "./fixtures/sessions";
 
 /** The sample session of the stubbed server, and a recorded one. */
@@ -69,7 +69,7 @@ function sessionRoutes(key: string) {
     [`GET ${base}/schema`]: () => Response.json({ ...TEST_SCHEMA, session_key: key }),
     [`GET ${base}/workspaces/default`]: async () => {
       await held;
-      return apiErrorResponse(404, "workspace_not_found");
+      return new Response(null, { status: 204 });
     },
     [`PUT ${base}/workspaces/default`]: (c: FetchCall) => Response.json(c.body),
     [`POST ${base}/ingest`]: () => {

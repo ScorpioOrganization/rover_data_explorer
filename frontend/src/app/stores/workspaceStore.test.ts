@@ -6,6 +6,7 @@ import type { Workspace } from "../../model/generated/Workspace";
 import { addFieldToSpec, emptyViewSpec } from "../../model/viewSpec";
 import { S0, at } from "../../test/fixtures/schema";
 import { enc, openTestSession, specOf } from "../../test/viewTypes";
+import { eventsType } from "../../views/events";
 import { registerView } from "../../views/registry";
 import { timeSeriesType } from "../../views/timeseries";
 import { useSessionStore } from "./sessionStore";
@@ -13,6 +14,7 @@ import { useTimeStore } from "./timeStore";
 import { useWorkspaceStore } from "./workspaceStore";
 
 registerView(timeSeriesType);
+registerView(eventsType);
 
 const initialWs = useWorkspaceStore.getState();
 const initialTime = useTimeStore.getState();
@@ -140,6 +142,60 @@ describe("workspaceStore", () => {
     expect(ws().views.ok?.align?.base).toBe("vesc1_temperature");
     expect(ws().views.foreign?.align).toEqual(align("vesc1_current"));
     expect(ws().views.one?.align).toBeNull();
+    expect(ws().dirty).toBe(false);
+  });
+
+  it("keeps views in insertion order with ids 10, 2, 1", () => {
+    for (const id of ["10", "2", "1"]) ws().addView({ ...emptyViewSpec(), id });
+    expect(
+      ws()
+        .toWorkspace("k")
+        .views.map((v) => v.id),
+    ).toEqual(["10", "2", "1"]);
+    ws().removeView("2");
+    ws().addView({ ...emptyViewSpec(), id: "0" });
+    expect(
+      ws()
+        .toWorkspace("k")
+        .views.map((v) => v.id),
+    ).toEqual(["10", "1", "0"]);
+  });
+
+  it("load keeps the order of the saved views", () => {
+    const views = ["10", "2", "1"].map((id) => ({ ...emptyViewSpec(), id }));
+    ws().load({ ...ws().toWorkspace("k"), views });
+    expect(
+      ws()
+        .toWorkspace("k")
+        .views.map((v) => v.id),
+    ).toEqual(["10", "2", "1"]);
+  });
+
+  it("updateView with an equal spec does not mark dirty", () => {
+    const id = ws().addView(addFieldToSpec(emptyViewSpec(), "vesc1_current.data"));
+    ws().markSaved();
+    const before = ws().views[id];
+    ws().updateView(id, (s) => structuredClone(s));
+    expect(ws().dirty).toBe(false);
+    expect(ws().views[id]).toBe(before);
+    ws().updateView(id, (s) => ({ ...s, title: "x" }));
+    expect(ws().dirty).toBe(true);
+  });
+
+  it("duplicateView gives the copy's filters new ids", () => {
+    const id = ws().addView({ ...emptyViewSpec(), filters: [condition("f1")] });
+    const copy = ws().duplicateView(id);
+    expect(ws().views[copy]?.filters.map((c) => c.id)).not.toContain("f1");
+    expect(ws().views[id]?.filters.map((c) => c.id)).toEqual(["f1"]);
+  });
+
+  it("load runs keepStyleValid of the view's type", () => {
+    const spec = addFieldToSpec(emptyViewSpec("events"), "estop.data", "y");
+    const views: ViewSpec[] = [
+      { ...spec, id: "e", style: { hidden: ["estop.data", "errors_counter.data"] } },
+    ];
+    ws().load({ ...ws().toWorkspace("k"), views });
+    expect(ws().views.e?.style).toEqual({ hidden: ["estop.data"] });
     expect(ws().dirty).toBe(false);
   });
 

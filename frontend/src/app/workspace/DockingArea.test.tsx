@@ -23,13 +23,9 @@ import { useMenuItems } from "../menus";
 import { useSessionStore } from "../stores/sessionStore";
 import { useTimeStore } from "../stores/timeStore";
 import { useWorkspaceStore } from "../stores/workspaceStore";
+import { useLoadState } from "../persistence/loadState";
 import { DockingArea } from "./DockingArea";
 import { registerNewViewItems } from "./newView";
-
-vi.mock("../persistence/useWorkspacePersistence", async (original) => ({
-  ...(await original<object>()),
-  workspaceLoaded: () => true,
-}));
 
 const KEY = testSchema.session_key;
 
@@ -67,6 +63,7 @@ beforeEach(() => {
   useWorkspaceStore.setState(initial.workspace, true);
   useSessionStore.setState({ key: KEY, schema: testSchema, ctx: makeSchemaContext(testSchema) });
   useTimeStore.getState().init({ t0_ns: S0, t1_ns: at(600) });
+  useLoadState.setState({ settledKey: KEY });
 });
 
 const ws = () => useWorkspaceStore.getState();
@@ -250,6 +247,18 @@ describe("DockingArea", () => {
     act(() => ws().load(saved));
     await waitFor(() => expect(shownViews()).toEqual([a, b]));
     expect(ws().selectedViewId).toBe(b);
+  });
+
+  it("the docking area is disabled until the first load answers", () => {
+    useLoadState.setState({ settledKey: null });
+    const { container } = show();
+    expect(screen.getByText("Loading the saved workspace...")).toBeInTheDocument();
+    expect(screen.queryByText(/No views yet/)).toBeNull();
+    expect(container.querySelector("[inert]")).not.toBeNull();
+    act(() => useLoadState.setState({ settledKey: KEY }));
+    expect(screen.queryByText("Loading the saved workspace...")).toBeNull();
+    expect(screen.getByText(/No views yet/)).toBeInTheDocument();
+    expect(container.querySelector("[inert]")).toBeNull();
   });
 
   it("shows the empty hint without views", async () => {

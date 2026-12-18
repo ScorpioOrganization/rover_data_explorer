@@ -147,6 +147,73 @@ describe("importWorkspace", () => {
     expect(r.dropped.join("\n")).toMatch(/Weird/);
   });
 
+  it("an imported condition with in and a scalar value is dropped", () => {
+    const inList = (id: string, value: unknown): Condition => ({
+      ...condition(id, "vesc1_current.data"),
+      expr: { type: "compare", field: "vesc1_current.data", op: "in", value: value as never },
+    });
+    const r = ok(
+      workspace({
+        conditions: [
+          inList("list", [1, 2]),
+          inList("scalar", 1),
+          {
+            ...condition("cmp_list", "vesc1_current.data"),
+            expr: { type: "compare", field: "vesc1_current.data", op: ">", value: [1] as never },
+          },
+          {
+            ...condition("changed_text", "vesc1_current.data"),
+            expr: { type: "compare", field: "vesc1_current.data", op: "changed", value: "a" },
+          },
+          {
+            ...condition("changed_null", "vesc1_current.data"),
+            expr: { type: "compare", field: "vesc1_current.data", op: "changed", value: null },
+          },
+        ],
+      }),
+    );
+    expect(r.workspace.conditions.map((c) => c.id)).toEqual(["list", "changed_null"]);
+    expect(r.dropped).toHaveLength(3);
+  });
+
+  it("drops a condition with an empty id", () => {
+    const r = ok(workspace({ conditions: [condition("", "vesc1_current.data")] }));
+    expect(r.workspace.conditions).toEqual([]);
+    expect(r.dropped).toHaveLength(1);
+  });
+
+  it("drops a repeated condition id within one list", () => {
+    const r = ok(
+      workspace({
+        conditions: [condition("c1", "vesc1_current.data"), condition("c1", "vesc1_current.data")],
+      }),
+    );
+    expect(r.workspace.conditions.map((c) => c.id)).toEqual(["c1"]);
+    expect(r.dropped).toHaveLength(1);
+  });
+
+  it("gives a condition id that another list has a new id (RDE 0.1.0 copied filter ids)", () => {
+    const filtered = (id: string): ViewSpec => ({
+      ...specOf("timeseries", { y: [enc("vesc1_current.data")] }),
+      id,
+      filters: [condition("c1", "vesc1_current.data")],
+    });
+    const r = ok(
+      workspace({
+        views: [filtered("a"), filtered("b")],
+        conditions: [condition("c1", "vesc1_current.data")],
+      }),
+    );
+    const ids = [
+      ...r.workspace.conditions.map((c) => c.id),
+      ...r.workspace.views.flatMap((v) => v.filters.map((c) => c.id)),
+    ];
+    expect(ids).toHaveLength(3);
+    expect(new Set(ids).size).toBe(3);
+    expect(ids[0]).toBe("c1");
+    expect(r.dropped).toEqual([]);
+  });
+
   it("drops unknown keys and fills a missing style", () => {
     const view = { ...specOf("timeseries", { y: [enc("vesc1_current.data")] }), extra: 1 };
     delete (view as Partial<ViewSpec>).style;

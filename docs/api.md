@@ -62,7 +62,6 @@ facts adds an optional `details` object next to `message`, present only where th
 | `forbidden_host` | 403 | the `Host` header names a host outside the allowlist (see "Host allowlist") |
 | `internal` | 500 | anything else, for example a data directory that cannot be listed or a workspace that cannot be written; the message is always `internal error, the server log has the details`, the server logs the real one |
 | `ingesting` | 409 | an ingest of the session is queued or running (`DELETE .../cache`, `PUT .../workspaces/{name}`) |
-| `workspace_not_found` | 404 | the session has no saved workspace of this name |
 | `template_not_found` | 404 | `templates_dir` has no readable template of this id (also for an id outside `[a-z][a-z0-9_]{0,63}`) |
 | `workspace_conflict` | 409 | `PUT .../workspaces/{name}` based on a revision other than the saved one (another tab or window saved it meanwhile); `details` is `{"revision": <saved revision>}` |
 | `bad_workspace_name` | 400 | a workspace name outside `[A-Za-z0-9_-]{1,64}` (also an empty one) |
@@ -105,7 +104,7 @@ be saved.
 | `GET /sessions/{key}/availability?entries&t0&t1&bins` | | `200` Arrow IPC stream | see "Query endpoints" |
 | `GET /sessions/{key}/timeline-events?t0&t1` | | `200` Arrow IPC stream | see "Query endpoints" |
 | `POST /sessions/{key}/export` | `ExportRequest` | `200` the file, as an attachment | see "Export" |
-| `GET /sessions/{key}/workspaces/{name}` | | `200 Workspace` | `session_not_found`, `not_ingested`, `stale`, `bad_workspace_name`, `workspace_not_found` |
+| `GET /sessions/{key}/workspaces/{name}` | | `200 Workspace`, `204` when none is saved | `session_not_found`, `not_ingested`, `stale`, `bad_workspace_name` |
 | `PUT /sessions/{key}/workspaces/{name}` | `Workspace` | `200 Workspace` (the saved one, with its new `revision`) | `session_not_found`, `not_ingested`, `stale`, `ingesting`, `workspace_conflict`, `bad_workspace_name`, `unsupported_version`, `invalid_request` |
 | `POST /sessions/{key}/templates/{id}/bind` | empty (a body is ignored) | `200 BindResult` | `session_not_found`, `not_ingested`, `stale`, `template_not_found`, `invalid_request` |
 | `GET /templates` | | `200 [Workspace]` | `internal` |
@@ -298,8 +297,9 @@ cache removes it. Ingesting the session again keeps its saved workspaces (they m
 cache, see [cache.md](cache.md)). `<name>` is 1 to 64 characters of `[A-Za-z0-9_-]` (`400 bad_workspace_name`,
 checked before any file name is built); the autosave is `default`.
 
-- `GET .../workspaces/{name}`: the workspace with its `revision`, `404 workspace_not_found` when
-  none is saved.
+- `GET .../workspaces/{name}`: the workspace with its `revision`, `204 No Content` (empty body, no
+  revision) when none is saved: a session without a saved workspace is no error. The first `PUT`
+  then sends revision 0.
 - `PUT .../workspaces/{name}`: the body is a `Workspace` whose `name` is the one of the path
   (`400 invalid_request` otherwise); `workspace_version` and the `spec_version` of each view must
   be 1 (`400 unsupported_version`), the window and the pinned intervals of the views must not be

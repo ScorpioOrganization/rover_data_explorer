@@ -197,7 +197,7 @@ async fn malformed_workspace_is_400_invalid_request() {
     assert_eq!(status, StatusCode::BAD_REQUEST, "{json}");
     assert_eq!(code(&json), "invalid_request");
     // Nothing saved.
-    assert_eq!(get(&t.app, &path).await.0, StatusCode::NOT_FOUND);
+    assert_eq!(get(&t.app, &path).await.0, StatusCode::NO_CONTENT);
 }
 
 #[tokio::test]

@@ -21,12 +21,12 @@ import {
   importWorkspaceFile,
   registerExportMenu,
 } from "./exportMenu";
-import { turnSavingOn, workspaceLoaded, workspaceSavingOff } from "./useWorkspacePersistence";
+import { useLoadState } from "./loadState";
+import { turnSavingOn, workspaceSavingOff } from "./useWorkspacePersistence";
 
 vi.mock("../ui/download", () => ({ downloadBlob: vi.fn() }));
 vi.mock("../../views/exporters", () => ({ runExporter: vi.fn(async () => {}) }));
 vi.mock("./useWorkspacePersistence", () => ({
-  workspaceLoaded: vi.fn(() => true),
   workspaceSavingOff: vi.fn(() => false),
   turnSavingOn: vi.fn(),
 }));
@@ -91,6 +91,7 @@ beforeEach(() => {
   useTimeStore.getState().init({ t0_ns: S0, t1_ns: at(600) + 1 });
   document.querySelector(".rde-toasts")?.remove();
   queryClient.clear();
+  useLoadState.setState({ settledKey: KEY });
 });
 
 describe("exportMenu", () => {
@@ -202,6 +203,23 @@ describe("exportMenu", () => {
     }
   });
 
+  it("the import dialog closes on a session change", async () => {
+    const leave = () => act(() => useLoadState.setState({ settledKey: null }));
+    // the question of a fitting import over open views
+    useWorkspaceStore.getState().addView(emptyViewSpec());
+    await importWorkspaceFile(file(workspace({ views: [specOf("timeseries", {})] })));
+    await screen.findByRole("dialog");
+    leave();
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    // the question of an import with missing topics
+    useLoadState.setState({ settledKey: KEY });
+    const view = specOf("timeseries", { y: [enc("gnss_fix.latitude")] });
+    await importWorkspaceFile(file(workspace({ views: [view] })));
+    await screen.findByRole("dialog");
+    leave();
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
   it("asks before importing a file with missing topics", async () => {
     const before = useWorkspaceStore.getState().addView(specOf("timeseries", {}));
     const view = specOf("timeseries", { y: [enc("gnss_fix.latitude")] });
@@ -241,10 +259,9 @@ describe("exportMenu", () => {
   });
 
   it("refuses an import until the saved workspace of the session is loaded", async () => {
-    vi.mocked(workspaceLoaded).mockReturnValueOnce(false);
+    useLoadState.setState({ settledKey: null });
     const view = specOf("timeseries", { y: [enc("vesc1_current.data")] });
     await importWorkspaceFile(file(workspace({ views: [view] })));
-    expect(workspaceLoaded).toHaveBeenCalledWith(KEY);
     expect(useWorkspaceStore.getState().views).toEqual({});
     expect(toasts()).toHaveLength(1);
     expect(toasts()[0]).toMatch(/still loading/);
