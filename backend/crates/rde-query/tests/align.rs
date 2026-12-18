@@ -1,6 +1,6 @@
 //! Alignment of fields of several topics onto a base topic's times (M2.3).
 
-use rde_model::{Align, AlignMethod, ViewSpec};
+use rde_model::{Align, AlignMethod, ColumnType, ViewSpec};
 use rde_query::test_support::*;
 use rde_query::{QueryError, SessionQuery, meta};
 
@@ -598,4 +598,133 @@ fn a_split_alone_under_linear_reads_no_next_sample() {
     let sql = frame_sql(&q, &view, (0.0, 100.0));
     assert!(sql.contains("AS n0"), "{sql}");
     assert!(!sql.contains("AS n1"), "{sql}");
+}
+
+/// autonomy_manager_state with a null sample at 60 s: 1 from 10 s, no value from 60 s.
+fn state_then_null() -> TopicSpec {
+    let mut t = state(&[(10.0, 1), (60.0, 2)]);
+    t.cols = vec![(
+        "state",
+        Col::Enum(vec![Some(1), None], vec![(1, "EXECUTE"), (2, "HALT")]),
+    )];
+    t
+}
+
+#[test]
+fn matched_split_null_value_counts_as_matched() {
+    let tc = session(vec![current(), state_then_null()]);
+    let mut req = ts_request(&[CURRENT], (0.0, 100.0), 1000);
+    req.view.encodings.split = Some(enc(STATE));
+    let b = query(&tc).run(&req).unwrap();
+    // Before 10 s there is no state sample: no match, left out.
+    assert_eq!(
+        series_names(&b),
+        ["vesc1_current.data|1", "vesc1_current.data|__null__"]
+    );
+    let null = rows(&b, "vesc1_current.data|__null__");
+    assert_eq!(null.first().unwrap().0, at(60.0));
+    assert_eq!(null.last().unwrap().0, at(99.5));
+    // A window with only the null sample before it is matched too.
+    req.window.t0_ns = at(70.0);
+    let b = query(&tc).run(&req).unwrap();
+    assert_eq!(series_names(&b), ["vesc1_current.data|__null__"]);
+    assert_eq!(meta(&b, meta::UNMATCHED_SERIES), "[]");
+}
+
+#[test]
+fn matched_int_under_linear_is_float_column() {
+    let tc = session(vec![current(), gear(), state(&[(10.0, 1)])]);
+    let q = query(&tc);
+    let types = |method| {
+        let view = spec(
+            &[CURRENT, "rover_gear.data", STATE],
+            Some(("vesc1_current", method, None)),
+        );
+        frame_types(&q, &view, (0.0, 100.0))
+    };
+    assert_eq!(
+        types(AlignMethod::Linear),
+        [ColumnType::Float, ColumnType::Float, ColumnType::Enum]
+    );
+    assert_eq!(
+        types(AlignMethod::Previous),
+        [ColumnType::Float, ColumnType::Int, ColumnType::Enum]
+    );
+}
+
+#[test]
+fn tolerance_edges_are_inclusive_exactly() {
+    // Window 20..30 s, tolerance 2 s: base samples at 20.0 and 29.5 s.
+    let at_ns = |samples: [(i64, f64); 2]| {
+        let mut t = temperature(&[(0.0, samples[0].1), (0.0, samples[1].1)]);
+        t.t_ns = samples.iter().map(|s| s.0).collect();
+        session(vec![current(), t])
+    };
+    let (before, after) = (at(18.0), at(31.5));
+    for method in [AlignMethod::Previous, AlignMethod::Nearest] {
+        let view = on_current(method, Some(2.0));
+        let tc = at_ns([(before, 1.0), (after, 2.0)]);
+        let b = frame(&query(&tc), &view, (20.0, 30.0));
+        assert_eq!(value_at(&b, TEMP, at(20.0)), Some(1.0), "{method:?}");
+        let next = (method == AlignMethod::Nearest).then_some(2.0);
+        assert_eq!(value_at(&b, TEMP, at(29.5)), next, "{method:?}");
+        // One ns farther matches nothing.
+        let tc = at_ns([(before - 1, 1.0), (after + 1, 2.0)]);
+        let b = frame(&query(&tc), &view, (20.0, 30.0));
+        assert_eq!(value_at(&b, TEMP, at(20.0)), None, "{method:?}");
+        assert_eq!(value_at(&b, TEMP, at(29.5)), None, "{method:?}");
+    }
+}
+
+#[test]
+fn same_topic_split_counts_only_the_rows_left_out() {
+    // The split value of the same topic comes from the row itself, so its use_stamp leaves
+    // no row out; only the Y on stamps does.
+    let mut t = current();
+    t.stamp_ns = Some(t.t_ns.clone());
+    t.cols
+        .push(("mode", Col::I64(vec![Some(1); t.t_ns.len()])));
+    let tc = session(vec![t]);
+    null_stamps(&tc.cache, "vesc1_current", &[3, 4]);
+    let q = query(&tc);
+    let run = |y_stamp: bool, split_stamp: bool| {
+        let mut req = ts_request(&[CURRENT], (0.0, 100.0), 1000);
+        req.view.encodings.y[0].use_stamp = y_stamp;
+        let mut split = enc("vesc1_current.mode");
+        split.use_stamp = split_stamp;
+        req.view.encodings.split = Some(split);
+        let b = q.run(&req).unwrap();
+        (
+            rows(&b, "vesc1_current.data|1").len(),
+            meta(&b, meta::NULL_STAMP_ROWS),
+        )
+    };
+    assert_eq!(run(false, true), (200, "{}".to_string()));
+    assert_eq!(
+        run(true, false),
+        (198, r#"{"vesc1_current.data":2}"#.to_string())
+    );
+}
+
+#[test]
+fn matched_split_order_is_stable_on_equal_times() {
+    // Three samples at every time: downsampled, the first and last of a bucket are the first and
+    // last in file order, with a split of another topic as without one.
+    let mut t = periodic("vesc1_current", 0.5);
+    t.t_ns = times(0.0, 100.0, 0.5)
+        .into_iter()
+        .flat_map(|t| [t; 3])
+        .collect();
+    t.cols = vec![(
+        "data",
+        Col::F64((0..t.t_ns.len()).map(|i| Some(i as f64)).collect()),
+    )];
+    let tc = session(vec![t, state(&[(0.0, 1)])]);
+    let q = query(&tc);
+    let mut req = ts_request(&[CURRENT], (0.0, 100.0), 10);
+    let plain = rows(&q.run(&req).unwrap(), CURRENT);
+    assert!(plain.len() <= 22, "downsampled: {}", plain.len());
+    req.view.encodings.split = Some(enc(STATE));
+    let split = rows(&q.run(&req).unwrap(), "vesc1_current.data|1");
+    assert_eq!(split, plain);
 }

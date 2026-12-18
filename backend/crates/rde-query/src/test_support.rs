@@ -522,6 +522,17 @@ pub fn frame_sql(q: &SessionQuery, spec: &ViewSpec, window: (f64, f64)) -> Strin
         .sql
 }
 
+/// The types of the columns of build_frame for the Y fields of `spec`.
+pub fn frame_types(q: &SessionQuery, spec: &ViewSpec, window: (f64, f64)) -> Vec<ColumnType> {
+    let fields: Vec<String> = spec.encodings.y.iter().map(|e| e.field.clone()).collect();
+    let window = Interval {
+        t0_ns: at(window.0),
+        t1_ns: at(window.1),
+    };
+    let frame = build_frame(&q.ctx(), spec, &fields, window).expect("build_frame");
+    frame.columns.iter().map(|c| c.field.ty).collect()
+}
+
 /// build_frame as a batch: `t_ns`, one Float64 column per field named by its FieldRef (the
 /// encoding fields x, y, color, size and tooltip, `@time` skipped), metadata rde.base_entry and
 /// rde.unmatched_series (matched fields with no value while the base had rows).
