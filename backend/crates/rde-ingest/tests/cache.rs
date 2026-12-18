@@ -768,3 +768,29 @@ fn status_is_stale_when_the_timing_differs() {
         CacheStatus::Stale
     );
 }
+
+#[test]
+fn status_in_a_listing_looks_for_siblings_only_in_it() {
+    let tmp = tempfile::tempdir().unwrap();
+    let cache = CacheDir::new(tmp.path().to_path_buf());
+    let changed = SessionKey("name-bbbbbbbbbbbb".to_string());
+    let before = cache.listing();
+    let ingested = SessionKey("name-aaaaaaaaaaaa".to_string());
+    commit_meta(&cache, &ingested, &meta("name", INGEST_VERSION));
+    let after = cache.listing();
+    let timing = TimingConfig::default();
+    // The listing was taken before the sibling existed: no sibling, so not ingested.
+    assert_eq!(
+        cache.status_in(&before, &changed, "/data/name", &timing),
+        CacheStatus::NotIngested
+    );
+    assert_eq!(
+        cache.status_in(&after, &changed, "/data/name", &timing),
+        CacheStatus::Stale
+    );
+    // The cache of the key itself is read directly, whatever the listing holds.
+    assert_eq!(
+        cache.status_in(&before, &ingested, "/data/name", &timing),
+        CacheStatus::Ingested
+    );
+}

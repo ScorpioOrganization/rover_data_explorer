@@ -7,7 +7,7 @@ use axum::extract::rejection::PathRejection;
 use axum::extract::{self, State};
 use axum::http::StatusCode;
 use rde_formats::{ReadReport, SessionCandidate, SourceKind, SourceWarning, pick_notes};
-use rde_ingest::{CacheStatus, IngestReport, SessionKey, entry_warnings};
+use rde_ingest::{CacheListing, CacheStatus, IngestReport, SessionKey, entry_warnings};
 use rde_model::{SessionSchema, SessionSummary};
 use serde::de::DeserializeOwned;
 
@@ -19,11 +19,12 @@ use crate::state::AppState;
 
 use crate::sessions_index::{merge_warning as merge, read_json};
 
-/// The summary of one session of the index.
-fn summary(state: &AppState, session: &IndexedSession) -> SessionSummary {
+/// The summary of one session of the index; `listing` is the cache listing of this request.
+fn summary(state: &AppState, listing: &CacheListing, session: &IndexedSession) -> SessionSummary {
     let key = &session.key;
     let info = &session.candidate.info;
-    let cache_status = state.cache.status(
+    let cache_status = state.cache.status_in(
+        listing,
         key,
         &rde_ingest::source_path_text(&info.path),
         &state.config.timing(),
@@ -121,7 +122,12 @@ pub async fn list(
         state
             .facts
             .retain(&sessions.iter().map(|s| &s.key).collect());
-        Ok(sessions.iter().map(|s| summary(&state, s)).collect())
+        // One read of the cache dir for the sibling checks of every session.
+        let listing = state.cache.listing();
+        Ok(sessions
+            .iter()
+            .map(|s| summary(&state, &listing, s))
+            .collect())
     })
     .await?;
     Ok(Json(summaries))
