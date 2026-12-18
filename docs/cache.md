@@ -18,7 +18,10 @@ JSON or raw bytes, so no RDE code is needed to read a cache.
     voxels/<entry>/updates.bin payloads of a voxel stream entry, as recorded
     workspaces/                saved workspaces (written by the server)
   <key>.tmp-<pid>-<n>/         an ingest in progress, or an old cache being removed
+  <key>.kept-<pid>-<n>/        an old cache kept because its workspaces could not move (see below)
   <key>.failed.json            {"code": "...", "reason": "..."} of the last failed ingest of <key>
+<cache_dir>/locks/
+  <key>.commit.lock            held while an ingest of <key> puts its cache in place
 ```
 
 `<key>` is the session name with every character outside `[A-Za-z0-9_-]` replaced by `_`, then
@@ -31,6 +34,11 @@ ingest.
 An ingest writes into a staging dir `<key>.tmp-<pid>-<n>/` and renames it to `<key>/` at the end,
 so a reader never sees a half written cache. A staging dir holds a locked `.lock` file while its
 ingest runs; the server removes the unlocked `.tmp-` dirs (left by a killed ingest) at startup.
+One that holds `workspaces/*.json` (the process died between moving an old
+cache aside and moving its workspaces) is renamed to `<key>.kept-<pid>-<n>/` instead. Two ingests
+of the same key (the CLI and the server, for example) put their caches in place one after the other:
+each holds `<cache_dir>/locks/<key>.commit.lock` while it replaces `<key>/`, and the second one
+replaces the cache of the first.
 A failed ingest leaves no `<key>/` and no `.tmp-` dir, only `<key>.failed.json` (`code`: the
 error code the UI translates, see "Ingest failure codes" in [api.md](api.md); `reason`: the error
 text; a file without `code`, written before codes existed, reads as `internal`); the next
@@ -38,6 +46,11 @@ successful ingest of the key removes it. Ingesting a session again replaces `<ke
 except its saved workspaces: they move file by file into the new `<key>/workspaces/` (a name that
 is taken gets the hex part of the key); when one cannot move, the old cache is kept as
 `<key>.kept-<pid>-<n>/` and the log names it.
+
+A `.kept-` dir is never removed by RDE, and the server logs a warning for each one at every start.
+Its saved workspaces are in `<key>.kept-<pid>-<n>/workspaces/*.json`: copy the ones you want out
+of the cache and open them with Import (Export menu, "Import workspace"), then delete the
+`.kept-` dir by hand.
 A successful ingest also removes the caches of earlier versions of the same session: the other
 keys of the same name whose `meta.json` has the same `source_path` (a session still being
 recorded, or touched, gets a new key). Its saved workspaces move file by file into the new
@@ -63,6 +76,7 @@ ingest of older files that ends last does not remove it). A session of the same 
 | `fingerprinted_at` | RFC 3339 UTC time the ingest started and took the fingerprint, nanoseconds: the age of the files the cache holds |
 | `ingested_at` | RFC 3339 UTC time the cache was complete, nanoseconds |
 | `start_ns`, `end_ns` | session bounds, as in `schema.json` |
+| `timing` | the `[timing]` settings the ingest used (`docs/configuration.md`); the CLI uses the defaults. A cache whose `timing` differs from the settings of the reader, or that has none, is `stale`, so the next ingest makes it match |
 
 All times in the cache are nanoseconds since the Unix epoch (UTC), as the recorder writes them.
 
@@ -217,6 +231,11 @@ per entry ones; the codes marked "session list only" are added by the sessions A
 | `unresolved_type` | the entry name | no message type fits, columns are inferred from the records; session list only, one per topic |
 | `clock_backwards` | | the receive time stepped back `count` times; rows keep the file order |
 | `voxel_history_break` | `delta_before_full`, `sequence_gap:<a>:<b>` or `new_session` | a DELTA before the first FULL of a session, a sequence step from `a` to `b` other than +1, a new voxelizer session |
+| `archive_damaged` | the first file not read, or `after <path>` of the last one read | a `.tar.xz` is cut or damaged; every file completed before the damage is in the cache, the rest is not. Its row in `report.json` has `records` 0 and an empty `format`. An archive without one complete file fails the ingest |
+
+A code carries at most 20 warnings with distinct details per entry (`MAX_WARNING_DETAILS`); the
+occurrences past that go to one more warning of the code with the detail `<N> more`, so a file
+with many bad records does not grow `report.json` without bound.
 
 ## Topic note codes
 

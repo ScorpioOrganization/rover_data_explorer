@@ -67,7 +67,8 @@
       "old_format": "Topics in the old format v1 (no type names): {{count}}",
       "unresolved_type": "The message type of topic {{detail}} is unknown.",
       "clock_backwards": "Times that go backwards: {{count}}",
-      "voxel_history_break": "Breaks in the voxel map history: {{count}}"
+      "voxel_history_break": "Breaks in the voxel map history: {{count}}",
+      "archive_damaged": "An archive part is damaged ({{detail}}); the files before the damage were read."
     }
   }
 }

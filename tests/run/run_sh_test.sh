@@ -385,11 +385,11 @@ test_demo_rerun_while_the_demo_runs_stops_it_first() {
   local stop copy
   stop="$(grep -n "docker compose -p rde -f docker/compose.yml stop" <<<"$LAST_OUTPUT" | head -1 | cut -d: -f1)"
   copy="$(grep -n "^cp -R" <<<"$LAST_OUTPUT" | head -1 | cut -d: -f1)"
-  [ -n "$stop" ] && [ -n "$copy" ] && [ "$stop" -lt "$copy" ] || {
+  if [ -z "$stop" ] || [ -z "$copy" ] || [ "$stop" -ge "$copy" ]; then
     echo "dry run must print the stop before the copy" >&2
     echo "$LAST_OUTPUT" >&2
     exit 1
-  }
+  fi
   # A running container is stopped before its mounted folder is emptied, then started again.
   assert_exit 0 env STUB_RUNNING=true "$P/run.sh" demo
   assert_contains "CMD compose -p rde -f docker/compose.yml stop" "$STUB_LOG"

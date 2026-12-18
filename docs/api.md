@@ -180,8 +180,10 @@ before reading anything (`ok: false`, for example a session removed since it was
 event carries the key the client posted, also when the session's files changed since it was
 listed (the new cache then has another key, which the next `GET /sessions` shows). When
 `finished` arrives the cache and the session list show the final status.
-Text the client sends is ignored. A client that falls far behind misses events (the server logs
-it). When the server stops it closes every events WebSocket with close code 1001 (going away).
+Text the client sends is ignored. A client that falls so far behind that events were dropped for
+it is closed with close code 1013 (try again later) and reason `lagged`; the UI reconnects and
+fetches the session list again, which shows the state the missed events led to. When the server
+stops it closes every events WebSocket with close code 1001 (going away).
 
 ### `DELETE /sessions/{key}/cache`
 
@@ -271,6 +273,9 @@ Only or Exclude condition that cannot be evaluated, which a query only lists in
 `rde.failed_conditions`.
 
 - Kinds: TimeSeries, Table, Events, Map2d and Scatter; other kinds are `400 unsupported`.
+- The request is checked before the session is looked up: a view of another `spec_version` is
+  `400 unsupported_version`, a malformed one `400 invalid_request`. A failure while the temp file
+  is written (a full disk, for example) answers that error and leaves no file behind.
 - Map2d and Scatter: the columns of their points without the point limit ([query/points.md](query/points.md)).
 - Full resolution: no downsampling and no row cap; `pixel_width` is ignored (any value passes).
   The conditions apply as in the view, but an Only or Exclude condition that cannot be evaluated
@@ -362,6 +367,11 @@ machine readable and never shown as it is (empty where the table says nothing).
 | `unresolved_type` | the entry name; one warning per topic, `count` 1 |
 | `clock_backwards` | |
 | `voxel_history_break` | `delta_before_full`, `sequence_gap:<a>:<b>` or `new_session` |
+| `archive_damaged` | where a cut or damaged `.tar.xz` stops: the path of the first file not read, or `after <path>` of the last one read when the damage falls between files; the files before it are in the cache |
+
+A code carries at most 20 warnings with distinct details per entry; past that one more warning of
+the code has the detail `<N> more` (`N` occurrences), so `report.json`, `GET /sessions` and the
+events socket carry at most 21 per code and entry.
 
 Topic note codes (`TopicNote { code, params }`) are listed in `docs/cache.md` (M1.12).
 
