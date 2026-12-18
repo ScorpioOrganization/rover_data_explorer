@@ -354,8 +354,57 @@ test_demo_copies_fixtures_and_starts_on_demo_dirs() {
   [ -f "$P/.rde_demo/data/00000000000000000000_2026-11-29_10_00_00.tar.xz" ] || { echo "sample archive not copied" >&2; exit 1; }
   [ -f "$P/.rde_demo/data/00000000000000000002_2026-03-31_20_58_00/robot_pose.yaml" ] || { echo "local-v1 session not copied" >&2; exit 1; }
   [ -d "$P/.rde_demo/cache" ] || { echo "demo cache not created" >&2; exit 1; }
-  # The environment folders of the user are left alone.
-  [ -z "$(ls -A "$RDE_DATA_DIR")" ] || { echo "demo wrote into RDE_DATA_DIR" >&2; exit 1; }
+}
+
+# checksums <dir...>: one line per file (path and content checksum) and per dir, sorted.
+checksums() {
+  find "$@" -print0 | sort -z | while IFS= read -r -d '' f; do
+    if [ -f "$f" ]; then printf '%s %s\n' "$(cksum <"$f")" "$f"; else printf 'dir %s\n' "$f"; fi
+  done
+}
+
+test_demo_leaves_user_folders_untouched() {
+  new_case
+  add_demo_fixtures
+  mkdir -p "$RDE_DATA_DIR/session_a" "$RDE_CACHE_DIR/sessions/a-000000000000"
+  echo data >"$RDE_DATA_DIR/session_a/robot_pose.yaml"
+  echo meta >"$RDE_CACHE_DIR/sessions/a-000000000000/meta.json"
+  local before
+  before="$(checksums "$RDE_DATA_DIR" "$RDE_CACHE_DIR")"
+  assert_exit 0 "$P/run.sh" demo
+  [ "$(checksums "$RDE_DATA_DIR" "$RDE_CACHE_DIR")" = "$before" ] || {
+    echo "demo changed the folders of RDE_DATA_DIR or RDE_CACHE_DIR" >&2
+    exit 1
+  }
+}
+
+test_demo_rerun_while_the_demo_runs_stops_it_first() {
+  new_case
+  add_demo_fixtures
+  assert_exit 0 env RDE_DRY_RUN=1 "$P/run.sh" demo
+  local stop copy
+  stop="$(grep -n "docker compose -p rde -f docker/compose.yml stop" <<<"$LAST_OUTPUT" | head -1 | cut -d: -f1)"
+  copy="$(grep -n "^cp -R" <<<"$LAST_OUTPUT" | head -1 | cut -d: -f1)"
+  [ -n "$stop" ] && [ -n "$copy" ] && [ "$stop" -lt "$copy" ] || {
+    echo "dry run must print the stop before the copy" >&2
+    echo "$LAST_OUTPUT" >&2
+    exit 1
+  }
+  # A running container is stopped before its mounted folder is emptied, then started again.
+  assert_exit 0 env STUB_RUNNING=true "$P/run.sh" demo
+  assert_contains "CMD compose -p rde -f docker/compose.yml stop" "$STUB_LOG"
+  [ "$(grep -n "^CMD compose.* stop" "$STUB_LOG" | head -1 | cut -d: -f1)" -lt \
+    "$(grep -n "^CMD compose.* up -d" "$STUB_LOG" | head -1 | cut -d: -f1)" ] || {
+    echo "the stop must come before the start" >&2
+    exit 1
+  }
+}
+
+test_demo_rerun_without_a_running_container_does_not_stop() {
+  new_case
+  add_demo_fixtures
+  assert_exit 0 "$P/run.sh" demo
+  assert_not_contains "CMD compose -p rde -f docker/compose.yml stop" "$STUB_LOG"
 }
 
 test_demo_ignores_explicit_dirs_with_one_notice() {

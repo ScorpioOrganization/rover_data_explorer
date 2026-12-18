@@ -258,6 +258,7 @@ function Invoke-Step([string]$Text, [scriptblock]$Action) {
 # Rebuilds the demo data folder from the fixtures (so it always matches the checkout and is never
 # edited by hand), then starts exactly like `start`. The folder itself is kept and only its content
 # replaced: a running demo container has it bind mounted, and a new folder would not show.
+# A running RDE container is stopped before the folder is emptied.
 function Invoke-Demo {
     $fx = Join-Path $Root 'fixtures'
     $sample = @(Get-ChildItem -LiteralPath (Join-Path $fx 'sample') -Filter '*.tar.xz' -ErrorAction SilentlyContinue)
@@ -266,7 +267,18 @@ function Invoke-Demo {
         Stop-Script 1 "The demo data is missing: fixtures/sample and fixtures/real/local-v1 are not in $Root."
     }
     $data = $env:RDE_DATA_DIR
-    if ($DryRun) { Write-Output '# dry run: rebuild the demo data folder from the fixtures' } else { Assert-Docker }
+    if ($DryRun) {
+        Write-Output '# dry run: stop RDE when it runs, then rebuild the demo data folder from the fixtures'
+        Invoke-Docker ($Compose + @('stop'))
+    } else {
+        Assert-Docker
+        # A running container has the folder mounted: stop it first so it never serves the folder
+        # half emptied. The start below brings it up again on the new content.
+        if (Test-ContainerRunning) {
+            Write-Output 'Stopping the running RDE before the demo data is replaced...'
+            & docker @($Compose + @('stop'))
+        }
+    }
     Invoke-Step "New-Item -ItemType Directory -Force -Path `"$data`"" { New-Item -ItemType Directory -Force -Path $data | Out-Null }
     Invoke-Step "Remove-Item -Recurse -Force `"$data\*`"" { Get-ChildItem -LiteralPath $data -Force | Remove-Item -Recurse -Force }
     foreach ($f in $sample) {

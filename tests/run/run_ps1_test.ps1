@@ -51,6 +51,17 @@ function New-StubDocker([int]$InfoRc) {
     return $dir
 }
 
+# Every file and folder below $Dir with its time and, for a file, a hash of its content; $null
+# when $Dir does not exist.
+function Get-Snapshot([string]$Dir) {
+    if (-not (Test-Path $Dir)) { return $null }
+    $lines = Get-ChildItem -Recurse -Force $Dir | Sort-Object FullName | ForEach-Object {
+        $hash = if ($_.PSIsContainer) { 'dir' } else { (Get-FileHash -Algorithm SHA256 -LiteralPath $_.FullName).Hash }
+        "$($_.FullName)|$($_.LastWriteTimeUtc.Ticks)|$hash"
+    }
+    return ($lines -join "`n")
+}
+
 function Test-Case([string]$Name, [scriptblock]$Body) {
     try {
         & $Body
@@ -95,7 +106,7 @@ Test-Case 'demo_dry_run_prints_copy_and_demo_dirs' {
     $env1 = $dry.Clone()
     $env1['RDE_DATA_DIR'] = (Join-Path $TmpRoot 'mine')   # ignored by demo
     $demo = Join-Path $RepoRoot '.rde_demo'
-    $before = if (Test-Path $demo) { (Get-ChildItem -Recurse -Force $demo | ForEach-Object { "$($_.FullName)|$($_.LastWriteTimeUtc.Ticks)" }) -join "`n" } else { $null }
+    $before = Get-Snapshot $demo
     $r = Invoke-Run $env1 @('demo')
     Assert-Run $r 0 'demo: ignoring RDE_DATA_DIR and RDE_CACHE_DIR'
     Assert-True ($r.Out.Contains('Copy-Item -Recurse')) "no copy command: $($r.Out)"
@@ -104,8 +115,17 @@ Test-Case 'demo_dry_run_prints_copy_and_demo_dirs' {
     Assert-True ($r.Out.Contains("RDE_DATA_DIR=$(Join-Path $demo 'data') RDE_CACHE_DIR=$(Join-Path $demo 'cache')")) "demo dirs not passed to docker: $($r.Out)"
     Assert-True ($r.Out.Contains('docker compose -p rde -f docker/compose.yml up -d')) "no compose up: $($r.Out)"
     # A demo run of the developer may have left .rde_demo: the dry run must leave it as it was.
-    $after = if (Test-Path $demo) { (Get-ChildItem -Recurse -Force $demo | ForEach-Object { "$($_.FullName)|$($_.LastWriteTimeUtc.Ticks)" }) -join "`n" } else { $null }
+    $after = Get-Snapshot $demo
     Assert-True ($before -eq $after) 'dry run created or changed .rde_demo'
+}
+
+Test-Case 'demo_rerun_while_the_demo_runs_stops_it_first' {
+    $r = Invoke-Run $dry @('demo')
+    Assert-Run $r 0 'docker compose -p rde -f docker/compose.yml stop'
+    $lines = $r.Out -split "`n"
+    $stop = [array]::FindIndex($lines, [Predicate[string]] { param($l) $l.Contains('docker compose -p rde -f docker/compose.yml stop') })
+    $copy = [array]::FindIndex($lines, [Predicate[string]] { param($l) $l.StartsWith('Copy-Item') })
+    Assert-True ($stop -ge 0 -and $copy -ge 0 -and $stop -lt $copy) "dry run must print the stop before the copy: $($r.Out)"
 }
 
 Test-Case 'stop_dry_run_runs_down' {
