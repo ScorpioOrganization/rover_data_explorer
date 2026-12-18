@@ -415,3 +415,84 @@ describe("topic notes", () => {
     expect(screen.getByRole("dialog")).toHaveTextContent(i18n.t("datatree.notes.unknownType"));
   });
 });
+
+describe("DataTree keyboard and search (M3.31)", () => {
+  it("ArrowDown moves focus to the next tree row and Tab leaves the tree", () => {
+    render(<DataTree />);
+    const rows = screen.getAllByRole("treeitem");
+    // one Tab stop: only the first row is in the Tab order
+    expect(rows.filter((r) => r.tabIndex === 0)).toEqual([rows[0]]);
+    act(() => rows[0]!.focus());
+    fireEvent.keyDown(rows[0]!, { key: "ArrowDown" });
+    expect(rows[1]).toHaveFocus();
+    expect(rows[1]!.tabIndex).toBe(0);
+    expect(rows[0]!.tabIndex).toBe(-1);
+    fireEvent.keyDown(rows[1]!, { key: "ArrowUp" });
+    expect(rows[0]).toHaveFocus();
+    fireEvent.keyDown(rows[0]!, { key: "End" });
+    const all = screen.getAllByRole("treeitem");
+    expect(all[all.length - 1]).toHaveFocus();
+    fireEvent.keyDown(all[all.length - 1]!, { key: "Home" });
+    expect(all[0]).toHaveFocus();
+  });
+
+  it("ArrowRight opens a branch then enters it, ArrowLeft goes back to the parent", () => {
+    render(<DataTree />);
+    const topic = row(/vesc1_current/);
+    act(() => topic.focus());
+    fireEvent.keyDown(topic, { key: "ArrowRight" });
+    expect(topic).toHaveAttribute("aria-expanded", "true");
+    fireEvent.keyDown(topic, { key: "ArrowRight" });
+    expect(row(/^data/)).toHaveFocus();
+    fireEvent.keyDown(row(/^data/), { key: "ArrowLeft" });
+    expect(topic).toHaveFocus();
+    fireEvent.keyDown(topic, { key: "ArrowLeft" });
+    expect(topic).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("a branch click during search toggles it", () => {
+    render(<DataTree />);
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "restart" } });
+    expect(row(/^restart_counter/)).toBeInTheDocument();
+    const topic = screen
+      .getAllByRole("treeitem", { expanded: true })
+      .find((r) => r.getAttribute("data-kind") === "topic")!;
+    fireEvent.click(topic);
+    expect(topic).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("treeitem", { name: /^restart_counter/ })).toBeNull();
+    fireEvent.click(topic);
+    expect(row(/^restart_counter/)).toBeInTheDocument();
+  });
+
+  it("the Time node matches its translated name", async () => {
+    await i18n.changeLanguage("cimode");
+    try {
+      render(<DataTree />);
+      fireEvent.change(screen.getByRole("searchbox"), { target: { value: "datatree.time" } });
+      expect(screen.getAllByRole("treeitem", { name: /datatree\.time/ })).toHaveLength(1);
+    } finally {
+      await i18n.changeLanguage("en");
+    }
+  });
+
+  it("the element input adds field[3]", () => {
+    render(<DataTree />);
+    expand(/joint_states/);
+    const input = within(row(/^position/)).getByRole("spinbutton", {
+      name: i18n.t("datatree.element"),
+    });
+    expect(input).toHaveValue(0);
+    fireEvent.change(input, { target: { value: "3" } });
+    fireEvent.doubleClick(row(/^position/));
+    const views = () => Object.values(useWorkspaceStore.getState().views);
+    expect(views()[0]!.encodings.y.map((e) => e.field)).toEqual(["joint_states.position[3]"]);
+    fireEvent.keyDown(row(/^velocity/), { key: "Enter" });
+    expect(views()[0]!.encodings.y.map((e) => e.field)).toContain("joint_states.velocity[0]");
+    const data: Record<string, string> = {};
+    const dataTransfer = { setData: (k: string, v: string) => (data[k] = v), effectAllowed: "" };
+    fireEvent.dragStart(row(/^position/), { dataTransfer });
+    expect(data[FIELD_MIME]).toBe('{"field":"joint_states.position[3]"}');
+    // a list of texts and a plain number have no element input
+    expect(within(row(/^name/)).queryByRole("spinbutton")).toBeNull();
+  });
+});

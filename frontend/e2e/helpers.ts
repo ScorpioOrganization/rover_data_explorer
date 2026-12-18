@@ -15,7 +15,7 @@ export function sessionRow(page: Page): Locator {
 
 /** The picker row of the session `name`. */
 export function sessionRowNamed(page: Page, name: string): Locator {
-  return page.locator("tr.rde-session-row").filter({ hasText: name });
+  return page.locator("tr[data-key]").filter({ hasText: name });
 }
 
 /** Opens the picker, ingests the session `name` and opens it. */
@@ -25,7 +25,7 @@ export async function ingestAndOpen(page: Page, name: string): Promise<void> {
   await row.getByRole("button", { name: "Ingest", exact: true }).click();
   await expect(row).toContainText("Ingested", { timeout: 30_000 });
   await row.getByRole("button", { name: "Open", exact: true }).click();
-  await expect(page.locator(".rde-empty-hint")).toContainText("No views yet");
+  await expect(page.getByTestId("empty-hint")).toContainText("No views yet");
 }
 
 /** The key of the session, from the picker row (the picker must be shown). */
@@ -56,12 +56,12 @@ export async function resetSessionNamed(request: APIRequestContext, name: string
 
 /** The bodies of every view in the docking area (they carry data-kind and the row counts). */
 export function viewBodies(page: Page): Locator {
-  return page.locator(".rde-view-body[data-kind]");
+  return page.locator('[data-testid^="view-"][data-kind]');
 }
 
 /** The frame (header and body) of the view whose body has `kind`. */
 export function viewFrame(page: Page, kind: string): Locator {
-  return page.locator(".rde-view-frame").filter({ has: page.locator(`[data-kind="${kind}"]`) });
+  return page.getByTestId("frame").filter({ has: page.locator(`[data-kind="${kind}"]`) });
 }
 
 /** Ids of the views in the docking area from left to right (then top to bottom). */
@@ -105,19 +105,22 @@ export async function numberAttr(l: Locator, name: string): Promise<number | nul
 
 /** Opens the header's "New view" (main part of the split button). */
 export async function newView(page: Page): Promise<void> {
-  await page.locator(".rde-header .rde-split-button > button.rde-button-primary").click();
+  await page
+    .getByTestId("app-header")
+    .getByRole("button", { name: "New view", exact: true })
+    .click();
 }
 
 /** The data tree row of a field ("vesc1_current.data"); the tree must show it (search). */
 export function treeField(page: Page, field: string): Locator {
-  return page.locator(`.rde-tree-row[data-field="${field}"]`);
+  return page.locator(`[role="treeitem"][data-field="${field}"]`);
 }
 
 /** Filters the data tree through Ctrl+K and the search box. */
 export async function searchTree(page: Page, text: string): Promise<void> {
-  await page.locator(".rde-datatree-tree").click({ position: { x: 5, y: 5 } });
+  await page.getByRole("tree", { name: "Data" }).click({ position: { x: 5, y: 5 } });
   await page.keyboard.press("Control+K");
-  const search = page.locator("input.rde-datatree-search");
+  const search = page.getByRole("searchbox", { name: "Search topics and fields" });
   await expect(search).toBeFocused();
   await search.fill(text);
 }

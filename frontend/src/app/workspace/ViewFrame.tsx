@@ -94,6 +94,7 @@ function Frame({ spec }: { spec: ViewSpec }) {
   return (
     <div
       className="rde-view-frame"
+      data-testid="frame"
       onClick={(e) => {
         // A click of a menu item bubbles here (React events follow the component tree): the
         // item chose the selection itself (Duplicate selects the copy, Close removes the view).
@@ -220,6 +221,7 @@ function Title({ spec }: { spec: ViewSpec }) {
   return (
     <span
       className="rde-view-title"
+      data-testid="frame-title"
       title={title}
       onDoubleClick={() => {
         cancelled.current = false;

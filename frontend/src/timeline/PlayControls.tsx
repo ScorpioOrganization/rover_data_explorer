@@ -39,7 +39,11 @@ export function PlayControls(p: { startNs: number }) {
         label={t("timeline.speed")}
         onChange={(v) => time().setSpeed(Number(v) as Speed)}
       />
-      <span className="rde-timeline-playhead-time" title={t("timeline.playhead")}>
+      <span
+        className="rde-timeline-playhead-time"
+        data-testid="playhead-time"
+        title={t("timeline.playhead")}
+      >
         {label}
       </span>
     </div>

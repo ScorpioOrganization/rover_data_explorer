@@ -367,7 +367,9 @@ export function EventsRenderer({ spec, ctx, width, height, onChange }: RendererP
             }}
           >
             <div className="rde-ev-tooltip-lane">{tipLane.field}</div>
-            <div className="rde-ev-tooltip-label">{pointer.item.label}</div>
+            <div className="rde-ev-tooltip-label" data-testid="events-tooltip-label">
+              {pointer.item.label}
+            </div>
             <div className="rde-ev-tooltip-time rde-mono">
               {pointer.item.t1 > pointer.item.t0
                 ? t("events.tooltip.band", {

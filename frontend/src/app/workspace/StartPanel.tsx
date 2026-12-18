@@ -24,8 +24,8 @@ function Start({ sessionKey }: { sessionKey: string }) {
   const { t } = useTranslation();
   if (!useWorkspaceLoaded(sessionKey)) return null;
   return (
-    <div className="rde-empty-hint">
-      <div className="rde-start">
+    <div className="rde-empty-hint" data-testid="empty-hint">
+      <div className="rde-start" data-testid="start-panel">
         <div className="rde-start-header">
           <p>{t("workspace.emptyHint")}</p>
           <HelpPopover topic="panel.workspace" />

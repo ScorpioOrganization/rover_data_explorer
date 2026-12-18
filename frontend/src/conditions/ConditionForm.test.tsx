@@ -322,3 +322,55 @@ describe("ConditionForm on a page that is not a secure context", () => {
     expect(submitted(onSubmit).id).toMatch(/^[0-9a-f-]{36}$/);
   });
 });
+
+describe("ConditionForm hints and errors (M3.31)", () => {
+  it("a swapped operator shows a hint", () => {
+    render(<ConditionForm onSubmit={vi.fn()} onCancel={() => {}} />);
+    pickField("vesc1_current", "vesc1_current.data");
+    const op = () => screen.getByRole("combobox", { name: t("conditions.form.operator") });
+    fireEvent.change(op(), { target: { value: ">" } });
+    expect(screen.queryByText(/does not fit/)).toBeNull();
+    pickField("estop", "estop.engaged");
+    const hint = i18n.t("conditions.form.operatorSwapped", { from: ">", to: "==" });
+    expect(screen.getByRole("status")).toHaveTextContent(hint);
+    expect(op()).toHaveAccessibleDescription(hint);
+    // the hint goes once the operator is chosen again
+    fireEvent.change(op(), { target: { value: "!=" } });
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+  });
+
+  it("the form error clears on the next edit", () => {
+    render(<ConditionForm onSubmit={vi.fn()} onCancel={() => {}} />);
+    pickField("vesc1_current", "vesc1_current.data");
+    const value = screen.getByRole("textbox", { name: t("conditions.form.value") });
+    fireEvent.change(value, { target: { value: "abc" } });
+    submit();
+    expect(screen.getByRole("alert")).toHaveTextContent(t("conditions.form.notNumber"));
+    expect(value).toHaveAccessibleDescription(t("conditions.form.notNumber"));
+    fireEvent.change(value, { target: { value: "ab" } });
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("ties a field error to the field search", () => {
+    render(<ConditionForm onSubmit={vi.fn()} onCancel={() => {}} />);
+    submit();
+    expect(screen.getByRole("searchbox")).toHaveAccessibleDescription(
+      t("conditions.form.needField"),
+    );
+  });
+
+  it("ties a value error to its Select", () => {
+    render(
+      <ConditionForm
+        initial={{
+          expr: { type: "compare", field: "autonomy_manager_state.state", op: "==", value: "NOPE" },
+        }}
+        onSubmit={vi.fn()}
+        onCancel={() => {}}
+      />,
+    );
+    const value = screen.getByRole("combobox", { name: t("conditions.form.value") });
+    expect(value).toHaveAttribute("aria-invalid", "true");
+    expect(value).toHaveAccessibleDescription(t("errors.unknown_enum_label"));
+  });
+});

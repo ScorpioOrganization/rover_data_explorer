@@ -187,7 +187,8 @@
 }
 
 .rde-picker-option:hover,
-.rde-picker-option[aria-selected="true"] {
+.rde-picker-option[aria-selected="true"],
+.rde-picker-option[data-active="true"] {
   background: var(--rde-panel);
 }
 
@@ -204,4 +205,21 @@
 
 .rde-contents {
   display: contents;
+}
+
+/* The element input of a list of numbers: which element a gesture adds (TreeNode). */
+.rde-tree-element {
+  width: 3.5rem;
+  flex: none;
+  margin-left: auto;
+  padding: 0 0.25rem;
+}
+
+/* Muted text on a hovered row or option: the panel colour is lighter than the page, so the muted
+   grey is raised to keep 4.5:1 contrast there (theme.css --rde-text-muted-on-panel). */
+.rde-tree-row:hover,
+.rde-picker-option:hover,
+.rde-picker-option[aria-selected="true"],
+.rde-picker-option[data-active="true"] {
+  --rde-text-muted: var(--rde-text-muted-on-panel);
 }

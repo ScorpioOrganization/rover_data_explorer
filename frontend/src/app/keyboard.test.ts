@@ -81,3 +81,17 @@ describe("keyboard", () => {
     }
   });
 });
+
+describe("keyboard layouts (M3.31)", () => {
+  it("Mod+K fires with a Cyrillic layout (e.key a Cyrillic letter, e.code KeyK)", () => {
+    const handler = vi.fn();
+    renderHook(() => useShortcut("Mod+K", handler));
+    fireEvent.keyDown(document.body, { key: "л", code: "KeyK", ctrlKey: true });
+    expect(handler).toHaveBeenCalledTimes(1);
+    // a Latin layout that puts another letter on that key keeps its letter (Dvorak: KeyK is "t")
+    fireEvent.keyDown(document.body, { key: "t", code: "KeyK", ctrlKey: true });
+    expect(handler).toHaveBeenCalledTimes(1);
+    fireEvent.keyDown(document.body, { key: "k", code: "KeyV", ctrlKey: true });
+    expect(handler).toHaveBeenCalledTimes(2);
+  });
+});

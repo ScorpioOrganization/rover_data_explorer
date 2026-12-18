@@ -73,20 +73,27 @@ export function ConditionForm(p: {
   const valuesId = useId();
   const minHintId = useId();
   const errorId = useId();
+  const swapId = useId();
+  // the operator a newly picked field did not take, and the one used instead
+  const [swapped, setSwapped] = useState<{ from: CondOp; to: CondOp } | null>(null);
 
   const info = fieldInfoOf(draft.field, lookup);
   const ops = info === undefined ? [] : operatorsFor(info);
-  const update = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }));
+  // any edit clears the error of the last Save (it may be fixed now) and an operator choice the
+  // swap hint
+  const update = (patch: Partial<Draft>) => {
+    setDraft((d) => ({ ...d, ...patch }));
+    setError(null);
+    if (patch.op !== undefined) setSwapped(null);
+  };
 
   const pickField = (field: string) => {
     const next = fieldInfoOf(field, lookup);
     const nextOps = next === undefined ? [] : operatorsFor(next);
-    setDraft((d) => ({
-      ...d,
-      field,
-      op: nextOps.includes(d.op) ? d.op : (nextOps[0] ?? d.op),
-      ...freshValues(next),
-    }));
+    const op = nextOps.includes(draft.op) ? draft.op : (nextOps[0] ?? draft.op);
+    // a swap is only news when a field was chosen before (the operator was picked for it)
+    setSwapped(draft.field !== null && op !== draft.op ? { from: draft.op, to: op } : null);
+    setDraft((d) => ({ ...d, field, op, ...freshValues(next) }));
     setError(null);
   };
 
@@ -119,7 +126,7 @@ export function ConditionForm(p: {
   }));
 
   return (
-    <form className="rde-cond-form" onSubmit={submit} noValidate>
+    <form className="rde-cond-form" data-testid="condition-form" onSubmit={submit} noValidate>
       <div className="rde-cond-form-row">
         <span className="rde-cond-form-label">{t("conditions.form.field")}</span>
         {draft.field === null ? (
@@ -130,7 +137,14 @@ export function ConditionForm(p: {
           <span className="rde-mono">{draft.field}</span>
         )}
       </div>
-      <FieldPicker value={draft.field} onChange={pickField} allowTime filter={fieldFilter} />
+      <FieldPicker
+        value={draft.field}
+        onChange={pickField}
+        allowTime
+        filter={fieldFilter}
+        describedBy={error?.target === "field" ? errorId : undefined}
+        invalid={error?.target === "field"}
+      />
       {info !== undefined && (
         <>
           <div className="rde-cond-form-row">
@@ -140,6 +154,7 @@ export function ConditionForm(p: {
               value={draft.op}
               options={opOptions}
               onChange={(op) => update({ op })}
+              describedBy={swapped ? swapId : undefined}
             />
           </div>
           <ValueInput
@@ -174,6 +189,10 @@ export function ConditionForm(p: {
           onChange={(mode) => update({ mode })}
         />
       </div>
+      {/* mounted empty, so a screen reader announces the hint when it is filled */}
+      <p id={swapId} role="status" className="rde-cond-muted">
+        {swapped !== null && t("conditions.form.operatorSwapped", swapped)}
+      </p>
       {error !== null && (
         <p id={errorId} role="alert" className="rde-cond-form-error">
           {t(error.key)}
@@ -258,6 +277,8 @@ function ValueInput(p: {
           options={options}
           onChange={(choice) => update({ choice })}
           className="rde-mono"
+          describedBy={a11y["aria-describedby"]}
+          invalid={a11y["aria-invalid"]}
         />
       </div>
     );
@@ -276,6 +297,8 @@ function ValueInput(p: {
           value={draft.choice}
           options={options}
           onChange={(choice) => update({ choice })}
+          describedBy={a11y["aria-describedby"]}
+          invalid={a11y["aria-invalid"]}
         />
       </div>
     );

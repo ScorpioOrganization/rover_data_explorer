@@ -6,6 +6,8 @@
   --rde-text: #e6e6e6;
   /* Secondary text (for example a topic without records), about 5:1 contrast on --rde-bg. */
   --rde-text-muted: #9a9a9a;
+  /* Secondary text on --rde-panel (a hovered row), about 4.6:1 contrast there. */
+  --rde-text-muted-on-panel: #b3b3b3;
   --rde-border: #5a5a5a;
   --rde-error: #ff6b6b;
   --rde-warn: #ffb84d;

@@ -1,4 +1,11 @@
-import { useCallback, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useDeferredValue,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { useShortcut } from "../app/keyboard";
 import { useSessionStore } from "../app/stores/sessionStore";
@@ -25,7 +32,39 @@ function branchIds(nodes: TreeNodeData[]): Set<string> {
   return ids;
 }
 
-/** The data tree panel: search box, Built-in with Time, every topic with its fields. */
+/** A row on screen: its node id, the id of its parent row and whether it is a branch. */
+interface VisibleRow {
+  id: string;
+  parent: string | null;
+  branch: boolean;
+}
+
+/** The rows on screen: `nodes` and the children of every open branch, depth first. */
+function visibleRows(nodes: TreeNodeData[], open: ReadonlySet<string>): VisibleRow[] {
+  const rows: VisibleRow[] = [];
+  const walk = (list: TreeNodeData[], parent: string | null) => {
+    for (const n of list) {
+      const branch = "children" in n;
+      rows.push({ id: n.id, parent, branch });
+      if (branch && open.has(n.id)) walk(n.children, n.id);
+    }
+  };
+  walk(nodes, null);
+  return rows;
+}
+
+/** Branches closed by hand during the search `query` (a new query opens every branch again). */
+interface SearchClosed {
+  query: string;
+  ids: ReadonlySet<string>;
+}
+
+/**
+ * The data tree panel: search box, Built-in with Time, every topic with its fields. The tree is
+ * one Tab stop (WAI-ARIA tree pattern): ArrowUp and ArrowDown move between rows, ArrowRight opens
+ * a branch or enters it, ArrowLeft closes it or goes to the parent, Home and End go to the first
+ * and last row.
+ */
 export function DataTree() {
   const { t } = useTranslation();
   const schema = useSessionStore((s) => s.schema);
@@ -39,21 +78,92 @@ export function DataTree() {
     [addToSelected],
   );
   const [query, setQuery] = useState("");
+  // the tree follows the typing a little behind, so a long result does not slow the input
+  const shownQuery = useDeferredValue(query);
   const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set(["builtin"]));
+  const [searchClosed, setSearchClosed] = useState<SearchClosed>({ query: "", ids: new Set() });
+  const [active, setActive] = useState<string | null>(null);
   const search = useRef<HTMLInputElement>(null);
+  const treeRef = useRef<HTMLDivElement>(null);
 
   const tree = useMemo(() => (schema ? buildTree(schema) : []), [schema]);
-  const searching = query.trim() !== "";
-  const shown = useMemo(() => filterTree(tree, query), [tree, query]);
-  const shownOpen = useMemo(() => (searching ? branchIds(shown) : open), [searching, shown, open]);
+  const searching = shownQuery.trim() !== "";
+  const shown = useMemo(() => filterTree(tree, shownQuery), [tree, shownQuery]);
+  const closedNow = searchClosed.query === shownQuery ? searchClosed.ids : null;
+  const shownOpen = useMemo(() => {
+    if (!searching) return open;
+    const ids = branchIds(shown);
+    for (const id of closedNow ?? []) ids.delete(id);
+    return ids;
+  }, [searching, shown, open, closedNow]);
+  const rows = useMemo(() => visibleRows(shown, shownOpen), [shown, shownOpen]);
+  // the Tab stop: the last focused row, or the first row when that one is not on screen
+  const tabStop = rows.some((r) => r.id === active) ? active : (rows[0]?.id ?? null);
 
-  const toggle = useCallback((id: string) => {
-    setOpen((prev) => {
-      const next = new Set(prev);
-      if (!next.delete(id)) next.add(id);
-      return next;
-    });
-  }, []);
+  const toggle = useCallback(
+    (id: string) => {
+      const flip = (prev: ReadonlySet<string>) => {
+        const next = new Set(prev);
+        if (!next.delete(id)) next.add(id);
+        return next;
+      };
+      // during a search every branch starts open; a click closes it until the search changes
+      if (searching) {
+        setSearchClosed((prev) => ({
+          query: shownQuery,
+          ids: flip(prev.query === shownQuery ? prev.ids : new Set()),
+        }));
+      } else {
+        setOpen(flip);
+      }
+    },
+    [searching, shownQuery],
+  );
+
+  const focusRow = (id: string | undefined) => {
+    if (id === undefined) return;
+    const el = Array.from(
+      treeRef.current?.querySelectorAll<HTMLElement>('[role="treeitem"]') ?? [],
+    ).find((r) => r.dataset.nodeId === id);
+    el?.focus();
+  };
+
+  const onTreeKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    const target = e.target as HTMLElement;
+    // keys typed in a control of a row (the element input) stay there
+    if (target.getAttribute("role") !== "treeitem") return;
+    const at = rows.findIndex((r) => r.id === target.dataset.nodeId);
+    const row = rows[at];
+    if (!row) return;
+    let next: string | undefined;
+    switch (e.key) {
+      case "ArrowDown":
+        next = rows[at + 1]?.id;
+        break;
+      case "ArrowUp":
+        next = rows[at - 1]?.id;
+        break;
+      case "Home":
+        next = rows[0]?.id;
+        break;
+      case "End":
+        next = rows[rows.length - 1]?.id;
+        break;
+      case "ArrowRight":
+        if (!row.branch) return;
+        if (!shownOpen.has(row.id)) toggle(row.id);
+        else if (rows[at + 1]?.parent === row.id) next = rows[at + 1]?.id;
+        break;
+      case "ArrowLeft":
+        if (row.branch && shownOpen.has(row.id)) toggle(row.id);
+        else next = row.parent ?? undefined;
+        break;
+      default:
+        return;
+    }
+    e.preventDefault();
+    focusRow(next);
+  };
 
   useShortcut(
     "Mod+K",
@@ -91,7 +201,13 @@ export function DataTree() {
           }
         }}
       />
-      <div role="tree" aria-label={t("datatree.title")} className="rde-datatree-tree">
+      <div
+        ref={treeRef}
+        role="tree"
+        aria-label={t("datatree.title")}
+        className="rde-datatree-tree"
+        onKeyDown={onTreeKeyDown}
+      >
         {schema === null ? (
           <p className="rde-datatree-empty">{t("datatree.noSession")}</p>
         ) : shown.length === 0 ? (
@@ -105,6 +221,8 @@ export function DataTree() {
               open={shownOpen}
               toggle={toggle}
               onAdd={addField}
+              tabStop={tabStop}
+              onActive={setActive}
             />
           ))
         )}

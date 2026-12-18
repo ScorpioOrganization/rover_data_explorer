@@ -16,11 +16,12 @@
     "enumTitle": "Values: {{labels}}",
     "derived": "derived",
     "derived_hint": "Computed by RDE from other fields of this topic",
+    "element": "List element",
     "notes": {
       "open": "Notes of {{entry}}",
       "title": "Notes of {{entry}}",
       "unknown": "Note without a description: {{code}}",
-      "unknownType": "The message type of this topic could not be found, so it has no fields beyond the first records."
+      "unknownType": "The message type of this topic was not found. Its fields were read from the recorded data, so some may be missing."
     },
     "decidedBy": {
       "data": "the data",

@@ -16,11 +16,17 @@ export function Select<T extends string>(p: {
   disabled?: boolean;
   className?: string;
   testId?: string;
+  /** Ids of the elements that describe the list (a hint, an error), for aria-describedby. */
+  describedBy?: string;
+  /** Marks the list as holding a wrong value (aria-invalid). */
+  invalid?: boolean;
 }) {
   return (
     <select
       className={["rde-select", p.className].filter(Boolean).join(" ")}
       aria-label={p.label}
+      aria-describedby={p.describedBy}
+      aria-invalid={p.invalid ? true : undefined}
       value={p.value}
       disabled={p.disabled}
       data-testid={p.testId}

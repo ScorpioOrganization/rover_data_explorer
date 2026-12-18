@@ -10,7 +10,7 @@ const POSE_GAP = "00000000000000000030_2026-11-29_10_00_00";
 const NO_POSE = "00000000000000000032_2026-03-21_23_20_39";
 const RADIO = "routerboard_base_link_2_4ghz";
 
-const header = (page: Page) => page.locator(".rde-shell-header");
+const header = (page: Page) => page.getByTestId("app-header");
 const dialog = (page: Page, name: string) => page.getByRole("dialog", { name, exact: true });
 
 /** The card of the template `title` in the dialog or the start panel. */
@@ -19,8 +19,8 @@ const card = (scope: Locator, title: string) =>
 
 /** The frame of the view with this title. */
 const titled = (page: Page, title: string) =>
-  page.locator(".rde-view-frame").filter({
-    has: page.locator(".rde-view-title", { hasText: title }),
+  page.getByTestId("frame").filter({
+    has: page.getByTestId("frame-title").filter({ hasText: title }),
   });
 
 /** New view, the arrow, From template. Returns the dialog. */
@@ -36,7 +36,7 @@ async function fromTemplate(page: Page): Promise<Locator> {
 async function radioCoverage(page: Page): Promise<void> {
   // a real click: an invisible layer of the docking area must not take it
   await page
-    .locator(".rde-start")
+    .getByTestId("start-panel")
     .getByRole("button", { name: "Apply Radio coverage", exact: true })
     .click();
   await expect(viewBodies(page)).toHaveCount(4);
@@ -97,9 +97,9 @@ test.describe("v0.2: from templates", () => {
 
     // "Errors" is the label of errors_counter.data
     const tile = (field: string) =>
-      titled(page, "Key figures").locator(".rde-summary-tile").filter({ hasText: field });
-    await expect(tile("Errors").locator(".rde-summary-big")).toHaveText("3");
-    await expect(tile(`${RADIO}.signal_dbm`).locator(".rde-summary-big")).toHaveText("-90 dBm");
+      titled(page, "Key figures").getByTestId("summary-tile").filter({ hasText: field });
+    await expect(tile("Errors").getByTestId("summary-big")).toHaveText("3");
+    await expect(tile(`${RADIO}.signal_dbm`).getByTestId("summary-big")).toHaveText("-90 dBm");
     const cancel = tile("autonomy_manager_state.state")
       .getByRole("listitem")
       .filter({ hasText: "CANCEL" });
@@ -122,7 +122,7 @@ test.describe("v0.2: from templates", () => {
       await expect(body).toHaveAttribute("data-rows-in-window", /^[1-9]\d*$/);
       await expect(body.locator("canvas").first()).toBeVisible();
     }
-    await expect(page.locator(".rde-empty-state, .rde-empty-banner")).toHaveCount(0);
+    await expect(page.getByTestId("empty-state")).toHaveCount(0);
     await expect(page.getByTestId("map2d")).toHaveCount(0);
     await expect(page.getByRole("alert").filter({ hasText: /\S/ })).toHaveCount(0);
   });
@@ -142,7 +142,9 @@ test.describe("v0.2: from templates", () => {
     await page.mouse.move(box.x + box.width * 0.4, box.y + box.height - 2, { steps: 4 });
     await page.mouse.up();
     await heat.getByRole("button", { name: "Add as condition" }).click();
-    const chip = page.locator(".rde-cond").filter({ hasText: "Rover inside area (" });
+    const chip = page
+      .locator('[role="group"][data-testid^="condition-"]')
+      .filter({ hasText: "Rover inside area (" });
     await expect(chip).toHaveCount(1);
     await expect(chip).toContainText("1 interval,");
     const x = /\(x (\S+) to (\S+),/.exec((await chip.textContent()) ?? "");
