@@ -281,17 +281,18 @@ no registry line and no change elsewhere.
   Visualization Lite (`web_app/widgets/roverVisualizationLite/roverVisualizationLiteWorker.js`).
 - Voxels: a coarse LOD for the whole area plus full 0.02 m inside a crop box, both fetched as FULL
   bytes for the playhead time. They are drawn as two geometry layers (each with its own tint and
-  visibility), a r3v-renderer feature planned in M5.3. Two `replace_input_bytes` calls on one
+  visibility), the r3v-renderer feature of M5.3. Two `replace_input_bytes` calls on one
   tesselator would overwrite each other, because the renderer keys chunks by index only. Playback
   applies deltas.
 - Robot: URDF and meshes of the `description` package (synced into the image by a script), joints
   from `joint_states`, pose from `robot_pose`.
-- Path and markers: until the r3v-renderer additions of M5 land, drawn as instanced cylinder and
-  sphere meshes with per instance colour (supported today); then as line strips.
+- Paths and the outline of the crop box: line strips (M5.4) with a colour per vertex. Goals:
+  instanced meshes until the batched markers of M5.6.
 - Picking: CPU ray march through the voxel blocks the worker already holds (no renderer support
   needed); tooltip with position, time first seen, nearest pose sample.
 - Export: `render_rgba` to PNG.
-- Requires WebGPU; without it the scene view says so and offers the Map 2D view.
+- Requires WebGPU, which a browser offers only over https or on localhost; without it the scene view
+  says why and offers the Map 2D view.
 
 ## Running
 
