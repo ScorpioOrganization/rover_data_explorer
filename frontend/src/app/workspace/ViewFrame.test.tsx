@@ -11,6 +11,7 @@ import { arrowResponse, arrowTable, f64, i64, utf8 } from "../../test/arrow";
 import { mockFetch } from "../../test/fetchMock";
 import { S0, at, testSchema } from "../../test/fixtures/schema";
 import { barType } from "../../views/bar";
+import { eventsType } from "../../views/events";
 import { dataExporters } from "../../views/exporters";
 import { registerView } from "../../views/registry";
 import { timeSeriesType } from "../../views/timeseries";
@@ -43,6 +44,19 @@ const testType: ViewType = {
 };
 registerView(testType);
 
+const QUERY = `POST /api/v1/sessions/${KEY}/query`;
+const oneRow = () =>
+  arrowTable(
+    { series: utf8(["vesc1_current.data"]), t_ns: i64([S0]), v: f64([1]) },
+    { "rde.kind": "timeseries", "rde.rows_in_window": "1" },
+  );
+
+/** The size every element reports. */
+function bodySize(width: number, height: number) {
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(width);
+  vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(height);
+}
+
 class NoResizeObserver {
   observe() {}
   unobserve() {}
@@ -57,6 +71,8 @@ const initial = {
 
 beforeEach(() => {
   vi.stubGlobal("ResizeObserver", NoResizeObserver);
+  // jsdom has no layout; a frame without a size asks the server for nothing
+  bodySize(640, 300);
   useSessionStore.setState(initial.session, true);
   useTimeStore.setState(initial.time, true);
   useWorkspaceStore.setState(initial.workspace, true);
@@ -191,6 +207,37 @@ describe("ViewFrame", () => {
     mockFetch({});
     show(emptyViewSpec());
     expect(screen.getByText("test.timeSeriesLabel")).toBeInTheDocument();
+  });
+
+  it("one view open sends one POST /query", async () => {
+    const { calls } = mockFetch({ [QUERY]: () => arrowResponse(oneRow()) });
+    show(addFieldToSpec(emptyViewSpec(), "vesc1_current.data"));
+    await waitFor(() => expect(calls.length).toBeGreaterThan(0));
+    await act(() => new Promise((done) => setTimeout(done, 20)));
+    expect(calls).toHaveLength(1);
+    expect((calls[0]?.body as QueryRequest).pixel_width).toBe(650);
+  });
+
+  it("a view without a measured size is not queried", async () => {
+    bodySize(0, 0);
+    const { calls } = mockFetch({ [QUERY]: () => arrowResponse(oneRow()) });
+    show(addFieldToSpec(emptyViewSpec(), "vesc1_current.data"));
+    await act(() => new Promise((done) => setTimeout(done, 20)));
+    expect(calls).toHaveLength(0);
+  });
+
+  it("exporters are disabled when every lane is hidden", () => {
+    mockFetch({});
+    registerView(eventsType);
+    const spec = addFieldToSpec(emptyViewSpec("events"), "autonomy_manager_state.state", "y");
+    show({ ...spec, style: { hidden: ["autonomy_manager_state.state"] } });
+    fireEvent.click(screen.getByRole("button", { name: "View menu" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Export" }));
+    for (const name of [/CSV data/, /JSON data/, /PNG image/, /SVG image/]) {
+      const item = screen.getByRole("menuitem", { name });
+      expect(item).toHaveAttribute("aria-disabled", "true");
+      expect(item).toHaveTextContent("Nothing to export");
+    }
   });
 
   it("shows the condition failed marker when the result lists failed conditions", async () => {

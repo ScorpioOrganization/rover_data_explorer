@@ -1,9 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Encoding } from "../../model/generated/Encoding";
 import type { Interval } from "../../model/generated/Interval";
 import type { ViewSpec } from "../../model/generated/ViewSpec";
 import { addFieldToSpec, emptyViewSpec } from "../../model/viewSpec";
 import { at } from "../../test/fixtures/schema";
+import { forgetTextWidths } from "../common/textWidth";
 import { buildEventsOption, eventLanes, itemAt, BANDS_ID, MARKERS_ID } from "./buildOption";
 import { eventsCtx as ctx, eventsTable, sampleRows } from "./fixtures";
 import type { EventsStyle } from "./style";
@@ -186,6 +187,24 @@ describe("lane label column", () => {
     const unknown = build({ spec: specOf([STATE]) });
     expect(leftOf(wide.option)).toBe(leftOf(unknown.option));
     expect(labelOf(wide.option, STATE)).toContain(`{name|${STATE}}`);
+  });
+});
+
+describe("measured label widths", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it("the label column follows the measured width of the text", () => {
+    const leftFor = (px: number) => {
+      vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation((() => ({
+        measureText: (s: string) => ({ width: s.length * px }),
+      })) as unknown as HTMLCanvasElement["getContext"]);
+      forgetTextWidths();
+      const { option } = build({ spec: specOf(["errors_counter.data"]), width: 1200 });
+      return (option.grid as { left: number }).left;
+    };
+    // 19 characters and the 12 px gap
+    expect(leftFor(5)).toBe(19 * 5 + 12);
+    expect(leftFor(9)).toBe(19 * 9 + 12);
   });
 });
 

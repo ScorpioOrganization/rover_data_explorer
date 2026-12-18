@@ -87,6 +87,20 @@
   max-width: 100%;
 }
 
+.rde-field-chip[draggable="true"] {
+  cursor: grab;
+}
+
+/* Read by screen readers only. */
+.rde-shelf-moved {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .rde-field-chip .rde-chip-body {
   display: inline-flex;
   align-items: center;

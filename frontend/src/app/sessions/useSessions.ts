@@ -5,7 +5,7 @@ import { useEffect } from "react";
 import { ApiError, listSessions } from "../../data/api";
 import { subscribeIngest, subscribeReconnect } from "../../data/events";
 import type { SessionSummary } from "../../model/generated/SessionSummary";
-import { useSessionStore } from "../stores/sessionStore";
+import { useSessionStore, type IngestProgress } from "../stores/sessionStore";
 
 /** react-query key of the session list. */
 export const SESSIONS_QUERY_KEY = ["sessions"] as const;
@@ -48,13 +48,14 @@ export function reloadSessions(client: QueryClient): Promise<SessionSummary[]> {
 
 /**
  * Ends the progress of ingests whose `finished` event was lost: a job the store still sees running
- * that the server no longer lists as ingesting.
+ * that the server no longer lists as ingesting. `before` is the progress when the list was asked
+ * for: a job with an event since then is alive (or new), and the list may be older than it.
  */
-function settleLostIngests(list: SessionSummary[]): void {
+function settleLostIngests(list: SessionSummary[], before: Record<string, IngestProgress>): void {
   const store = useSessionStore.getState();
   for (const s of list) {
     const entry = store.ingest[s.key];
-    if (entry && !entry.finished && s.status.type !== "ingesting") {
+    if (entry && entry === before[s.key] && !entry.finished && s.status.type !== "ingesting") {
       store.onIngestEvent(s.key, { type: "finished", ok: s.status.type === "ingested" });
     }
   }
@@ -113,9 +114,13 @@ export function useIngestFeed(): void {
   useEffect(
     () =>
       subscribeReconnect(() => {
-        reloadSessions(client).then(settleLostIngests, () => {
-          // the picker shows the error of the list itself
-        });
+        const before = useSessionStore.getState().ingest;
+        reloadSessions(client).then(
+          (list) => settleLostIngests(list, before),
+          () => {
+            // the picker shows the error of the list itself
+          },
+        );
       }),
     [client],
   );

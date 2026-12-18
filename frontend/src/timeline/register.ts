@@ -29,6 +29,7 @@ registerTimelineLane({
   get height() {
     return currentAvailabilityEntries().length * AVAILABILITY_ROW_PX;
   },
+  rows: currentAvailabilityEntries,
   visible: () => currentAvailabilityEntries().length > 0,
   Component: AvailabilityLane,
 });

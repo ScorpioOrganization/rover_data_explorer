@@ -15,6 +15,8 @@ export interface TimelineLaneDef {
   order: number;
   /** i18n key of the name shown next to the lane. */
   label: string;
+  /** Names of the rows of a lane with one row per topic, shown instead of `label`. */
+  rows?(): string[];
   /**
    * Height in px; may be a getter (rows that depend on the workspace). Read on every render of
    * the timeline, like visible().

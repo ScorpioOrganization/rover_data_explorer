@@ -28,7 +28,7 @@ export default tseslint.config(
     // JSX (text and attributes) is an error. Tests and generated code are exempt.
     // Not UI text, so allowed: a literal of a prop typed as a union of string literals (an icon
     // name, a help topic id, a role; the rule reads the type, hence the type information through
-    // projectService) and an i18n key ("area.key") given to a prop that takes a key.
+    // projectService). An i18n key for a prop goes through i18nKey.t("area.key").
     files: ["src/**/*.tsx"],
     ignores: ["src/**/*.test.tsx", "src/model/generated/**"],
     languageOptions: {
@@ -48,14 +48,8 @@ export default tseslint.config(
           mode: "jsx-only",
           words: {
             // The plugin's defaults (punctuation and numbers, all caps words, HTML entities,
-            // emoji), plus i18n keys.
-            exclude: [
-              "[0-9!-/:-@[-`{-~]+",
-              "[A-Z_-]+",
-              htmlEntities,
-              /^\p{Emoji}+$/u,
-              /^[a-z][A-Za-z0-9]*(\.[A-Za-z0-9_]+)+$/,
-            ],
+            // emoji).
+            exclude: ["[0-9!-/:-@[-`{-~]+", "[A-Z_-]+", htmlEntities, /^\p{Emoji}+$/u],
           },
         },
       ],

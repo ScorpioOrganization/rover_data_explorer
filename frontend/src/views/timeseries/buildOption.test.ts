@@ -6,7 +6,10 @@ import { makeSchemaContext } from "../../model/schemaContext";
 import { addFieldToSpec, emptyViewSpec } from "../../model/viewSpec";
 import { arrowTable, f64, i64, utf8 } from "../../test/arrow";
 import { at, testSchema } from "../../test/fixtures/schema";
+import { optionToSvg } from "../common/echarts";
+import { axisLabels } from "./axisLabels";
 import { buildTimeSeriesOption } from "./buildOption";
+import { formatNumber } from "./format";
 import type { TimeSeriesStyle } from "./style";
 
 const ctx = makeSchemaContext(testSchema);
@@ -363,6 +366,81 @@ describe("buildOption", () => {
     ]);
     const lines = (overlay?.markLine?.data ?? []) as { xAxis: number }[];
     expect(lines.map((l) => l.xAxis)).toEqual([at(160), at(170)]);
+  });
+});
+
+describe("margins from the axis labels", () => {
+  const BIG = 123456789012345;
+  const grid = (o: ReturnType<typeof build>) => o.option.grid as { left: number; right: number };
+  const one = (v: number, style: TimeSeriesStyle = {}) =>
+    build(
+      table([
+        { series: "vesc1_current.data", s: 110, v },
+        { series: "vesc1_current.data", s: 120, v: v + 5 },
+      ]),
+      specOf(["vesc1_current.data"], style),
+    );
+
+  it("left margin fits a 90 px Y label", () => {
+    // no canvas in this test: 6.5 px per character, so 15 digits are 97.5 px
+    const wide = one(BIG);
+    const axis = (wide.option.yAxis as { nameGap?: number }[])[0];
+    expect(axis?.nameGap).toBeGreaterThanOrEqual(8 + 97.5);
+    // the axis name (12 px) stands beside the labels, inside the view
+    expect(grid(wide).left).toBeGreaterThanOrEqual((axis?.nameGap ?? 0) + 12);
+    // short labels keep the usual margin, so stacked views line up
+    expect(grid(one(1)).left).toBe(64);
+  });
+
+  it("the right margin fits the labels of the second axis", () => {
+    const right = one(BIG, { axes: { "vesc1_current.data": 1 } });
+    expect(grid(right).right).toBeGreaterThanOrEqual(8 + 97.5 + 12);
+  });
+
+  it("has no left margin for labels when every Y is on the right", () => {
+    expect(grid(one(1, { axes: { "vesc1_current.data": 1 } })).left).toBe(24);
+  });
+
+  it("measures the labels ECharts draws", async () => {
+    for (const [lo, hi] of [
+      [0.1, 0.7],
+      [-1234.5, 88.25],
+      [1e-7, 3e-7],
+      [5, 5],
+      [0, 0],
+      [-3, -3],
+      [99990, 100010],
+    ] as [number, number][]) {
+      const { option } = build(
+        table([
+          { series: "vesc1_current.data", s: 110, v: lo },
+          { series: "vesc1_current.data", s: 120, v: hi },
+        ]),
+        specOf(["vesc1_current.data"]),
+      );
+      const svg = await optionToSvg(option, 800, 400).text();
+      const doc = new DOMParser().parseFromString(svg, "image/svg+xml");
+      // the Y labels end at the axis (text-anchor end)
+      const drawn = [...doc.querySelectorAll('text[text-anchor="end"]')].map(
+        (e) => e.textContent ?? "",
+      );
+      expect(drawn.length).toBeGreaterThan(1);
+      const longest = Math.max(...drawn.map((s) => s.length));
+      const planned = axisLabels(lo, hi).map(formatNumber);
+      expect(Math.max(...planned.map((s) => s.length))).toBeGreaterThanOrEqual(longest);
+    }
+  });
+});
+
+describe("series colours", () => {
+  it("two Y fields with split values get distinct colours", () => {
+    const rows = ["vesc1_current.data", "vesc1_temperature.data"].flatMap((f) =>
+      ["0", "1", "2", "3"].map((v) => ({ series: `${f}|${v}`, s: 110, v: 1 })),
+    );
+    const { lines } = build(table(rows), specOf(["vesc1_current.data", "vesc1_temperature.data"]));
+    const used = lines.map((s) => (s as { color?: string }).color);
+    expect(used).toHaveLength(8);
+    expect(new Set(used).size).toBe(8);
   });
 });
 

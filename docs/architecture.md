@@ -264,6 +264,7 @@ interface ViewType<S extends ViewSpec> {
   Renderer: React.FC<RendererProps<S>>;  // gets data through useViewData(spec)
   exporters: Exporter<S>[];              // png, svg, csv, json
   ignoresStamp?: boolean;                // receive times only (table, events): no "Use header stamp"
+  nothingShown?(spec: S): boolean; // nothing is drawn (every lane hidden): the exports are disabled
   keepStyleValid?(spec: S, ctx: SchemaContext): S; // after every inspector edit: drop style keys of removed fields
 }
 ```

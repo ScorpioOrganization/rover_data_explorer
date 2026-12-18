@@ -21,4 +21,15 @@ describe("regions", () => {
     render(<SessionEffects />);
     expect(runs).toBeGreaterThan(0);
   });
+
+  it("a session effect registered again replaces the earlier one", () => {
+    const runs: string[] = [];
+    registerSessionEffect("again", () => void runs.push("first"));
+    render(<SessionEffects />);
+    expect(runs).toContain("first");
+    runs.length = 0;
+    act(() => registerSessionEffect("again", () => void runs.push("second")));
+    expect(runs).toContain("second");
+    expect(runs).not.toContain("first");
+  });
 });

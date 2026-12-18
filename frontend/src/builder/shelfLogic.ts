@@ -131,9 +131,10 @@ export type CheckedAdd = { spec: ViewSpec } | { refused: string };
 /**
  * Adds a field the way a gesture outside the inspector does (double click or Enter in the data
  * tree, a drop on a view) with the same rule as an inspector shelf: a list of numbers becomes its
- * element [0] unless the target shelf takes whole lists (shelfFieldRef), the field goes to `shelf` or where addFieldToSpec puts it
- * (defaultShelf), and it is refused when the view's mark does not use that shelf or the shelf's
- * `accepts` says no. The align of the result is kept valid (keepAlignValid).
+ * element [0] unless the target shelf takes whole lists (shelfFieldRef). The field goes to `shelf`
+ * or where addFieldToSpec puts it (defaultShelf). It is refused when the view's mark does not use
+ * that shelf or the shelf's `accepts` says no. The align of the result stays valid
+ * (keepAlignValid).
  */
 export function addFieldChecked(
   spec: ViewSpec,

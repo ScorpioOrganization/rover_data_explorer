@@ -31,7 +31,7 @@ export function readStyle(style: ViewSpec["style"] | null | undefined): EventsSt
 }
 
 /** Every lane of the spec, shown or not: its Y fields (Time left out, no repeats) in lane order. */
-export function allLanes(spec: ViewSpec, style: EventsStyle): string[] {
+export function allLanes(spec: Pick<ViewSpec, "encodings">, style: EventsStyle): string[] {
   const ys = [...new Set(spec.encodings.y.map((e) => e.field).filter((f) => !isTime(f)))];
   const order = style.laneOrder ?? [];
   const rank = (f: string) => {
@@ -42,9 +42,21 @@ export function allLanes(spec: ViewSpec, style: EventsStyle): string[] {
 }
 
 /** The lanes drawn: allLanes without the hidden ones. */
-export function shownLanes(spec: ViewSpec, style: EventsStyle): string[] {
+export function shownLanes(spec: Pick<ViewSpec, "encodings">, style: EventsStyle): string[] {
   const hidden = new Set(style.hidden ?? []);
   return allLanes(spec, style).filter((f) => !hidden.has(f));
+}
+
+/**
+ * The spec the server is asked for (ViewType.asked): only the lanes drawn. Null when there is
+ * none, every lane hidden or no Y field.
+ */
+export function askedLanes(spec: ViewSpec): ViewSpec | null {
+  const shown = new Set(shownLanes(spec, readStyle(spec.style)));
+  if (shown.size === 0) return null;
+  const y = spec.encodings.y.filter((e) => shown.has(e.field));
+  if (y.length === spec.encodings.y.length) return spec;
+  return { ...spec, encodings: { ...spec.encodings, y } };
 }
 
 /** The spec with `patch` merged into its style (other keys kept). */

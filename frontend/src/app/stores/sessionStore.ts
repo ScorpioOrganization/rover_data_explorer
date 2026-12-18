@@ -69,7 +69,7 @@ export const useSessionStore = create<SessionState>()((set, get) => ({
         next = { ...before, finished: true, ok: e.ok };
         break;
       case "entry_done":
-        next = before;
+        next = { ...before }; // a new object at every event: settleLostIngests compares them
         break;
     }
     set({ ingest: { ...get().ingest, [key]: next } });

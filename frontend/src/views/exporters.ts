@@ -114,8 +114,13 @@ export async function runExporter(
 ): Promise<void> {
   try {
     const c = exportContext(viewId);
-    const exporter = c && getViewType(c.spec.kind)?.exporters.find((e) => e.id === exporterId);
+    const type = c ? getViewType(c.spec.kind) : undefined;
+    const exporter = type?.exporters.find((e) => e.id === exporterId);
     if (!c || !exporter) throw new Error(`no ${exporterId} export for view ${viewId}`);
+    if (type?.nothingShown?.(c.spec)) {
+      showToast(i18n.t("views.export.nothingShown"), "warn");
+      return;
+    }
     if (leavesOutCondition(c)) {
       showToast(i18n.t("views.export.failedCondition"), "error");
       return;

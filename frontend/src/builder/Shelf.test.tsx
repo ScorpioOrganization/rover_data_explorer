@@ -13,6 +13,7 @@ import { withQueryClient } from "../test/withQueryClient";
 import { registerView } from "../views/registry";
 import { timeSeriesType } from "../views/timeseries";
 import type { ShelfId } from "../views/types";
+import { CHIP_MIME } from "./FieldChip";
 import { Shelf } from "./Shelf";
 
 registerView(timeSeriesType);
@@ -176,6 +177,63 @@ describe("Shelf", () => {
     show("filter", specOf("timeseries", {}));
     await act(() => new Promise((done) => setTimeout(done, 20)));
     expect(calls).toEqual([]);
+  });
+
+  describe("order of the chips", () => {
+    const three = () =>
+      specOf("timeseries", {
+        y: [enc("vesc1_current.data"), enc("vesc1_temperature.data"), enc("errors_counter.data")],
+      });
+    const order = (s: ViewSpec | undefined) => s?.encodings.y.map((e) => e.field);
+
+    it("chips reorder with Alt+ArrowDown", () => {
+      const { spy, shelf } = show("y", three());
+      const button = within(shelf).getByRole("button", { name: "Remove vesc1_current.data" });
+      button.focus();
+      fireEvent.keyDown(button, { key: "ArrowDown", altKey: true });
+      expect(order(spy.mock.lastCall?.[0])).toEqual([
+        "vesc1_temperature.data",
+        "vesc1_current.data",
+        "errors_counter.data",
+      ]);
+      // the focus stays on the moved chip, so the key can be pressed again
+      const moved = within(shelf).getByRole("button", { name: "Remove vesc1_current.data" });
+      expect(moved).toHaveFocus();
+      expect(within(shelf).getByTestId("shelf-moved")).toHaveTextContent(
+        "vesc1_current.data is now 2 of 3",
+      );
+      fireEvent.keyDown(moved, { key: "ArrowUp", altKey: true });
+      expect(order(spy.mock.lastCall?.[0])?.[0]).toBe("vesc1_current.data");
+      // the first chip cannot go further up; without Alt nothing moves
+      spy.mockClear();
+      const first = within(shelf).getByRole("button", { name: "Remove vesc1_current.data" });
+      fireEvent.keyDown(first, { key: "ArrowUp", altKey: true });
+      fireEvent.keyDown(first, { key: "ArrowDown" });
+      expect(spy).not.toHaveBeenCalled();
+    });
+
+    it("chips reorder by dragging one onto another", () => {
+      const { spy, shelf } = show("y", three());
+      const chips = within(shelf).getAllByTestId("field-chip");
+      const dataTransfer = { types: [CHIP_MIME], setData: vi.fn(), getData: () => "" };
+      fireEvent.dragStart(chips[0] as HTMLElement, { dataTransfer });
+      expect(fireEvent.dragOver(chips[2] as HTMLElement, { dataTransfer })).toBe(false);
+      fireEvent.drop(chips[2] as HTMLElement, { dataTransfer });
+      expect(order(spy.mock.lastCall?.[0])).toEqual([
+        "vesc1_temperature.data",
+        "errors_counter.data",
+        "vesc1_current.data",
+      ]);
+    });
+
+    it("a chip dragged from another shelf is not taken", () => {
+      const { spy, shelf } = show("y", three());
+      const chips = within(shelf).getAllByTestId("field-chip");
+      const dataTransfer = { types: [CHIP_MIME], setData: vi.fn(), getData: () => "" };
+      expect(fireEvent.dragOver(chips[2] as HTMLElement, { dataTransfer })).toBe(true);
+      fireEvent.drop(chips[2] as HTMLElement, { dataTransfer });
+      expect(spy).not.toHaveBeenCalled();
+    });
   });
 
   it("switches Ignore workspace conditions", () => {

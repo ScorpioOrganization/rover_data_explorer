@@ -304,4 +304,23 @@ describe("Renderer", () => {
       near(next.time.t1_ns, at(170));
     }
   });
+
+  it("typing a title does not rebuild the chart", async () => {
+    mockFetch({ [QUERY]: () => arrowResponse(result(currentRows, {})) });
+    const spec = currentSpec();
+    const { container, rerender } = show(spec);
+    await waitFor(() => expect(container.querySelector("[data-rows]")).not.toBeNull());
+    const chart = echarts.getInstanceByDom(screen.getByTestId("timeseries-chart"));
+    const setOption = vi.spyOn(chart as echarts.ECharts, "setOption");
+    rerender(
+      <TimeSeriesRenderer
+        spec={{ ...spec, title: "Current" }}
+        ctx={ctx}
+        width={WIDTH}
+        height={HEIGHT}
+        onChange={vi.fn()}
+      />,
+    );
+    expect(setOption).not.toHaveBeenCalled();
+  });
 });

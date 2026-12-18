@@ -353,6 +353,23 @@ test.describe.serial("v0.1: debug a drive", () => {
     expect(await viewOrder(page)).toEqual(before);
   });
 
+  test("13. the fields of a shelf are reordered by dragging a chip and with the keyboard", async () => {
+    await viewFrame(page, "timeseries").getByTestId("frame-title").click();
+    const chips = inspector().locator('[data-shelf="y"]').getByTestId("field-chip");
+    await expect(chips).toHaveCount(2);
+    const names = () => chips.evaluateAll((all) => all.map((c) => c.textContent?.split(".")[0]));
+    expect(await names()).toEqual(["vesc1_current", "vesc1_temperature"]);
+    await chips.nth(0).dragTo(chips.nth(1));
+    await expect.poll(names).toEqual(["vesc1_temperature", "vesc1_current"]);
+    await chips
+      .nth(0)
+      .getByRole("button", { name: /^Remove/ })
+      .focus();
+    await page.keyboard.press("Alt+ArrowDown");
+    await expect.poll(names).toEqual(["vesc1_current", "vesc1_temperature"]);
+    await expect(chips.nth(1).getByRole("button", { name: /^Remove/ })).toBeFocused();
+  });
+
   test("conditions request failing: the views do not pass filtered data off as fine", async () => {
     // carried from M2.15: what the views show while POST .../conditions fails. The views send the
     // conditions with their own query and the server applies them there; the conditions request

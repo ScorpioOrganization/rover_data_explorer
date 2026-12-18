@@ -287,8 +287,9 @@ error in `src/**/*.tsx`, so a literal string in a component fails `./dev pnpm li
 `./dev check`. The reason is that every string must be translatable and reviewable in one place.
 Literals that are not UI text pass: a prop typed as a union of string literals (`icon="close"`,
 `topic="panel.datatree"`; the rule reads the type, so this block of `eslint.config.js` lints with
-type information through `projectService`) and an i18n key (`title="area.key"`) for a prop that
-takes a key. Test files (`*.test.tsx`) and `src/model/generated/**` are exempt. The rule has its
+type information through `projectService`). A prop that takes an i18n key gets it through
+`i18nKey.t("area.key")`; a bare text that looks like a key is refused, it would be shown as it is.
+Test files (`*.test.tsx`) and `src/model/generated/**` are exempt. The rule has its
 own test, `frontend/tests/lint/literal-string.test.ts`, with fixtures in
 `frontend/tests/lint/fixtures` (ignored by the normal lint).
 

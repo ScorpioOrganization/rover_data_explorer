@@ -6,6 +6,7 @@
       "csv": "CSV data",
       "json": "JSON data",
       "failed": "The export did not work. Try again, or choose another format.",
+      "nothingShown": "Nothing to export: this view shows nothing. Show a lane first.",
       "failedCondition": "Not exported: a condition of this view could not be evaluated, so the file would show rows you wanted to leave out. Correct or disable the red condition and export again."
     },
     "menu": {

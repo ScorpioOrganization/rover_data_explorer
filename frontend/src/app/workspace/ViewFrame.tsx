@@ -61,7 +61,8 @@ function Frame({ spec }: { spec: ViewSpec }) {
   const type = getViewType(spec.kind);
   const ctx = useSessionStore((s) => s.ctx);
   const body = useRef<HTMLDivElement>(null);
-  const [size, setSize] = useState({ width: DEFAULT_VIEW_WIDTH, height: DEFAULT_VIEW_HEIGHT });
+  // null until the body is measured (a panel behind another tab has no size)
+  const [size, setSize] = useState<{ width: number; height: number } | null>(null);
   const [meta, setMeta] = useState<ResultMeta | null>(null);
   const failed = meta?.failedConditions.length ?? 0;
   useEffect(() => reportFailedConditions(id, meta?.failedConditions ?? []), [id, meta]);
@@ -80,7 +81,7 @@ function Frame({ spec }: { spec: ViewSpec }) {
       const width = el.clientWidth;
       const height = el.clientHeight;
       if (width <= 0 || height <= 0) return;
-      setSize((s) => (s.width === width && s.height === height ? s : { width, height }));
+      setSize((s) => (s?.width === width && s.height === height ? s : { width, height }));
       reportViewWidth(id, width);
     };
     measure();
@@ -161,8 +162,8 @@ function Frame({ spec }: { spec: ViewSpec }) {
               <type.Renderer
                 spec={spec}
                 ctx={ctx}
-                width={size.width}
-                height={size.height}
+                width={size?.width ?? DEFAULT_VIEW_WIDTH}
+                height={size?.height ?? DEFAULT_VIEW_HEIGHT}
                 onChange={onChange}
               />
             </>

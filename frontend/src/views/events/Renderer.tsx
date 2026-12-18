@@ -7,6 +7,7 @@ import { themeColors } from "../../app/ui/themeColors";
 import { useViewConditionIntervals } from "../../data/useConditionIntervals";
 import { effectiveWindow, useViewData } from "../../data/useViewData";
 import type { ViewSpec } from "../../model/generated/ViewSpec";
+import { NO_ENCODINGS } from "../../model/viewSpec";
 import { effectiveTimeFormat, formatDuration, formatTime, sessionWindow } from "../../model/time";
 import {
   chartToPng,
@@ -28,7 +29,7 @@ import {
   type EventItem,
   type EventLane,
 } from "./buildOption";
-import { allLanes, readStyle, withStyle } from "./style";
+import { allLanes, askedLanes, readStyle, withStyle } from "./style";
 import "./events.css";
 
 /** The option of a view without a result yet: lanes without items. */
@@ -53,7 +54,9 @@ interface ItemPos {
  */
 export function EventsRenderer({ spec, ctx, width, height, onChange }: RendererProps<ViewSpec>) {
   const { t, i18n } = useTranslation();
-  const data = useViewData(spec);
+  // Hidden lanes are not requested. Without a lane to draw nothing is.
+  const asked = useMemo(() => askedLanes(spec) ?? { ...spec, encodings: NO_ENCODINGS }, [spec]);
+  const data = useViewData(asked);
   // While another kind's result is still shown (the query of the new kind loads), show no rows.
   const isEvents = data.meta?.kind === "events";
   const table = isEvents ? data.table : null;
@@ -83,7 +86,12 @@ export function EventsRenderer({ spec, ctx, width, height, onChange }: RendererP
   const [chosen, setChosen] = useState<{ lanes: EventLane[]; pos: ItemPos } | null>(null);
   const colors = useMemo(() => themeColors(), []);
   const style = useMemo(() => readStyle(spec.style), [spec.style]);
-  const lanes = useMemo(() => eventLanes(table ?? EMPTY_TABLE, spec, style), [table, spec, style]);
+  // Not the whole spec: typing a title would rebuild the chart at every key.
+  const { encodings } = spec;
+  const lanes = useMemo(
+    () => eventLanes(table ?? EMPTY_TABLE, { encodings }, style),
+    [table, encodings, style],
+  );
   const focus = chosen && chosen.lanes === lanes ? chosen.pos : null;
   const setFocus = (pos: ItemPos | null) => setChosen(pos ? { lanes, pos } : null);
   // The hover line is for the hover of other views; while the mouse is here the axis pointer
@@ -96,7 +104,7 @@ export function EventsRenderer({ spec, ctx, width, height, onChange }: RendererP
     () =>
       buildEventsOption({
         table: table ?? EMPTY_TABLE,
-        spec,
+        spec: { encodings },
         ctx,
         style,
         window: { t0_ns: w0, t1_ns: w1 },
@@ -109,7 +117,7 @@ export function EventsRenderer({ spec, ctx, width, height, onChange }: RendererP
         colors,
         width,
       }),
-    [table, spec, ctx, style, keep, highlight, w0, w1, utc, mode, colors, width],
+    [table, encodings, ctx, style, keep, highlight, w0, w1, utc, mode, colors, width],
   );
   const lines = useMemo(
     () => overlayLines(playheadNs, linkedHover, colors),
@@ -147,9 +155,9 @@ export function EventsRenderer({ spec, ctx, width, height, onChange }: RendererP
   });
 
   // Image exports: the live chart as PNG, the same option rendered at the view size as SVG.
-  const latest = useRef({ option: withOverlayLines(option, lines), width, height });
+  const latest = useRef({ option, lines, width, height });
   useLayoutEffect(() => {
-    latest.current = { option: withOverlayLines(option, lines), width, height };
+    latest.current = { option, lines, width, height };
   });
   const [handle] = useState<ViewHandle>(() => ({
     toPng: () => {
@@ -158,7 +166,7 @@ export function EventsRenderer({ spec, ctx, width, height, onChange }: RendererP
     },
     toSvg: async () => {
       const l = latest.current;
-      return optionToSvg(l.option, l.width, l.height);
+      return optionToSvg(withOverlayLines(l.option, l.lines), l.width, l.height);
     },
   }));
   useRegisterViewHandle(spec.id, handle);
@@ -199,11 +207,6 @@ export function EventsRenderer({ spec, ctx, width, height, onChange }: RendererP
     return { x, y, ns, lane, item, index: item ? items.indexOf(item) : -1 };
   };
 
-  const rows = table?.numRows ?? 0;
-  let reason = emptyReason(spec, ctx, meta, rows, data.error);
-  // A state band that runs through the window has no sample in it: rows of the result are data.
-  if (rows > 0 && (reason?.kind === "no_data" || reason?.kind === "all_excluded")) reason = null;
-  if (reason) return <ViewEmptyState reason={reason} spec={spec} onChange={onChange} />;
   if (lanes.length === 0 && allLanes(spec, style).length > 0) {
     return (
       <div className="rde-ev-hidden" role="status">
@@ -215,6 +218,11 @@ export function EventsRenderer({ spec, ctx, width, height, onChange }: RendererP
     );
   }
 
+  const rows = table?.numRows ?? 0;
+  let reason = emptyReason(asked, ctx, meta, rows, data.error);
+  // A state band that runs through the window has no sample in it: rows of the result are data.
+  if (rows > 0 && (reason?.kind === "no_data" || reason?.kind === "all_excluded")) reason = null;
+  if (reason) return <ViewEmptyState reason={reason} spec={spec} onChange={onChange} />;
   const fmt = effectiveTimeFormat(spec.encodings.x, mode);
   const timeText = (ns: number) => formatTime(ns, fmt, ctx.startNs, utc, 1e6);
   /** The text of an item: lane, label and its time or interval. */

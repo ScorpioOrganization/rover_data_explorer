@@ -94,7 +94,7 @@ export function seriesOf(table: Table): Series[] {
  * The drawn series (not tooltip) in Y shelf order: for each Y field its series in result order,
  * then any other drawn series of the result. Colours follow this order.
  */
-export function drawnSeries(all: Series[], spec: ViewSpec): Series[] {
+export function drawnSeries(all: Series[], spec: Pick<ViewSpec, "encodings">): Series[] {
   const drawn = all.filter((s) => !s.tooltip);
   const out: Series[] = [];
   for (const y of spec.encodings.y) {
@@ -182,12 +182,13 @@ function splitNumber(split: string): number {
 
 /**
  * The colour of a drawn series, stable while the window and the result change: the theme colour
- * `--rde-c<n>` of the series' Y shelf position, moved by its split value; the text colour when the
- * theme has no categorical colours (no stylesheet).
+ * `--rde-c<n>` of its Y shelf position and its split value. The Y fields take turns, so two fields
+ * with the same split values 0, 1, 2 .. share no colour before the palette is used up. The text
+ * colour when the theme has no categorical colours (no stylesheet).
  */
 export function seriesColor(
   s: { field: string; split: string | null },
-  spec: ViewSpec,
+  spec: Pick<ViewSpec, "encodings">,
   colors: { text: string; categorical: string[] },
 ): string {
   const y = Math.max(
@@ -196,6 +197,7 @@ export function seriesColor(
   );
   const n = colors.categorical.length;
   if (n === 0) return colors.text;
-  const i = (y + (s.split === null ? 0 : splitNumber(s.split))) % n;
+  const turn = Math.max(1, spec.encodings.y.length);
+  const i = (y + (s.split === null ? 0 : splitNumber(s.split) * turn)) % n;
   return colors.categorical[i] || colors.text;
 }

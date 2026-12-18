@@ -72,6 +72,7 @@ export function TimeSeriesRenderer({
   const [drag, setDrag] = useState<{ x0: number; x1: number } | null>(null);
   const colors = useMemo(() => themeColors(), []);
   const style = useMemo(() => readStyle(spec.style), [spec.style]);
+  const { encodings } = spec;
   // The hover line is for the hover of other views; while the mouse is here the axis pointer
   // shows it.
   const linkedHover = pointer ? null : hoverNs;
@@ -83,7 +84,8 @@ export function TimeSeriesRenderer({
     () =>
       buildTimeSeriesOption({
         table: table ?? EMPTY_TABLE,
-        spec,
+        // not the whole spec: typing a title would rebuild the chart at every key
+        spec: { encodings },
         ctx,
         style,
         highlight,
@@ -94,8 +96,9 @@ export function TimeSeriesRenderer({
         utc,
         mode,
         colors,
+        width,
       }),
-    [table, spec, ctx, style, highlight, keep, w0, w1, utc, mode, colors],
+    [table, encodings, ctx, style, highlight, keep, w0, w1, utc, mode, colors, width],
   );
   const lines = useMemo(
     () => overlayLines(playheadNs, linkedHover, colors),
@@ -147,9 +150,9 @@ export function TimeSeriesRenderer({
   });
 
   // Image exports: the live chart as PNG, the same option rendered at the view size as SVG.
-  const latest = useRef({ option: withOverlayLines(option, lines), width, height });
+  const latest = useRef({ option, lines, width, height });
   useLayoutEffect(() => {
-    latest.current = { option: withOverlayLines(option, lines), width, height };
+    latest.current = { option, lines, width, height };
   });
   // One handle per mount: its functions read the chart and the latest option when called.
   const [handle] = useState<ViewHandle>(() => ({
@@ -159,7 +162,7 @@ export function TimeSeriesRenderer({
     },
     toSvg: async () => {
       const l = latest.current;
-      return optionToSvg(l.option, l.width, l.height);
+      return optionToSvg(withOverlayLines(l.option, l.lines), l.width, l.height);
     },
   }));
   useRegisterViewHandle(spec.id, handle);

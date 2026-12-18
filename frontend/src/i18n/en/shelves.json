@@ -17,6 +17,8 @@
     "headerStamp": "header stamp",
     "remove": "Remove {{field}}",
     "add": "Add a field to {{shelf}}",
+    "moveHint": "Drag it onto another field, or press Alt+Up or Alt+Down, to change the order.",
+    "moved": "{{field}} is now {{at}} of {{count}}",
     "menu": {
       "open": "Options of {{field}}"
     },

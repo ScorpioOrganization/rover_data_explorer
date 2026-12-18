@@ -15,7 +15,9 @@ import type { Exporter } from "../views/types";
 export function ExportSection(p: { spec: ViewSpec }) {
   const { t } = useTranslation();
   const [running, setRunning] = useState<Exporter<ViewSpec>["id"] | null>(null);
-  const exporters = getViewType(p.spec.kind)?.exporters ?? [];
+  const type = getViewType(p.spec.kind);
+  const exporters = type?.exporters ?? [];
+  const nothing = type?.nothingShown?.(p.spec) === true;
   const run = async (id: Exporter<ViewSpec>["id"]) => {
     setRunning(id);
     try {
@@ -32,10 +34,11 @@ export function ExportSection(p: { spec: ViewSpec }) {
     >
       <div className="rde-export-buttons">
         {exporters.map((e) => (
-          <Button key={e.id} disabled={running === e.id} onClick={() => void run(e.id)}>
+          <Button key={e.id} disabled={nothing || running === e.id} onClick={() => void run(e.id)}>
             {t(e.label)}
           </Button>
         ))}
+        {nothing && <p className="rde-align-note">{t("views.export.nothingShown")}</p>}
         {exporters.length === 0 && <p className="rde-align-note">{t("inspector.export.none")}</p>}
       </div>
     </InspectorSection>
