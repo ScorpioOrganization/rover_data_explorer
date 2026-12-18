@@ -34,7 +34,7 @@ columns and events, and the cache records more. Saved workspaces are kept.
 - Events view: a Tooltip shelf; hovering an event shows the value each of its fields had at the
   start of the event.
 - Shelves: the fields of Y and Tooltip are reordered by dragging a chip onto another one, or with
-  Alt+Up and Alt+Down.
+  Alt+Up and Alt+Down; the help lists the keys.
 - The time display of the timeline (clock or since start) applies to every view; a view can still
   choose its own.
 - Data tree: a list of numbers has a box that chooses the element to add.
@@ -46,8 +46,8 @@ columns and events, and the cache records more. Saved workspaces are kept.
   keep their query engine open; opening one more closes the one used longest ago, so a long
   running server no longer holds the memory of every session it ever showed.
 - Configuration: `allowed_hosts` takes an IPv6 address in brackets (`[fd00::5]`).
-- API: `POST .../templates/{id}/bind`, and queries of the kinds `map2d`,
-  `scatter`, `bar`, `histogram` and `summary`.
+- API: `POST .../templates/{id}/bind`, and queries of the kinds `map2d`, `scatter`, `bar`,
+  `histogram` and `summary`.
 
 ### Changed
 

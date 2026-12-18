@@ -45,6 +45,8 @@
 }
 
 .rde-shelf {
+  /* holds .rde-shelf-moved, which would make the page scroll in a low window */
+  position: relative;
   padding: 0.2rem 0.35rem 0.35rem;
   border: 1px dashed var(--rde-border);
   border-radius: 4px;

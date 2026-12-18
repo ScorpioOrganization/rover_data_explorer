@@ -368,6 +368,11 @@ test.describe.serial("v0.1: debug a drive", () => {
     await page.keyboard.press("Alt+ArrowDown");
     await expect.poll(names).toEqual(["vesc1_current", "vesc1_temperature"]);
     await expect(chips.nth(1).getByRole("button", { name: /^Remove/ })).toBeFocused();
+    // the text for screen readers stays inside its shelf, so a low window does not scroll the app
+    const moved = inspector().locator('[data-shelf="y"]').getByTestId("shelf-moved");
+    expect(
+      await moved.evaluate((e) => (e as HTMLElement).offsetParent?.getAttribute("data-shelf")),
+    ).toBe("y");
   });
 
   test("conditions request failing: the views do not pass filtered data off as fine", async () => {

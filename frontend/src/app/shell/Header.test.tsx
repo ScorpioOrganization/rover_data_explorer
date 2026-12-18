@@ -125,6 +125,8 @@ describe("Header", () => {
     fireEvent.click(screen.getByRole("menuitem", { name: t("app.help.shortcuts") }));
     const dialog = screen.getByRole("dialog", { name: t("app.help.shortcuts") });
     for (const s of SHORTCUTS) expect(dialog).toHaveTextContent(t(s.label));
+    expect(dialog).toHaveTextContent("Alt+Up arrow");
+    expect(dialog).toHaveTextContent("Alt+Down arrow");
   });
 
   it("About shows the server version", async () => {

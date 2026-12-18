@@ -20,6 +20,8 @@
       "space": "Space",
       "arrowLeft": "Left arrow",
       "arrowRight": "Right arrow",
+      "arrowUp": "Up arrow",
+      "arrowDown": "Down arrow",
       "escape": "Esc"
     },
     "session": {
