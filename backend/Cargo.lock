@@ -1618,7 +1618,7 @@ dependencies = [
 
 [[package]]
 name = "rde-cli"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "assert_cmd",
@@ -1638,7 +1638,7 @@ dependencies = [
 
 [[package]]
 name = "rde-fixtures"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "chrono",
@@ -1658,7 +1658,7 @@ dependencies = [
 
 [[package]]
 name = "rde-formats"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "chrono",
  "memchr",
@@ -1676,7 +1676,7 @@ dependencies = [
 
 [[package]]
 name = "rde-ingest"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "arrow",
  "chrono",
@@ -1701,7 +1701,7 @@ dependencies = [
 
 [[package]]
 name = "rde-model"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "arrow",
  "chrono",
@@ -1717,7 +1717,7 @@ dependencies = [
 
 [[package]]
 name = "rde-query"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "arrow",
  "chrono",
@@ -1735,7 +1735,7 @@ dependencies = [
 
 [[package]]
 name = "rde-schema"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "globset",
  "rde-fixtures",
@@ -1748,7 +1748,7 @@ dependencies = [
 
 [[package]]
 name = "rde-server"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "arrow",
  "axum",
@@ -1777,7 +1777,7 @@ dependencies = [
 
 [[package]]
 name = "rde-voxels"
-version = "0.1.0"
+version = "0.2.0"
 
 [[package]]
 name = "regex"

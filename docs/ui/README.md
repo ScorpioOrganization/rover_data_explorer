@@ -68,9 +68,9 @@ Layout and builder decisions: [0010](../decisions/0010-docking-layout-shelves-bu
   messages as a child node (`data[]`) whose fields can split series (for example by `device_name`).
 - Search filters topics and fields as you type (Ctrl+K focuses it).
 - Fields are dragged onto shelves; double click adds the field to the selected view.
-- A list of numbers (for example `joint_states.position`) is added as its first element
-  (`joint_states.position[0]`), by double click, drop and the shelf field picker alike. A field
-  the target shelf does not take (a list of texts on Y) is refused with a toast that says why, the
+- A list of numbers (for example `joint_states.position`) is added as one element: its row has a
+  number box that chooses it (`joint_states.position[3]`, 0 until changed), for double click, Enter
+  and drag; the shelf field picker always adds element 0. A field the target shelf does not take (a list of texts on Y) is refused with a toast that says why, the
   same rule as a drop on an inspector shelf.
 
 ### Inspector and shelves
