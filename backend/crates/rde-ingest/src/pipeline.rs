@@ -173,6 +173,16 @@ pub(crate) struct Collected {
     /// One per picked entry, sorted by entry name.
     pub outcomes: Vec<EntryOutcome>,
     pub notes: Vec<PickNote>,
+    /// Damage that ended the reading of an archive early (None for a folder session).
+    pub damage: Option<ArchiveDamage>,
+}
+
+/// A cut or damaged `.tar.xz`: the entries before it were read, the rest was not.
+pub(crate) struct ArchiveDamage {
+    /// Detail of the `archive_damaged` warning: the first file not read.
+    pub detail: String,
+    /// Entry name and path of the file the damage cut, None when it fell between files.
+    pub entry: Option<(String, String)>,
 }
 
 /// Hands out unique work dirs below `<staging>/.work/`.
@@ -362,7 +372,11 @@ fn read_dir_source(
     });
     let mut outcomes = results.into_outcomes()?;
     outcomes.sort_by(|a, b| a.info.entry_name.cmp(&b.info.entry_name));
-    Ok(Collected { outcomes, notes })
+    Ok(Collected {
+        outcomes,
+        notes,
+        damage: None,
+    })
 }
 
 /// Median of the offsets in nanoseconds.
@@ -425,7 +439,11 @@ fn finalize(
     work_root: &Path,
     started: Started,
 ) -> Result<IngestReport, IngestError> {
-    let Collected { outcomes, notes } = collected;
+    let Collected {
+        outcomes,
+        notes,
+        damage,
+    } = collected;
 
     // Session bounds: the earliest header start or first receive time, the latest last receive
     // time.
@@ -509,6 +527,22 @@ fn finalize(
             file: outcome.info.path.clone(),
             format: outcome.format,
             records: stats.count,
+            warnings,
+        });
+    }
+    // The damage of an archive is a warning of the session, in a report row of its own (the file
+    // it cut, or the archive when it fell between files) with no records.
+    if let Some(damage) = damage {
+        let (entry, file) = damage
+            .entry
+            .unwrap_or_else(|| (info.name.clone(), String::new()));
+        let mut warnings = Vec::new();
+        add_warning(&mut warnings, "archive_damaged", &damage.detail, 1);
+        reports.push(EntryReport {
+            entry,
+            file,
+            format: String::new(),
+            records: 0,
             warnings,
         });
     }

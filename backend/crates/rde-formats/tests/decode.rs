@@ -170,3 +170,54 @@ fn zstd_cut_before_any_output_warns_with_zero_bytes() {
         })]
     );
 }
+
+/// Gives the first `ok_bytes` of `data`, then fails with EIO, as a dropped share or a bad disk.
+struct FailingReader {
+    data: Cursor<Vec<u8>>,
+    ok_bytes: u64,
+}
+
+impl Read for FailingReader {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        let left = self.ok_bytes.saturating_sub(self.data.position());
+        if left == 0 {
+            return Err(std::io::Error::from_raw_os_error(5));
+        }
+        let n = buf.len().min(left as usize);
+        self.data.read(&mut buf[..n])
+    }
+}
+
+fn clean_fixture_bytes() -> Vec<u8> {
+    std::fs::read(
+        repo()
+            .join("fixtures/generated/cut_zst")
+            .join(SESSION)
+            .join("clean.yaml.zst"),
+    )
+    .unwrap()
+}
+
+#[test]
+fn reader_io_error_is_an_error() {
+    let warnings = sink();
+    let raw = FailingReader { data: Cursor::new(clean_fixture_bytes()), ok_bytes: 100 };
+    let mut reader = ZstdStreamDecoder.decode(Box::new(raw), warnings.clone());
+    let mut out = Vec::new();
+    let err = reader.read_to_end(&mut out).unwrap_err();
+    assert_eq!(err.raw_os_error(), Some(5), "{err}");
+    // not a damaged stream: no truncated_stream warning
+    assert!(warnings.lock().unwrap().is_empty());
+}
+
+#[test]
+fn early_eof_keeps_truncated_stream() {
+    let mut raw = clean_fixture_bytes();
+    raw.truncate(raw.len() * 7 / 10);
+    let (bytes, warnings) = decode_bytes(raw);
+    assert!(!bytes.is_empty());
+    assert!(matches!(
+        warnings.as_slice(),
+        [FormatWarning::Stream(DecodeWarning::TruncatedStream { .. })]
+    ));
+}

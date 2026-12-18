@@ -5,8 +5,14 @@
 use rde_formats::{DecodeWarning, FormatError, FormatWarning, PickNote, ReadReport};
 use rde_model::SessionWarning;
 
+/// Most warnings with distinct details per code in one entry's list; the rest are counted in one
+/// more warning of the code with the detail `"<N> more"` (report.json, `GET /sessions` and the
+/// events socket carry at most 21 per code and entry).
+pub const MAX_WARNING_DETAILS: usize = 20;
+
 /// Adds `count` occurrences of `(code, detail)` to `warnings`: a warning with the same code and
-/// detail grows, else a new one is appended (first occurrence order).
+/// detail grows, else a new one is appended (first occurrence order). Past
+/// `MAX_WARNING_DETAILS` details of the code, the occurrences go to the `"<N> more"` warning.
 pub(crate) fn add_warning(
     warnings: &mut Vec<SessionWarning>,
     code: &str,
@@ -16,17 +22,45 @@ pub(crate) fn add_warning(
     if count == 0 {
         return;
     }
-    match warnings
+    // the "<N> more" warning of the code, when there is one, is the last of the code
+    let more_at = warnings.iter().rposition(|w| w.code == code && is_more(w));
+    if let Some(w) = warnings
         .iter_mut()
-        .find(|w| w.code == code && w.detail == detail)
+        .find(|w| w.code == code && w.detail == detail && !is_more(w))
     {
-        Some(w) => w.count = w.count.saturating_add(count),
-        None => warnings.push(SessionWarning {
+        w.count = w.count.saturating_add(count);
+        return;
+    }
+    let listed = warnings.iter().filter(|w| w.code == code).count();
+    if more_at.is_none() && listed < MAX_WARNING_DETAILS {
+        warnings.push(SessionWarning {
             code: code.to_string(),
             count,
             detail: detail.to_string(),
-        }),
+        });
+        return;
     }
+    let at = match more_at {
+        Some(at) => at,
+        None => {
+            warnings.push(SessionWarning {
+                code: code.to_string(),
+                count: 0,
+                detail: String::new(),
+            });
+            warnings.len() - 1
+        }
+    };
+    let more = &mut warnings[at];
+    more.count = more.count.saturating_add(count);
+    more.detail = format!("{} more", more.count);
+}
+
+/// True for the `"<N> more"` warning add_warning keeps past the detail cap.
+fn is_more(w: &SessionWarning) -> bool {
+    w.detail
+        .strip_suffix(" more")
+        .is_some_and(|n| n.parse::<u32>().is_ok_and(|n| n == w.count))
 }
 
 /// The reason text of an entry that cannot be read (`detail` of `unreadable_entry`).
@@ -184,5 +218,30 @@ mod tests {
             entry_warnings(&unknown, &[], "x"),
             vec![w("unreadable_entry", "unknown format", 1)]
         );
+    }
+
+    #[test]
+    fn bad_record_warnings_are_capped_per_entry() {
+        let read = Ok(ReadReport {
+            records: 50,
+            warnings: (0..50)
+                .map(|i| FormatWarning::BadRecord {
+                    index: i,
+                    line: i + 1,
+                    reason: "bad".into(),
+                })
+                .collect(),
+        });
+        let warnings = entry_warnings(&read, &[], "x");
+        assert_eq!(warnings.len(), 21);
+        assert_eq!(warnings[19], w("bad_record", "19:20:bad", 1));
+        assert_eq!(warnings[20], w("bad_record", "30 more", 30));
+        // a detail already listed still counts on its own line
+        let mut again = warnings.clone();
+        add_warning(&mut again, "bad_record", "0:1:bad", 2);
+        assert_eq!(again[0], w("bad_record", "0:1:bad", 3));
+        // other codes have their own 20
+        add_warning(&mut again, "cut_tail", "", 1);
+        assert_eq!(again.len(), 22);
     }
 }

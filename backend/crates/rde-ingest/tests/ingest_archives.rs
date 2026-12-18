@@ -190,3 +190,53 @@ fn ingest_archive_backup_second_pass() {
     );
     assert_eq!(schema(&cache_dir).topics.len(), 1);
 }
+
+/// The main entries `for_each_entry` reads completely from a copy of archive 0 cut at `fraction`.
+fn cut_archive(dir: &Path, fraction: f64) -> (PathBuf, Vec<String>) {
+    let bytes = std::fs::read(archive_path(0)).unwrap();
+    let keep = (bytes.len() as f64 * fraction) as usize;
+    let cut = dir.join(archive_path(0).file_name().unwrap());
+    std::fs::write(&cut, &bytes[..keep]).unwrap();
+    let mut complete = Vec::new();
+    let _ = TarXzSource::open(&cut).unwrap().for_each_entry(&mut |entry, reader| {
+        std::io::copy(reader, &mut std::io::sink())?;
+        if entry.role == rde_formats::EntryRole::Main {
+            complete.push(entry.entry_name.clone());
+        }
+        Ok(())
+    });
+    (cut, complete)
+}
+
+#[test]
+fn cut_tar_xz_keeps_entries_before_the_damage() {
+    let tmp = tempfile::tempdir().unwrap();
+    let (cut, complete) = cut_archive(tmp.path(), 0.7);
+    assert!(!complete.is_empty(), "the cut must leave complete entries");
+    let cache = CacheDir::new(tmp.path().join("cache"));
+    let source = TarXzSource::open(&cut).unwrap();
+    let (report, session) = run(&source, &cache);
+    let topics: Vec<String> = schema(&session).topics.into_iter().map(|t| t.entry).collect();
+    for name in &complete {
+        assert!(topics.contains(name), "{name} missing from {topics:?}");
+    }
+    assert_eq!(topics.len(), complete.len(), "the damaged entry is not kept");
+    let damaged: Vec<_> = report
+        .entries
+        .iter()
+        .flat_map(|e| e.warnings.iter())
+        .filter(|w| w.code == "archive_damaged")
+        .collect();
+    assert_eq!(damaged.len(), 1, "{:?}", report.entries);
+    assert!(!damaged[0].detail.is_empty());
+}
+
+#[test]
+fn cut_tar_xz_without_a_complete_entry_still_fails() {
+    let tmp = tempfile::tempdir().unwrap();
+    let (cut, complete) = cut_archive(tmp.path(), 0.01);
+    assert!(complete.is_empty());
+    let cache = CacheDir::new(tmp.path().join("cache"));
+    let source = TarXzSource::open(&cut).unwrap();
+    assert!(ingest(&source, &cache, &options(), &NoProgress).is_err());
+}
