@@ -26,7 +26,6 @@ Versions of Rover Data Explorer (RDE). The plan of each milestone is in
 - Workspace: when an ingest finds the autosave of an earlier version of the session next to a new
   one, the older copy is kept as `default-<12 hex>.json` in the cache but not shown;
   [docs/cache.md](docs/cache.md) says how to get it back with Import.
-
 - Table: enum cells show "HALT (2)" again instead of the bare number.
 - Server: every 5xx answer is logged with the request, the error code and the message; the answer
   no longer carries server paths.

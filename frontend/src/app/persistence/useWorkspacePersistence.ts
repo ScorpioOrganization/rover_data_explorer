@@ -226,8 +226,8 @@ function resetWorkspace(): void {
  * shows a toast once and is tried again with the next change (409 ingesting: every
  * INGEST_RETRY_MS by itself); edits stay in the store meanwhile. A load that fails or cannot be
  * read turns saving off, so the saved workspace is not overwritten by one that never saw it; the
- * toast of a failed one offers Retry. Changes not saved when the session closes are kept per session key and retried
- * (keepPending); a reopen of that key PUTs them before it loads, so they win over the server copy.
+ * toast of a failed one offers Retry. Changes not saved when the session closes are kept per
+ * session key and retried (keepPending); a reopen of that key PUTs them before it loads, so they win over the server copy.
  * A 409 workspace_conflict (another tab or window saved since) is not retried: saving stops and
  * ConflictDialog asks "Load theirs" (GET and load, unsaved changes here are dropped) or "Keep
  * mine" (PUT based on the revision the server named, overwriting theirs on purpose).
@@ -254,9 +254,11 @@ function startPersistence(key: string): () => void {
   let again = false;
   /** Counts changes; a save clears `dirty` only when no change came after it started. */
   let changes = 0;
-  /** Error code of the last failure: the same again shows no new toast while that one is up. */
+  /** Error code of the last failed save, null after a success. */
   let failing: string | null = null;
+  /** The toast of the failure shown last and its error code. */
   let failToast: Toast | null = null;
+  let shownCode: string | null = null;
   /** The toast of a failed load with its Retry. */
   let loadToast: Toast | null = null;
   /** A save was refused with workspace_conflict: nothing is saved until the user chooses. */
@@ -296,9 +298,12 @@ function startPersistence(key: string): () => void {
 
   const report = (e: unknown) => {
     const code = e instanceof ApiError ? e.code : "unknown";
-    // the wait for an ingest repeats by itself and says so once
-    if (code === failing && (code === "ingesting" || failToast?.open)) return;
+    // the same failure adds no toast while its toast is up; the wait for an ingest repeats by
+    // itself and says so once per wait
+    if (failToast?.open && shownCode === code) return;
+    if (code === "ingesting" && failing === "ingesting") return;
     failing = code;
+    shownCode = code;
     failToast =
       code === "ingesting"
         ? showToast(i18n.t("persistence.saveWaitsIngest"), "warn")

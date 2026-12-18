@@ -103,6 +103,7 @@ describe("Header", () => {
     expect(first).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: t("ui.more") }));
     expect(screen.getByRole("menuitem")).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByText("Loading the saved workspace...")).toBeInTheDocument();
   });
 
   it("registers no newView item of an earlier test", () => {

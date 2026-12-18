@@ -964,6 +964,71 @@ describe("first load and failure toasts (M3.27)", () => {
     expect(puts(calls)).toHaveLength(1);
   });
 
+  it("Retry with 204 saves the edits made after the failed load", async () => {
+    let fail = true;
+    const { calls } = mockFetch({
+      [`GET ${PATH}`]: () => (fail ? apiErrorResponse(500, "internal") : none()),
+      [`PUT ${PATH}`]: (c) => Response.json(c.body),
+    });
+    openSession();
+    renderHook(() => useWorkspacePersistence());
+    await flush();
+    const view = specOf("timeseries", {});
+    act(() => {
+      useWorkspaceStore.getState().addView(view);
+    });
+    fail = false;
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    await flush();
+    await act(() => vi.advanceTimersByTimeAsync(SAVE_DELAY_MS));
+    await flush();
+    expect(puts(calls)).toHaveLength(1);
+    expect((puts(calls)[0]?.body as Workspace).views.map((v) => v.id)).toEqual([view.id]);
+  });
+
+  it("Retry with 200 replaces the edits made after the failed load and saves nothing", async () => {
+    let fail = true;
+    const ws = saved();
+    const { calls } = mockFetch({
+      [`GET ${PATH}`]: () => (fail ? apiErrorResponse(500, "internal") : Response.json(ws)),
+      [`PUT ${PATH}`]: (c) => Response.json(c.body),
+    });
+    openSession();
+    renderHook(() => useWorkspacePersistence());
+    await flush();
+    act(() => {
+      useWorkspaceStore.getState().addView(specOf("timeseries", {}));
+    });
+    fail = false;
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    await flush();
+    expect(useWorkspaceStore.getState().viewOrder).toEqual(ws.views.map((v) => v.id));
+    expect(useWorkspaceStore.getState().dirty).toBe(false);
+    await act(() => vi.advanceTimersByTimeAsync(5 * SAVE_DELAY_MS));
+    expect(puts(calls)).toHaveLength(0);
+  });
+
+  it("an answer of Retry after the session closed changes nothing", async () => {
+    let fail = true;
+    let answer: (r: Response) => void = () => {};
+    mockFetch({
+      [`GET ${PATH}`]: () =>
+        fail ? apiErrorResponse(500, "internal") : new Promise<Response>((r) => (answer = r)),
+    });
+    openSession();
+    const hook = renderHook(() => useWorkspacePersistence());
+    await flush();
+    fail = false;
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    await flush();
+    hook.unmount();
+    answer(Response.json(saved()));
+    await flush();
+    expect(useWorkspaceStore.getState().views).toEqual({});
+    expect(workspaceLoaded(KEY)).toBe(false);
+    expect(toasts()).toEqual([]);
+  });
+
   it("a failed Retry offers Retry again", async () => {
     mockFetch({ [`GET ${PATH}`]: () => apiErrorResponse(500, "internal") });
     openSession();
@@ -1000,6 +1065,30 @@ describe("first load and failure toasts (M3.27)", () => {
     expect(toasts()).toEqual([]);
     await edit();
     expect(puts(calls)).toHaveLength(3);
+    expect(toasts()).toHaveLength(1);
+  });
+
+  it("the same failure after a success adds no toast while the first is up", async () => {
+    let fail = true;
+    mockFetch({
+      [`GET ${PATH}`]: () => none(),
+      [`PUT ${PATH}`]: (c) => (fail ? apiErrorResponse(500, "internal") : Response.json(c.body)),
+    });
+    openSession();
+    renderHook(() => useWorkspacePersistence());
+    await flush();
+    const edit = async () => {
+      act(() => {
+        useWorkspaceStore.getState().addView(specOf("timeseries", {}));
+      });
+      await act(() => vi.advanceTimersByTimeAsync(SAVE_DELAY_MS));
+      await flush();
+    };
+    await edit();
+    fail = false;
+    await edit();
+    fail = true;
+    await edit();
     expect(toasts()).toHaveLength(1);
   });
 

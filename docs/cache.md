@@ -45,9 +45,9 @@ recorded, or touched, gets a new key). Its saved workspaces move file by file in
 (`w.json` becomes `w-<12 hex>.json`), so nothing is overwritten, and a cache that still holds a
 workspace file after the move is kept. The web UI loads only `default.json`, so such a copy of the
 autosave is not shown: to get it back, copy `<cache_dir>/<key>/workspaces/default-<12 hex>.json`
-out of the cache and open it with Import (Export menu, "Import workspace"). A cache whose own ingest runs is kept, and so is one with a
-later `fingerprinted_at` (it holds newer files: an ingest of older files that ends last does not
-remove it). A session of the same name in another folder of the data dir has another
+out of the cache and open it with Import (Export menu, "Import workspace"). A cache whose own
+ingest runs is kept, and so is one with a later `fingerprinted_at` (it holds newer files: an
+ingest of older files that ends last does not remove it). A session of the same name in another folder of the data dir has another
 `source_path` and is never touched.
 
 ## meta.json

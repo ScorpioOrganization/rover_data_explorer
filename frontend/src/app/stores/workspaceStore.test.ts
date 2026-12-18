@@ -161,6 +161,16 @@ describe("workspaceStore", () => {
     ).toEqual(["10", "1", "0"]);
   });
 
+  it("toWorkspace keeps a view missing in viewOrder, at the end", () => {
+    ws().addView({ ...emptyViewSpec(), id: "b" });
+    useWorkspaceStore.setState({ views: { ...ws().views, a: { ...emptyViewSpec(), id: "a" } } });
+    expect(
+      ws()
+        .toWorkspace("k")
+        .views.map((v) => v.id),
+    ).toEqual(["b", "a"]);
+  });
+
   it("load keeps the order of the saved views", () => {
     const views = ["10", "2", "1"].map((id) => ({ ...emptyViewSpec(), id }));
     ws().load({ ...ws().toWorkspace("k"), views });

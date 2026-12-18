@@ -184,7 +184,7 @@ describe("exportMenu", () => {
     expect(toasts()).toHaveLength(1);
 
     ws().removeView(view.id);
-    useWorkspaceStore.setState({ views: { [mine]: { ...view, id: mine } } });
+    useWorkspaceStore.setState({ views: { [mine]: { ...view, id: mine } }, viewOrder: [mine] });
     await choose("Replace");
     expect(downloadBlob).toHaveBeenCalledTimes(1);
     expect(Object.keys(ws().views)).toEqual([view.id]);
@@ -283,7 +283,7 @@ describe("exportMenu", () => {
       expect(useWorkspaceStore.getState().dirty).toBe(true);
 
       vi.mocked(turnSavingOn).mockClear();
-      useWorkspaceStore.setState({ views: {}, dirty: false });
+      useWorkspaceStore.setState({ views: {}, viewOrder: [], dirty: false });
       document.querySelector(".rde-toasts")?.remove();
       await importWorkspaceFile(file(workspace({ views: [view] })));
       fireEvent.click(await screen.findByRole("button", { name: "Import without saving" }));

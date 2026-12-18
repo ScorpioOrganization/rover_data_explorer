@@ -35,7 +35,10 @@ export interface WorkspaceState {
   /** Nothing changes (not even `dirty`) when `f` gives an equal spec. */
   updateView(id: string, f: (s: ViewSpec) => ViewSpec): void;
   removeView(id: string): void;
-  /** A copy with a new id (its filters too), the title gets t("workspace.copySuffix") unless it is empty. */
+  /**
+   * A copy with a new id (its filters too), the title gets t("workspace.copySuffix") unless it is
+   * empty.
+   */
   duplicateView(id: string): string;
   /** Replaces the view by `defaults`, keeping its id. */
   resetView(id: string, defaults: ViewSpec): void;
@@ -59,9 +62,11 @@ export interface WorkspaceState {
   markSaved(): void;
 }
 
-/** The views of the workspace in their order. */
+/** The views of the workspace in their order; a view missing in `viewOrder` comes last. */
 export function viewsInOrder(s: Pick<WorkspaceState, "views" | "viewOrder">): ViewSpec[] {
-  return s.viewOrder.flatMap((id) => s.views[id] ?? []);
+  const listed = new Set(s.viewOrder);
+  const rest = Object.keys(s.views).filter((id) => !listed.has(id));
+  return [...s.viewOrder, ...rest].flatMap((id) => s.views[id] ?? []);
 }
 
 function unsupported(what: string, found: number): ApiError {
