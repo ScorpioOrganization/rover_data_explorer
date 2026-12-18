@@ -13,13 +13,20 @@ export function SplitButton(p: {
   onClick(): void;
   items: MenuItem[];
   testId?: string;
+  /** The main part cannot be clicked; the menu shows what its items say. */
+  disabled?: boolean;
 }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const group = useRef<HTMLDivElement>(null);
   return (
     <div ref={group} className="rde-split-button" data-testid={p.testId}>
-      <button type="button" className="rde-button rde-button-primary" onClick={p.onClick}>
+      <button
+        type="button"
+        className="rde-button rde-button-primary"
+        disabled={p.disabled}
+        onClick={p.onClick}
+      >
         {t(p.label)}
       </button>
       <IconButton

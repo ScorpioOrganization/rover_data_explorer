@@ -204,7 +204,7 @@ export async function savedWorkspace(
   key: string,
 ): Promise<SavedWorkspace | null> {
   const res = await request.get(`/api/v1/sessions/${encodeURIComponent(key)}/workspaces/default`);
-  if (res.status() === 404) return null;
+  if (res.status() === 204) return null;
   expect(res.ok()).toBeTruthy();
   return (await res.json()) as SavedWorkspace;
 }

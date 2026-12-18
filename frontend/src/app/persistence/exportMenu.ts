@@ -17,7 +17,8 @@ import { downloadBlob } from "../ui/download";
 import { showToast } from "../ui/Toast";
 import { openImportDialog } from "./ImportDialog";
 import { importWorkspace, workspaceFileName, type ImportResult } from "./importWorkspace";
-import { turnSavingOn, workspaceLoaded, workspaceSavingOff } from "./useWorkspacePersistence";
+import { closeWhenLeft, workspaceLoaded } from "./loadState";
+import { turnSavingOn, workspaceSavingOff } from "./useWorkspacePersistence";
 
 /**
  * Largest workspace file an import reads, in bytes: the server's request body limit
@@ -86,7 +87,7 @@ function errorMessage(r: Extract<ImportResult, { ok: false }>): string {
  * Imports a workspace file into the open session: a file that does not fit (missing topics,
  * conditions on them, unreadable parts) asks first (ImportDialog), and so does any other that
  * replaces open views or conditions (ReplaceConfirm); else it is imported at once. A toast says it
- * is done. Refusals show a toast; nothing rejects.
+ * is done. The question closes when the session is left. Refusals show a toast; nothing rejects.
  */
 export async function importWorkspaceFile(file: File): Promise<void> {
   const { key, schema, ctx } = useSessionStore.getState();
@@ -110,6 +111,7 @@ export async function importWorkspaceFile(file: File): Promise<void> {
     showToast(i18n.t("persistence.import.readFailed"), "error");
     return;
   }
+  if (!workspaceLoaded(key)) return; // the session was left meanwhile
   const result = importWorkspace(text, schema, key);
   if (!result.ok) {
     showToast(errorMessage(result), "error");
@@ -122,7 +124,7 @@ export async function importWorkspaceFile(file: File): Promise<void> {
   const ws = result.workspace;
   if (workspaceSavingOff(key)) {
     // the saved workspace could not be read: saving the import replaces it, so ask
-    openImportDialog(
+    const close = openImportDialog(
       result,
       ctx,
       () => applyImport(key, ws, true),
@@ -132,6 +134,7 @@ export async function importWorkspaceFile(file: File): Promise<void> {
         }
       },
     );
+    closeWhenLeft(key, close);
   } else if (fits) {
     const apply = () => {
       if (applyImport(key, ws, true)) showToast(i18n.t("persistence.import.done"));
@@ -142,10 +145,13 @@ export async function importWorkspaceFile(file: File): Promise<void> {
       const exportThis = () => {
         if (useSessionStore.getState().key === key) exportWorkspace();
       };
-      openReplaceConfirm({ replaced, onExport: exportThis, onReplace: apply });
+      closeWhenLeft(key, openReplaceConfirm({ replaced, onExport: exportThis, onReplace: apply }));
     }
   } else {
-    openImportDialog(result, ctx, () => applyImport(key, ws, true));
+    closeWhenLeft(
+      key,
+      openImportDialog(result, ctx, () => applyImport(key, ws, true)),
+    );
   }
 }
 

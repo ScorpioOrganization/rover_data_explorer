@@ -126,11 +126,11 @@ async fn workspace_saved_without_revision_reads_as_revision_0() {
 }
 
 #[tokio::test]
-async fn missing_workspace_is_404() {
+async fn missing_workspace_is_204() {
     let t = served();
     let (status, json) = get(&t.app, &t.path("workspaces/nothing")).await;
-    assert_eq!(status, StatusCode::NOT_FOUND, "{json}");
-    assert_eq!(code(&json), "workspace_not_found");
+    assert_eq!(status, StatusCode::NO_CONTENT, "{json}");
+    assert!(json.is_null(), "{json}");
 }
 
 #[tokio::test]

@@ -7,7 +7,11 @@ import {
 } from "dockview-react";
 import "dockview-react/dist/styles/dockview.css";
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { useWorkspaceLoaded } from "../persistence/loadState";
+import { useSessionStore } from "../stores/sessionStore";
 import { useWorkspaceStore } from "../stores/workspaceStore";
+import { Still } from "../ui/Still";
 import { StartPanel } from "./StartPanel";
 import { ViewFrame, useViewTitle } from "./ViewFrame";
 import "./workspace.css";
@@ -119,7 +123,7 @@ function useDockSync(api: DockviewApi | null): void {
       const { views, selectedViewId, selectView } = store.getState();
       if (selectedViewId !== null) return;
       const active = api.activePanel?.id;
-      const id = active !== undefined && active in views ? active : Object.keys(views)[0];
+      const id = active !== undefined && active in views ? active : store.getState().viewOrder[0];
       if (id !== undefined) selectView(id);
     };
 
@@ -131,7 +135,7 @@ function useDockSync(api: DockviewApi | null): void {
       } finally {
         busy = false;
       }
-      for (const id of Object.keys(views)) {
+      for (const id of store.getState().viewOrder) {
         if (api.getPanel(id)) continue;
         const selected = store.getState().selectedViewId;
         const reference = selected !== null ? api.getPanel(selected) : undefined;
@@ -192,25 +196,35 @@ function useDockSync(api: DockviewApi | null): void {
 }
 
 /**
- * The docking workspace of the views (region "docking"). `onReady` gets the dockview api once it
+ * The docking workspace of the views (region "docking"). While the saved workspace loads, a line
+ * says so over it and nothing in it can be used. `onReady` gets the dockview api once it
  * exists (tests use it to resize and move panels).
  */
 export function DockingArea(p: { onReady?(api: DockviewApi): void }) {
   const [api, setApi] = useState<DockviewApi | null>(null);
-  const hasViews = useWorkspaceStore((s) => Object.keys(s.views).length > 0);
+  const { t } = useTranslation();
+  const loaded = useWorkspaceLoaded(useSessionStore((s) => s.key));
+  const hasViews = useWorkspaceStore((s) => s.viewOrder.length > 0);
   useDockSync(api);
   const { onReady } = p;
   return (
     <div className="rde-docking" data-panel="workspace">
-      <DockviewReact
-        components={COMPONENTS}
-        theme={themeDark}
-        onReady={(e) => {
-          setApi(e.api);
-          onReady?.(e.api);
-        }}
-      />
-      {!hasViews && <StartPanel />}
+      <Still when={!loaded}>
+        <DockviewReact
+          components={COMPONENTS}
+          theme={themeDark}
+          onReady={(e) => {
+            setApi(e.api);
+            onReady?.(e.api);
+          }}
+        />
+      </Still>
+      {!loaded && (
+        <p className="rde-empty-hint" role="status">
+          {t("persistence.loading")}
+        </p>
+      )}
+      {loaded && !hasViews && <StartPanel />}
     </div>
   );
 }

@@ -97,15 +97,6 @@ impl ApiError {
         )
     }
 
-    /// 404 `workspace_not_found`: the session has no saved workspace of this name.
-    pub fn workspace_not_found(name: &str) -> Self {
-        Self::new(
-            StatusCode::NOT_FOUND,
-            "workspace_not_found",
-            format!("no saved workspace {name:?}"),
-        )
-    }
-
     /// 404 `template_not_found`: no readable template of this id in `templates_dir`.
     pub fn template_not_found(id: &str) -> Self {
         Self::new(
@@ -158,7 +149,7 @@ impl From<rde_query::QueryError> for ApiError {
         let code = e.code();
         let status = match code {
             "internal" => return Self::internal(e.to_string()),
-            "session_not_found" | "workspace_not_found" => StatusCode::NOT_FOUND,
+            "session_not_found" => StatusCode::NOT_FOUND,
             "not_ingested" | "ingesting" => StatusCode::CONFLICT,
             // unknown_entry, unknown_field, unknown_enum_label, bad_value, no_stamp, unsupported,
             // invalid_request and any code a later variant adds.

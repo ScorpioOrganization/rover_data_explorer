@@ -34,30 +34,67 @@ function crossIcon(): SVGSVGElement {
   return svg;
 }
 
-/** Shows a short message (already translated) at the bottom of the page. */
-export function showToast(message: string, kind: ToastKind = "info"): void {
+/** A toast on the page. */
+export interface Toast {
+  close(): void;
+  /** False once it was closed or its time is over. */
+  readonly open: boolean;
+}
+
+/** What a toast offers to do (label already translated); the toast closes when it is chosen. */
+export interface ToastAction {
+  label: string;
+  run(): void;
+}
+
+/**
+ * Shows a short message (already translated) at the bottom of the page. One with an `action` stays
+ * until it is closed, so there is time to choose it.
+ */
+export function showToast(message: string, kind: ToastKind = "info", action?: ToastAction): Toast {
   const toast = document.createElement("div");
   toast.className = `rde-toast rde-toast-${kind}`;
   toast.setAttribute("role", kind === "error" ? "alert" : "status");
   const text = document.createElement("span");
   text.textContent = message;
+  toast.append(text);
+  const remove = () => toast.remove();
+  if (action) {
+    const act = document.createElement("button");
+    act.type = "button";
+    act.className = "rde-button rde-button-default";
+    act.textContent = action.label;
+    act.addEventListener("click", () => {
+      remove();
+      action.run();
+    });
+    toast.append(act);
+  } else {
+    setTimeout(remove, SHOW_MS[kind]);
+  }
   const close = document.createElement("button");
   close.type = "button";
   close.className = "rde-icon-button";
   close.appendChild(crossIcon());
   close.setAttribute("aria-label", i18n.t("ui.close"));
-  const remove = () => toast.remove();
   close.addEventListener("click", remove);
-  toast.append(text, close);
+  toast.append(close);
   container().appendChild(toast);
-  setTimeout(remove, SHOW_MS[kind]);
+  return {
+    close: remove,
+    get open() {
+      return toast.isConnected;
+    },
+  };
 }
 
-const api = { show: showToast };
+const api = {
+  show(msg: string, kind?: ToastKind): void {
+    showToast(msg, kind);
+  },
+};
 
 /** Access to toasts: show(message already translated, kind). */
-export function useToast(): {
-  show(msg: string, kind?: "info" | "warn" | "error"): void;
-} {
+export function useToast(): typeof api {
   return api;
 }

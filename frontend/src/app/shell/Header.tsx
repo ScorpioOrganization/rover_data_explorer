@@ -21,13 +21,15 @@ const SESSIONS_ANCHOR = { "data-tour": "sessions" satisfies TourStepId };
  */
 export function Header(p: { route: Route; onNavigate(r: Route): void }) {
   const { t } = useTranslation();
-  const newView = useMenuItems("newView");
+  const newViewItems = useMenuItems("newView");
   const items = useMenuItems("templates");
   // a template is bound to a session, so its items need an open one
   const ready = useBuilderDialogs((s) => s.ready);
   const templates = ready
     ? items
     : items.map((i) => ({ ...i, disabled: true, hint: i18nKey.t("start.needsSession") }));
+  // a view added before the saved workspace has loaded would be replaced by it
+  const newView = ready ? newViewItems : newViewItems.map((i) => ({ ...i, disabled: true }));
   const exports = useMenuItems("export");
   const toSessions = () => p.onNavigate({ screen: "sessions" });
   const route = p.route;
@@ -53,7 +55,12 @@ export function Header(p: { route: Route; onNavigate(r: Route): void }) {
       </nav>
       {route.screen === "workspace" && (
         <span className="rde-header-end" data-tour="newview">
-          <SplitButton label={i18nKey.t("app.newView")} onClick={runFirstNewView} items={newView} />
+          <SplitButton
+            label={i18nKey.t("app.newView")}
+            onClick={runFirstNewView}
+            items={newView}
+            disabled={!ready}
+          />
         </span>
       )}
     </header>

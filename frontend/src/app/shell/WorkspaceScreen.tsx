@@ -6,10 +6,12 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { BuilderDialogs } from "../../builder/BuilderDialogs";
 import { subscribeIngest } from "../../data/events";
+import { useWorkspaceLoaded } from "../persistence/loadState";
 import { Region, SessionEffects } from "../regions";
 import { useSessionStore } from "../stores/sessionStore";
 import { useTimeStore } from "../stores/timeStore";
 import { Button, errorText } from "../ui";
+import { Still } from "../ui/Still";
 import type { Route } from "./route";
 import { SideColumn } from "./SideColumn";
 import "./shell.css";
@@ -83,6 +85,8 @@ const INSPECTOR_WIDTH = 320;
 
 function WorkspaceLayout({ sessionKey }: { sessionKey: string }) {
   const { t } = useTranslation();
+  // an edit before the saved workspace has loaded would be replaced by it
+  const loaded = useWorkspaceLoaded(sessionKey);
   const [tree, setTree] = useState({ open: true, width: TREE_WIDTH });
   const [inspector, setInspector] = useState({ open: true, width: INSPECTOR_WIDTH });
   return (
@@ -90,7 +94,9 @@ function WorkspaceLayout({ sessionKey }: { sessionKey: string }) {
       <SessionEffects />
       <BuilderDialogs sessionKey={sessionKey} />
       <div className="rde-workspace-conditionbar">
-        <Region id="conditionbar" />
+        <Still when={!loaded}>
+          <Region id="conditionbar" />
+        </Still>
       </div>
       <div className="rde-workspace-columns">
         <SideColumn
@@ -105,7 +111,9 @@ function WorkspaceLayout({ sessionKey }: { sessionKey: string }) {
             resize: t("app.column.resizeTree"),
           }}
         >
-          <Region id="datatree" />
+          <Still when={!loaded}>
+            <Region id="datatree" />
+          </Still>
         </SideColumn>
         <div className="rde-workspace-docking">
           <Region id="docking" />
@@ -122,11 +130,15 @@ function WorkspaceLayout({ sessionKey }: { sessionKey: string }) {
             resize: t("app.column.resizeInspector"),
           }}
         >
-          <Region id="inspector" />
+          <Still when={!loaded}>
+            <Region id="inspector" />
+          </Still>
         </SideColumn>
       </div>
       <div className="rde-workspace-timeline">
-        <Region id="timeline" />
+        <Still when={!loaded}>
+          <Region id="timeline" />
+        </Still>
       </div>
     </div>
   );

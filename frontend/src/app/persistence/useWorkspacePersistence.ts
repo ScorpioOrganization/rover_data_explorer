@@ -11,9 +11,9 @@ import { useSessionStore } from "../stores/sessionStore";
 import { useTimeStore } from "../stores/timeStore";
 import { DEFAULT_WORKSPACE, useWorkspaceStore } from "../stores/workspaceStore";
 import { errorText } from "../ui/errorText";
-import { showToast } from "../ui/Toast";
+import { showToast, type Toast } from "../ui/Toast";
 import { openConflictDialog } from "./ConflictDialog";
-import { keepWorkspaceValid } from "./importWorkspace";
+import { useLoadState, workspaceLoaded } from "./loadState";
 
 export { DEFAULT_WORKSPACE };
 
@@ -54,16 +54,7 @@ function conflictRevision(e: ApiError): number | null {
   return typeof r === "number" && Number.isSafeInteger(r) && r >= 0 ? r : null;
 }
 
-/** The session key whose first load has answered (loaded, none saved, or failed), else null. */
-let settledKey: string | null = null;
-
-/**
- * True once the first load of `key`'s saved workspace has answered, so an import into it is not
- * replaced by that load.
- */
-export function workspaceLoaded(key: string): boolean {
-  return settledKey === key;
-}
+const settle = (key: string | null) => useLoadState.setState({ settledKey: key });
 
 /** A workspace that left its session unsaved (the save on close failed), kept until it is saved. */
 interface PendingSave {
@@ -85,9 +76,14 @@ interface PendingSave {
 /** Pending saves by session key; lost on a page reload (beforeunload asks first). */
 const pending = new Map<string, PendingSave>();
 
-function onUnloadWithPending(e: BeforeUnloadEvent): void {
-  if (pending.size === 0) return;
+/** Makes the browser ask before the page goes; some browsers read only returnValue. */
+function askBeforeUnload(e: BeforeUnloadEvent): void {
   e.preventDefault();
+  e.returnValue = "";
+}
+
+function onUnloadWithPending(e: BeforeUnloadEvent): void {
+  if (pending.size > 0) askBeforeUnload(e);
 }
 let unloadGuard = false;
 
@@ -206,7 +202,7 @@ export function forgetPendingSaves(): void {
   for (const entry of pending.values()) if (entry.timer) clearTimeout(entry.timer);
   pending.clear();
   revisions.clear();
-  settledKey = null;
+  settle(null);
 }
 
 /** Empties the workspace store at once: no views, layout, selection or conditions. */
@@ -214,6 +210,7 @@ function resetWorkspace(): void {
   useWorkspaceStore.setState({
     name: DEFAULT_WORKSPACE,
     views: {},
+    viewOrder: [],
     layout: null,
     selectedViewId: null,
     conditions: [],
@@ -228,8 +225,8 @@ function resetWorkspace(): void {
  * session never query this one, and nothing is saved before the load answered. A failed save
  * shows a toast once and is tried again with the next change (409 ingesting: every
  * INGEST_RETRY_MS by itself); edits stay in the store meanwhile. A load that fails or cannot be
- * read turns saving off for this visit, so the saved workspace is not overwritten by one that
- * never saw it. Changes not saved when the session closes are kept per session key and retried
+ * read turns saving off, so the saved workspace is not overwritten by one that never saw it; the
+ * toast of a failed one offers Retry. Changes not saved when the session closes are kept per session key and retried
  * (keepPending); a reopen of that key PUTs them before it loads, so they win over the server copy.
  * A 409 workspace_conflict (another tab or window saved since) is not retried: saving stops and
  * ConflictDialog asks "Load theirs" (GET and load, unsaved changes here are dropped) or "Keep
@@ -257,8 +254,11 @@ function startPersistence(key: string): () => void {
   let again = false;
   /** Counts changes; a save clears `dirty` only when no change came after it started. */
   let changes = 0;
-  /** Error code of the failure shown last; the same failure again shows no new toast. */
+  /** Error code of the last failure: the same again shows no new toast while that one is up. */
   let failing: string | null = null;
+  let failToast: Toast | null = null;
+  /** The toast of a failed load with its Retry. */
+  let loadToast: Toast | null = null;
   /** A save was refused with workspace_conflict: nothing is saved until the user chooses. */
   let conflict = false;
   /** The saved revision the conflict named (Keep mine saves based on it), null: unknown. */
@@ -296,10 +296,13 @@ function startPersistence(key: string): () => void {
 
   const report = (e: unknown) => {
     const code = e instanceof ApiError ? e.code : "unknown";
-    if (code === failing) return;
+    // the wait for an ingest repeats by itself and says so once
+    if (code === failing && (code === "ingesting" || failToast?.open)) return;
     failing = code;
-    if (code === "ingesting") showToast(i18n.t("persistence.saveWaitsIngest"), "warn");
-    else showToast(i18n.t("persistence.saveFailed", { reason: errorText(e) }), "error");
+    failToast =
+      code === "ingesting"
+        ? showToast(i18n.t("persistence.saveWaitsIngest"), "warn")
+        : showToast(i18n.t("persistence.saveFailed", { reason: errorText(e) }), "error");
   };
 
   const save = async (): Promise<void> => {
@@ -380,10 +383,8 @@ function startPersistence(key: string): () => void {
     } else {
       // theirs is read before anything here is replaced: when this build cannot read it, mine
       // stays on screen (unsaved) and the question is asked again
-      const ctx = useSessionStore.getState().ctx;
       try {
-        if (!ctx) throw new Error("no schema context");
-        store.getState().load(keepWorkspaceValid(ws, ctx));
+        store.getState().load(ws);
       } catch (e) {
         loaded = true;
         showToast(i18n.t("persistence.loadFailed", { reason: errorText(e) }), "error");
@@ -435,19 +436,16 @@ function startPersistence(key: string): () => void {
 
   // A reload or a closed tab with unsaved changes asks first.
   const onBeforeUnload = (e: BeforeUnloadEvent) => {
-    if (loaded && !discarded && (store.getState().dirty || running)) e.preventDefault();
+    if (loaded && !discarded && (store.getState().dirty || running)) askBeforeUnload(e);
   };
   window.addEventListener("beforeunload", onBeforeUnload);
 
-  /** Takes `ws` into the store; false (store emptied, toast) when it cannot be loaded. */
+  /** Takes `ws` into the store; false (store unchanged, toast) when it cannot be loaded. */
   const loadInto = (ws: Workspace): boolean => {
-    const ctx = useSessionStore.getState().ctx;
     try {
-      if (!ctx) throw new Error("no schema context");
-      store.getState().load(keepWorkspaceValid(ws, ctx));
+      store.getState().load(ws);
       return true;
     } catch (e) {
-      resetWorkspace();
       showToast(i18n.t("persistence.loadFailed", { reason: errorText(e) }), "error");
       return false;
     }
@@ -456,7 +454,35 @@ function startPersistence(key: string): () => void {
   /** The load answered: saving on, and edits made while it ran (none saved) are saved. */
   const startSaving = () => {
     loaded = true;
+    loadToast?.close();
     if (store.getState().dirty) noteChange(false);
+  };
+
+  /** Loads the saved workspace; a failed GET leaves saving off and offers Retry. */
+  const load = async () => {
+    let ws: Workspace | null;
+    try {
+      ws = await getWorkspace(key, DEFAULT_WORKSPACE);
+    } catch (e) {
+      if (stopped) return;
+      settle(key);
+      const text = i18n.t("persistence.load.failed", { reason: errorText(e) });
+      loadToast = showToast(text, "warn", {
+        label: i18n.t("persistence.load.retry"),
+        run: () => {
+          if (stopped || loaded || discarded) return;
+          settle(null); // no edits while it loads, as the first time
+          void load();
+        },
+      });
+      return;
+    }
+    if (stopped) return;
+    revisions.set(key, ws?.revision ?? 0);
+    const readable = ws === null || loadInto(ws);
+    settle(key);
+    // a saved workspace that cannot be read keeps saving off, like a failed GET
+    if (readable) startSaving();
   };
 
   const begin = async () => {
@@ -475,8 +501,9 @@ function startPersistence(key: string): () => void {
         }
         if (isConflict(e)) {
           // saved elsewhere since they were left: show them and ask which to keep
-          settledKey = key;
-          if (!loadInto(carried)) {
+          const shown = loadInto(carried);
+          settle(key);
+          if (!shown) {
             keepPending(key, carried, null);
             return;
           }
@@ -486,8 +513,9 @@ function startPersistence(key: string): () => void {
           return;
         }
         // not saved yet: work on them here, the autosave keeps trying
-        settledKey = key;
-        if (!loadInto(carried)) {
+        const shown = loadInto(carried);
+        settle(key);
+        if (!shown) {
           keepPending(key, carried, null); // not loadable here: keep trying to save it as it is
           return;
         }
@@ -496,27 +524,13 @@ function startPersistence(key: string): () => void {
         return;
       }
     }
-    let ws: Workspace | null;
-    try {
-      ws = await getWorkspace(key, DEFAULT_WORKSPACE);
-    } catch (e) {
-      if (stopped) return;
-      settledKey = key;
-      showToast(i18n.t("persistence.loadFailed", { reason: errorText(e) }), "error");
-      return;
-    }
-    if (stopped) return;
-    settledKey = key;
-    revisions.set(key, ws?.revision ?? 0);
-    // a saved workspace that cannot be loaded keeps saving off, like a failed GET
-    if (ws && !loadInto(ws)) return;
-    startSaving();
+    await load();
   };
   void begin();
 
   const control = {
     key,
-    savingOff: () => settledKey === key && !loaded && !stopped,
+    savingOff: () => workspaceLoaded(key) && !loaded && !stopped,
     turnOn: () => {
       if (stopped || loaded) return;
       takePending(key);
@@ -535,7 +549,8 @@ function startPersistence(key: string): () => void {
   return () => {
     stopped = true;
     if (active === control) active = null;
-    if (settledKey === key) settledKey = null;
+    if (workspaceLoaded(key)) settle(null);
+    loadToast?.close();
     unsubscribeWorkspace();
     unsubscribeTime();
     window.removeEventListener("beforeunload", onBeforeUnload);

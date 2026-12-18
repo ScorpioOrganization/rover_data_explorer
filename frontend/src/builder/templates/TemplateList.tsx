@@ -1,8 +1,9 @@
 import { useQueries, useQuery } from "@tanstack/react-query";
-import { useEffect, useId, useState } from "react";
+import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { exportWorkspace } from "../../app/persistence/exportMenu";
-import { workspaceLoaded, workspaceSavingOff } from "../../app/persistence/useWorkspacePersistence";
+import { useWorkspaceLoaded } from "../../app/persistence/loadState";
+import { workspaceSavingOff } from "../../app/persistence/useWorkspacePersistence";
 import { Button } from "../../app/ui/Button";
 import { errorText } from "../../app/ui/errorText";
 import { showToast } from "../../app/ui/Toast";
@@ -15,23 +16,8 @@ import { reasonText } from "./reasons";
 import { ReplaceConfirm, replacedContent } from "./ReplaceConfirm";
 import "./templates.css";
 
-/** How often it is looked whether the saved workspace has loaded, in ms. */
-const LOADED_POLL_MS = 200;
-
 /** Nothing is kept from the last time the list was shown: an edited template file counts at once. */
 const FRESH = { staleTime: 0, gcTime: 0 };
-
-/** True once the saved workspace of the session has loaded (it would replace a template). */
-export function useWorkspaceLoaded(key: string): boolean {
-  const [, look] = useState(0);
-  const loaded = workspaceLoaded(key);
-  useEffect(() => {
-    if (loaded) return;
-    const id = setInterval(() => look((n) => n + 1), LOADED_POLL_MS);
-    return () => clearInterval(id);
-  }, [loaded]);
-  return loaded;
-}
 
 /**
  * The templates of the server with what each shows of the open session and a button that applies

@@ -13,9 +13,10 @@ import type { ViewKind } from "../../model/generated/ViewKind";
 import type { ViewSpec } from "../../model/generated/ViewSpec";
 import type { Workspace } from "../../model/generated/Workspace";
 import { entryOf } from "../../model/fieldRef";
-import { makeSchemaContext, type SchemaContext } from "../../model/schemaContext";
-import { SPEC_VERSION, normalizeAlign, specEntries } from "../../model/viewSpec";
-import { getViewType } from "../../views/registry";
+import { newId } from "../../model/ids";
+import { makeSchemaContext } from "../../model/schemaContext";
+import { SPEC_VERSION, specEntries } from "../../model/viewSpec";
+import { keepViewValid } from "../../views/keepViewValid";
 import { DEFAULT_WORKSPACE, WORKSPACE_VERSION } from "../stores/workspaceStore";
 import { sessionWindow } from "../../model/time";
 
@@ -156,17 +157,21 @@ function scalar(v: unknown): Scalar {
   return typeof v === "string" || typeof v === "boolean" || isNumber(v) ? v : fail();
 }
 
+type CompareOp = Extract<Condition["expr"], { type: "compare" }>["op"];
+
+/** The value of a comparison: a list for `in`, a number or none for `changed`, else one value. */
+function compareValue(op: CompareOp, v: unknown) {
+  if (op === "in") return list(v, scalar);
+  return op === "changed" ? nullable(v, num) : scalar(v);
+}
+
 function condition(v: unknown): Condition {
   const o = obj(v);
   const e = obj(o.expr);
   let expr: Condition["expr"];
   if (e.type === "compare") {
-    expr = {
-      type: "compare",
-      field: str(e.field),
-      op: oneOf<Extract<Condition["expr"], { type: "compare" }>["op"]>(e.op, COND_OPS),
-      value: nullable(e.value, (x) => (Array.isArray(x) ? x.map(scalar) : scalar(x))),
-    };
+    const op = oneOf<CompareOp>(e.op, COND_OPS);
+    expr = { type: "compare", field: str(e.field), op, value: compareValue(op, e.value) };
   } else if (e.type === "in_area") {
     expr = {
       type: "in_area",
@@ -182,7 +187,7 @@ function condition(v: unknown): Condition {
   }
   const minDuration = nullable(o.min_duration_s, num);
   return {
-    id: str(o.id),
+    id: str(o.id) || fail(),
     expr,
     min_duration_s: minDuration !== null && minDuration < 0 ? fail() : minDuration,
     mode: oneOf<Condition["mode"]>(o.mode, COND_MODES),
@@ -198,8 +203,12 @@ function partName(v: unknown, index: number): string {
   return `#${index + 1}`;
 }
 
-/** The conditions of `raw` that can be read; others and repeated ids go to `dropped`. */
-function readConditions(raw: unknown[], dropped: string[]): Condition[] {
+/**
+ * The conditions of `raw` that can be read; others and repeated ids go to `dropped`. An id that
+ * another list of the file has (in `used`) is replaced by a new one: RDE 0.1.0 copied the ids of
+ * the filters when a view was duplicated. `used` gets the ids of this list.
+ */
+function readConditions(raw: unknown[], used: Set<string>, dropped: string[]): Condition[] {
   const out: Condition[] = [];
   const ids = new Set<string>();
   raw.forEach((v, i) => {
@@ -207,17 +216,18 @@ function readConditions(raw: unknown[], dropped: string[]): Condition[] {
       const c = condition(v);
       if (ids.has(c.id)) fail();
       ids.add(c.id);
-      out.push(c);
+      out.push(used.has(c.id) ? { ...c, id: newId() } : c);
     } catch (e) {
       if (!(e instanceof Unreadable)) throw e;
       dropped.push(i18n.t("persistence.import.droppedCondition", { name: partName(v, i) }));
     }
   });
+  for (const c of out) used.add(c.id);
   return out;
 }
 
 /** A view of the file, or Unreadable; `spec_version` is checked by the caller. */
-function view(v: unknown, dropped: string[]): ViewSpec {
+function view(v: unknown, used: Set<string>, dropped: string[]): ViewSpec {
   const o = obj(v);
   const style = o.style === undefined || o.style === null ? {} : obj(o.style);
   return {
@@ -227,35 +237,15 @@ function view(v: unknown, dropped: string[]): ViewSpec {
     title: o.title === undefined ? "" : str(o.title),
     encodings: encodings(o.encodings),
     align: nullable(o.align, align),
-    filters: readConditions(o.filters === undefined ? [] : list(o.filters, (f) => f), dropped),
+    filters: readConditions(
+      o.filters === undefined ? [] : list(o.filters, (f) => f),
+      used,
+      dropped,
+    ),
     ignore_workspace_conditions:
       o.ignore_workspace_conditions === undefined ? false : bool(o.ignore_workspace_conditions),
     time: o.time === undefined ? { scope: "global" } : timeScope(o.time),
     style,
-  };
-}
-
-/**
- * The spec as a load leaves it: the type's keepStyleValid (style keys of fields no longer on the
- * view removed) and an align that fits its fields (normalizeAlign). A keepStyleValid that throws
- * on a style it cannot read leaves the view with an empty style.
- */
-export function keepViewValid(spec: ViewSpec, ctx: SchemaContext): ViewSpec {
-  const type = getViewType(spec.kind);
-  let kept: ViewSpec;
-  try {
-    kept = type?.keepStyleValid?.(spec, ctx) ?? spec;
-  } catch {
-    kept = { ...spec, style: {} };
-  }
-  return normalizeAlign(kept, ctx.schema);
-}
-
-/** The workspace with every view through keepViewValid (a saved one before it is loaded). */
-export function keepWorkspaceValid(ws: Workspace, ctx: SchemaContext): Workspace {
-  return {
-    ...ws,
-    views: ws.views.map((v) => keepViewValid({ ...v, style: v.style ?? {} }, ctx)),
   };
 }
 
@@ -302,11 +292,14 @@ export function importWorkspace(
 
   const ctx = makeSchemaContext(schema);
   const dropped: string[] = [];
+  const conditionIds = new Set<string>();
+  const droppedConditions: string[] = [];
+  const conditions = readConditions(rawConditions, conditionIds, droppedConditions);
   const views: ViewSpec[] = [];
   const viewIds = new Set<string>();
   rawViews.forEach((v, i) => {
     try {
-      const spec = view(v, dropped);
+      const spec = view(v, conditionIds, dropped);
       if (viewIds.has(spec.id)) fail();
       viewIds.add(spec.id);
       views.push(keepViewValid(spec, ctx));
@@ -315,7 +308,7 @@ export function importWorkspace(
       dropped.push(i18n.t("persistence.import.droppedView", { name: partName(v, i) }));
     }
   });
-  const conditions = readConditions(rawConditions, dropped);
+  dropped.push(...droppedConditions);
 
   // the session as WorkspaceScreen sets it (sessionWindow)
   const { t0_ns: t0, t1_ns: t1 } = sessionWindow(schema.start_ns, schema.end_ns);
