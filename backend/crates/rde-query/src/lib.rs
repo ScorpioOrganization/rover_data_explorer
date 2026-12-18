@@ -18,6 +18,7 @@ pub mod intervals;
 pub mod meta;
 mod points;
 mod records;
+mod result;
 mod run;
 mod session;
 mod summary;

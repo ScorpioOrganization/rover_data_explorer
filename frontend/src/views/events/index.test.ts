@@ -19,7 +19,7 @@ describe("eventsType", () => {
   it("accepts enum and bool fields and refuses floats", () => {
     expect(eventsType.kind).toBe("events");
     expect(eventsType.marks.map((m) => m.id)).toEqual(["events"]);
-    expect(eventsType.shelves.map((s) => s.id)).toEqual(["y", "filter"]);
+    expect(eventsType.shelves.map((s) => s.id)).toEqual(["y", "filter", "tooltip"]);
     // the Events result has receive times only (R-M2-35)
     expect(eventsType.ignoresStamp).toBe(true);
     expect(mark?.accepts(enc(["autonomy_manager_state.state", "estop.data"]), ctx)).toBe(true);
@@ -84,13 +84,27 @@ describe("eventsType", () => {
         use_stamp: false,
       },
     ]);
-    // no Tooltip shelf in v0.1 (R-M2-34)
-    expect(applied?.encodings.tooltip).toEqual([]);
+    expect(applied?.encodings.tooltip.map((e) => e.field)).toEqual(["estop.data"]);
     expect(applied?.align).toBeNull();
     expect(applied?.style).toEqual({});
     // its own style stays
     const own = { ...emptyViewSpec("events"), style: { hidden: ["a"] } };
     expect(mark?.apply(own, ctx).style).toEqual({ hidden: ["a"] });
+  });
+
+  it("offers a Tooltip shelf of single values of the main table", () => {
+    const tooltip = shelf("tooltip");
+    const spec = emptyViewSpec("events");
+    expect(tooltip).toMatchObject({ multiple: true, aggregate: false, bin: false });
+    for (const f of ["vesc1_current.data", "estop.data", "autonomy_manager_state.state"]) {
+      expect(tooltip?.accepts(f, ctx, spec)).toBe(true);
+    }
+    expect(tooltip?.accepts("@time", ctx, spec)).toBe("events.refuse.time");
+    expect(tooltip?.accepts("nosuch_topic.data", ctx, spec)).toBe("events.refuse.unknown");
+    expect(tooltip?.accepts("joint_states.position", ctx, spec)).toBe("events.refuse.tooltipList");
+    expect(tooltip?.accepts("rover_can_driver_devices_status.data[].device_name", ctx, spec)).toBe(
+      "events.refuse.child",
+    );
   });
 
   it("exports images and data", () => {

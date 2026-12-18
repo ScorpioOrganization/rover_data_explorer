@@ -19,6 +19,7 @@ import { effectiveTimeFormat, formatTime, type TimeMode } from "../../model/time
 import { markerKind } from "../../timeline/lanes";
 import type { EChartsOption } from "../common/echarts";
 import { OVERLAY_ID, excluded, overlayLines } from "../timeseries/buildOption";
+import { formatNumber } from "../timeseries/format";
 import { shownLanes, type EventsStyle } from "./style";
 
 /**
@@ -64,7 +65,18 @@ export interface EventItem {
   label: string;
   /** The value of the band or marker; null when the server sends none (a float or an unknown text). */
   value: number | null;
+  /** The Tooltip fields at t0, as the server sends them: null without a sample. */
+  tips: EventTip[];
 }
+
+/** The text of a Tooltip field at an event: a number without its unit, an enum label, a text. */
+export interface EventTip {
+  field: string;
+  text: string | null;
+}
+
+/** Prefix of the columns of the Tooltip fields in an Events result. */
+const TOOLTIP_PREFIX = "tooltip:";
 
 export interface EventLane {
   /** The FieldRef of the lane. */
@@ -107,6 +119,9 @@ function itemsByLane(table: Table): Map<string, EventItem[]> {
       Float64Array,
       Float64Array,
     ];
+    const tips = table.schema.fields
+      .filter((f) => f.name.startsWith(TOOLTIP_PREFIX))
+      .map((f) => ({ field: f.name.slice(TOOLTIP_PREFIX.length), col: table.getChild(f.name) }));
     for (let i = 0; i < table.numRows; i++) {
       const a = t0[i] as number;
       const b = t1[i] as number;
@@ -120,6 +135,10 @@ function itemsByLane(table: Table): Map<string, EventItem[]> {
         t1: Math.max(a, b),
         label: String(labels.get(i) ?? ""),
         value: Number.isFinite(v) ? v : null,
+        tips: tips.map(({ field, col }) => {
+          const text: unknown = col?.get(i);
+          return { field, text: text === null || text === undefined ? null : String(text) };
+        }),
       });
     }
     for (const items of out.values()) items.sort((x, y) => x.t0 - y.t0);
@@ -147,6 +166,19 @@ export function itemAt(items: EventItem[], ns: number, tolNs: number): EventItem
   }
   if (best) return best;
   return items.find((it) => it.t0 < it.t1 && it.t0 <= ns && ns < it.t1) ?? null;
+}
+
+/**
+ * The value of a Tooltip field for reading: a float rounded as elsewhere, a number with the unit of
+ * its field; `none` without a sample.
+ */
+export function tipText(tip: EventTip, ctx: SchemaContext, none: string): string {
+  if (tip.text === null) return none;
+  const info = ctx.field(tip.field);
+  if (info?.ty !== "float" && info?.ty !== "int" && info?.ty !== "uint") return tip.text;
+  // integers stay as sent: a large one has no exact JavaScript number
+  const text = info.ty === "float" ? formatNumber(Number(tip.text)) : tip.text;
+  return info.unit ? `${text} ${info.unit}` : text;
 }
 
 /** A small stable hash of a text, for the colour of a band without a value. */

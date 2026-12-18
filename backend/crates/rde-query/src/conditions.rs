@@ -34,14 +34,28 @@ impl Scalar {
     fn cmp_to(&self, other: &Scalar) -> Option<Ordering> {
         match (self, other) {
             (Scalar::Int(a), Scalar::Int(b)) => Some(a.cmp(b)),
-            (Scalar::Int(a), Scalar::Float(b)) => (*a as f64).partial_cmp(b),
-            (Scalar::Float(a), Scalar::Int(b)) => a.partial_cmp(&(*b as f64)),
+            (Scalar::Int(a), Scalar::Float(b)) => cmp_int_float(*a, *b),
+            (Scalar::Float(a), Scalar::Int(b)) => cmp_int_float(*b, *a).map(Ordering::reverse),
             (Scalar::Float(a), Scalar::Float(b)) => a.partial_cmp(b),
             (Scalar::Bool(a), Scalar::Bool(b)) => Some(a.cmp(b)),
             (Scalar::Text(a), Scalar::Text(b)) => Some(a.cmp(b)),
             _ => None,
         }
     }
+}
+
+/// The exact order of an integer and a float (an integer above 2^53 has no f64 of its own); None
+/// for a NaN. The integers are 64 bit wide, so the saturating cast of a huge float is right.
+fn cmp_int_float(i: i128, f: f64) -> Option<Ordering> {
+    if f.is_nan() {
+        return None;
+    }
+    let whole = f.trunc();
+    // Equal whole parts: the sign of the fraction decides.
+    Some(
+        i.cmp(&(whole as i128))
+            .then_with(|| whole.partial_cmp(&f).unwrap_or(Ordering::Equal)),
+    )
 }
 
 /// Most conditions whose intervals a session keeps; the oldest is dropped first.

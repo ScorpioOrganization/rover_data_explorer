@@ -9,6 +9,9 @@
       "filter": "Filter",
       "tooltip": "Tooltip"
     },
+    "refuse": {
+      "textTooltip": "The tooltip of a time series shows numbers, enums and true or false fields, not text."
+    },
     "dropHere": "Drop a field here",
     "unused": "{{mark}} does not use {{shelf}}; choose a mark that does.",
     "headerStamp": "header stamp",

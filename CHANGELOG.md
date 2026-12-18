@@ -10,6 +10,8 @@ Versions of Rover Data Explorer (RDE). The plan of each milestone is in
   keep their query engine open; opening one more closes the one used longest ago, so a long
   running server no longer holds the memory of every session it ever showed.
 - Configuration: `allowed_hosts` takes an IPv6 address in brackets (`[fd00::5]`).
+- Events view: a Tooltip shelf; hovering an event shows the value each of its fields had at the
+  start of the event.
 
 ### Changed
 
@@ -69,6 +71,16 @@ Versions of Rover Data Explorer (RDE). The plan of each milestone is in
   instead of making every later save fail.
 - Workspace import: files above 2 MiB, the server's request body limit, are refused (it was
   5 MiB, so a file between the two imported and then could never be saved).
+- Time series: samples without a split value are a series of their own named "no value", no longer
+  mixed with the text "null"; the Tooltip shelf refuses text fields, which make the whole view fail
+  (a saved view that has one still fails until the field is removed).
+- Time series: the Y axis follows the line inside the window only: a spike just outside the window
+  counts as far as its line reaches at the window edge, not with its full height. The first time
+  bin starts at the window start.
+- Alignment: a split sample matched from another topic whose value is null no longer counts as
+  unmatched.
+- Conditions: a whole number above 2^53 is compared exactly with a fractional value.
+- Version errors of views and workspaces print the version the file has, also a very large one.
 
 ## 0.1.0 (2026-12-09)
 

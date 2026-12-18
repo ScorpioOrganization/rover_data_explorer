@@ -3,7 +3,7 @@ import type { ConditionError } from "./ConditionError";
 import type { Interval } from "./Interval";
 
 /**
- * The matched time of one condition, or of [`KEEP_ID`] / [`HIGHLIGHT_ID`].
+ * The matched time of one condition, or of `KEEP_ID` / `HIGHLIGHT_ID`.
  */
 export type ConditionResult = { id: string, intervals: Array<Interval>, 
 /**

@@ -64,12 +64,7 @@ pub(crate) fn resolve(ctx: &Ctx, field: &str) -> Result<ResolvedField, QueryErro
     if parsed.is_time() {
         return Err(unknown());
     }
-    let topic = ctx
-        .schema
-        .topics
-        .iter()
-        .find(|t| t.entry == parsed.entry)
-        .ok_or_else(|| QueryError::UnknownEntry(parsed.entry.clone()))?;
+    let topic = crate::result::topic(ctx, &parsed.entry)?;
     let make = |table: &str, child: bool, info: &FieldInfo, column_sql: String, ty| ResolvedField {
         field: field.to_string(),
         entry: topic.entry.clone(),

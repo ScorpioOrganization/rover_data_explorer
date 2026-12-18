@@ -1289,3 +1289,90 @@ fn time_bins_under_the_point_cap_keep_their_width() {
     assert_eq!(meta(&batch, meta::BUCKET_NS), "10000000000");
     assert_eq!(meta(&batch, meta::DOWNSAMPLED), "false");
 }
+
+#[test]
+fn null_split_value_is_reserved_null_not_text_null() {
+    let mut t = topic(
+        "vesc1_current",
+        1.0,
+        times(0.0, 4.0, 1.0),
+        vec![Some(1.0), Some(2.0), Some(3.0), Some(4.0)],
+    );
+    t.cols.push((
+        "mode",
+        Col::Text(vec![Some("null"), None, Some("null"), None]),
+    ));
+    let tc = build_session(600.0, vec![t], vec![]);
+    let mut req = ts_request(&["vesc1_current.data"], (0.0, 600.0), 1000);
+    req.view.encodings.split = Some(enc("vesc1_current.mode"));
+    let b = query(&tc).run(&req).unwrap();
+    let values = |name: &str| -> Vec<Option<f64>> {
+        series(&b, name)
+            .into_iter()
+            .map(|r| r.1)
+            .filter(Option::is_some)
+            .collect()
+    };
+    assert_eq!(values("vesc1_current.data|null"), [Some(1.0), Some(3.0)]);
+    assert_eq!(
+        values("vesc1_current.data|__null__"),
+        [Some(2.0), Some(4.0)]
+    );
+}
+
+#[test]
+fn time_bin_before_window_start_is_clipped() {
+    // Samples at 6, 7 and 30 s; bins of 10 s from the session start, the window starts at 5 s.
+    let tc = build_session(
+        600.0,
+        vec![topic(
+            "vesc1_current",
+            1.0,
+            vec![at(6.0), at(7.0), at(30.0)],
+            vec![Some(1.0), Some(3.0), Some(5.0)],
+        )],
+        vec![],
+    );
+    let mut req = ts_request(&["vesc1_current.data"], (5.0, 60.0), 1000);
+    let mut x = enc("@time");
+    x.bin = Some(Bin::TimeNs(10_000_000_000));
+    req.view.encodings.x = Some(x);
+    let b = query(&tc).run(&req).unwrap();
+    let rows: Vec<(i64, Option<f64>)> = series(&b, "vesc1_current.data")
+        .into_iter()
+        .map(|r| (r.0, r.1))
+        .collect();
+    // The line still breaks at the end of the bin (10 s), not a bin width after the clipped start.
+    assert_eq!(
+        rows,
+        [
+            (at(5.0), Some(2.0)),
+            (at(10.0), None),
+            (at(30.0), Some(5.0))
+        ]
+    );
+}
+
+#[test]
+fn negative_latency_at_the_left_window_edge_keeps_rows() {
+    // Stamps 0.3 s after the receive times (a clock ahead): the row received at 5.0 s, before
+    // the window, is stamped 5.3 s, inside it.
+    let mut t = topic(
+        "vesc1_current",
+        1.0,
+        times(0.0, 10.0, 1.0),
+        (0..10).map(|i| Some(f64::from(i))).collect(),
+    );
+    t.stamp_ns = Some(t.t_ns.iter().map(|t| t + 300_000_000).collect());
+    let tc = build_session(600.0, vec![t], vec![]);
+    let mut req = ts_request(&["vesc1_current.data"], (5.2, 8.0), 1000);
+    req.view.encodings.y[0].use_stamp = true;
+    req.conditions = vec![always_true()];
+    let b = query(&tc).run(&req).unwrap();
+    let inside: Vec<i64> = series(&b, "vesc1_current.data")
+        .into_iter()
+        .filter(|r| r.1.is_some() && r.0 >= at(5.2) && r.0 < at(8.0))
+        .map(|r| r.0)
+        .collect();
+    assert_eq!(inside, [at(5.3), at(6.3), at(7.3)]);
+}

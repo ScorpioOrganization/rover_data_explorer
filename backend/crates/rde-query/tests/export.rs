@@ -581,3 +581,28 @@ fn file_name_is_sanitized() {
         "s__nits__a_b.json"
     );
 }
+
+#[test]
+fn multi_topic_stamped_export_with_a_condition() {
+    // Y of two topics with stamps: vesc1_current (the base, stamped 5 s before its receive time)
+    // and "a" (stamped at its receive time), both on stamps; HALT is received in [180, 240) s.
+    let mut a = stamped_at_receive("a");
+    a.cols = vec![(
+        "data",
+        Col::F64((0..300).map(|i| Some(f64::from(i))).collect()),
+    )];
+    let tc = build_session(600.0, vec![current(), state(), a], vec![]);
+    let q = query(&tc);
+    let mut req = request(ViewKind::TimeSeries, &[CURRENT, "a.data"], (0.0, 300.0));
+    for y in &mut req.view.encodings.y {
+        y.use_stamp = true;
+    }
+    req.conditions = vec![only(STATE, json!("HALT"))];
+    let text = csv(&q, &req);
+    let t = t_column(&text);
+    // The condition decides on the receive time of the base rows, the rows show their stamps.
+    assert_eq!(t.len(), 120);
+    assert_eq!((t[0], t[119]), (at(175.0), at(234.5)));
+    // The other topic is matched on its stamps: its value of 175 s, not of 180 s.
+    assert!(lines(&text)[1].ends_with(",5,175"), "{}", lines(&text)[1]);
+}

@@ -14,9 +14,9 @@ use crate::events::time_in_states;
 use crate::fields::{ResolvedField, resolve};
 use crate::frame::Source;
 use crate::points::{check_number, column, int64, numbers};
+use crate::result::result_metadata;
 use crate::run::{effective_window, kind_name};
 use crate::session::Ctx;
-use crate::table::result_metadata;
 use crate::{QueryError, intervals, meta};
 
 /// The `stat` of the rows with the time in a state.

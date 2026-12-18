@@ -37,6 +37,8 @@ export interface EventRow {
   s1: number;
   label: string;
   value: number | null;
+  /** Texts of the Tooltip fields at s0, by FieldRef. */
+  tips?: Record<string, string | null>;
 }
 
 /** An Events result of `rows` with the rde.* metadata (overridden by `meta`). */
@@ -48,6 +50,12 @@ export function eventsTable(rows: EventRow[], meta: Record<string, string> = {})
       t1_ns: i64(rows.map((r) => at(r.s1))),
       label: utf8(rows.map((r) => r.label)),
       value: i64(rows.map((r) => r.value)),
+      ...Object.fromEntries(
+        [...new Set(rows.flatMap((r) => Object.keys(r.tips ?? {})))].map((f) => [
+          `tooltip:${f}`,
+          utf8(rows.map((r) => r.tips?.[f] ?? null)),
+        ]),
+      ),
     },
     {
       "rde.kind": "events",

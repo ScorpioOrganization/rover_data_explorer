@@ -14,7 +14,7 @@ use crate::view::ViewSpec;
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub struct Workspace {
-    /// [`Workspace::VERSION`].
+    /// `Workspace::VERSION`.
     pub workspace_version: u32,
     /// `[A-Za-z0-9_-]{1,64}`; the autosave is named `default`.
     pub name: String,
@@ -59,11 +59,8 @@ fn invalid(e: serde_json::Error) -> ModelError {
 /// The version number `key` of a JSON object, when it holds one. The version is read before the
 /// typed parse, so a file of another version reports `UnsupportedVersion` even when its shape
 /// changed.
-fn version_of(value: &serde_json::Value, key: &str) -> Option<u32> {
-    value
-        .get(key)?
-        .as_u64()
-        .map(|v| u32::try_from(v).unwrap_or(u32::MAX))
+fn version_of(value: &serde_json::Value, key: &str) -> Option<u64> {
+    value.get(key)?.as_u64()
 }
 
 fn check_version(
@@ -73,7 +70,9 @@ fn check_version(
     expected: u32,
 ) -> Result<(), ModelError> {
     match version_of(value, key) {
-        Some(found) if found != expected => Err(ModelError::UnsupportedVersion { what, found }),
+        Some(found) if found != u64::from(expected) => {
+            Err(ModelError::UnsupportedVersion { what, found })
+        }
         _ => Ok(()),
     }
 }

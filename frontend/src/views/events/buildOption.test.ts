@@ -147,7 +147,9 @@ describe("buildOption", () => {
     ]);
     const lanes = eventLanes(table, specOf(FIELDS), {});
     expect(lanes.map((l) => l.field)).toEqual(FIELDS);
-    expect(lanes[1]?.items).toEqual([{ t0: at(150), t1: at(150), label: "+1", value: null }]);
+    expect(lanes[1]?.items).toEqual([
+      { t0: at(150), t1: at(150), label: "+1", value: null, tips: [] },
+    ]);
   });
 
   it("finds the band or the nearest marker at a time", () => {

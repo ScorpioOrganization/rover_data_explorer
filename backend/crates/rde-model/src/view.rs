@@ -132,7 +132,7 @@ pub enum TimeScope {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub struct ViewSpec {
-    /// [`ViewSpec::VERSION`].
+    /// `ViewSpec::VERSION`.
     pub spec_version: u32,
     pub id: String,
     pub kind: ViewKind,
@@ -226,13 +226,13 @@ impl ViewSpec {
             .collect()
     }
 
-    /// Distinct entries of [`field_refs`](Self::field_refs) in first seen order, `@time` excluded.
+    /// Distinct entries of `field_refs` in first seen order, `@time` excluded.
     pub fn entries(&self) -> Vec<String> {
         let refs = self.field_refs();
         distinct_entries(refs.iter().map(String::as_str))
     }
 
-    /// Same as [`entries`](Self::entries) but only from encodings (filters ignored); drives
+    /// Same as `entries` but only from encodings (filters ignored); drives
     /// "Align on" visibility.
     pub fn encoding_entries(&self) -> Vec<String> {
         distinct_entries(self.encoding_fields())

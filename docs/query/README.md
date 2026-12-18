@@ -18,6 +18,19 @@ Conditions always decide on the receive time of a row (also the one
 on an [area of the map](conditions-area.md)). Derived fields such as the yaw of a pose are ordinary columns
 ([derived-fields.md](../derived-fields.md)).
 
+## Split values and Events tooltips
+
+A time series has one series `<field>|<split value>` per split value. The name `<field>|__null__`
+is reserved for the samples whose split value is null; the UI shows it as "no value". A text value
+"null" is an ordinary split value. Bars and histograms keep only the split values with the most
+samples and put the rest into the group `__other__` ([bins.md](bins.md)).
+
+An `events` result has, after its fixed columns, one nullable text column `tooltip:<field>` per
+field of the Tooltip shelf: the value of the field's last sample at or before the start of the
+event (`t0_ns`). It is null when that sample is older than the hold of its topic, when it has no
+value, or when there is none. Numbers have no unit, enum values are labels. Fields of child tables
+answer `unsupported`.
+
 ## Metadata of every result
 
 The keys are in the schema metadata of the batch; every value is a string.

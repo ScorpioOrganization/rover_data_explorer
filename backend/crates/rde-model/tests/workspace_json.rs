@@ -134,3 +134,11 @@ fn interval_new_rejects_empty() {
     assert!(!i.contains(5));
     assert!(!i.contains(3));
 }
+
+#[test]
+fn version_above_u32_is_reported_as_read() {
+    let mut value = serde_json::to_value(workspace()).unwrap();
+    value["workspace_version"] = json!(5_000_000_000_u64);
+    let e = parse_workspace(&value.to_string()).unwrap_err();
+    assert_eq!(e.to_string(), "unsupported workspace version 5000000000");
+}

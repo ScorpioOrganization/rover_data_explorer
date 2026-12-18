@@ -10,6 +10,7 @@ import type { ViewSpec } from "../../model/generated/ViewSpec";
 import type { SchemaContext } from "../../model/schemaContext";
 import { effectiveTimeFormat, formatTime, type TimeMode } from "../../model/time";
 import {
+  cutToWindow,
   drawnSeries,
   isOnChange,
   orNull,
@@ -159,11 +160,12 @@ export function buildTimeSeriesOption(a: BuildArgs): EChartsOption {
   const hidden = new Set(style.hidden ?? []);
 
   const series: LineSeriesOption[] = [];
-  for (const s of drawn) {
-    const color = seriesColor(s, spec, colors);
-    const yAxisIndex = axisOf(style, s.field);
+  for (const whole of drawn) {
+    const color = seriesColor(whole, spec, colors);
+    const yAxisIndex = axisOf(style, whole.field);
     // sample and hold: the value stays until the next row
-    const step: "end" | false = isOnChange(s.field, ctx) ? "end" : false;
+    const step: "end" | false = isOnChange(whole.field, ctx) ? "end" : false;
+    const s = cutToWindow(whole, w, step === "end");
     const common = {
       type: "line" as const,
       name: s.name,

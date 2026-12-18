@@ -10,8 +10,8 @@ use arrow::record_batch::RecordBatch;
 use rde_model::Interval;
 
 use crate::QueryError;
+use crate::result::{result_metadata, topic};
 use crate::session::{Ctx, ident};
-use crate::table::result_metadata;
 use crate::{hold, intervals};
 
 /// Most bins of one availability query.
@@ -72,12 +72,7 @@ pub(crate) fn availability(
     let mut covered_col = Float64Builder::new();
     let mut rows_in_window = 0u64;
     for entry in entries {
-        let topic = ctx
-            .schema
-            .topics
-            .iter()
-            .find(|t| &t.entry == entry)
-            .ok_or_else(|| QueryError::UnknownEntry(entry.clone()))?;
+        let topic = topic(ctx, entry)?;
         let t = times(ctx, entry, window)?;
         let ends = hold::sample_ends(&t, &topic.timing, session_end);
         let valid = intervals::clip(

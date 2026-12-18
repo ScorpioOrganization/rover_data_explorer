@@ -747,3 +747,73 @@ fn tables_and_events_of_an_ingested_session() {
         }
     }
 }
+
+#[test]
+fn events_tooltip_takes_the_value_at_t0_within_hold() {
+    // vesc1_current: periodic 1 s (hold 2.5 s), 0..=179 s, then silent; NaN at 100 s.
+    let mut current = current(180);
+    if let Col::F64(v) = &mut current.cols[0].1 {
+        v[100] = Some(f64::NAN);
+        v[10] = Some(1.5);
+    }
+    let mut note = on_change("note");
+    note.t_ns = vec![at(50.0)];
+    note.cols = vec![
+        ("text", Col::Text(vec![Some("go")])),
+        ("flag", Col::Bool(vec![Some(true)])),
+    ];
+    let mut mode = on_change("mode");
+    mode.t_ns = vec![at(0.0)];
+    mode.cols = vec![("value", Col::Enum(vec![Some(2)], vec![(2, "AUTO")]))];
+    let mut lane = on_change("counter");
+    lane.t_ns = vec![at(0.0), at(10.0), at(100.0), at(181.0), at(400.0)];
+    lane.cols = vec![(
+        "data",
+        Col::I64(vec![Some(0), Some(1), Some(2), Some(3), Some(4)]),
+    )];
+    let tc = build_session(600.0, vec![current, note, mode, lane], vec![]);
+    let q = SessionQuery::open(&tc.cache).unwrap();
+    let mut req = request(ViewKind::Events, &["counter.data"], (5.0, 600.0));
+    let tips = ["vesc1_current.data", "note.text", "note.flag", "mode.value"];
+    req.view.encodings.tooltip = tips.iter().map(|f| enc(f)).collect();
+    let b = q.run(&req).unwrap();
+    let of = |field: &str| -> Vec<Option<String>> { col_str(&b, &format!("tooltip:{field}")) };
+    let some = |s: &str| Some(s.to_string());
+    assert_eq!(
+        col_i64(&b, "t0_ns"),
+        [10.0, 100.0, 181.0, 400.0].map(|s| Some(at(s)))
+    );
+    // Its own sample, a NaN (no value), 2 s old (within the hold), beyond the hold.
+    assert_eq!(
+        of("vesc1_current.data"),
+        [some("1.5"), None, some("179"), None]
+    );
+    // On change: from its first sample on.
+    assert_eq!(of("note.text"), [None, some("go"), some("go"), some("go")]);
+    assert_eq!(
+        of("note.flag"),
+        [None, some("true"), some("true"), some("true")]
+    );
+    assert_eq!(of("mode.value"), vec![some("AUTO"); 4]);
+    let schema = b.schema();
+    assert!(
+        schema
+            .field_with_name("tooltip:note.text")
+            .unwrap()
+            .is_nullable()
+    );
+}
+
+#[test]
+fn events_tooltip_of_a_child_table_field_is_unsupported() {
+    let tc = build_session(600.0, vec![state_topic(), devices_status()], vec![]);
+    let q = SessionQuery::open(&tc.cache).unwrap();
+    let mut req = request(
+        ViewKind::Events,
+        &["autonomy_manager_state.state"],
+        (0.0, 600.0),
+    );
+    req.view.encodings.tooltip = vec![enc("rover_can_driver_devices_status.data[].device_name")];
+    let e = q.run(&req).unwrap_err();
+    assert!(matches!(&e, QueryError::Unsupported(_)), "{e:?}");
+}

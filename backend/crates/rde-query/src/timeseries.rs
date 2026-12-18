@@ -14,6 +14,7 @@ use rde_model::{
 
 use crate::fields::{ResolvedField, resolve};
 use crate::frame::{BASE, Source, build_frame, intervals_sql, x_uses_stamp};
+use crate::result::count;
 use crate::run::effective_window;
 use crate::session::{Ctx, literal};
 use crate::{QueryError, hold, intervals, meta};
@@ -162,6 +163,10 @@ struct GroupOut {
     series: Vec<(String, Vec<Row>)>,
 }
 
+/// The split value of samples whose split field has no value (as `__other__`, a name the UI
+/// translates): apart from the text "null", and from rows without a matched split sample.
+const NULL_SPLIT: &str = "__null__";
+
 /// SQL of a finite DOUBLE value of a column of type `ty`, null for nan and inf.
 fn value_sql(column: &str, ty: ColumnType, field: &str) -> Result<String, QueryError> {
     let double = match ty {
@@ -224,7 +229,7 @@ fn direct_group(
             let col = source.column(sf);
             (
                 col.clone(),
-                format!("coalesce(CAST({col} AS VARCHAR), 'null')"),
+                format!("coalesce(CAST({col} AS VARCHAR), '{NULL_SPLIT}')"),
             )
         }
         None => ("0".to_string(), "CAST(NULL AS VARCHAR)".to_string()),
@@ -297,7 +302,7 @@ fn matched_split_group(
 }
 
 /// The `src_sql` of a matched split group over `window`: the frame of `spec` (based on the
-/// series' topic) as `t, rt, k1, k2, v, sk, s`.
+/// series' topic) as `t, rt, k1, k2, v, sk, s`; `s` is null for a row without a matched split.
 fn matched_src_sql(
     ctx: &Ctx,
     spec: &ViewSpec,
@@ -311,8 +316,9 @@ fn matched_src_sql(
         .ok_or_else(|| QueryError::InvalidRequest("a frame without columns".into()))?;
     let v = value_sql(&format!("f.\"{}\"", column.name), rf.ty, &rf.field)?;
     Ok(format!(
-        "SELECT f.\"t_ns\" AS t, f.\"rt_ns\" AS rt, 0 AS k1, 0 AS k2, {v} AS v, f.\"split\" AS sk, \
-         CAST(f.\"split\" AS VARCHAR) AS s FROM ({}) AS f",
+        "SELECT f.\"t_ns\" AS t, f.\"rt_ns\" AS rt, f.\"k1\" AS k1, f.\"k2\" AS k2, {v} AS v, \
+         f.\"split\" AS sk, CASE WHEN f.\"split_matched\" \
+         THEN coalesce(CAST(f.\"split\" AS VARCHAR), '{NULL_SPLIT}') END AS s FROM ({}) AS f",
         frame.sql
     ))
 }
@@ -430,7 +436,7 @@ fn edges(ctx: &Ctx, group: &Group, window: Interval) -> Result<Edges, QueryError
                 let look = EdgeLook {
                     filter: "true",
                     last,
-                    order: if last { "rt DESC" } else { "rt" },
+                    order: if last { PREV_ORDER } else { NEXT_ORDER },
                 };
                 Ok(edge_samples(ctx, &src, &[look], true)?
                     .pop()
@@ -598,11 +604,6 @@ fn split_rows(
     Ok((rows, mode, Some(width)))
 }
 
-fn count(ctx: &Ctx, sql: &str) -> Result<u64, QueryError> {
-    let n: i64 = ctx.query_row(sql, |r| r.get(0))?;
-    Ok(u64::try_from(n).unwrap_or(0))
-}
-
 /// Reads the rows of one group: its counts, the samples next to the window, then the rows of
 /// each split value.
 fn run_group(
@@ -709,7 +710,14 @@ fn run_group(
                 &kept_at,
             )
         };
-        let rows = with_breaks(rows, mode, group.hold_ns, &keep_ends);
+        let mut rows = with_breaks(rows, mode, group.hold_ns, &keep_ends);
+        if bin.is_some() {
+            // A bin that starts before the window is shown from the window start. After the
+            // breaks, which need the true bin starts.
+            for row in &mut rows {
+                row.t = row.t.max(window.t0_ns);
+            }
+        }
         // A carried sample counts when a row with a value follows it (its line is drawn).
         if rows.first().is_some_and(|r| r.edge && r.t < window.t0_ns)
             && rows.get(1).is_some_and(|r| r.v.is_some())

@@ -273,6 +273,76 @@ describe("buildOption", () => {
     });
   });
 
+  it("names the __null__ split no value", () => {
+    const t = table([
+      { series: "vesc1_current.data|null", s: 110, v: 1 },
+      { series: "vesc1_current.data|__null__", s: 110, v: 2 },
+    ]);
+    const legend = build(t, specOf(["vesc1_current.data"])).option.legend as {
+      data: string[];
+      formatter(name: string): string;
+    };
+    expect(legend.data.map((n) => legend.formatter(n))).toEqual([
+      "vesc1_current.data | null",
+      "vesc1_current.data | no value",
+    ]);
+  });
+
+  it("a sample next to the window counts with the line's value at the window edge", () => {
+    // A spike 10 s after the window end and a low sample 10 s before its start: the line is cut
+    // at the edges, so they do not widen the Y axis.
+    const t = table([
+      { series: "vesc1_current.data", s: 90, v: -100 },
+      { series: "vesc1_current.data", s: 110, v: 0 },
+      { series: "vesc1_current.data", s: 190, v: 10 },
+      { series: "vesc1_current.data", s: 210, v: 1010 },
+    ]);
+    const { lines } = build(t, specOf(["vesc1_current.data"]));
+    expect(lines[0]?.data).toEqual([
+      [at(100), -50],
+      [at(110), 0],
+      [at(190), 10],
+      [at(200), 510],
+    ]);
+  });
+
+  it("an on change value is held to the window edges", () => {
+    const name = "autonomy_manager_state.state";
+    const step = table([
+      { series: name, s: 90, v: 1 },
+      { series: name, s: 150, v: 2 },
+      { series: name, s: 260, v: 7 },
+    ]);
+    expect(build(step, specOf([name])).lines[0]?.data).toEqual([
+      [at(100), 1],
+      [at(150), 2],
+      [at(200), 2],
+    ]);
+    // no sample inside the window: the held value crosses it
+    const across = table([
+      { series: name, s: 90, v: 1 },
+      { series: name, s: 260, v: 7 },
+    ]);
+    expect(build(across, specOf([name])).lines[0]?.data).toEqual([
+      [at(100), 1],
+      [at(200), 1],
+    ]);
+  });
+
+  it("a line that breaks before the window edge is not continued to it", () => {
+    const t = table([
+      { series: "vesc1_current.data", s: 90, v: 5 },
+      { series: "vesc1_current.data", s: 95, v: null },
+      { series: "vesc1_current.data", s: 110, v: 1 },
+      { series: "vesc1_current.data", s: 120, v: null },
+      { series: "vesc1_current.data", s: 210, v: 9 },
+    ]);
+    expect(build(t, specOf(["vesc1_current.data"])).lines[0]?.data).toEqual([
+      [at(110), 1],
+      [at(120), null],
+    ]);
+  });
+
   it("highlight and excluded intervals become mark areas", () => {
     const t = table([{ series: "vesc1_current.data", s: 110, v: 1 }]);
     const { overlay } = build(t, specOf(["vesc1_current.data"]), {

@@ -6,19 +6,11 @@ use rde_model::{FieldInfo, FieldRef, Interval, PathSeg, RecordTree, TopicInfo};
 use serde_json::{Map, Value as Json};
 
 use crate::QueryError;
+use crate::result::{count, output_column_sql, query_batch, result_metadata, topic};
 use crate::session::{Ctx, ident, is_second_level};
-use crate::table::{count, output_column_sql, query_batch, result_metadata};
 
 /// Most rows of one page of [`records`].
 pub(crate) const MAX_RECORDS_LIMIT: u32 = 10_000;
-
-fn topic<'a>(ctx: &'a Ctx, entry: &str) -> Result<&'a TopicInfo, QueryError> {
-    ctx.schema
-        .topics
-        .iter()
-        .find(|t| t.entry == entry)
-        .ok_or_else(|| QueryError::UnknownEntry(entry.to_string()))
-}
 
 /// Main table rows of `entry` (`row, t_ns, stamp_ns`, then every column; nan and inf as null)
 /// with `t_ns` in the window, ordered by `t_ns, row`, `limit` rows (at most 10 000) after

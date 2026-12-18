@@ -575,3 +575,97 @@ fn view_can_ignore_workspace_conditions() {
     assert!(series(&b, CURRENT).iter().all(|r| r.1.is_none()));
     assert_eq!(rows_meta(&b).1, 0);
 }
+
+/// A periodic 1 s topic `probe` with one column `data`, samples at 0, 1, 2, ... s.
+fn probe(data: Col, n: usize) -> TestCache {
+    let mut t = periodic("probe", 1.0);
+    t.t_ns = (0..n).map(|i| at(i as f64)).collect();
+    t.cols = vec![("data", data)];
+    build_session(600.0, vec![t], vec![])
+}
+
+#[test]
+fn changed_skips_null_and_nan() {
+    let values = vec![Some(1.0), None, Some(1.0), Some(f64::NAN), Some(2.0)];
+    let tc = probe(Col::F64(values), 5);
+    let ivs = eval(
+        &query(&tc),
+        highlight("probe.data", CondOp::Changed, Value::Null),
+        whole(),
+    )
+    .unwrap();
+    assert_eq!(ivs, [iv(4.0, 5.0)]);
+}
+
+#[test]
+fn keep_with_only_exclude_conditions() {
+    let tc = session();
+    let x1 = cond("x1", STATE, CondOp::Eq, json!("HALT"), CondMode::Exclude);
+    let x2 = cond("x2", "@time", CondOp::Lt, json!(100), CondMode::Exclude);
+    let results = query(&tc)
+        .conditions(&[x1, x2], window(50.0, 300.0))
+        .unwrap();
+    // The window without both.
+    assert_eq!(
+        intervals_of(&results, KEEP_ID),
+        &[iv(100.0, 180.0), iv(240.0, 300.0)]
+    );
+}
+
+#[test]
+fn time_eq_ne_in_conditions() {
+    let tc = session();
+    let q = query(&tc);
+    let point = |s: f64| Interval {
+        t0_ns: at(s),
+        t1_ns: at(s) + 1,
+    };
+    let of = |op, value| eval(&q, highlight("@time", op, value), whole()).unwrap();
+    assert_eq!(of(CondOp::Eq, json!(10)), [point(10.0)]);
+    assert_eq!(
+        of(CondOp::Ne, json!(10)),
+        [
+            iv(0.0, 10.0),
+            Interval {
+                t0_ns: at(10.0) + 1,
+                t1_ns: at(600.0) + 1,
+            }
+        ]
+    );
+    // In order and inside the session, whatever the list says.
+    assert_eq!(
+        of(CondOp::In, json!([20, 10, 700])),
+        [point(10.0), point(20.0)]
+    );
+}
+
+#[test]
+fn negative_min_duration_is_bad_value() {
+    let tc = session();
+    let mut c = highlight(STATE, CondOp::Eq, json!("HALT"));
+    c.min_duration_s = Some(-1.0);
+    let e = eval(&query(&tc), c, whole()).unwrap_err();
+    assert_eq!(e.code, "bad_value");
+    assert!(e.message.contains("min_duration_s"), "{}", e.message);
+}
+
+#[test]
+fn int_above_2_pow_53_against_fractional_target_is_exact() {
+    // 2^53 + 1 has no f64: rounded it would equal the target 2^53 (a JSON number with a
+    // fraction part, so a float).
+    let big = (1_i64 << 53) + 1;
+    let tc = probe(
+        Col::I64(vec![Some(big - 1), Some(big), Some(5), Some(-5)]),
+        4,
+    );
+    let q = query(&tc);
+    let of = |op, value: f64| eval(&q, highlight("probe.data", op, json!(value)), whole()).unwrap();
+    let target = 9_007_199_254_740_992.0;
+    assert_eq!(of(CondOp::Gt, target), [iv(1.0, 2.0)]);
+    assert_eq!(of(CondOp::Eq, target), [iv(0.0, 1.0)]);
+    // Fractions, on both sides of zero, and a target beyond every integer.
+    assert_eq!(of(CondOp::Gt, 4.5), [iv(0.0, 3.0)]);
+    assert_eq!(of(CondOp::Lt, -4.5), [iv(3.0, 5.5)]);
+    assert_eq!(of(CondOp::Lt, 1e300), [iv(0.0, 5.5)]);
+    assert!(of(CondOp::Lt, -1e300).is_empty());
+}

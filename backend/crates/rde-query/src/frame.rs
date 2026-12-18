@@ -15,7 +15,8 @@ pub(crate) struct Frame {
     /// `SELECT t_ns, rt_ns, "c0", "c1", ... [, split] ... ORDER BY t_ns`; the split column is
     /// `"split"`. `t_ns` is the time of the base rows (the header stamp on a stamped topic),
     /// `rt_ns` their receive time, which conditions and the keep set use. A child table base
-    /// adds `"parent_row"`, the message each row belongs to.
+    /// adds `"parent_row"`, the message each row belongs to. An aligned frame adds `"k1"` and
+    /// `"k2"`, the file order of the base rows, and with a split `"split_matched"`.
     pub sql: String,
     pub base_entry: String,
     pub columns: Vec<FrameColumn>,
