@@ -28,13 +28,16 @@ function TileBox({ tile }: { tile: Tile }) {
       role="group"
       aria-label={tile.aggregate ? `${tile.title}, ${statName(tile.aggregate, t)}` : tile.title}
       className="rde-summary-tile"
+      data-testid="summary-tile"
     >
       <h3>{tile.title}</h3>
       {tile.missing && <p className="rde-summary-missing">{t("summary.not_in_session")}</p>}
       {!tile.missing && stats.length === 0 && states.length === 0 && <p>{t("summary.no_value")}</p>}
       {only && (
         <p className="rde-summary-single">
-          <span className="rde-summary-big">{only.text}</span>
+          <span className="rde-summary-big" data-testid="summary-big">
+            {only.text}
+          </span>
           <span>{statName(only.stat, t)}</span>
         </p>
       )}

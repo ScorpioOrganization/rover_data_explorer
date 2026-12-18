@@ -41,6 +41,7 @@
       "field": "Field",
       "noField": "No field chosen",
       "operator": "Operator",
+      "operatorSwapped": "The operator {{from}} does not fit this field, so {{to}} is used.",
       "value": "Value",
       "values": "Values",
       "textValues": "Values, one per line",

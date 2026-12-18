@@ -45,7 +45,7 @@ export function Header(p: { route: Route; onNavigate(r: Route): void }) {
   };
 
   return (
-    <header className="rde-header rde-shell-header">
+    <header className="rde-header rde-shell-header" data-testid="app-header">
       <h1>{t("app.title")}</h1>
       {route.screen === "workspace" && <SessionChip sessionKey={route.key} onClick={toSessions} />}
       <nav className="rde-header-nav">

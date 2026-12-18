@@ -1,5 +1,6 @@
 // The search of the data tree and the field picker: a case insensitive substring of the entry
-// name, the field path or the message type.
+// name, the field path or the message type; Time also matches its translated name.
+import i18n from "../i18n";
 import type { TreeNodeData } from "./buildTree";
 
 function has(text: string | null | undefined, q: string): boolean {
@@ -13,7 +14,7 @@ function keep(node: TreeNodeData, q: string): TreeNodeData | null {
       return children.length > 0 ? { ...node, children } : null;
     }
     case "time":
-      return has("@time", q) || has("time", q) ? node : null;
+      return has("@time", q) || has(i18n.t("datatree.time"), q) ? node : null;
     case "topic": {
       const t = node.topic;
       // A topic named or typed like the query stays whole.

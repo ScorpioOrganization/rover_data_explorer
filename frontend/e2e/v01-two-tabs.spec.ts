@@ -61,7 +61,7 @@ test.describe.serial("v0.1: two tabs on one session", () => {
     await b.goto("/");
     await expect(sessionRow(b)).toContainText("Ingested");
     await open(b, 204);
-    await expect(b.locator(".rde-empty-hint")).toContainText("No views yet");
+    await expect(b.getByTestId("empty-hint")).toContainText("No views yet");
   });
 
   test("2. tab A saves a view", async () => {

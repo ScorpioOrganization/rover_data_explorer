@@ -85,6 +85,7 @@ export function ViewEmptyState(p: {
       className={banner ? "rde-empty-banner" : "rde-empty-state"}
       role={reason.kind === "error" ? "alert" : "status"}
       data-reason={reason.kind}
+      data-testid="empty-state"
     >
       {icon && <Icon name={icon} />}
       <span className="rde-empty-text">{text}</span>

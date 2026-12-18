@@ -1,4 +1,4 @@
-import { memo, type KeyboardEvent } from "react";
+import { memo, useState, type KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Icon } from "../app/ui";
 import { isEmptyTopic, topicRateLabel, type TreeNodeData } from "./buildTree";
@@ -13,6 +13,24 @@ export interface TreeNodeProps {
   toggle(id: string): void;
   /** Double click or Enter on a field or Time. */
   onAdd(field: string): void;
+  /** Id of the row that is the tree's one Tab stop (tabindex 0); the others have -1. */
+  tabStop?: string | null;
+  /** Called with the id of a row that gets the focus. */
+  onActive?(id: string): void;
+}
+
+/** True for a list of numbers, whose rows pick an element to add. */
+function isNumberList(node: TreeNodeData): boolean {
+  return node.kind === "field" && (node.info.ty === "float_list" || node.info.ty === "int_list");
+}
+
+/**
+ * The field a gesture on a row adds: `<list>[i]` for element i above 0 of a list of numbers;
+ * element 0 adds the list itself, which a shelf turns into `<list>[0]` or keeps whole when it
+ * takes whole lists (shelfFieldRef).
+ */
+function addedField(field: string, element: number): string {
+  return element > 0 ? `${field}[${element}]` : field;
 }
 
 function FieldBadges(p: { info: Extract<TreeNodeData, { kind: "field" }>["info"] }) {
@@ -46,18 +64,18 @@ function TreeNodeView(p: TreeNodeProps) {
   const branch = "children" in node;
   const isOpen = branch && p.open.has(node.id);
   const leaf = node.kind === "field" || node.kind === "time";
-  const field = node.kind === "field" || node.kind === "time" ? node.field : null;
+  const list = isNumberList(node);
+  const [element, setElement] = useState(0);
+  const baseField = node.kind === "field" || node.kind === "time" ? node.field : null;
+  const field = baseField === null ? null : addedField(baseField, list ? element : 0);
 
+  // ArrowUp, ArrowDown, ArrowRight, ArrowLeft, Home and End are handled by the tree (DataTree)
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     if (e.target !== e.currentTarget) return;
     if (e.key === "Enter" || e.key === " ") {
       e.preventDefault();
       if (field !== null) p.onAdd(field);
       else p.toggle(node.id);
-    } else if (branch && e.key === "ArrowRight" && !isOpen) {
-      p.toggle(node.id);
-    } else if (branch && e.key === "ArrowLeft" && isOpen) {
-      p.toggle(node.id);
     }
   };
 
@@ -91,7 +109,7 @@ function TreeNodeView(p: TreeNodeProps) {
             </span>
             <span className="rde-tree-meta">{topicRateLabel(node.topic)}</span>
           </span>
-          <TopicNotes topic={node.topic} />
+          <TopicNotes topic={node.topic} tabbable={p.tabStop === node.id} />
         </>
       );
       break;
@@ -108,6 +126,31 @@ function TreeNodeView(p: TreeNodeProps) {
           <span className="rde-tree-badges">
             <FieldBadges info={node.info} />
           </span>
+          {list && (
+            <input
+              type="number"
+              className="rde-input rde-tree-element"
+              aria-label={t("datatree.element")}
+              title={t("datatree.element")}
+              min={0}
+              step={1}
+              value={element}
+              // reachable by Tab only from its own row while that row is the tree's Tab stop
+              tabIndex={p.tabStop === node.id ? 0 : -1}
+              onChange={(e) => {
+                const n = Number(e.target.value);
+                // a whole number a field ref can hold (no "1e+21"); anything else is 0
+                setElement(Number.isSafeInteger(n) && n >= 0 ? n : 0);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && field !== null) {
+                  e.preventDefault();
+                  p.onAdd(field);
+                }
+              }}
+              onDoubleClick={(e) => e.stopPropagation()}
+            />
+          )}
         </>
       );
       break;
@@ -119,7 +162,11 @@ function TreeNodeView(p: TreeNodeProps) {
         role="treeitem"
         aria-level={depth + 1}
         aria-expanded={branch ? isOpen : undefined}
-        tabIndex={0}
+        tabIndex={p.tabStop === node.id ? 0 : -1}
+        data-node-id={node.id}
+        onFocus={(e) => {
+          if (e.target === e.currentTarget) p.onActive?.(node.id);
+        }}
         className="rde-tree-row"
         data-kind={node.kind}
         data-field={field ?? undefined}

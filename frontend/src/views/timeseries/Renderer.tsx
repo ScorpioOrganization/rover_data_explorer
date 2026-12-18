@@ -309,7 +309,7 @@ export function TimeSeriesRenderer({
               transform: pointer.x > plotWidth / 2 ? "translateX(-100%)" : undefined,
             }}
           >
-            <div className="rde-ts-tooltip-time">
+            <div className="rde-ts-tooltip-time" data-testid="ts-tooltip-time">
               {formatTime(pointer.ns, fmt, ctx.startNs, utc, 1e6)}
             </div>
             {tooltipRows.map((r) => {

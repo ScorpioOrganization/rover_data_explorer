@@ -55,7 +55,7 @@ test.describe.serial("v0.1: debug a drive", () => {
   const ts = () => viewBodies(page).and(page.locator('[data-kind="timeseries"]'));
   const table = () => viewBodies(page).and(page.locator('[data-kind="table"]'));
   const events = () => viewBodies(page).and(page.locator('[data-kind="events"]'));
-  const chip = () => page.locator(".rde-cond");
+  const chip = () => page.locator('[role="group"][data-testid^="condition-"]');
   const inspector = () => page.locator('[data-panel="inspector"]');
 
   test("1. the session picker ingests and opens the session", async () => {
@@ -85,7 +85,7 @@ test.describe.serial("v0.1: debug a drive", () => {
     const firstLoad = page.waitForResponse((r) => r.url().includes("/workspaces/default"));
     await row.getByRole("button", { name: "Open", exact: true }).click();
     expect((await firstLoad).status()).toBe(204);
-    await expect(page.locator(".rde-empty-hint")).toContainText("No views yet");
+    await expect(page.getByTestId("empty-hint")).toContainText("No views yet");
   });
 
   test("2. a new view asks for fields", async () => {
@@ -121,7 +121,7 @@ test.describe.serial("v0.1: debug a drive", () => {
 
   test("5. a condition on the autonomy state finds the HALT minute", async () => {
     await page.getByRole("button", { name: "+ Condition" }).click();
-    const form = page.locator(".rde-cond-form");
+    const form = page.getByTestId("condition-form");
     await form
       .getByRole("searchbox", { name: "Search fields" })
       .fill("autonomy_manager_state.state");
@@ -131,7 +131,7 @@ test.describe.serial("v0.1: debug a drive", () => {
     await form.getByRole("button", { name: "Add" }).click();
     await expect(chip()).toHaveCount(1);
     await expect(chip()).toContainText("autonomy_manager_state.state == HALT");
-    await expect(chip().locator(".rde-cond-count")).toHaveText("1 interval, 1:00");
+    await expect(chip().getByTestId("interval-count")).toHaveText("1 interval, 1:00");
   });
 
   test("6. Only these times keeps the HALT minute in the time series", async () => {
@@ -167,7 +167,9 @@ test.describe.serial("v0.1: debug a drive", () => {
     );
     await chip().getByRole("combobox", { name: "Mode" }).selectOption({ label: "Highlight" });
     await expect.poll(() => numberAttr(table(), "data-rows-in-window")).toBe(1201);
-    await table().locator("input.rde-table-filter").fill(">40");
+    await table()
+      .getByRole("textbox", { name: /^Filter/ })
+      .fill(">40");
     const rows = table().locator("[data-table-row]");
     await expect(rows).toHaveCount(1);
     await expect(rows.first()).toContainText("42");
@@ -196,7 +198,7 @@ test.describe.serial("v0.1: debug a drive", () => {
     const box = await plot().boundingBox();
     if (!box) throw new Error("no events plot");
     const y = box.y + box.height / 2;
-    const label = events().locator(".rde-ev-tooltip-label");
+    const label = events().getByTestId("events-tooltip-label");
     let haltX: number | null = null;
     for (let x = box.x + 2; x < box.x + box.width; x += 4) {
       await page.mouse.move(x, y);
@@ -209,7 +211,7 @@ test.describe.serial("v0.1: debug a drive", () => {
     await page.mouse.click(haltX as number, y);
     const since = page.getByRole("switch", { name: "Since start" });
     if ((await since.getAttribute("aria-checked")) !== "true") await since.click();
-    await expect(page.locator(".rde-timeline-playhead-time")).toHaveText("T+00:03:00");
+    await expect(page.getByTestId("playhead-time")).toHaveText("T+00:03:00");
 
     // look check (M2.17/M2.19): the whole workspace, read by a person, not compared
     await page.mouse.move(0, 0);
@@ -251,7 +253,7 @@ test.describe.serial("v0.1: debug a drive", () => {
     const plot = ts().getByTestId("timeseries-plot");
     const box = await plot.boundingBox();
     if (!box) throw new Error("no time series plot");
-    const time = ts().locator(".rde-ts-tooltip-time");
+    const time = ts().getByTestId("ts-tooltip-time");
     const leftTime = async (): Promise<string | null> => {
       for (let x = box.x + 1; x < box.x + box.width / 2; x += 2) {
         await page.mouse.move(x, box.y + box.height / 2);
@@ -286,7 +288,7 @@ test.describe.serial("v0.1: debug a drive", () => {
 
   test("10. the time series exports its data as CSV", async () => {
     const frame = viewFrame(page, "timeseries");
-    await frame.locator(".rde-view-title").click();
+    await frame.getByTestId("frame-title").click();
     await frame.getByRole("button", { name: "View menu" }).click();
     await page.getByRole("menuitem", { name: "Export" }).click();
     const download = page.waitForEvent("download");
@@ -314,7 +316,7 @@ test.describe.serial("v0.1: debug a drive", () => {
     await expect(viewBodies(page)).toHaveCount(3);
     await expect(chip()).toHaveCount(1);
     await expect(chip()).toContainText("autonomy_manager_state.state == HALT");
-    await expect(chip().locator(".rde-cond-count")).toHaveText("1 interval, 1:00");
+    await expect(chip().getByTestId("interval-count")).toHaveText("1 interval, 1:00");
     expect(await viewOrder(page)).toEqual(before);
     // the dock layout is back: same places and sizes (a few px for rounding)
     await expect
@@ -328,7 +330,7 @@ test.describe.serial("v0.1: debug a drive", () => {
 
   test("12. the workspace exports as JSON and imports again unchanged", async () => {
     const before = await viewOrder(page);
-    const exportMenu = page.locator(".rde-header").getByRole("button", { name: "Export" });
+    const exportMenu = page.getByTestId("app-header").getByRole("button", { name: "Export" });
     await exportMenu.click();
     const download = page.waitForEvent("download");
     await page.getByRole("menuitem", { name: "Export workspace (JSON)" }).click();
@@ -344,7 +346,7 @@ test.describe.serial("v0.1: debug a drive", () => {
     // of missing topics only comes for a file that does not fit the session
     const ask = page.getByRole("dialog", { name: "Replace the workspace" });
     await ask.getByRole("button", { name: "Replace", exact: true }).click();
-    await expect(page.locator(".rde-toast")).toContainText("Workspace imported.");
+    await expect(page.getByTestId("toast")).toContainText("Workspace imported.");
     await expect(page.getByText("These topics are not in this session")).toHaveCount(0);
     await expect(viewBodies(page)).toHaveCount(3);
     await expect(chip()).toHaveCount(1);
@@ -372,7 +374,7 @@ test.describe.serial("v0.1: debug a drive", () => {
     await page.route(conditionsUrl, fail);
     await mode.selectOption({ label: "Only these times" });
     await expect(chip().getByRole("status")).toBeVisible();
-    await expect(chip().locator(".rde-cond-count")).toHaveCount(0);
+    await expect(chip().getByTestId("interval-count")).toHaveCount(0);
     await expect
       .poll(() => numberAttr(ts(), "data-rows-after-conditions"))
       .toBeLessThanOrEqual(130);
@@ -394,7 +396,7 @@ test.describe.serial("v0.1: debug a drive", () => {
     await page.unroute(queryUrl);
     await page.unroute(conditionsUrl);
     await mode.selectOption({ label: "Highlight" });
-    await expect(chip().locator(".rde-cond-count")).toHaveText("1 interval, 1:00");
+    await expect(chip().getByTestId("interval-count")).toHaveText("1 interval, 1:00");
     await expect.poll(() => numberAttr(ts(), "data-rows-in-window")).toBe(1262);
     await expect(frame.getByTestId("timeseries-plot")).toBeVisible();
   });
