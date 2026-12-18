@@ -20,9 +20,10 @@ on an [area of the map](conditions-area.md)). Derived fields such as the yaw of 
 
 ## Split values and Events tooltips
 
-Two series names of a time series are reserved: `<field>|__other__` holds the split values beyond
-the largest ones, and `<field>|__null__` the samples whose split value is null. The UI shows the
-second as "no value". A text value "null" is an ordinary split value.
+A time series has one series `<field>|<split value>` per split value. The name `<field>|__null__`
+is reserved for the samples whose split value is null; the UI shows it as "no value". A text value
+"null" is an ordinary split value. Bars and histograms keep only the split values with the most
+samples and put the rest into the group `__other__` ([bins.md](bins.md)).
 
 An `events` result has, after its fixed columns, one nullable text column `tooltip:<field>` per
 field of the Tooltip shelf: the value of the field's last sample at or before the start of the

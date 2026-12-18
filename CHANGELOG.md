@@ -76,9 +76,11 @@ Versions of Rover Data Explorer (RDE). The plan of each milestone is in
 - Workspace import: files above 2 MiB, the server's request body limit, are refused (it was
   5 MiB, so a file between the two imported and then could never be saved).
 - Time series: samples without a split value are a series of their own named "no value", no longer
-  mixed with the text "null"; the Tooltip shelf refuses text fields, which made the whole view fail.
-- Time series: the Y axis follows the window only, so a spike just outside it no longer widens the
-  axis; the first time bin starts at the window start.
+  mixed with the text "null"; the Tooltip shelf refuses text fields, which make the whole view fail
+  (a saved view that has one still fails until the field is removed).
+- Time series: the Y axis follows the line inside the window only: a spike just outside the window
+  counts as far as its line reaches at the window edge, not with its full height. The first time
+  bin starts at the window start.
 - Alignment: a split sample matched from another topic whose value is null no longer counts as
   unmatched.
 - Conditions: a whole number above 2^53 is compared exactly with a fractional value.
