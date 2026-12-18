@@ -497,9 +497,11 @@ describe("DataTree keyboard and search (M3.31)", () => {
   });
 
   it("Tab leaves the tree: one tabbable element, the notes button only on the Tab stop row", () => {
-    openSession(withNotes("vesc1_current", [
+    openSession(
+      withNotes("vesc1_current", [
         { code: "late_field_not_stored", params: { path: "x.y", count: 3, infer_rows: 100 } },
-      ]));
+      ]),
+    );
     render(<DataTree />);
     const tabbable = () =>
       Array.from(
