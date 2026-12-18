@@ -828,20 +828,26 @@ fn bins_in(window: Interval, origin: i64, bin: i64) -> i64 {
     last - first + 1
 }
 
-/// `bin` made wider by the smallest whole factor that leaves at most `max` bins in `window` (bins
-/// start at `origin`, the session start); `bin` itself when it fits.
+/// `bin` made wider by a whole factor so that at most `max` bins (at least 2) touch `window` (bins
+/// start at `origin`, the session start); `bin` itself when it fits. The factor is the smallest
+/// one when one of the first three tried fits, which is the usual case.
 fn capped_bin(window: Interval, origin: i64, bin: i64, max: u32) -> i64 {
-    let max = i64::from(max.max(1));
+    // A window not on a bin start touches two bins whatever their width, so one is never enough.
+    let max = i64::from(max.max(2));
     let n = bins_in(window, origin, bin);
     if n <= max {
         return bin;
     }
-    // The smallest factor that can fit; one more bin can be cut at each end, so look on.
-    let mut k = (n + max - 1) / max;
-    while bins_in(window, origin, bin.saturating_mul(k)) > max {
-        k += 1;
+    // The smallest factor that can fit; a partly covered bin at each end can add one, so try the
+    // next two as well.
+    let k = (n + max - 1) / max;
+    for k in k..k + 3 {
+        if bins_in(window, origin, bin.saturating_mul(k)) <= max {
+            return bin.saturating_mul(k);
+        }
     }
-    bin.saturating_mul(k)
+    // Always fits: a width of at least window / (max - 1) touches at most max bins.
+    bin.saturating_mul((n + max - 2) / (max - 1))
 }
 
 fn y_field(enc: &Encoding) -> Result<&str, QueryError> {
@@ -1032,4 +1038,49 @@ pub(crate) fn timeseries(
         Arc::new(v_max.finish()),
     ];
     Ok(RecordBatch::try_new(Arc::new(schema), columns)?)
+}
+
+#[cfg(test)]
+mod bin_cap_tests {
+    use super::{bins_in, capped_bin};
+    use rde_model::Interval;
+    use std::sync::mpsc;
+    use std::time::Duration;
+
+    fn window(t0_ns: i64, t1_ns: i64) -> Interval {
+        Interval { t0_ns, t1_ns }
+    }
+
+    /// capped_bin on another thread, None when it does not answer within a second.
+    fn capped_in_time(w: Interval, origin: i64, bin: i64, max: u32) -> Option<i64> {
+        let (tx, rx) = mpsc::channel();
+        std::thread::spawn(move || {
+            let _ = tx.send(capped_bin(w, origin, bin, max));
+        });
+        rx.recv_timeout(Duration::from_secs(1)).ok()
+    }
+
+    #[test]
+    fn a_cap_of_one_point_over_the_session_start_ends() {
+        // the window starts before the session start (origin 0): every width touches 2 bins
+        let w = window(-5, 10);
+        for max in [0, 1, 2] {
+            let bin = capped_in_time(w, 0, 1, max).expect("capped_bin did not end");
+            assert!(
+                bins_in(w, 0, bin) <= i64::from(max.max(2)),
+                "max {max} bin {bin}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_tiny_bin_over_a_long_window_is_capped_at_once() {
+        // 1 ns bins over a year, with a window not aligned to the bins
+        let year = 365 * 24 * 3600 * 1_000_000_000_i64;
+        let w = window(7, year + 3);
+        let bin = capped_in_time(w, 0, 1, 5000).expect("capped_bin took too long");
+        assert!(bins_in(w, 0, bin) <= 5000);
+        // close to the smallest width that fits
+        assert!(bin <= year / 4999 + 1, "bin {bin}");
+    }
 }

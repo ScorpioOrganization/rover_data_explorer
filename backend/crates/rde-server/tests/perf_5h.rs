@@ -7,8 +7,9 @@
 //!
 //! The session (`rde_fixtures::write_long_session`, 5 h, seed 1) and its cache are written once
 //! below the cargo target dir (`CARGO_TARGET_TMPDIR/perf`), never into the repository, and reused
-//! by later runs while the generator inputs (marker file `data.complete`) stay the same. Every timing is one request through the router (`oneshot`), from the request to
-//! the last byte of the answer, Arrow encoding included. The tables are printed with
+//! by later runs while the generator inputs (marker file `data.complete`) stay the same. Every
+//! timing is one request through the router (`oneshot`), from the request to the last byte of the
+//! answer, Arrow encoding included. The tables are printed with
 //! `--nocapture`; `docs/measurements.md` ("Query benchmark (M2)") has the numbers of a run.
 
 mod common;
