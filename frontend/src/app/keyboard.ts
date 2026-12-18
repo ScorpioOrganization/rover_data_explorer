@@ -51,8 +51,19 @@ export function matchesCombo(combo: string, e: KeyboardEvent): boolean {
   const single = key.length === 1;
   if (mods.has("shift") ? !e.shiftKey : !single && e.shiftKey) return false;
   if (key === "Space") return e.key === " " || e.code === "Space";
-  if (single) return e.key.toLowerCase() === key.toLowerCase();
+  if (single) return sameLetter(key, e);
   return e.key === key;
+}
+
+/**
+ * Whether the event is the single character `key`. A letter also matches by its physical key
+ * (`e.code` "KeyK") when the layout types a non Latin letter there (Cyrillic, Greek), so Mod+K
+ * works on those layouts; a Latin layout keeps its own letters (Dvorak "t" on KeyK is "t").
+ */
+function sameLetter(key: string, e: KeyboardEvent): boolean {
+  if (e.key.toLowerCase() === key.toLowerCase()) return true;
+  const latin = /^[a-z]$/i;
+  return latin.test(key) && !latin.test(e.key) && e.code === `Key${key.toUpperCase()}`;
 }
 
 /**

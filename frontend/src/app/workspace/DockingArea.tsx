@@ -220,7 +220,7 @@ export function DockingArea(p: { onReady?(api: DockviewApi): void }) {
         />
       </Still>
       {!loaded && (
-        <p className="rde-empty-hint" role="status">
+        <p className="rde-empty-hint" role="status" data-testid="empty-hint">
           {t("persistence.loading")}
         </p>
       )}

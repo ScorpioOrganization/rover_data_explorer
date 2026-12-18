@@ -5,8 +5,18 @@ import { useEscapeLayer } from "./escapeStack";
 import { IconButton } from "./IconButton";
 import "./ui.css";
 
+/** The controls Tab can reach inside `root`, in document order. */
+function tabbable(root: HTMLElement): HTMLElement[] {
+  const sel =
+    'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+  return Array.from(root.querySelectorAll<HTMLElement>(sel)).filter(
+    (el) => el.tabIndex >= 0 && !el.closest("[inert]"),
+  );
+}
+
 /**
- * A modal dialog over the page. `title` is translated text; `footer` usually holds the buttons.
+ * A modal dialog over the page. Tab and Shift+Tab stay inside it; on close the focus goes back
+ * to the control that had it before. `title` is translated text; `footer` usually holds the buttons.
  * Escape, the close button and a click on the backdrop call onClose.
  */
 export function Dialog(p: {
@@ -52,6 +62,24 @@ function DialogPanel(p: {
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
+        onKeyDown={(e) => {
+          if (e.key !== "Tab" || !panel.current) return;
+          const list = tabbable(panel.current);
+          const first = list[0];
+          const last = list[list.length - 1];
+          if (!first || !last) {
+            e.preventDefault();
+            return;
+          }
+          const at = document.activeElement;
+          if (e.shiftKey && (at === first || at === panel.current)) {
+            e.preventDefault();
+            last.focus();
+          } else if (!e.shiftKey && at === last) {
+            e.preventDefault();
+            first.focus();
+          }
+        }}
         className={["rde-dialog", p.className].filter(Boolean).join(" ")}
       >
         <header className="rde-dialog-header">

@@ -7,11 +7,17 @@ export type ToastKind = "info" | "warn" | "error";
 // show one without a provider in the shell.
 const SHOW_MS: Record<ToastKind, number> = { info: 4000, warn: 6000, error: 8000 };
 
-function container(): HTMLElement {
+/**
+ * The region the toasts go into, created empty (main.tsx calls this at start) with
+ * aria-live="polite": a screen reader announces what is added to a live region that existed
+ * before, not always one inserted already filled. Returns the existing region when there is one.
+ */
+export function mountToasts(): HTMLElement {
   let box = document.querySelector<HTMLElement>(".rde-toasts");
   if (!box) {
     box = document.createElement("div");
     box.className = "rde-toasts";
+    box.setAttribute("aria-live", "polite");
     document.body.appendChild(box);
   }
   return box;
@@ -54,7 +60,9 @@ export interface ToastAction {
 export function showToast(message: string, kind: ToastKind = "info", action?: ToastAction): Toast {
   const toast = document.createElement("div");
   toast.className = `rde-toast rde-toast-${kind}`;
-  toast.setAttribute("role", kind === "error" ? "alert" : "status");
+  toast.dataset.testid = "toast";
+  // an error is an alert (announced at once); the others are read by the polite region
+  if (kind === "error") toast.setAttribute("role", "alert");
   const text = document.createElement("span");
   text.textContent = message;
   toast.append(text);
@@ -79,7 +87,7 @@ export function showToast(message: string, kind: ToastKind = "info", action?: To
   close.setAttribute("aria-label", i18n.t("ui.close"));
   close.addEventListener("click", remove);
   toast.append(close);
-  container().appendChild(toast);
+  mountToasts().appendChild(toast);
   return {
     close: remove,
     get open() {

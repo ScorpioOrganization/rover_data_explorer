@@ -73,7 +73,11 @@ export function ConditionChip(p: {
         className="rde-cond-mode"
       />
       {c.enabled && p.intervals !== undefined && !hasError && (
-        <span className="rde-cond-count" title={t("conditions.countTitle")}>
+        <span
+          className="rde-cond-count"
+          data-testid="interval-count"
+          title={t("conditions.countTitle")}
+        >
           {t("conditions.count", { count: p.intervals.length, length: formatDuration(totalNs) })}
         </span>
       )}
