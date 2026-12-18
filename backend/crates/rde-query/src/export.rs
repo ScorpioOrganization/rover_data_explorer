@@ -326,7 +326,7 @@ fn write_query(
     format: ExportFormat,
     out: &mut dyn Write,
 ) -> Result<(), QueryError> {
-    let mut stmt = ctx.conn.prepare(sql)?;
+    let mut stmt = ctx.prepare(sql)?;
     let arrow = stmt.query_arrow([])?;
     let query_schema = arrow.get_schema();
     let outs = outs(&query_schema)?;
@@ -470,10 +470,7 @@ fn two_d(
         max_bins: u32::MAX,
         ..ctx.opts.clone()
     };
-    let full = Ctx {
-        opts: &opts,
-        ..*ctx
-    };
+    let full = ctx.with_opts(&opts);
     write_batch(ctx, &run::two_d(&full, req, keep)?, format, out)
 }
 

@@ -541,7 +541,7 @@ pub fn frame(q: &SessionQuery, spec: &ViewSpec, window: (f64, f64)) -> RecordBat
         select.join(", "),
         frame.sql
     );
-    let mut stmt = ctx.conn.prepare(&sql).expect("frame sql");
+    let mut stmt = ctx.prepare(&sql).expect("frame sql");
     let arrow = stmt.query_arrow([]).expect("frame query");
     let schema = arrow.get_schema();
     let batches: Vec<RecordBatch> = arrow.collect();

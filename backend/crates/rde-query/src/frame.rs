@@ -328,7 +328,7 @@ pub(crate) fn keep_window(ctx: &Ctx, req: &QueryRequest) -> Result<Interval, Que
             window.t0_ns,
             window.t1_ns
         );
-        let m: i64 = ctx.conn.query_row(&sql, [], |r| r.get(0))?;
+        let m: i64 = ctx.query_row(&sql, |r| r.get(0))?;
         margin = margin.max(m);
     }
     Ok(Interval {

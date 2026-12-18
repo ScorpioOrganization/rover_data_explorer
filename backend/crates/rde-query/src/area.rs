@@ -36,6 +36,9 @@ pub(crate) fn prepare(ctx: &Ctx, x: &str, y: &str, rect: [f64; 4]) -> Result<Are
 /// The intervals over the whole session in which the position lies in the rectangle (borders
 /// included, its sides in any order), by sample and hold on receive times.
 pub(crate) fn eval(ctx: &Ctx, area: &Area) -> Result<Vec<Interval>, QueryError> {
+    ctx.shared
+        .condition_reads
+        .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let Area { x, y, rect } = area;
     let [x0, x1, y0, y1] = *rect;
     let source = Source::of(&[x, y], false)?;
@@ -66,7 +69,7 @@ pub(crate) fn eval(ctx: &Ctx, area: &Area) -> Result<Vec<Interval>, QueryError> 
             source.from_sql
         )
     };
-    let mut stmt = ctx.conn.prepare(&sql)?;
+    let mut stmt = ctx.prepare(&sql)?;
     let mut rows = stmt.query([])?;
     let (mut times, mut hits) = (Vec::new(), Vec::new());
     while let Some(row) = rows.next()? {
