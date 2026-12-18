@@ -253,6 +253,12 @@ instead of showing "No data":
 - Time bins (`@time` with a bin) send none of these rows: an aggregate of one sample outside the
   window has no meaning there.
 
+Time bins of a time series: at most `query.max_points_per_series` bins per series. When the
+window holds more, the bin is made wider by a whole factor that fits, the smallest one in the
+usual case (bins still start at the session start; a cap below 2 counts as 2, since a window that
+does not start on a bin touches two bins whatever their width), and `rde.bucket_ns` says the width used (for time bins it is always the
+bin width; `rde.downsampled` stays "false").
+
 ## Export
 
 `POST /sessions/{key}/export` with an `ExportRequest` `{ "request": QueryRequest, "format":

@@ -44,6 +44,44 @@ impl Scalar {
     }
 }
 
+/// Most conditions whose intervals a session keeps; the oldest is dropped first.
+const CACHE_ENTRIES: usize = 64;
+
+/// The whole session intervals of conditions already evaluated (M3.28), keyed by the condition's
+/// expression and minimum duration (not its id, mode or enabled flag). They do not depend on the
+/// window and the session's files do not change while it is open (a new ingest opens a new
+/// `SessionQuery`), so an entry never goes stale. A condition that fails is not kept.
+#[derive(Debug, Default)]
+pub(crate) struct ConditionCache {
+    entries: std::sync::Mutex<std::collections::VecDeque<(String, Vec<Interval>)>>,
+}
+
+impl ConditionCache {
+    /// The key of `cond`: its expression and minimum duration as JSON.
+    fn key(cond: &Condition) -> String {
+        serde_json::json!([cond.expr, cond.min_duration_s]).to_string()
+    }
+
+    fn get(&self, key: &str) -> Option<Vec<Interval>> {
+        let entries = self.entries.lock().unwrap_or_else(|e| e.into_inner());
+        entries
+            .iter()
+            .find(|(k, _)| k == key)
+            .map(|(_, v)| v.clone())
+    }
+
+    fn put(&self, key: String, intervals: &[Interval]) {
+        let mut entries = self.entries.lock().unwrap_or_else(|e| e.into_inner());
+        if entries.iter().any(|(k, _)| *k == key) {
+            return;
+        }
+        if entries.len() >= CACHE_ENTRIES {
+            entries.pop_front();
+        }
+        entries.push_back((key, intervals.to_vec()));
+    }
+}
+
 /// The samples of a field in time order: receive times and the non null values of each sample
 /// (one or none for a main table field, those of its child rows for a child table field).
 struct Samples {
@@ -173,13 +211,16 @@ fn read(row: &duckdb::Row<'_>, i: usize, ty: ColumnType) -> Result<Option<Scalar
 /// All samples of the field's topic in time order. A child table field gives one sample per
 /// main table row with the values of its child rows (none when the row has no children).
 fn samples(ctx: &Ctx, rf: &ResolvedField) -> Result<Samples, QueryError> {
+    ctx.shared
+        .condition_reads
+        .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     if !rf.child {
         let sql = format!(
             "SELECT \"t_ns\", {} FROM {} ORDER BY \"t_ns\", \"row\"",
             rf.column_sql,
             ident(&rf.table)
         );
-        let mut stmt = ctx.conn.prepare(&sql)?;
+        let mut stmt = ctx.prepare(&sql)?;
         let mut rows = stmt.query([])?;
         let (mut times, mut values) = (Vec::new(), Vec::new());
         while let Some(row) = rows.next()? {
@@ -193,7 +234,7 @@ fn samples(ctx: &Ctx, rf: &ResolvedField) -> Result<Samples, QueryError> {
         rf.column_sql,
         ident(&rf.table)
     );
-    let mut stmt = ctx.conn.prepare(&sql)?;
+    let mut stmt = ctx.prepare(&sql)?;
     let mut rows = stmt.query([])?;
     let mut by_parent: HashMap<u64, Vec<Scalar>> = HashMap::new();
     while let Some(row) = rows.next()? {
@@ -207,7 +248,7 @@ fn samples(ctx: &Ctx, rf: &ResolvedField) -> Result<Samples, QueryError> {
         "SELECT \"row\", \"t_ns\" FROM {} ORDER BY \"t_ns\", \"row\"",
         ident(&rf.entry)
     );
-    let mut stmt = ctx.conn.prepare(&sql)?;
+    let mut stmt = ctx.prepare(&sql)?;
     let mut rows = stmt.query([])?;
     let (mut times, mut values) = (Vec::new(), Vec::new());
     while let Some(row) = rows.next()? {
@@ -398,11 +439,24 @@ fn prepare(ctx: &Ctx, cond: &Condition) -> Result<(Prepared, Option<i64>), Query
     Ok((prepared, min_ns))
 }
 
-/// The matched time of `cond` over the whole session (not clipped), `min_duration_s` applied.
+/// The matched time of `cond` over the whole session (not clipped), `min_duration_s` applied;
+/// from the session's cache when the same expression was evaluated before.
 pub(crate) fn condition_intervals(
     ctx: &Ctx,
     cond: &Condition,
 ) -> Result<Vec<Interval>, QueryError> {
+    let cache = &ctx.shared.conditions;
+    let key = ConditionCache::key(cond);
+    if let Some(ivs) = cache.get(&key) {
+        return Ok(ivs);
+    }
+    let ivs = evaluate(ctx, cond)?;
+    cache.put(key, &ivs);
+    Ok(ivs)
+}
+
+/// `condition_intervals` without the cache.
+fn evaluate(ctx: &Ctx, cond: &Condition) -> Result<Vec<Interval>, QueryError> {
     let (prepared, min_ns) = prepare(ctx, cond)?;
     let ivs = match &prepared {
         Prepared::Changed(rf, mark) => changed_intervals(&samples(ctx, rf)?, *mark),

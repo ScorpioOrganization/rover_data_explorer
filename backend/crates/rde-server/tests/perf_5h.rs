@@ -7,8 +7,9 @@
 //!
 //! The session (`rde_fixtures::write_long_session`, 5 h, seed 1) and its cache are written once
 //! below the cargo target dir (`CARGO_TARGET_TMPDIR/perf`), never into the repository, and reused
-//! by later runs. Every timing is one request through the router (`oneshot`), from the request to
-//! the last byte of the answer, Arrow encoding included. The tables are printed with
+//! by later runs while the generator inputs (marker file `data.complete`) stay the same. Every
+//! timing is one request through the router (`oneshot`), from the request to the last byte of the
+//! answer, Arrow encoding included. The tables are printed with
 //! `--nocapture`; `docs/measurements.md` ("Query benchmark (M2)") has the numbers of a run.
 
 mod common;
@@ -45,6 +46,10 @@ const PIXEL_WIDTH: u32 = 1500;
 const AVAILABILITY_BINS: u32 = 4000;
 /// Hours of the generated session.
 const HOURS: f64 = 5.0;
+/// Seed of the generated session.
+const SEED: u64 = 1;
+/// `query_max_table_rows` of the capped Events case: below the markers of its lane.
+const CAPPED_TABLE_ROWS: u32 = 10_000;
 const NS_PER_S: i64 = 1_000_000_000;
 
 /// Keeps the timed tests of this file from running at the same time.
@@ -72,11 +77,21 @@ fn prepared() -> &'static Prepared {
         let data = perf.join("data");
         let cache = perf.join("cache");
         let marker = perf.join("data.complete");
-        if !marker.exists() {
+        // The inputs of the generator: another value makes another session.
+        let inputs = format!(
+            "generator {}, hours {HOURS}, seed {SEED}, underscore names, plain files\n",
+            rde_fixtures::expected::GENERATOR_VERSION
+        );
+        if std::fs::read_to_string(&marker).ok().as_deref() != Some(inputs.as_str()) {
             let started = Instant::now();
+            for dir in [&data, &cache] {
+                if dir.exists() {
+                    std::fs::remove_dir_all(dir).unwrap();
+                }
+            }
             std::fs::create_dir_all(&data).unwrap();
-            write_long_session(&data, HOURS, 1, NameStyle::Underscore, false).unwrap();
-            std::fs::write(&marker, b"").unwrap();
+            write_long_session(&data, HOURS, SEED, NameStyle::Underscore, false).unwrap();
+            std::fs::write(&marker, inputs).unwrap();
             println!("generated the 5 h session in {:?}", started.elapsed());
         }
         std::fs::create_dir_all(&cache).unwrap();
@@ -171,6 +186,17 @@ fn arrow_rows(bytes: &[u8]) -> usize {
         .unwrap()
         .map(|b| b.unwrap().num_rows())
         .sum()
+}
+
+/// A metadata value of an Arrow IPC stream answer ("" when missing).
+fn arrow_meta(bytes: &[u8], key: &str) -> String {
+    let reader = StreamReader::try_new(std::io::Cursor::new(bytes), None).unwrap();
+    reader
+        .schema()
+        .metadata()
+        .get(key)
+        .cloned()
+        .unwrap_or_default()
 }
 
 async fn schema(app: &Router, p: &Prepared) -> SessionSchema {
@@ -869,6 +895,26 @@ fn timeline_and_events_on_whole_session() {
             .await;
             lines.push(Line::new(case, "5 h", m, min_rows, Some(INTERACTIVE)));
         }
+        // The cap path: a lane with more markers than query_max_table_rows (lowered here).
+        let mut c = config(&p.data, &p.cache);
+        c.query_max_table_rows = CAPPED_TABLE_ROWS;
+        let capped = router(AppState::new(c).unwrap());
+        let body = query(
+            view(ViewKind::Events, vec![enc("vesc1_current.data")]),
+            w,
+            vec![],
+        );
+        let url = path(p, "query");
+        let m = measure(&capped, Method::POST, &url, Some(&body), arrow_rows).await;
+        let (_, bytes) = timed(&capped, Method::POST, &url, Some(&body)).await;
+        assert_eq!(arrow_meta(&bytes, "rde.truncated"), "true");
+        lines.push(Line::new(
+            &format!("events, capped at {CAPPED_TABLE_ROWS} markers: vesc1_current.data"),
+            "5 h",
+            m,
+            CAPPED_TABLE_ROWS as usize,
+            Some(INTERACTIVE),
+        ));
         report("Timeline and Events", &lines);
     });
 }

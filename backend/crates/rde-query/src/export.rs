@@ -270,7 +270,7 @@ fn parquet_error(e: parquet::errors::ParquetError) -> QueryError {
 
 /// Writes the batches (already shaped to `schema`) in `format` to `out`.
 fn write_all(
-    ctx: &Ctx,
+    tmp_dir: &std::path::Path,
     format: ExportFormat,
     schema: &Arc<Schema>,
     batches: impl Iterator<Item = Result<RecordBatch, QueryError>>,
@@ -298,7 +298,7 @@ fn write_all(
             writer.finish()?;
         }
         ExportFormat::Parquet => {
-            let mut file = tempfile::tempfile_in(ctx.tmp_dir)?;
+            let mut file = tempfile::tempfile_in(tmp_dir)?;
             let props = WriterProperties::builder()
                 .set_compression(Compression::ZSTD(ZstdLevel::default()))
                 .build();
@@ -326,7 +326,7 @@ fn write_query(
     format: ExportFormat,
     out: &mut dyn Write,
 ) -> Result<(), QueryError> {
-    let mut stmt = ctx.conn.prepare(sql)?;
+    let mut stmt = ctx.prepare(sql)?;
     let arrow = stmt.query_arrow([])?;
     let query_schema = arrow.get_schema();
     let outs = outs(&query_schema)?;
@@ -342,7 +342,7 @@ fn write_query(
         };
         shape(&batch, &outs, &schema)
     });
-    write_all(ctx, format, &schema, batches, out)
+    write_all(ctx.tmp_dir, format, &schema, batches, out)
 }
 
 /// The TimeSeries export: the wide frame on the default base entry.
@@ -454,7 +454,12 @@ fn events(
     format: ExportFormat,
     out: &mut dyn Write,
 ) -> Result<(), QueryError> {
-    write_batch(ctx, &events_rows(ctx, req, keep, None)?, format, out)
+    write_batch(
+        ctx.tmp_dir,
+        &events_rows(ctx, req, keep, None)?,
+        format,
+        out,
+    )
 }
 
 /// The points, bins or summary of a view without their limits.
@@ -470,16 +475,16 @@ fn two_d(
         max_bins: u32::MAX,
         ..ctx.opts.clone()
     };
-    let full = Ctx {
-        opts: &opts,
-        ..*ctx
-    };
-    write_batch(ctx, &run::two_d(&full, req, keep)?, format, out)
+    let full = ctx.with_opts(&opts);
+    write_batch(ctx.tmp_dir, &run::two_d(&full, req, keep)?, format, out)
 }
 
-/// Writes every column of `batch` under its own name.
+/// Rows of a computed result written at once: the CSV text of a slice is a copy of it.
+const SLICE_ROWS: usize = 8192;
+
+/// Writes every column of `batch` under its own name, `SLICE_ROWS` rows at a time.
 fn write_batch(
-    ctx: &Ctx,
+    tmp_dir: &std::path::Path,
     batch: &RecordBatch,
     format: ExportFormat,
     out: &mut dyn Write,
@@ -495,8 +500,11 @@ fn write_batch(
         })
         .collect();
     let schema = out_schema(&batch.schema(), &outs);
-    let shaped = shape(batch, &outs, &schema)?;
-    write_all(ctx, format, &schema, std::iter::once(Ok(shaped)), out)
+    let slices = (0..batch.num_rows())
+        .step_by(SLICE_ROWS)
+        .map(|offset| batch.slice(offset, SLICE_ROWS.min(batch.num_rows() - offset)));
+    let shaped = slices.map(|slice| shape(&slice, &outs, &schema));
+    write_all(tmp_dir, format, &schema, shaped, out)
 }
 
 pub(crate) fn export(
@@ -574,4 +582,55 @@ pub fn export_file_name(session_name: &str, spec: &ViewSpec, format: ExportForma
         stem.truncate(end);
     }
     format!("{stem}.{extension}")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use arrow::array::{Float64Array, Int64Array};
+
+    /// A batch of `n` rows: an integer, a float (CSV text) and a nullable float.
+    fn batch(n: usize) -> RecordBatch {
+        let ints: Int64Array = (0..n as i64).collect();
+        let floats: Float64Array = (0..n).map(|i| i as f64 / 3.0).collect();
+        let holes: Float64Array = (0..n).map(|i| (i % 7 != 0).then_some(i as f64)).collect();
+        RecordBatch::try_from_iter([
+            ("i", Arc::new(ints) as ArrayRef),
+            ("f", Arc::new(floats) as ArrayRef),
+            ("h", Arc::new(holes) as ArrayRef),
+        ])
+        .expect("batch")
+    }
+
+    fn written(b: &RecordBatch, format: ExportFormat) -> Vec<u8> {
+        let tmp = tempfile::tempdir().expect("tmp");
+        let mut out = Vec::new();
+        write_batch(tmp.path(), b, format, &mut out).expect("write");
+        out
+    }
+
+    #[test]
+    fn a_large_result_is_written_in_slices_as_one() {
+        let b = batch(2 * SLICE_ROWS + 5);
+        // CSV: the header once, then every row in order.
+        let csv = String::from_utf8(written(&b, ExportFormat::Csv)).expect("utf8");
+        let lines: Vec<&str> = csv.lines().collect();
+        assert_eq!(lines.len(), 1 + b.num_rows());
+        assert_eq!(lines[0], "i,f,h");
+        assert_eq!(lines[1], "0,0,");
+        assert!(lines[SLICE_ROWS + 1].starts_with(&format!("{SLICE_ROWS},")));
+        assert!(
+            lines
+                .last()
+                .expect("rows")
+                .starts_with(&format!("{},", b.num_rows() - 1))
+        );
+        // JSON: one array of every row.
+        let json: serde_json::Value =
+            serde_json::from_slice(&written(&b, ExportFormat::Json)).expect("json");
+        assert_eq!(json.as_array().map(Vec::len), Some(b.num_rows()));
+        // An empty result still has its header.
+        let csv = String::from_utf8(written(&batch(0), ExportFormat::Csv)).expect("utf8");
+        assert_eq!(csv.trim_end(), "i,f,h");
+    }
 }

@@ -166,7 +166,7 @@ fn read_objects(
     fields: &[&FieldInfo],
     skip: usize,
 ) -> Result<Vec<KeyedObject>, QueryError> {
-    let mut stmt = ctx.conn.prepare(sql)?;
+    let mut stmt = ctx.prepare(sql)?;
     let mut rows = stmt.query([])?;
     let mut out = Vec::new();
     while let Some(row) = rows.next()? {

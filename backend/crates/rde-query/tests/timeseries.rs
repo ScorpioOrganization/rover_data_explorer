@@ -1255,3 +1255,37 @@ fn matched_previous_sample_left_out_by_the_keep_set_is_not_unmatched() {
     assert_eq!(meta(&b, meta::ROWS_IN_WINDOW), "1");
     assert_eq!(meta(&b, meta::ROWS_AFTER_CONDITIONS), "0");
 }
+
+#[test]
+fn time_bins_over_the_point_cap_are_widened() {
+    let opts = rde_query::QueryOptions {
+        max_points_per_series: 100,
+        ..rde_query::QueryOptions::default()
+    };
+    let q = open_fixture_with("drive_short_v3", opts);
+    let mut req = ts_request(&["vesc1_current.data"], (0.0, 0.0), 1200);
+    req.window = win(&q, 0.0, 600.0);
+    let mut x = enc("@time");
+    x.bin = Some(Bin::TimeNs(1_000_000_000));
+    req.view.encodings.x = Some(x);
+    let batch = q.run(&req).expect("run");
+    let rows = series(&batch, "vesc1_current.data");
+    assert!(!rows.is_empty() && rows.len() <= 100, "{} rows", rows.len());
+    assert_eq!(meta(&batch, meta::BUCKET_NS), "6000000000");
+    // the bins start at the session start, 6 s apart
+    let t0 = start_ns(&q);
+    assert!(rows.iter().all(|r| (r.0 - t0) % 6_000_000_000 == 0));
+}
+
+#[test]
+fn time_bins_under_the_point_cap_keep_their_width() {
+    let q = open_fixture("drive_short_v3");
+    let mut req = ts_request(&["vesc1_current.data"], (0.0, 0.0), 1200);
+    req.window = win(&q, 0.0, 600.0);
+    let mut x = enc("@time");
+    x.bin = Some(Bin::TimeNs(10_000_000_000));
+    req.view.encodings.x = Some(x);
+    let batch = q.run(&req).expect("run");
+    assert_eq!(meta(&batch, meta::BUCKET_NS), "10000000000");
+    assert_eq!(meta(&batch, meta::DOWNSAMPLED), "false");
+}

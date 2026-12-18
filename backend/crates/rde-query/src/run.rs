@@ -57,8 +57,12 @@ pub(crate) fn checked_keep(ctx: &Ctx, req: &QueryRequest) -> Result<Kept, QueryE
         return Ok(Kept::default());
     }
     // A view on stamps needs the keep set over a window widened by the stamp latency; the other
-    // kinds read receive times only.
+    // kinds read receive times only. Highlight conditions alone make no keep set.
+    let filters = conds
+        .iter()
+        .any(|c| c.enabled && c.mode != rde_model::CondMode::Highlight);
     let keep_window = match req.view.kind {
+        _ if !filters => window,
         ViewKind::TimeSeries
         | ViewKind::Map2d
         | ViewKind::Scatter

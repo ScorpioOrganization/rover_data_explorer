@@ -1,6 +1,8 @@
 //! Opening a session: one in memory DuckDB with a view per table of the session's cache.
 
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use arrow::record_batch::RecordBatch;
 use duckdb::{Config, Connection};
@@ -44,13 +46,48 @@ impl Default for QueryOptions {
     }
 }
 
+/// What the connections of one session share: the condition cache and the work counters.
+#[derive(Debug, Default)]
+pub(crate) struct Shared {
+    pub conditions: crate::conditions::ConditionCache,
+    /// SQL statements run through `Ctx::prepare` and `Ctx::query_row`.
+    statements: AtomicU64,
+    /// Topic reads of conditions (`conditions::samples` and the reads of an InArea condition).
+    pub condition_reads: AtomicU64,
+}
+
 /// What the query modules get: the connection, the session's schema and the limits.
+#[derive(Clone, Copy)]
 pub(crate) struct Ctx<'a> {
-    pub conn: &'a Connection,
+    conn: &'a Connection,
     pub schema: &'a SessionSchema,
     pub opts: &'a QueryOptions,
     /// `<cache_dir>/tmp`, for temp files (the Parquet export).
     pub tmp_dir: &'a Path,
+    pub shared: &'a Shared,
+}
+
+impl<'a> Ctx<'a> {
+    /// The same context with other limits.
+    pub fn with_opts(self, opts: &'a QueryOptions) -> Self {
+        Self { opts, ..self }
+    }
+
+    /// `conn.prepare`, counted.
+    pub fn prepare(&self, sql: &str) -> duckdb::Result<duckdb::Statement<'a>> {
+        self.shared.statements.fetch_add(1, Ordering::Relaxed);
+        self.conn.prepare(sql)
+    }
+
+    /// `conn.query_row`, counted.
+    pub fn query_row<T>(
+        &self,
+        sql: &str,
+        f: impl FnOnce(&duckdb::Row<'_>) -> duckdb::Result<T>,
+    ) -> duckdb::Result<T> {
+        self.shared.statements.fetch_add(1, Ordering::Relaxed);
+        self.conn.query_row(sql, [], f)
+    }
 }
 
 /// A DuckDB connection with views over the session's Parquet files.
@@ -60,6 +97,8 @@ pub struct SessionQuery {
     opts: QueryOptions,
     /// `<cache_dir>/tmp`.
     tmp_dir: PathBuf,
+    /// Shared with the clones of `try_clone` (they query the same database).
+    shared: Arc<Shared>,
 }
 
 impl std::fmt::Debug for SessionQuery {
@@ -253,6 +292,7 @@ impl SessionQuery {
             schema,
             opts,
             tmp_dir: root.join("tmp"),
+            shared: Arc::default(),
         })
     }
 
@@ -263,6 +303,7 @@ impl SessionQuery {
             schema: self.schema.clone(),
             opts: self.opts.clone(),
             tmp_dir: self.tmp_dir.clone(),
+            shared: Arc::clone(&self.shared),
         })
     }
 
@@ -276,7 +317,21 @@ impl SessionQuery {
             schema: &self.schema,
             opts: &self.opts,
             tmp_dir: &self.tmp_dir,
+            shared: &self.shared,
         }
+    }
+
+    /// SQL statements this session's connections have run (all clones together).
+    #[cfg(feature = "test-support")]
+    pub fn statements_run(&self) -> u64 {
+        self.shared.statements.load(Ordering::Relaxed)
+    }
+
+    /// Topic reads of conditions on this session's connections (all clones together); a
+    /// condition answered from the cache reads none.
+    #[cfg(feature = "test-support")]
+    pub fn condition_reads(&self) -> u64 {
+        self.shared.condition_reads.load(Ordering::Relaxed)
     }
 
     /// Runs a view query: validates it, applies the conditions and dispatches on the kind.

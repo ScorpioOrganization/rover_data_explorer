@@ -171,7 +171,7 @@ fn read_stats(
         kept: 0,
     };
     // Batch by batch: a child table can have many rows, and only a median needs its values again.
-    let mut stmt = ctx.conn.prepare(&sql)?;
+    let mut stmt = ctx.prepare(&sql)?;
     for rows in stmt.query_arrow([])? {
         let n = rows.num_rows();
         let times = int64(&rows, "t_ns")?;

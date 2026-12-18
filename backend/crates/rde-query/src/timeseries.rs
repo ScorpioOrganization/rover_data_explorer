@@ -317,107 +317,294 @@ fn matched_src_sql(
     ))
 }
 
-/// The rows with a value of `src_sql` (columns of `Group::src_sql`) where `filter` holds at the
-/// time `last` (true: the latest such time, false: the earliest), one per split value (the one
-/// first in `order` among rows of the same time), in split order; rows of an unmatched split are
-/// skipped with `drop_null_split`.
+/// Where `edge_samples` looks: the rows where `filter` holds, at their latest time (`last`) or
+/// their earliest, the one first in `order` among rows of the same time and split value.
+struct EdgeLook<'a> {
+    filter: &'a str,
+    last: bool,
+    order: &'a str,
+}
+
+/// Among rows of one time: the last in file order before the window, the first after it.
+const PREV_ORDER: &str = "k1 DESC, k2 DESC";
+const NEXT_ORDER: &str = "k1, k2";
+
+/// For each of `looks`, in one statement: the rows with a value of `src_sql` (columns of
+/// `Group::src_sql`) that it finds, one per split value, in split order; rows of an unmatched
+/// split are skipped with `drop_null_split`.
 fn edge_samples(
     ctx: &Ctx,
     src_sql: &str,
-    filter: &str,
-    last: bool,
-    order: &str,
+    looks: &[EdgeLook],
     drop_null_split: bool,
-) -> Result<Vec<EdgeSample>, QueryError> {
+) -> Result<Vec<Vec<EdgeSample>>, QueryError> {
     let split = if drop_null_split {
         "AND s IS NOT NULL"
     } else {
         ""
     };
-    let pick = if last { "max" } else { "min" };
+    let mut ctes = vec![format!("src AS ({src_sql})")];
+    let mut parts = Vec::new();
+    for (i, look) in looks.iter().enumerate() {
+        let pick = if look.last { "max" } else { "min" };
+        ctes.push(format!(
+            "c{i} AS (SELECT * FROM src WHERE {} AND v IS NOT NULL {split})",
+            look.filter
+        ));
+        parts.push(format!(
+            "(SELECT {i} AS side, t, rt, v, s, sk FROM c{i} WHERE t = (SELECT {pick}(t) FROM c{i}) \
+             QUALIFY row_number() OVER (PARTITION BY s ORDER BY {}) = 1)",
+            look.order
+        ));
+    }
     let sql = format!(
-        "WITH src AS ({src_sql}), \
-         c AS (SELECT * FROM src WHERE {filter} AND v IS NOT NULL {split}) \
-         SELECT t, rt, v, s FROM c WHERE t = (SELECT {pick}(t) FROM c) \
-         QUALIFY row_number() OVER (PARTITION BY s ORDER BY {order}) = 1 \
-         ORDER BY sk NULLS LAST, s"
+        "WITH {} SELECT side, t, rt, v, s FROM ({}) ORDER BY side, sk NULLS LAST, s",
+        ctes.join(", "),
+        parts.join(" UNION ALL ")
     );
-    let mut stmt = ctx.conn.prepare(&sql)?;
-    let rows = stmt
-        .query_map([], |row| {
-            Ok(EdgeSample {
-                t: row.get(0)?,
-                rt: row.get(1)?,
-                v: row.get(2)?,
-                s: row.get(3)?,
-            })
-        })?
-        .collect::<Result<Vec<_>, _>>()?;
-    Ok(rows)
+    let mut stmt = ctx.prepare(&sql)?;
+    let mut out: Vec<Vec<EdgeSample>> = looks.iter().map(|_| Vec::new()).collect();
+    let rows = stmt.query_map([], |row| {
+        Ok((
+            row.get::<_, i64>(0)?,
+            EdgeSample {
+                t: row.get(1)?,
+                rt: row.get(2)?,
+                v: row.get(3)?,
+                s: row.get(4)?,
+            },
+        ))
+    })?;
+    for row in rows {
+        let (side, sample) = row?;
+        if let Some(list) = usize::try_from(side).ok().and_then(|i| out.get_mut(i)) {
+            list.push(sample);
+        }
+    }
+    Ok(out)
 }
 
 /// The samples of `group` next to `window` (see `Edges`).
 fn edges(ctx: &Ctx, group: &Group, window: Interval) -> Result<Edges, QueryError> {
     let before = format!("t < {}", window.t0_ns);
     let after = format!("t >= {}", window.t1_ns);
-    // Among rows of one time: the last in file order before the window, the first after it.
-    const PREV: &str = "k1 DESC, k2 DESC";
-    const NEXT: &str = "k1, k2";
+    let looks = [
+        EdgeLook {
+            filter: &before,
+            last: true,
+            order: PREV_ORDER,
+        },
+        EdgeLook {
+            filter: &after,
+            last: false,
+            order: NEXT_ORDER,
+        },
+    ];
     match &group.edge_source {
-        EdgeSource::Src => Ok(Edges {
-            prev: edge_samples(
-                ctx,
-                &group.src_sql,
-                &before,
-                true,
-                PREV,
-                group.drop_null_split,
-            )?,
-            next: edge_samples(
-                ctx,
-                &group.src_sql,
-                &after,
-                false,
-                NEXT,
-                group.drop_null_split,
-            )?,
-        }),
+        EdgeSource::Src => {
+            let mut found =
+                edge_samples(ctx, &group.src_sql, &looks, group.drop_null_split)?.into_iter();
+            Ok(Edges {
+                prev: found.next().unwrap_or_default(),
+                next: found.next().unwrap_or_default(),
+            })
+        }
         EdgeSource::Frame(frame) => {
             let FrameEdges {
                 spec,
                 rf,
                 times_sql,
             } = frame.as_ref();
-            // The time of the series' own rows, then its rows of the frame over that time (one
-            // sample has one matched split value).
-            let at =
-                |filter: &str, last: bool, order: &str| -> Result<Vec<EdgeSample>, QueryError> {
-                    let own = edge_samples(ctx, times_sql, filter, last, order, false)?;
-                    let Some(own) = own.first() else {
-                        return Ok(Vec::new());
-                    };
-                    let one = Interval {
-                        t0_ns: own.t,
-                        t1_ns: own.t.saturating_add(1),
-                    };
-                    let src = matched_src_sql(ctx, spec, rf, one)?;
-                    let order = if last { "rt DESC" } else { "rt" };
-                    edge_samples(ctx, &src, "true", last, order, true)
+            // The times of the series' own rows next to the window, then its rows of the frame
+            // over each time (one sample has one matched split value).
+            let own = edge_samples(ctx, times_sql, &looks, false)?;
+            let at = |own: &[EdgeSample], last: bool| -> Result<Vec<EdgeSample>, QueryError> {
+                let Some(own) = own.first() else {
+                    return Ok(Vec::new());
                 };
+                let one = Interval {
+                    t0_ns: own.t,
+                    t1_ns: own.t.saturating_add(1),
+                };
+                let src = matched_src_sql(ctx, spec, rf, one)?;
+                let look = EdgeLook {
+                    filter: "true",
+                    last,
+                    order: if last { "rt DESC" } else { "rt" },
+                };
+                Ok(edge_samples(ctx, &src, &[look], true)?
+                    .pop()
+                    .unwrap_or_default())
+            };
             Ok(Edges {
-                prev: at(&before, true, PREV)?,
-                next: at(&after, false, NEXT)?,
+                prev: at(&own[0], true)?,
+                next: at(&own[1], false)?,
             })
         }
     }
 }
 
+/// What the rows of a group in the window are, counted in one statement.
+struct Counts {
+    /// Rows in the window.
+    in_window: u64,
+    /// Rows in the window whose split value was matched (not null).
+    matched: u64,
+    /// Rows in the window that the keep set keeps.
+    kept: u64,
+    /// The split values with kept rows, in split order, with their count of values.
+    splits: Vec<(Option<String>, u64)>,
+}
+
+/// The rows of `win` (see `run_group`) counted per split value; `keep_join` joins the keep set
+/// as `kk` (normalized, so a row meets at most one interval).
+fn group_counts(
+    ctx: &Ctx,
+    with: &str,
+    keep_join: &str,
+    drop_null_split: bool,
+) -> Result<Counts, QueryError> {
+    let kept = if keep_join.is_empty() {
+        "true"
+    } else {
+        "kk.t0 IS NOT NULL"
+    };
+    let sql = format!(
+        "{with} SELECT s, count(*), count(*) FILTER (WHERE {kept}), count(v) FILTER (WHERE {kept}) \
+         FROM win {} GROUP BY sk, s ORDER BY sk NULLS LAST, s",
+        keep_join.replacen("JOIN", "LEFT JOIN", 1)
+    );
+    let mut stmt = ctx.prepare(&sql)?;
+    let per_split = stmt
+        .query_map([], |r| {
+            Ok((
+                r.get::<_, Option<String>>(0)?,
+                r.get::<_, i64>(1)?,
+                r.get::<_, i64>(2)?,
+                r.get::<_, i64>(3)?,
+            ))
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
+    let n = |x: i64| u64::try_from(x).unwrap_or(0);
+    let mut counts = Counts {
+        in_window: 0,
+        matched: 0,
+        kept: 0,
+        splits: Vec::new(),
+    };
+    for (s, win, kept, values) in per_split {
+        counts.in_window += n(win);
+        counts.kept += n(kept);
+        if s.is_some() {
+            counts.matched += n(win);
+        }
+        if kept > 0 && !(drop_null_split && s.is_none()) {
+            counts.splits.push((s, n(values)));
+        }
+    }
+    Ok(counts)
+}
+
+/// The rows of one split value (`filter` on `kept`, see `run_group`) with `n` values: time bins,
+/// every sample when they fit the budget, else min/max buckets; the bucket width when
+/// downsampled.
+fn split_rows(
+    ctx: &Ctx,
+    with: &str,
+    filter: &str,
+    n: u64,
+    budget: u64,
+    bin: Option<(i64, Aggregate)>,
+    window: Interval,
+) -> Result<(Vec<Row>, Mode, Option<i64>), QueryError> {
+    if let Some((bin, aggregate)) = bin {
+        let origin = ctx.schema.start_ns;
+        let sql = format!(
+            "{with} SELECT bkt, {}, min(v), max(v), min(rt), max(rt), max(rt - t) \
+             FROM (SELECT v, rt, t, struct_pack(t := t, a := k1, b := k2) AS o, {} AS bkt \
+             FROM kept WHERE {filter} AND v IS NOT NULL) GROUP BY bkt ORDER BY bkt",
+            aggregate_sql(aggregate),
+            floor_div_sql(&format!("t - ({origin})"), bin)
+        );
+        let mut stmt = ctx.prepare(&sql)?;
+        let rows = stmt
+            .query_map([], |r| {
+                let b: i64 = r.get(0)?;
+                Ok(Row {
+                    t: origin + b * bin,
+                    v: r.get(1)?,
+                    lo: r.get(2)?,
+                    hi: r.get(3)?,
+                    rt0: r.get(4)?,
+                    rt1: r.get(5)?,
+                    // The largest latency of the bin: the keep end moved to the stamp clock.
+                    lat: r.get(6)?,
+                    edge: false,
+                })
+            })?
+            .collect::<Result<Vec<_>, _>>()?;
+        return Ok((rows, Mode::Binned { bin }, None));
+    }
+    if n <= budget {
+        // Null values are left out (ruling R-M2-8): the row count stays at most `n`, and the hold
+        // rule breaks the line, as in downsampled mode.
+        let sql = format!(
+            "{with} SELECT t, rt, v FROM kept WHERE {filter} AND v IS NOT NULL ORDER BY t, k1, k2"
+        );
+        let mut stmt = ctx.prepare(&sql)?;
+        let rows = stmt
+            .query_map([], |r| {
+                let v: Option<f64> = r.get(2)?;
+                Ok(Row::sample(r.get(0)?, r.get(1)?, v, v, v))
+            })?
+            .collect::<Result<Vec<_>, _>>()?;
+        return Ok((rows, Mode::Raw, None));
+    }
+    let buckets = i64::try_from((budget / 2).max(1)).unwrap_or(1);
+    let width = ((window.len_ns() + buckets - 1) / buckets).max(1);
+    let sql = format!(
+        "{with} SELECT arg_min(t, o), arg_min(v, o), arg_max(t, o), arg_max(v, o), min(v), max(v), \
+         arg_min(rt, o), arg_max(rt, o) \
+         FROM (SELECT t, rt, v, struct_pack(t := t, a := k1, b := k2) AS o, (t - ({})) // {width} AS bkt \
+         FROM kept WHERE {filter} AND v IS NOT NULL) GROUP BY bkt ORDER BY bkt",
+        window.t0_ns
+    );
+    let mut stmt = ctx.prepare(&sql)?;
+    let buckets = stmt
+        .query_map([], |r| {
+            Ok((
+                r.get::<_, i64>(0)?,
+                r.get::<_, Option<f64>>(1)?,
+                r.get::<_, i64>(2)?,
+                r.get::<_, Option<f64>>(3)?,
+                r.get::<_, Option<f64>>(4)?,
+                r.get::<_, Option<f64>>(5)?,
+                r.get::<_, i64>(6)?,
+                r.get::<_, i64>(7)?,
+            ))
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
+    let mut rows = Vec::with_capacity(buckets.len() * 2);
+    for (tf, vf, tl, vl, lo, hi, rtf, rtl) in buckets {
+        rows.push(Row::sample(tf, rtf, vf, lo, hi));
+        if tl != tf {
+            rows.push(Row::sample(tl, rtl, vl, lo, hi));
+        }
+    }
+    let mode = Mode::Downsampled {
+        t0: window.t0_ns,
+        width,
+    };
+    Ok((rows, mode, Some(width)))
+}
+
 fn count(ctx: &Ctx, sql: &str) -> Result<u64, QueryError> {
-    let n: i64 = ctx.conn.query_row(sql, [], |r| r.get(0))?;
+    let n: i64 = ctx.query_row(sql, |r| r.get(0))?;
     Ok(u64::try_from(n).unwrap_or(0))
 }
 
-/// Reads the rows of one group.
+/// Reads the rows of one group: its counts, the samples next to the window, then the rows of
+/// each split value.
 fn run_group(
     ctx: &Ctx,
     group: &Group,
@@ -470,33 +657,20 @@ fn run_group(
         .filter(|e| kept_at(end_rt(e.rt - e.t)))
         .collect();
 
-    let in_window = count(ctx, &format!("{with} SELECT count(*) FROM win"))?;
+    let counts = group_counts(ctx, &with, &keep_join, group.drop_null_split)?;
     // Carried samples are added below, per series, when their line reaches into the window.
-    let mut rows_in_window = in_window + (valid_prev.len() - carried.len()) as u64;
-    let mut rows_after_conditions = count(ctx, &format!("{with} SELECT count(*) FROM kept"))?;
+    let mut rows_in_window = counts.in_window + (valid_prev.len() - carried.len()) as u64;
+    let mut rows_after_conditions = counts.kept;
     let null_stamp_rows = match &group.null_stamp_sql {
         Some(sql) => count(ctx, sql)?,
         None => 0,
     };
     let unmatched = group.drop_null_split
         && valid_prev.is_empty()
-        && in_window > 0
-        && count(
-            ctx,
-            &format!("{with} SELECT count(*) FROM win WHERE s IS NOT NULL"),
-        )? == 0;
+        && counts.in_window > 0
+        && counts.matched == 0;
 
-    let null_split = if group.drop_null_split {
-        "WHERE s IS NOT NULL"
-    } else {
-        ""
-    };
-    let mut stmt = ctx.conn.prepare(&format!(
-        "{with} SELECT s, count(v) FROM kept {null_split} GROUP BY sk, s ORDER BY sk NULLS LAST, s"
-    ))?;
-    let mut splits: Vec<(Option<String>, i64)> = stmt
-        .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
-        .collect::<Result<_, _>>()?;
+    let mut splits = counts.splits;
     // A carried sample alone makes a series (its split value had no row in the window).
     for e in &carried {
         if !splits.iter().any(|(s, _)| *s == e.s) {
@@ -516,89 +690,8 @@ fn run_group(
             Some(s) => format!("s = {}", literal(s)),
             None => "true".to_string(),
         };
-        let n = u64::try_from(n).unwrap_or(0);
-        let (rows, mode) = if let Some((bin, aggregate)) = bin {
-            let origin = ctx.schema.start_ns;
-            let sql = format!(
-                "{with} SELECT bkt, {}, min(v), max(v), min(rt), max(rt), max(rt - t) \
-                 FROM (SELECT v, rt, t, struct_pack(t := t, a := k1, b := k2) AS o, {} AS bkt FROM kept WHERE {filter} AND v IS NOT NULL) GROUP BY bkt ORDER BY bkt",
-                aggregate_sql(aggregate),
-                floor_div_sql(&format!("t - ({origin})"), bin)
-            );
-            let mut stmt = ctx.conn.prepare(&sql)?;
-            let rows = stmt
-                .query_map([], |r| {
-                    let b: i64 = r.get(0)?;
-                    Ok(Row {
-                        t: origin + b * bin,
-                        v: r.get(1)?,
-                        lo: r.get(2)?,
-                        hi: r.get(3)?,
-                        rt0: r.get(4)?,
-                        rt1: r.get(5)?,
-                        // The largest latency of the bin: the keep end moved to the stamp clock.
-                        lat: r.get(6)?,
-                        edge: false,
-                    })
-                })?
-                .collect::<Result<Vec<_>, _>>()?;
-            (rows, Mode::Binned { bin })
-        } else if n <= budget {
-            // Null values are left out (ruling R-M2-8): the row count stays at most `n`, and the
-            // hold rule below breaks the line, as in downsampled mode.
-            let sql = format!(
-                "{with} SELECT t, rt, v FROM kept WHERE {filter} AND v IS NOT NULL ORDER BY t, k1, k2"
-            );
-            let mut stmt = ctx.conn.prepare(&sql)?;
-            let rows = stmt
-                .query_map([], |r| {
-                    let v: Option<f64> = r.get(2)?;
-                    Ok(Row::sample(r.get(0)?, r.get(1)?, v, v, v))
-                })?
-                .collect::<Result<Vec<_>, _>>()?;
-            (rows, Mode::Raw)
-        } else {
-            let buckets = i64::try_from((budget / 2).max(1)).unwrap_or(1);
-            let width = (window.len_ns() + buckets - 1) / buckets;
-            let width = width.max(1);
-            bucket_ns = Some(width);
-            let sql = format!(
-                "{with} SELECT arg_min(t, o), arg_min(v, o), arg_max(t, o), arg_max(v, o), min(v), max(v), \
-                 arg_min(rt, o), arg_max(rt, o) \
-                 FROM (SELECT t, rt, v, struct_pack(t := t, a := k1, b := k2) AS o, (t - ({})) // {width} AS bkt \
-                 FROM kept WHERE {filter} AND v IS NOT NULL) GROUP BY bkt ORDER BY bkt",
-                window.t0_ns
-            );
-            let mut stmt = ctx.conn.prepare(&sql)?;
-            let buckets = stmt
-                .query_map([], |r| {
-                    Ok((
-                        r.get::<_, i64>(0)?,
-                        r.get::<_, Option<f64>>(1)?,
-                        r.get::<_, i64>(2)?,
-                        r.get::<_, Option<f64>>(3)?,
-                        r.get::<_, Option<f64>>(4)?,
-                        r.get::<_, Option<f64>>(5)?,
-                        r.get::<_, i64>(6)?,
-                        r.get::<_, i64>(7)?,
-                    ))
-                })?
-                .collect::<Result<Vec<_>, _>>()?;
-            let mut rows = Vec::with_capacity(buckets.len() * 2);
-            for (tf, vf, tl, vl, lo, hi, rtf, rtl) in buckets {
-                rows.push(Row::sample(tf, rtf, vf, lo, hi));
-                if tl != tf {
-                    rows.push(Row::sample(tl, rtl, vl, lo, hi));
-                }
-            }
-            (
-                rows,
-                Mode::Downsampled {
-                    t0: window.t0_ns,
-                    width,
-                },
-            )
-        };
+        let (rows, mode, width) = split_rows(ctx, &with, &filter, n, budget, bin, window)?;
+        bucket_ns = bucket_ns.or(width);
         // Time bins carry nothing from outside the window (see `Edges`).
         let rows = if bin.is_some() {
             rows
@@ -728,6 +821,35 @@ fn with_breaks(rows: Vec<Row>, mode: Mode, hold: Option<i64>, keep_ends: &[i64])
     out
 }
 
+/// Time bins of `bin` ns from `origin` that `window` touches.
+fn bins_in(window: Interval, origin: i64, bin: i64) -> i64 {
+    let first = (window.t0_ns - origin).div_euclid(bin);
+    let last = (window.t1_ns - 1 - origin).div_euclid(bin);
+    last - first + 1
+}
+
+/// `bin` made wider by a whole factor so that at most `max` bins (at least 2) touch `window` (bins
+/// start at `origin`, the session start); `bin` itself when it fits. The factor is the smallest
+/// one when one of the first three tried fits, which is the usual case.
+fn capped_bin(window: Interval, origin: i64, bin: i64, max: u32) -> i64 {
+    // A window not on a bin start touches two bins whatever their width, so one is never enough.
+    let max = i64::from(max.max(2));
+    let n = bins_in(window, origin, bin);
+    if n <= max {
+        return bin;
+    }
+    // The smallest factor that can fit; a partly covered bin at each end can add one, so try the
+    // next two as well.
+    let k = (n + max - 1) / max;
+    for k in k..k + 3 {
+        if bins_in(window, origin, bin.saturating_mul(k)) <= max {
+            return bin.saturating_mul(k);
+        }
+    }
+    // Always fits: a width of at least window / (max - 1) touches at most max bins.
+    bin.saturating_mul((n + max - 2) / (max - 1))
+}
+
 fn y_field(enc: &Encoding) -> Result<&str, QueryError> {
     if enc.field == FieldRef::TIME {
         return Err(QueryError::InvalidRequest(
@@ -763,6 +885,15 @@ pub(crate) fn timeseries(
             }
         }
     }
+    // At most max_points_per_series bins per series: wider bins above it.
+    let bin = bin.map(|b| {
+        capped_bin(
+            window,
+            ctx.schema.start_ns,
+            b,
+            ctx.opts.max_points_per_series,
+        )
+    });
     let stamp_all = x_uses_stamp(&req.view);
     // Not clipped to the window: rows are windowed on the plotted time, the keep set is in receive
     // time (see `frame::keep_window`).
@@ -881,7 +1012,8 @@ pub(crate) fn timeseries(
             meta::UNMATCHED_SERIES,
             serde_json::to_string(&unmatched).unwrap_or_else(|_| "[]".to_string()),
         ),
-        (meta::BUCKET_NS, bucket_ns.unwrap_or(0).to_string()),
+        // The width of the time bins used, else of the buckets when downsampled.
+        (meta::BUCKET_NS, bin.or(bucket_ns).unwrap_or(0).to_string()),
         (
             meta::NULL_STAMP_ROWS,
             serde_json::to_string(&null_stamps).unwrap_or_else(|_| "{}".to_string()),
@@ -906,4 +1038,49 @@ pub(crate) fn timeseries(
         Arc::new(v_max.finish()),
     ];
     Ok(RecordBatch::try_new(Arc::new(schema), columns)?)
+}
+
+#[cfg(test)]
+mod bin_cap_tests {
+    use super::{bins_in, capped_bin};
+    use rde_model::Interval;
+    use std::sync::mpsc;
+    use std::time::Duration;
+
+    fn window(t0_ns: i64, t1_ns: i64) -> Interval {
+        Interval { t0_ns, t1_ns }
+    }
+
+    /// capped_bin on another thread, None when it does not answer within a second.
+    fn capped_in_time(w: Interval, origin: i64, bin: i64, max: u32) -> Option<i64> {
+        let (tx, rx) = mpsc::channel();
+        std::thread::spawn(move || {
+            let _ = tx.send(capped_bin(w, origin, bin, max));
+        });
+        rx.recv_timeout(Duration::from_secs(1)).ok()
+    }
+
+    #[test]
+    fn a_cap_of_one_point_over_the_session_start_ends() {
+        // the window starts before the session start (origin 0): every width touches 2 bins
+        let w = window(-5, 10);
+        for max in [0, 1, 2] {
+            let bin = capped_in_time(w, 0, 1, max).expect("capped_bin did not end");
+            assert!(
+                bins_in(w, 0, bin) <= i64::from(max.max(2)),
+                "max {max} bin {bin}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_tiny_bin_over_a_long_window_is_capped_at_once() {
+        // 1 ns bins over a year, with a window not aligned to the bins
+        let year = 365 * 24 * 3600 * 1_000_000_000_i64;
+        let w = window(7, year + 3);
+        let bin = capped_in_time(w, 0, 1, 5000).expect("capped_bin took too long");
+        assert!(bins_in(w, 0, bin) <= 5000);
+        // close to the smallest width that fits
+        assert!(bin <= year / 4999 + 1, "bin {bin}");
+    }
 }
