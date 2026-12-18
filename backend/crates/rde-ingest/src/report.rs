@@ -66,7 +66,7 @@ fn is_more(w: &SessionWarning) -> bool {
 /// The reason text of an entry that cannot be read (`detail` of `unreadable_entry`).
 fn unreadable_reason(error: &FormatError) -> String {
     match error {
-        FormatError::Corrupt { reason, .. } => reason.clone(),
+        FormatError::Corrupt { reason, .. } | FormatError::Damaged { reason, .. } => reason.clone(),
         FormatError::UnknownFormat { .. } => "unknown format".to_string(),
         other => other.to_string(),
     }

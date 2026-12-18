@@ -1691,9 +1691,11 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
+ "tar",
  "tempfile",
  "thiserror",
  "tracing",
+ "xz2",
  "zstd",
 ]
 

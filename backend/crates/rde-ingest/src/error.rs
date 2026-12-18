@@ -30,7 +30,9 @@ impl IngestError {
         match self {
             IngestError::Format(FormatError::NotASession(_)) => "session_not_found",
             IngestError::Format(
-                FormatError::UnknownFormat { .. } | FormatError::Corrupt { .. },
+                FormatError::UnknownFormat { .. }
+                | FormatError::Corrupt { .. }
+                | FormatError::Damaged { .. },
             ) => "ingest_corrupt",
             IngestError::Io(_)
             | IngestError::Format(FormatError::Io(_))

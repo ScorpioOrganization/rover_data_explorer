@@ -200,7 +200,7 @@ fn tarxz_open_does_not_decompress() {
     std::fs::write(&path, b"not an archive").unwrap();
     let source = TarXzSource::open(&path).unwrap();
     assert_eq!(source.info().size_bytes, 14);
-    assert!(matches!(source.entries(), Err(FormatError::Corrupt { .. })));
+    assert!(matches!(source.entries(), Err(FormatError::Damaged { .. })));
 }
 
 #[test]
@@ -236,18 +236,18 @@ fn visit_cut(keep: usize) -> (Vec<String>, usize, Result<(), FormatError>) {
 }
 
 #[test]
-fn tarxz_cut_archive_reports_corrupt() {
+fn tarxz_cut_archive_reports_damage() {
     let (visited, _, result) =
         visit_cut(std::fs::metadata(archive_path(0)).unwrap().len() as usize / 2);
     assert!(!visited.is_empty(), "entries before the damage are visited");
     assert!(visited.len() < 6);
     assert!(
-        matches!(result, Err(FormatError::Corrupt { .. })),
+        matches!(result, Err(FormatError::Damaged { garbled: false, .. })),
         "{result:?}"
     );
     let (_, _, result) = visit_cut(100);
     assert!(
-        matches!(result, Err(FormatError::Corrupt { .. })),
+        matches!(result, Err(FormatError::Damaged { garbled: false, .. })),
         "{result:?}"
     );
 }
@@ -259,7 +259,7 @@ fn tarxz_cut_archive_keeps_complete_entries() {
     assert!(complete >= 1, "{visited:?}");
     assert!(complete < 6);
     assert!(
-        matches!(result, Err(FormatError::Corrupt { .. })),
+        matches!(result, Err(FormatError::Damaged { garbled: false, .. })),
         "{result:?}"
     );
     let source = TarXzSource::open(&archive_path(0)).unwrap();
@@ -277,7 +277,7 @@ fn tarxz_cut_archive_keeps_complete_entries() {
 }
 
 #[test]
-fn tarxz_cut_at_stream_end_reports_corrupt() {
+fn tarxz_cut_at_stream_end_reports_damage() {
     // Cut exactly after the data: every file is complete, the xz footer is missing.
     let bytes = std::fs::read(archive_path(0)).unwrap();
     let dir = tempfile::tempdir().unwrap();
@@ -290,7 +290,7 @@ fn tarxz_cut_at_stream_end_reports_corrupt() {
         Ok(())
     });
     assert!(
-        matches!(result, Err(FormatError::Corrupt { .. })),
+        matches!(result, Err(FormatError::Damaged { garbled: false, .. })),
         "{result:?}"
     );
     assert_eq!(visited, 6);
@@ -440,4 +440,106 @@ fn golden_archive_lists_entries() {
         .collect();
     got.sort();
     assert_eq!(got, wanted);
+}
+
+#[test]
+fn tarxz_any_flipped_bit_is_damage_not_io() {
+    let bytes = std::fs::read(archive_path(0)).unwrap();
+    let good = visit_all(&TarXzSource::open(&archive_path(0)).unwrap()).unwrap();
+    let info = TarXzSource::open(&archive_path(0)).unwrap().info().clone();
+    let mut damaged = 0;
+    for at in 0..bytes.len() {
+        let mut broken = bytes.clone();
+        broken[at] ^= 1 << (at % 8);
+        let source = TarXzSource::with_opener(
+            info.clone(),
+            Box::new(move || Ok(Box::new(std::io::Cursor::new(broken.clone())) as _)),
+        );
+        let mut seen = Vec::new();
+        let result = source.for_each_entry(&mut |entry, reader| {
+            let mut data = Vec::new();
+            reader.read_to_end(&mut data)?;
+            seen.push((entry.clone(), data));
+            Ok(())
+        });
+        assert!(
+            !matches!(result, Err(FormatError::Io(_))),
+            "byte {at}: {result:?}"
+        );
+        damaged += usize::from(result.is_err());
+        if result.is_ok() {
+            assert!(seen == good, "byte {at}");
+        }
+        // Only the last file before the damage can hold garbage: a file followed by a valid
+        // header is intact.
+        let trusted = seen.len().saturating_sub(1);
+        assert!(seen[..trusted] == good[..trusted], "byte {at}");
+    }
+    assert!(damaged > bytes.len() / 2, "{damaged} of {}", bytes.len());
+}
+
+#[test]
+fn tarxz_cut_tar_in_a_whole_stream_is_an_error_of_the_entry() {
+    let mut tar_bytes = Vec::new();
+    xz2::read::XzDecoder::new(std::fs::File::open(archive_path(0)).unwrap())
+        .read_to_end(&mut tar_bytes)
+        .unwrap();
+    let mut encoder = xz2::write::XzEncoder::new(Vec::new(), 1);
+    encoder.write_all(&tar_bytes[..1024 + 200]).unwrap();
+    let cut = encoder.finish().unwrap();
+    let info = TarXzSource::open(&archive_path(0)).unwrap().info().clone();
+    let source = TarXzSource::with_opener(
+        info,
+        Box::new(move || Ok(Box::new(std::io::Cursor::new(cut.clone())) as _)),
+    );
+    let mut complete = 0;
+    let result = source.for_each_entry(&mut |_, reader| {
+        std::io::copy(reader, &mut std::io::sink())?;
+        complete += 1;
+        Ok(())
+    });
+    assert_eq!(complete, 0, "the cut file must not look complete");
+    assert!(
+        matches!(result, Err(FormatError::Damaged { garbled: false, .. })),
+        "{result:?}"
+    );
+}
+
+/// Gives `left` bytes of the file, then a read error.
+struct FailingRead {
+    inner: std::fs::File,
+    left: usize,
+}
+
+impl Read for FailingRead {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        if self.left == 0 {
+            // a kind that a damaged stream reports too
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::UnexpectedEof,
+                "share gone",
+            ));
+        }
+        let n = buf.len().min(self.left);
+        let n = self.inner.read(&mut buf[..n])?;
+        self.left -= n;
+        Ok(n)
+    }
+}
+
+#[test]
+fn tarxz_read_error_of_the_file_is_io() {
+    let info = TarXzSource::open(&archive_path(0)).unwrap().info().clone();
+    let left = usize::try_from(info.size_bytes).unwrap() / 2;
+    let source = TarXzSource::with_opener(
+        info,
+        Box::new(move || {
+            Ok(Box::new(FailingRead {
+                inner: std::fs::File::open(archive_path(0))?,
+                left,
+            }) as _)
+        }),
+    );
+    let result = visit_all(&source);
+    assert!(matches!(result, Err(FormatError::Io(_))), "{result:?}");
 }

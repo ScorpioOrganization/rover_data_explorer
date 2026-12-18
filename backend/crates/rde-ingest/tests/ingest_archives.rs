@@ -2,6 +2,7 @@
 //! picked backups.
 
 use std::fs::File;
+use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -249,4 +250,171 @@ fn cut_tar_xz_without_a_complete_entry_still_fails() {
     let cache = CacheDir::new(tmp.path().join("cache"));
     let source = TarXzSource::open(&cut).unwrap();
     assert!(ingest(&source, &cache, &options(), &NoProgress).is_err());
+}
+
+/// The tar bytes of archive 0.
+fn sample_tar() -> Vec<u8> {
+    let mut bytes = Vec::new();
+    xz2::read::XzDecoder::new(File::open(archive_path(0)).unwrap())
+        .read_to_end(&mut bytes)
+        .unwrap();
+    bytes
+}
+
+/// Offsets of the header and of the data of the tar file whose path ends with `name`.
+fn offsets(tar_bytes: &[u8], name: &str) -> (usize, usize) {
+    tar::Archive::new(tar_bytes)
+        .entries()
+        .unwrap()
+        .map(Result::unwrap)
+        .find(|e| e.path().unwrap().ends_with(name))
+        .map(|e| {
+            (
+                e.raw_header_position() as usize,
+                e.raw_file_position() as usize,
+            )
+        })
+        .unwrap()
+}
+
+/// Archive 0 in `dir` with `tar_bytes` in a whole xz stream.
+fn write_sample(dir: &Path, tar_bytes: &[u8]) -> TarXzSource {
+    let mut encoder = xz2::write::XzEncoder::new(Vec::new(), 1);
+    encoder.write_all(tar_bytes).unwrap();
+    write_archive_bytes(dir, &encoder.finish().unwrap())
+}
+
+fn write_archive_bytes(dir: &Path, bytes: &[u8]) -> TarXzSource {
+    let path = dir.join(archive_path(0).file_name().unwrap());
+    std::fs::write(&path, bytes).unwrap();
+    TarXzSource::open(&path).unwrap()
+}
+
+/// Archive 0 in `dir`, cut where its stream decodes to a part of the data of file `name`.
+fn cut_inside(dir: &Path, name: &str) -> TarXzSource {
+    let (_, data) = offsets(&sample_tar(), name);
+    let bytes = std::fs::read(archive_path(0)).unwrap();
+    let keep = (0..bytes.len())
+        .find(|keep| {
+            let mut decoded = Vec::new();
+            let _ = xz2::read::XzDecoder::new(&bytes[..*keep]).read_to_end(&mut decoded);
+            decoded.len() > data + 100
+        })
+        .unwrap();
+    write_archive_bytes(dir, &bytes[..keep])
+}
+
+fn topics(session: &SessionCache) -> Vec<String> {
+    schema(session)
+        .topics
+        .into_iter()
+        .map(|t| t.entry)
+        .collect()
+}
+
+/// `(entry, detail)` of every warning with the code.
+fn warnings(report: &IngestReport, code: &str) -> Vec<(String, String)> {
+    report
+        .entries
+        .iter()
+        .flat_map(|e| e.warnings.iter().map(move |w| (e, w)))
+        .filter(|(_, w)| w.code == code)
+        .map(|(e, w)| (e.entry.clone(), w.detail.clone()))
+        .collect()
+}
+
+#[test]
+fn a_broken_tar_header_keeps_the_files_before_it() {
+    let tmp = tempfile::tempdir().unwrap();
+    let mut tar_bytes = sample_tar();
+    let (header, _) = offsets(&tar_bytes, "robot_pose.backup.yaml.zst");
+    tar_bytes[header..header + 512].fill(0xa5);
+    let source = write_sample(tmp.path(), &tar_bytes);
+    let cache = CacheDir::new(tmp.path().join("cache"));
+    let (report, session) = run(&source, &cache);
+    let topics = topics(&session);
+    assert_eq!(topics.len(), 2, "{topics:?}");
+    assert!(topics.contains(&"errors_counter".to_string()));
+    // Garbage starts somewhere before the broken header, so the file next to it is not trusted:
+    // its backup is used.
+    let damaged = warnings(&report, "archive_damaged");
+    assert_eq!(damaged.len(), 1, "{damaged:?}");
+    assert_eq!(damaged[0].1, "errors_counter.yaml.zst");
+    assert!(
+        warnings(&report, "used_backup")
+            .iter()
+            .any(|(entry, _)| entry == "errors_counter"),
+        "{:?}",
+        report.entries
+    );
+}
+
+#[test]
+fn a_cut_tar_in_a_whole_xz_stream_drops_the_cut_file() {
+    let tmp = tempfile::tempdir().unwrap();
+    let tar_bytes = sample_tar();
+    let (_, data) = offsets(&tar_bytes, "robot_pose.yaml.zst");
+    let source = write_sample(tmp.path(), &tar_bytes[..data + 200]);
+    let cache = CacheDir::new(tmp.path().join("cache"));
+    let (report, session) = run(&source, &cache);
+    assert_eq!(topics(&session).len(), 3);
+    assert_eq!(
+        warnings(&report, "archive_damaged")[0].1,
+        "robot_pose.yaml.zst"
+    );
+    assert!(
+        warnings(&report, "used_backup")
+            .iter()
+            .any(|(entry, _)| entry == "robot_pose"),
+        "the complete backup is read, not the cut main file"
+    );
+}
+
+#[test]
+fn a_cut_inside_the_first_backup_fails() {
+    let tmp = tempfile::tempdir().unwrap();
+    let source = cut_inside(
+        tmp.path(),
+        "a_rather_long_recorder_entry_name_that_pushes_the_tar_path_above_one_hundred_bytes.backup.yaml.zst",
+    );
+    let cache = CacheDir::new(tmp.path().join("cache"));
+    let error = ingest(&source, &cache, &options(), &NoProgress).unwrap_err();
+    assert_eq!(error.code(), "ingest_corrupt", "{error}");
+}
+
+#[test]
+fn a_cut_inside_a_later_backup_names_it() {
+    let tmp = tempfile::tempdir().unwrap();
+    let source = cut_inside(tmp.path(), "robot_pose.backup.yaml.zst");
+    let cache = CacheDir::new(tmp.path().join("cache"));
+    let (report, session) = run(&source, &cache);
+    assert_eq!(topics(&session).len(), 2);
+    assert_eq!(
+        warnings(&report, "archive_damaged")[0].1,
+        "robot_pose.backup.yaml.zst"
+    );
+    assert!(
+        warnings(&report, "used_backup").is_empty(),
+        "a cut archive holds no garbage: the files before the cut are trusted"
+    );
+}
+
+#[test]
+fn an_intact_archive_that_is_no_session_still_fails() {
+    let tmp = tempfile::tempdir().unwrap();
+    let mut tar_bytes = sample_tar();
+    let (header, _) = offsets(&tar_bytes, "robot_pose.backup.yaml.zst");
+    tar_bytes.truncate(header);
+    let mut other = tar::Builder::new(Vec::new());
+    let mut head = tar::Header::new_ustar();
+    head.set_size(1);
+    head.set_mode(0o644);
+    head.set_path("another_top/x.yaml").unwrap();
+    head.set_cksum();
+    other.append(&head, &b"x"[..]).unwrap();
+    tar_bytes.extend(other.into_inner().unwrap());
+    let source = write_sample(tmp.path(), &tar_bytes);
+    let cache = CacheDir::new(tmp.path().join("cache"));
+    let error = ingest(&source, &cache, &options(), &NoProgress).unwrap_err();
+    assert_eq!(error.code(), "ingest_corrupt", "{error}");
 }

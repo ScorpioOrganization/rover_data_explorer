@@ -277,6 +277,8 @@ function Invoke-Demo {
         if (Test-ContainerRunning) {
             Write-Output 'Stopping the running RDE before the demo data is replaced...'
             & docker @($Compose + @('stop'))
+            # Never empty a folder a container may still serve.
+            if ($LASTEXITCODE -ne 0) { Stop-Script 1 'Could not stop the running RDE; the demo data was left as it is.' }
         }
     }
     Invoke-Step "New-Item -ItemType Directory -Force -Path `"$data`"" { New-Item -ItemType Directory -Force -Path $data | Out-Null }

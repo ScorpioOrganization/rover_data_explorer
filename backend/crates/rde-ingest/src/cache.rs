@@ -333,8 +333,8 @@ impl CacheDir {
     /// `.lock` is locked, by any process; the pid in the name is not looked at, so a cache dir
     /// shared by processes of different pid namespaces is safe. A leftover that holds saved
     /// workspaces (`workspaces/` not empty: a crash between the rename of an old cache and the
-    /// move of its workspaces) is renamed to `<key>.kept-<pid>-<n>` instead (`kept_dirs`). Call
-    /// it at startup and before an ingest. Returns how many dirs were removed.
+    /// move of its workspaces) is renamed to `<key>.kept-<pid>-<n>` instead (`kept_dirs`). The
+    /// server calls it at startup. Returns how many dirs were removed.
     pub fn cleanup_staging(&self) -> Result<u32, IngestError> {
         let entries = match fs::read_dir(self.sessions_dir()) {
             Ok(entries) => entries,

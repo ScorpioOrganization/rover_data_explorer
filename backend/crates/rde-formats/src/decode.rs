@@ -40,11 +40,7 @@ impl StreamDecoder for ZstdStreamDecoder {
     }
 
     fn decode(&self, raw: Box<dyn Read + Send>, warnings: WarningSink) -> Box<dyn Read + Send> {
-        let failure = Arc::new(Mutex::new(None));
-        let tap = Tap {
-            inner: raw,
-            failure: Arc::clone(&failure),
-        };
+        let (tap, failure) = Tap::new(raw);
         Box::new(TolerantZstd {
             // A decoder that cannot even start (it only allocates) is reported on the first read.
             inner: Decoder::new(Box::new(tap) as Box<dyn Read + Send>).ok(),
@@ -69,11 +65,33 @@ fn is_zstd(entry: &EntryInfo) -> bool {
     entry.path.ends_with(".zst")
 }
 
-/// The raw file under the zstd decoder; keeps the first error the file gave, so the decoder's
+/// The raw file under a decoder; keeps the first error the file gave, so the decoder's
 /// error can be told apart from the file's (the decoder may wrap or replace it).
-struct Tap {
+pub(crate) struct Tap {
     inner: Box<dyn Read + Send>,
-    failure: Arc<Mutex<Option<io::Error>>>,
+    failure: Failure,
+}
+
+/// The first error a raw file gave, shared with its `Tap`.
+pub(crate) type Failure = Arc<Mutex<Option<io::Error>>>;
+
+impl Tap {
+    pub(crate) fn new(inner: Box<dyn Read + Send>) -> (Self, Failure) {
+        let failure = Failure::default();
+        let tap = Self {
+            inner,
+            failure: Arc::clone(&failure),
+        };
+        (tap, failure)
+    }
+}
+
+/// Takes the error out of the slot.
+pub(crate) fn take_failure(failure: &Failure) -> Option<io::Error> {
+    failure
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .take()
 }
 
 impl Read for Tap {
@@ -96,7 +114,7 @@ impl Read for Tap {
 struct TolerantZstd {
     inner: Option<Decoder<'static, io::BufReader<Box<dyn Read + Send>>>>,
     /// The error of the raw file, set by `Tap`.
-    failure: Arc<Mutex<Option<io::Error>>>,
+    failure: Failure,
     decoded_bytes: u64,
     ended: bool,
     warnings: WarningSink,
@@ -137,12 +155,7 @@ impl Read for TolerantZstd {
             }
             Err(e) if e.kind() == io::ErrorKind::Interrupted => Err(e),
             Err(_) => {
-                let failure = self
-                    .failure
-                    .lock()
-                    .unwrap_or_else(PoisonError::into_inner)
-                    .take();
-                if let Some(error) = failure {
+                if let Some(error) = take_failure(&self.failure) {
                     // the file failed, not the data: the caller fails the entry
                     self.ended = true;
                     self.inner = None;

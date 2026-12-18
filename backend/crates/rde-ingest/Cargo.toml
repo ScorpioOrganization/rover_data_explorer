@@ -27,7 +27,9 @@ zstd.workspace = true
 
 [dev-dependencies]
 rde-fixtures = { path = "../rde-fixtures" }
+tar.workspace = true
 tempfile.workspace = true
+xz2.workspace = true
 
 [lints]
 workspace = true

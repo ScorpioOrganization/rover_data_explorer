@@ -231,7 +231,7 @@ per entry ones; the codes marked "session list only" are added by the sessions A
 | `unresolved_type` | the entry name | no message type fits, columns are inferred from the records; session list only, one per topic |
 | `clock_backwards` | | the receive time stepped back `count` times; rows keep the file order |
 | `voxel_history_break` | `delta_before_full`, `sequence_gap:<a>:<b>` or `new_session` | a DELTA before the first FULL of a session, a sequence step from `a` to `b` other than +1, a new voxelizer session |
-| `archive_damaged` | the first file not read, or `after <path>` of the last one read | a `.tar.xz` is cut or damaged; every file completed before the damage is in the cache, the rest is not. Its row in `report.json` has `records` 0 and an empty `format`. An archive without one complete file fails the ingest |
+| `archive_damaged` | the first file not kept, or `after <path>` of the last one kept | a `.tar.xz` is cut or damaged; every file completed before the damage is in the cache, the rest is not (nor the last file before damage that shows up between two files, when the copy holds wrong bytes). Its row in `report.json` has `records` 0 and an empty `format`. An archive without one complete file fails the ingest |
 
 A code carries at most 20 warnings with distinct details per entry (`MAX_WARNING_DETAILS`); the
 occurrences past that go to one more warning of the code with the detail `<N> more`, so a file
