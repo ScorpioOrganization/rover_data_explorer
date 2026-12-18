@@ -432,3 +432,66 @@ async fn queries_run_in_parallel_on_one_session() {
         assert_eq!(handle.await.unwrap(), StatusCode::OK);
     }
 }
+
+#[tokio::test]
+async fn opening_more_sessions_than_the_limit_closes_the_oldest_pool() {
+    let t = served_session_with(60.0, topics(), events(), |c| c.query_max_open_sessions = 2);
+    let second = add_served_session(
+        &t,
+        "00000000000000000001_2026-11-29_10_00_00",
+        60.0,
+        topics(),
+        events(),
+    );
+    let third = add_served_session(
+        &t,
+        "00000000000000000002_2026-11-29_10_00_00",
+        60.0,
+        topics(),
+        events(),
+    );
+    let body = ts(&["vesc1_current.data"]);
+    let query = |key: &str| format!("/api/v1/sessions/{key}/query");
+    for key in [t.key.clone(), second.clone(), third.clone(), t.key.clone()] {
+        let response = request(&t.app, Method::POST, &query(&key), Some(&body)).await;
+        assert_eq!(response.status(), StatusCode::OK, "{key}");
+        assert!(t.state.queries.open_count() <= 2);
+    }
+    // the first one was closed by the third and opened again: second is the oldest now, gone
+    let open = t.state.queries.open_keys();
+    assert_eq!(open.len(), 2, "{open:?}");
+    let keys: Vec<&str> = open.iter().map(|k| k.0.as_str()).collect();
+    assert_eq!(keys, vec![third.as_str(), t.key.as_str()]);
+}
+
+#[tokio::test]
+async fn view_of_another_spec_version_is_unsupported_version() {
+    let t = served();
+    let mut req = ts(&["vesc1_current.data"]);
+    req["view"]["spec_version"] = json!(99);
+    let body = json!({"request": req, "format": "csv"});
+    let (status, json) = send_json(&t.app, Method::POST, &t.path("export"), &body).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{json}");
+    assert_eq!(code(&json), "unsupported_version");
+    let tmp = t.cache_dir().join("tmp");
+    let left = std::fs::read_dir(&tmp).map(|d| d.count()).unwrap_or(0);
+    assert_eq!(left, 0, "no temp file is left");
+}
+
+#[tokio::test]
+async fn export_write_failure_answers_an_error() {
+    let t = served();
+    // <cache>/tmp is a file, so the temp file of the export cannot be made
+    std::fs::write(t.cache_dir().join("tmp"), b"not a dir").unwrap();
+    let body = json!({"request": ts(&["vesc1_current.data"]), "format": "csv"});
+    let response = request(&t.app, Method::POST, &t.path("export"), Some(&body)).await;
+    assert!(response.status().is_server_error(), "{}", response.status());
+    assert!(
+        response
+            .headers()
+            .get(header::CONTENT_DISPOSITION)
+            .is_none()
+    );
+    let json: Value = serde_json::from_slice(&bytes_of(response).await).unwrap();
+    assert!(!code(&json).is_empty(), "{json}");
+}

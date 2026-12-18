@@ -6,7 +6,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use rde_formats::open_source;
-use rde_ingest::{IngestEvent, IngestOptions, ProgressSink, SessionKey, TimingConfig, ingest};
+use rde_ingest::{IngestEvent, IngestOptions, ProgressSink, SessionKey, ingest};
 use rde_model::EventMessage;
 use tokio::sync::{Semaphore, broadcast};
 

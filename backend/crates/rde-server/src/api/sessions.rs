@@ -1,7 +1,6 @@
 //! The sessions API: list, ingest, schema and report.
 
 use std::collections::BTreeSet;
-use std::path::Path;
 
 use axum::Json;
 use axum::extract::rejection::PathRejection;
@@ -9,8 +8,7 @@ use axum::extract::{self, State};
 use axum::http::StatusCode;
 use rde_formats::{ReadReport, SessionCandidate, SourceKind, SourceWarning, pick_notes};
 use rde_ingest::{CacheStatus, IngestReport, SessionKey, entry_warnings};
-use rde_model::{SessionSchema, SessionSummary, SessionWarning};
-use rde_schema::{ResolvedBy, Role};
+use rde_model::{SessionSchema, SessionSummary};
 use serde::de::DeserializeOwned;
 
 use super::blocking;
@@ -19,47 +17,7 @@ use crate::principal::Principal;
 use crate::sessions_index::IndexedSession;
 use crate::state::AppState;
 
-/// Format id of the first recorder version; any entry in it adds `old_format`.
-const OLD_FORMAT: &str = "rdm-yaml-v1";
-
-/// Adds `count` occurrences of `(code, detail)`: a warning with the same code and detail grows,
-/// else a new one is appended.
-fn merge(warnings: &mut Vec<SessionWarning>, code: &str, detail: &str, count: u32) {
-    if count == 0 {
-        return;
-    }
-    match warnings
-        .iter_mut()
-        .find(|w| w.code == code && w.detail == detail)
-    {
-        Some(w) => w.count = w.count.saturating_add(count),
-        None => warnings.push(SessionWarning {
-            code: code.to_owned(),
-            count,
-            detail: detail.to_owned(),
-        }),
-    }
-}
-
-fn read_json<T: DeserializeOwned>(path: &Path) -> Result<T, String> {
-    let bytes = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
-    serde_json::from_slice(&bytes).map_err(|e| format!("{}: {e}", path.display()))
-}
-
-/// The schema and report of an ingested session; `None` (with a log line) when either cannot be
-/// read.
-fn ingested_files(state: &AppState, key: &SessionKey) -> Option<(SessionSchema, IngestReport)> {
-    let cache = state.cache.session(key);
-    let files = read_json::<SessionSchema>(&cache.schema_path())
-        .and_then(|schema| Ok((schema, read_json::<IngestReport>(&cache.report_path())?)));
-    match files {
-        Ok(files) => Some(files),
-        Err(e) => {
-            tracing::warn!(session = %key.0, "cannot read the cache files: {e}");
-            None
-        }
-    }
-}
+use crate::sessions_index::{merge_warning as merge, read_json};
 
 /// The summary of one session of the index.
 fn summary(state: &AppState, session: &IndexedSession) -> SessionSummary {
@@ -107,55 +65,23 @@ fn summary(state: &AppState, session: &IndexedSession) -> SessionSummary {
     // A cache of the current ingest version holds the facts; it stays valid while the session
     // is ingested again.
     let ingested = if cache_status == CacheStatus::Ingested {
-        ingested_files(state, key)
+        state.facts.get(&state.cache, key)
     } else {
         None
     };
     match ingested {
-        Some((schema, report)) => {
-            for entry in &report.entries {
-                for w in &entry.warnings {
-                    merge(&mut warnings, &w.code, &w.detail, w.count);
-                }
+        Some(facts) => {
+            for w in &facts.warnings {
+                merge(&mut warnings, &w.code, &w.detail, w.count);
             }
-            let old = schema
-                .topics
-                .iter()
-                .filter(|t| t.format == OLD_FORMAT)
-                .count();
-            merge(
-                &mut warnings,
-                "old_format",
-                "",
-                u32::try_from(old).unwrap_or(u32::MAX),
-            );
-            for topic in &schema.topics {
-                if topic.resolved_by == ResolvedBy::Unresolved {
-                    merge(&mut warnings, "unresolved_type", &topic.entry, 1);
-                }
-            }
-            summary.duration_s = Some((schema.end_ns - schema.start_ns) as f64 / 1e9);
-            summary.formats = schema
-                .topics
-                .iter()
-                // A topic whose entry could not be read has no format ("").
-                .filter(|t| !t.format.is_empty())
-                .map(|t| t.format.clone())
-                .collect::<BTreeSet<_>>()
-                .into_iter()
-                .collect();
-            summary.topic_count = Some(u32::try_from(schema.topics.len()).unwrap_or(u32::MAX));
+            summary.duration_s = Some(facts.duration_s);
+            summary.formats.clone_from(&facts.formats);
+            summary.topic_count = Some(facts.topic_count);
             // An archive is not listed before ingest; its report names the files read.
             if info.kind == SourceKind::TarXz {
-                summary.contains_zst =
-                    Some(report.entries.iter().any(|e| e.file.ends_with(".zst")));
+                summary.contains_zst = Some(facts.report_has_zst);
             }
-            summary.has_voxels = Some(schema.topics.iter().any(|t| {
-                t.fields
-                    .iter()
-                    .chain(t.children.iter().flat_map(|c| c.fields.iter()))
-                    .any(|f| f.role == Some(Role::VoxelStream))
-            }));
+            summary.has_voxels = Some(facts.has_voxels);
         }
         None => {
             // Before ingest only a directory's file names are known: the pick notes,
@@ -192,6 +118,9 @@ pub async fn list(
         let sessions = state
             .sessions
             .rebuild(&config.data_dir, config.sample_dir.as_deref())?;
+        state
+            .facts
+            .retain(&sessions.iter().map(|s| &s.key).collect());
         Ok(sessions.iter().map(|s| summary(&state, s)).collect())
     })
     .await?;
