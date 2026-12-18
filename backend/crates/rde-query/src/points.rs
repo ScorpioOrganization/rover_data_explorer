@@ -13,9 +13,9 @@ use rde_model::{AlignMethod, ColumnType, Encoding, FieldRef, Interval, QueryRequ
 use crate::align::tolerance_ns;
 use crate::fields::ResolvedField;
 use crate::frame::{Frame, Source, build_frame};
+use crate::result::{count, query_batch, result_metadata};
 use crate::run::{effective_window, kind_name};
 use crate::session::{Ctx, ident};
-use crate::table::{count, query_batch, result_metadata};
 use crate::timeseries::null_stamp_sql;
 use crate::{QueryError, hold, intervals, meta};
 

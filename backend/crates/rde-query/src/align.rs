@@ -15,6 +15,7 @@ use crate::QueryError;
 use crate::fields::ResolvedField;
 use crate::frame::{BASE, Frame, FrameColumn, MAIN, Source};
 use crate::hold;
+use crate::result::topic;
 use crate::session::{Ctx, ident};
 
 /// Tolerance in ns for a matched field: align.tolerance_s if set, else its topic's hold (None =
@@ -53,14 +54,6 @@ fn time_name(topic: &TopicInfo, use_stamp: bool) -> Result<&'static str, QueryEr
         return Err(QueryError::NoStamp(topic.entry.clone()));
     }
     Ok("stamp_ns")
-}
-
-fn topic<'a>(ctx: &'a Ctx, entry: &str) -> Result<&'a TopicInfo, QueryError> {
-    ctx.schema
-        .topics
-        .iter()
-        .find(|t| t.entry == entry)
-        .ok_or_else(|| QueryError::UnknownEntry(entry.to_string()))
 }
 
 /// ` AND <distance> <= tol` when the tolerance is bounded, else nothing (inclusive boundary).

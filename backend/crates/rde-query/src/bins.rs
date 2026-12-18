@@ -19,9 +19,9 @@ use crate::frame::{Frame, build_frame};
 use crate::points::{
     check_number, column, int64, null_stamp_rows, numbers, split_labels, unmatched,
 };
+use crate::result::{query_batch, result_metadata};
 use crate::run::{effective_window, kind_name};
 use crate::session::Ctx;
-use crate::table::{query_batch, result_metadata};
 use crate::{QueryError, intervals, meta};
 
 /// Split values shown on their own; the rest is one group, [`OTHER`].

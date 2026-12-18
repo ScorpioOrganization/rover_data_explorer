@@ -13,9 +13,9 @@ use rde_schema::Role;
 
 use crate::QueryError;
 use crate::fields::{ResolvedField, resolve};
+use crate::result::result_metadata;
 use crate::run::effective_window;
 use crate::session::{Ctx, ident};
-use crate::table::result_metadata;
 use crate::{hold, intervals, meta};
 
 /// What a lane shows.

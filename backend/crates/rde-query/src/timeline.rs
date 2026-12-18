@@ -6,8 +6,8 @@ use rde_model::Interval;
 
 use crate::QueryError;
 use crate::events::events_batch;
+use crate::result::result_metadata;
 use crate::session::{Ctx, events_view};
-use crate::table::result_metadata;
 
 /// Rows of `events.parquet` that overlap the window (`t1_ns > t0` and `t0_ns < t1`; markers
 /// with `t0_ns == t1_ns` inside it), in the Events layout ordered by `t0_ns`. The lane is
