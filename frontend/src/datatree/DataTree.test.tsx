@@ -495,4 +495,38 @@ describe("DataTree keyboard and search (M3.31)", () => {
     // a list of texts and a plain number have no element input
     expect(within(row(/^name/)).queryByRole("spinbutton")).toBeNull();
   });
+
+  it("Tab leaves the tree: one tabbable element, the notes button only on the Tab stop row", () => {
+    openSession(withNotes("vesc1_current", [
+        { code: "late_field_not_stored", params: { path: "x.y", count: 3, infer_rows: 100 } },
+      ]));
+    render(<DataTree />);
+    const tabbable = () =>
+      Array.from(
+        screen.getByRole("tree").querySelectorAll<HTMLElement>("button, input, [tabindex]"),
+      ).filter((el) => el.tabIndex >= 0);
+    expect(tabbable()).toEqual([screen.getAllByRole("treeitem")[0]]);
+    const topic = row(/vesc1_current/);
+    act(() => topic.focus());
+    expect(tabbable()).toEqual([topic, within(topic).getByRole("button")]);
+  });
+
+  it("leaves Alt+Arrow and Ctrl+Home to the browser", () => {
+    render(<DataTree />);
+    const first = screen.getAllByRole("treeitem")[0]!;
+    act(() => first.focus());
+    expect(fireEvent.keyDown(first, { key: "ArrowLeft", altKey: true })).toBe(true);
+    expect(fireEvent.keyDown(first, { key: "End", ctrlKey: true })).toBe(true);
+    expect(first).toHaveFocus();
+  });
+
+  it("a huge element number is not added as an exponent", () => {
+    render(<DataTree />);
+    expand(/joint_states/);
+    const input = within(row(/^position/)).getByRole("spinbutton");
+    fireEvent.change(input, { target: { value: "1000000000000000000000" } });
+    fireEvent.doubleClick(row(/^position/));
+    const field = Object.values(useWorkspaceStore.getState().views)[0]!.encodings.y[0]!.field;
+    expect(field).toMatch(/^joint_states\.position\[\d+\]$/);
+  });
 });

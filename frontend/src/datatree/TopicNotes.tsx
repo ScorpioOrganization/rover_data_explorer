@@ -56,7 +56,11 @@ export function noteText(t: TFunction, note: TopicNote): string {
 }
 
 /** The notes icon of a topic row; its popover lists every note of the topic. */
-export function TopicNotes(p: { topic: TopicInfo }) {
+export function TopicNotes(p: {
+  topic: TopicInfo;
+  /** In the Tab order (the tree's Tab stop row); else reached by a click only (tabindex -1). */
+  tabbable?: boolean;
+}) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const anchor = useRef<HTMLButtonElement>(null);
@@ -70,6 +74,7 @@ export function TopicNotes(p: { topic: TopicInfo }) {
         size={14}
         label={t("datatree.notes.open", { entry: p.topic.entry })}
         className="rde-notes-button"
+        tabIndex={p.tabbable === false ? -1 : undefined}
         data-warn={attention || undefined}
         aria-expanded={open}
         onClick={(e) => {

@@ -130,8 +130,10 @@ export function DataTree() {
 
   const onTreeKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     const target = e.target as HTMLElement;
-    // keys typed in a control of a row (the element input) stay there
+    // keys typed in a control of a row (the element input) stay there, and keys with a modifier
+    // (Alt+Left is browser back) belong to the browser
     if (target.getAttribute("role") !== "treeitem") return;
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
     const at = rows.findIndex((r) => r.id === target.dataset.nodeId);
     const row = rows[at];
     if (!row) return;

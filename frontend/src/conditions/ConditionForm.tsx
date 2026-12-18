@@ -191,7 +191,11 @@ export function ConditionForm(p: {
       </div>
       {/* mounted empty, so a screen reader announces the hint when it is filled */}
       <p id={swapId} role="status" className="rde-cond-muted">
-        {swapped !== null && t("conditions.form.operatorSwapped", swapped)}
+        {swapped !== null &&
+          t("conditions.form.operatorSwapped", {
+            from: t(OP_KEYS[swapped.from]),
+            to: t(OP_KEYS[swapped.to]),
+          })}
       </p>
       {error !== null && (
         <p id={errorId} role="alert" className="rde-cond-form-error">

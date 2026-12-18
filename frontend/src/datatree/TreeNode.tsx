@@ -109,7 +109,7 @@ function TreeNodeView(p: TreeNodeProps) {
             </span>
             <span className="rde-tree-meta">{topicRateLabel(node.topic)}</span>
           </span>
-          <TopicNotes topic={node.topic} />
+          <TopicNotes topic={node.topic} tabbable={p.tabStop === node.id} />
         </>
       );
       break;
@@ -138,8 +138,9 @@ function TreeNodeView(p: TreeNodeProps) {
               // reachable by Tab only from its own row while that row is the tree's Tab stop
               tabIndex={p.tabStop === node.id ? 0 : -1}
               onChange={(e) => {
-                const n = Number.parseInt(e.target.value, 10);
-                setElement(Number.isFinite(n) && n >= 0 ? n : 0);
+                const n = Number(e.target.value);
+                // a whole number a field ref can hold (no "1e+21"); anything else is 0
+                setElement(Number.isSafeInteger(n) && n >= 0 ? n : 0);
               }}
               onKeyDown={(e) => {
                 if (e.key === "Enter" && field !== null) {

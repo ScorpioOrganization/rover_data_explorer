@@ -331,7 +331,10 @@ describe("ConditionForm hints and errors (M3.31)", () => {
     fireEvent.change(op(), { target: { value: ">" } });
     expect(screen.queryByText(/does not fit/)).toBeNull();
     pickField("estop", "estop.engaged");
-    const hint = i18n.t("conditions.form.operatorSwapped", { from: ">", to: "==" });
+    const hint = i18n.t("conditions.form.operatorSwapped", {
+      from: t("conditions.op.gt"),
+      to: t("conditions.op.eq"),
+    });
     expect(screen.getByRole("status")).toHaveTextContent(hint);
     expect(op()).toHaveAccessibleDescription(hint);
     // the hint goes once the operator is chosen again

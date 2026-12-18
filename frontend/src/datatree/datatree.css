@@ -187,9 +187,15 @@
 }
 
 .rde-picker-option:hover,
-.rde-picker-option[aria-selected="true"],
-.rde-picker-option[data-active="true"] {
+.rde-picker-option[aria-selected="true"] {
   background: var(--rde-panel);
+}
+
+/* The option Enter picks while the search has focus (aria-activedescendant): the picker sits on a
+   popover of the panel colour, so it is marked by an outline, not a background. */
+.rde-picker:focus-within .rde-picker-option[data-active="true"] {
+  outline: 2px solid var(--rde-accent);
+  outline-offset: -2px;
 }
 
 .rde-picker-option[aria-selected="true"] {
