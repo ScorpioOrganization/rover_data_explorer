@@ -11,6 +11,8 @@ export const SHORTCUTS = [
   { combo: "Mod+K", label: "keyboard.search" },
   { combo: "N", label: "keyboard.newView" },
   { combo: "?", label: "keyboard.help" },
+  { combo: "Alt+ArrowUp", label: "keyboard.chipUp" },
+  { combo: "Alt+ArrowDown", label: "keyboard.chipDown" },
   { combo: "Escape", label: "keyboard.close" },
 ] as const;
 

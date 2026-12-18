@@ -10,6 +10,7 @@ import { optionToSvg } from "../common/echarts";
 import { axisLabels } from "./axisLabels";
 import { buildTimeSeriesOption } from "./buildOption";
 import { formatNumber } from "./format";
+import { seriesColor } from "./series";
 import type { TimeSeriesStyle } from "./style";
 
 const ctx = makeSchemaContext(testSchema);
@@ -392,6 +393,12 @@ describe("margins from the axis labels", () => {
     expect(grid(one(1)).left).toBe(64);
   });
 
+  it("fits the labels when a fixed end lies beyond the data", () => {
+    // ECharts swaps the ends and labels from 1 to the data
+    const none: [null, null] = [null, null];
+    expect(grid(one(BIG, { yRange: [[null, 1], none] })).left).toBeGreaterThanOrEqual(8 + 97.5);
+  });
+
   it("the right margin fits the labels of the second axis", () => {
     const right = one(BIG, { axes: { "vesc1_current.data": 1 } });
     expect(grid(right).right).toBeGreaterThanOrEqual(8 + 97.5 + 12);
@@ -441,6 +448,17 @@ describe("series colours", () => {
     const used = lines.map((s) => (s as { color?: string }).color);
     expect(used).toHaveLength(8);
     expect(new Set(used).size).toBe(8);
+  });
+
+  it.each([1, 2, 3, 4, 8])("a field split in 8 uses the whole palette, with %i Y fields", (n) => {
+    const colors = { text: "#fff", categorical: ["a", "b", "c", "d", "e", "f", "g", "h"] };
+    const fields = Array.from({ length: n }, (_, i) => `t${i}.data`);
+    for (const field of fields) {
+      const used = ["0", "1", "2", "3", "4", "5", "6", "7"].map((split) =>
+        seriesColor({ field, split }, specOf(fields), colors),
+      );
+      expect(new Set(used).size).toBe(8);
+    }
   });
 });
 

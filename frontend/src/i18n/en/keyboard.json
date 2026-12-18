@@ -6,6 +6,8 @@
     "search": "Search the data tree",
     "close": "Close the open popup, menu, dialog, help panel or tour",
     "newView": "Add an empty view",
-    "help": "Open or close the help panel"
+    "help": "Open or close the help panel",
+    "chipUp": "Move the focused field of a shelf up",
+    "chipDown": "Move the focused field of a shelf down"
   }
 }

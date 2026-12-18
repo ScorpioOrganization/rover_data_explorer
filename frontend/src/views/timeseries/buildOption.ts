@@ -159,11 +159,12 @@ function axisSpace(
   a: BuildArgs,
 ): AxisSpace {
   const [min, max] = a.style.yRange?.[index] ?? [null, null];
-  const from = min ?? lo;
-  const to = max ?? hi;
+  // ECharts swaps ends in the wrong order (a fixed end beyond the data)
+  const from = Math.min(min ?? lo, max ?? hi);
+  const to = Math.max(min ?? lo, max ?? hi);
   const labels = enumLabels(fields, a.ctx);
   let texts: string[] = [];
-  if (Number.isFinite(from) && Number.isFinite(to) && from <= to) {
+  if (Number.isFinite(from) && Number.isFinite(to)) {
     texts = labels
       ? [...labels].filter(([v]) => v >= from - 1 && v <= to + 1).map(([, text]) => text)
       : // a fixed end is labelled too

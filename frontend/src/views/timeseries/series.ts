@@ -180,10 +180,15 @@ function splitNumber(split: string): number {
   return h;
 }
 
+function gcd(a: number, b: number): number {
+  return b === 0 ? a : gcd(b, a % b);
+}
+
 /**
  * The colour of a drawn series, stable while the window and the result change: the theme colour
  * `--rde-c<n>` of its Y shelf position and its split value. The Y fields take turns, so two fields
- * with the same split values 0, 1, 2 .. share no colour before the palette is used up. The text
+ * with the same split values 0, 1, 2 .. share no colour before the palette is used up, and one
+ * field split in as many values as the palette has colours uses them all. The text
  * colour when the theme has no categorical colours (no stylesheet).
  */
 export function seriesColor(
@@ -198,6 +203,9 @@ export function seriesColor(
   const n = colors.categorical.length;
   if (n === 0) return colors.text;
   const turn = Math.max(1, spec.encodings.y.length);
-  const i = (y + (s.split === null ? 0 : splitNumber(s.split) * turn)) % n;
+  const split = s.split === null ? 0 : splitNumber(s.split);
+  // after `period` split values the turns come back to the same colours: shift them by one
+  const period = n / gcd(turn, n);
+  const i = (y + split * turn + Math.floor(split / period)) % n;
   return colors.categorical[i] || colors.text;
 }

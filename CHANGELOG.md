@@ -13,7 +13,7 @@ Versions of Rover Data Explorer (RDE). The plan of each milestone is in
 - Events view: a Tooltip shelf; hovering an event shows the value each of its fields had at the
   start of the event.
 - Shelves: the fields of Y and Tooltip are reordered by dragging a chip onto another one, or with
-  Alt+Up and Alt+Down.
+  Alt+Up and Alt+Down; the help lists the keys.
 
 ### Changed
 

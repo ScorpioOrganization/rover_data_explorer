@@ -226,6 +226,16 @@ describe("Shelf", () => {
       ]);
     });
 
+    it("a drag inside the open menu of a chip does not move the chip", () => {
+      const { shelf } = show("y", three());
+      const chip = within(shelf).getAllByTestId("field-chip")[0] as HTMLElement;
+      fireEvent.click(within(chip).getByRole("button", { name: /^vesc1_current/ }));
+      const menu = screen.getByRole("dialog", { name: /vesc1_current/ });
+      const dataTransfer = { types: [], setData: vi.fn(), getData: () => "" };
+      fireEvent.dragStart(menu, { dataTransfer });
+      expect(dataTransfer.setData).not.toHaveBeenCalled();
+    });
+
     it("a chip dragged from another shelf is not taken", () => {
       const { spy, shelf } = show("y", three());
       const chips = within(shelf).getAllByTestId("field-chip");

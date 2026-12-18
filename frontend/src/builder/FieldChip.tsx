@@ -85,7 +85,8 @@ export function FieldChip(p: {
       draggable={p.order ? true : undefined}
       onKeyDown={onKeyDown}
       onDragStart={(e) => {
-        if (!p.order) return;
+        // not a drag inside its open menu, which comes here too (see onKeyDown)
+        if (!p.order || !e.currentTarget.contains(e.target as Node)) return;
         e.dataTransfer.setData(CHIP_MIME, field);
         e.dataTransfer.effectAllowed = "move";
         p.order.onDragStart();
