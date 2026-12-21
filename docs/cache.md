@@ -230,7 +230,7 @@ per entry ones; the codes marked "session list only" are added by the sessions A
 | Code | Detail | Meaning |
 |---|---|---|
 | `leftover_directory` | the directory | a session directory next to its archive; the archive is used (session list only) |
-| `cut_tail` | | the last record was cut and dropped (also a single record file that lacks a top level field of its type, and from format v4 on any last record that lacks a leaf of its type) |
+| `cut_tail` | | the last record was cut and dropped (also a single record file that lacks a top level field of its type, and from format v4 on any last record that lacks a leaf of its type which the first record has) |
 | `truncated_stream` | decoded bytes | a zstd stream ends inside a frame (a killed recording); the records before are kept |
 | `used_backup` | `main_missing` or `main_shorter` | the backup file was read instead of the main file |
 | `plain_and_zst` | | both `<file>` and `<file>.zst` exist; the `.zst` one is read |

@@ -86,3 +86,10 @@ Consequences:
     the previous length: the shortened list looks complete.
 - The skeleton is computed for the last record, for the record it is compared with, and each
   time a root string record follows a message record.
+
+Refinement for format v4 (M4.9 review, 2026-12-22): the comparison with the type drops the last
+record only when the type fits it (the header has the short name only, so the type can be one of
+another package) and only for leaves the first record of the file has. Only the last record of a
+file can be cut, so a leaf the first record lacks is one the recorder's version of the message did
+not have. A file with a single record has nothing to compare with: recorded with an older message
+definition than `schemas/msgs`, it loses that record, reported as cut.

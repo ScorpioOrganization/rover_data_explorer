@@ -35,6 +35,6 @@ describe("badges", () => {
     for (const code of WARNING_CODES) {
       expect(i18n.exists(`sessions.warning.${code}`), code).toBe(true);
     }
-    expect(WARNING_CODES).toHaveLength(11);
+    expect(WARNING_CODES).toHaveLength(13);
   });
 });

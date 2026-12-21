@@ -23,10 +23,12 @@ export const WARNING_CODES = [
   "plain_and_zst",
   "bad_record",
   "unreadable_entry",
+  "manifest_unreadable",
   "old_format",
   "unresolved_type",
   "clock_backwards",
   "voxel_history_break",
+  "archive_damaged",
 ] as const;
 
 const VERSION_BADGES: Record<string, (typeof BADGE_KEYS)[number]> = {

@@ -146,6 +146,8 @@ struct EntrySink<'c, 'a> {
     held: Option<RawRecord>,
     /// Records with a message (`Map`) released before the held one.
     released_maps: u64,
+    /// Leaf paths of the first of them.
+    first_paths: Option<Vec<String>>,
     stats: EntryStats,
     /// Set once the type is decided and has a voxel field.
     voxel: Option<VoxelSink<BufWriter<File>>>,
@@ -172,6 +174,7 @@ impl<'c, 'a> EntrySink<'c, 'a> {
             phase: Phase::Pending(Vec::new()),
             held: None,
             released_maps: 0,
+            first_paths: None,
             stats: EntryStats::new(),
             voxel: None,
             voxel_field: None,
@@ -281,6 +284,9 @@ impl<'c, 'a> EntrySink<'c, 'a> {
     fn release(&mut self, record: RawRecord) -> Result<(), IngestError> {
         if matches!(record.value, Value::Map(_)) {
             self.released_maps += 1;
+            if self.first_paths.is_none() {
+                self.first_paths = Some(self.written_paths(&record.value));
+            }
         }
         match &mut self.phase {
             Phase::Pending(records) => {
@@ -353,23 +359,45 @@ impl<'c, 'a> EntrySink<'c, 'a> {
         }
     }
 
-    /// The resolved type of the entry has a leaf `last` lacks (the payload field of a voxel entry
-    /// counts as present when its offset replaced it).
+    /// Leaf paths of a record as it was written: the payload field of a voxel entry is there again
+    /// instead of the offset that replaced it.
+    fn written_paths(&self, value: &Value) -> Vec<String> {
+        let mut paths = leaf_paths(value);
+        if let Some(field) = &self.voxel_field
+            && value.get("data_offset").is_some()
+        {
+            paths.retain(|p| p != "data_offset" && p != "data_len");
+            paths.push(field.clone());
+        }
+        paths
+    }
+
+    /// `last` lacks a leaf of the resolved type because it was cut. Not when it has a path the
+    /// type does not know (then the type is another one of the same short name), and not for a
+    /// leaf the first record of the file lacks too: only the last record can be cut, so the
+    /// recorder's definition of the type does not have that leaf.
     fn misses_leaf(&self, last: &RawRecord) -> bool {
+        let registry = self.ctx.registry;
         let Some(ty) = self.type_with(last) else {
             return false;
         };
-        let mut present = leaf_paths(&last.value);
-        if let Some(field) = &self.voxel_field
-            && last.value.get("data_offset").is_some()
-        {
-            present.push(field.clone());
+        let Some(leaves) = registry.leaf_paths(&ty) else {
+            return false;
+        };
+        let present = self.written_paths(&last.value);
+        let known = |path: &String| {
+            let element = format!("{path}[].");
+            leaves.iter().any(|l| l == path || l.starts_with(&element))
+        };
+        if !present.iter().all(known) {
+            return false;
         }
-        !self
-            .ctx
-            .registry
-            .missing_leaf_paths(&ty, &present)
-            .is_empty()
+        let mut missing = registry.missing_leaf_paths(&ty, &present);
+        if let Some(first) = &self.first_paths {
+            let never_written = registry.missing_leaf_paths(&ty, first);
+            missing.retain(|leaf| !never_written.contains(leaf));
+        }
+        !missing.is_empty()
     }
 
     /// The resolved type of the entry has a top level field `last` lacks (the payload field of

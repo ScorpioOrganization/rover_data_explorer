@@ -547,6 +547,47 @@ fn v4_last_record_missing_leaf_is_dropped() {
     assert_eq!(poses_kept(V3, &[false, true, true]), (3, vec![]));
 }
 
+/// Only the last record of a file can be cut, so a leaf the first record lacks too is one the
+/// recorder's definition of the type does not have.
+#[test]
+fn v4_older_message_definition_keeps_the_last_record() {
+    use FormatVersion::V4;
+    assert_eq!(poses_kept(V4, &[true, true, true]), (3, vec![]));
+    assert_eq!(poses_kept(V4, &[true, true]), (2, vec![]));
+}
+
+/// The header has the short name only: a type of another package with the same name says nothing
+/// about a cut.
+#[test]
+fn v4_type_that_does_not_fit_drops_nothing() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = session_dir(&tmp);
+    let record = |k: i64| {
+        let value = msg(&[("a", Val::Int(k)), ("b", Val::Float(0.5))]);
+        (T0 + k * S, value)
+    };
+    write(
+        &dir,
+        "many",
+        "Path",
+        FormatVersion::V4,
+        &[record(1), record(2), record(3)],
+    );
+    write(&dir, "single", "Path", FormatVersion::V4, &[record(1)]);
+    write_manifest(
+        &dir,
+        vec![
+            entry("many", "foo_msgs/msg/Path"),
+            entry("single", "foo_msgs/msg/Path"),
+        ],
+    );
+    let out = run(&dir);
+    for (name, count) in [("many", 3), ("single", 1)] {
+        assert_eq!(out.topic(name).count, count, "{name}");
+        assert_eq!(out.codes(name), Vec::<String>::new(), "{name}");
+    }
+}
+
 #[test]
 fn ingest_version_row_for_m4_9() {
     let doc = std::fs::read_to_string(repo().join("docs/cache.md")).unwrap();
