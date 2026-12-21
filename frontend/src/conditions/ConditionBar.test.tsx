@@ -65,6 +65,19 @@ function renderBar() {
 const chip = (id: string) => screen.getByTestId(`condition-${id}`);
 
 describe("ConditionBar", () => {
+  it("Escape in the field search of the form clears it and keeps the form", () => {
+    mockFetch({ [CONDITIONS]: answer({}) });
+    renderBar();
+    fireEvent.click(screen.getByRole("button", { name: t("conditions.add") }));
+    const search = screen.getByRole("searchbox");
+    fireEvent.change(search, { target: { value: "vesc" } });
+    fireEvent.keyDown(search, { key: "Escape" });
+    expect(search).toHaveValue("");
+    expect(screen.getByTestId("condition-form")).toBeInTheDocument();
+    fireEvent.keyDown(search, { key: "Escape" });
+    expect(screen.queryByTestId("condition-form")).toBeNull();
+  });
+
   it("a chip has its whole text as title, with the reason when it failed", () => {
     // no such topic
     const broken: Condition = {

@@ -42,7 +42,7 @@
     },
     "shelf_y": {
       "title": "Y",
-      "body": "The vertical axis. A time series can show several fields here, each as its own series."
+      "body": "The vertical axis. A time series can show several fields here, each as its own series. Fields of one unit share an axis, a field of another unit gets the next one, up to four. Click a field to move it to another axis."
     },
     "shelf_color": {
       "title": "Color",
@@ -66,7 +66,7 @@
     },
     "inspector_mark": {
       "title": "Mark",
-      "body": "How the data is drawn: line, scatter, table, events and others. Marks that do not fit the fields on the shelves are disabled."
+      "body": "How the data is drawn: line, scatter, table, events and others. The list offers every mark; choosing one removes the fields that it does not draw. Show me offers only the marks that fit the fields on the shelves."
     },
     "inspector_showme": {
       "title": "Show me",
@@ -98,7 +98,7 @@
     },
     "view_bar": {
       "title": "Bar chart",
-      "body": "One bar per category or per bin of a field. The height is an aggregate of the Y field (count, mean, sum and others) over the time window. Split by draws one bar per value in each group; values beyond the limit are summed as Other."
+      "body": "One bar per category or per bin of a field. The height is an aggregate of the Y field (count, mean, sum and others) over the time window. Split by draws one bar per value in each group; values beyond the limit share one bar, Other."
     },
     "view_histogram": {
       "title": "Histogram",
@@ -138,11 +138,11 @@
     },
     "panel_workspace": {
       "title": "Workspace",
-      "body": "The views, their layout, the conditions, the time window and the playhead of a session. It is saved automatically a second after each change and restored the next time you open the session."
+      "body": "The views, their layout, the conditions, the time window and the playhead of a session. It is saved automatically a second after your last change, during playback within five seconds, and restored the next time you open the session. While the header says that saving is off, nothing is saved; export the workspace to keep it."
     },
     "help_tour": {
       "title": "Tour",
-      "body": "A short walk through the main parts of the app: opening a session, the data tree, a new view, the time window, conditions, export and templates. It starts on first use and again from the Help menu."
+      "body": "A short walk through the main parts of the app: opening a session, the data tree, a new view, the time window, conditions, export and templates. The welcome card on the session list offers it on first use, and the Help menu starts it at any time."
     },
     "tour": {
       "count": "{{n}} / {{total}}",
@@ -202,7 +202,7 @@
       },
       "exporting": {
         "title": "Exporting",
-        "body": "Export in the header, or in the menu of a view, saves the view. PNG and SVG save the picture. CSV and JSON save the data for the current time window at full resolution, even where the picture shows fewer points.\n\nThe Export menu in the header also saves the whole workspace (views, conditions and time window) as a file, and imports one, for example from another session; it replaces the workspace you have open."
+        "body": "Export in the header, or in the menu of a view, saves the view. PNG and SVG save the picture, with the notices of the view as text lines below it. CSV and JSON save the data for the current time window at full resolution, even where the picture shows fewer points.\n\nThe Export menu in the header also saves the whole workspace (views, conditions and time window) as a file, and imports one, for example from another session; it replaces the workspace you have open."
       },
       "shortcuts": {
         "title": "Keyboard shortcuts",

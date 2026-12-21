@@ -47,11 +47,18 @@ Layout and builder decisions: [0010](../decisions/0010-docking-layout-shelves-bu
 
 - Panes are resizable; views can be tabbed, split, moved, duplicated, closed. The arrangement is
   part of the workspace and is saved with it.
-- The workspace (views, layout, conditions, window and playhead) is saved one second after each
-  change. When another tab or window saved the same session's workspace meanwhile, the save is
+- The workspace (views, layout, conditions, window and playhead) is saved one second after the last
+  change; an edit of views, layout or conditions waits five seconds at most, so it is saved during
+  playback too. When another tab or window saved the same session's workspace meanwhile, the save is
   refused (docs/api.md, revision) and a dialog says "This workspace was changed in another tab or
-  window." with **Load theirs** (the saved copy replaces the unsaved changes here) and **Keep
-  mine** (this workspace is saved over theirs); nothing is saved until one is chosen.
+  window." with **Load theirs** (the saved copy replaces the unsaved changes here) and **Keep mine**
+  (this workspace is saved over theirs); nothing is saved until one is chosen. A save of this page
+  whose answer was lost on the way does not count as a change elsewhere.
+- When the saved workspace cannot be loaded, saving is off, so it is not overwritten by views that
+  never saw it. The header says "Saving is off" until a Retry loads it, or a template or an import
+  replaces it. The page asks before it is closed with changes, leaving the session says that they
+  were not saved, and "Export workspace" keeps them in a file. While the saved workspace still
+  loads, that export is refused: it would be empty.
 - Clicking a view selects it; the inspector follows the selection.
 - Every view header has a title, a "?" popover explaining the view, and a menu (duplicate, export,
   close, reset).
@@ -68,9 +75,9 @@ Layout and builder decisions: [0010](../decisions/0010-docking-layout-shelves-bu
   messages as a child node (`data[]`) whose fields can split series (for example by `device_name`).
 - Search filters topics and fields as you type (Ctrl+K focuses it).
 - Fields are dragged onto shelves; double click adds the field to the selected view.
-- A list of numbers (for example `joint_states.position`) is added as its first element
-  (`joint_states.position[0]`), by double click, drop and the shelf field picker alike. A field
-  the target shelf does not take (a list of texts on Y) is refused with a toast that says why, the
+- A list of numbers (for example `joint_states.position`) is added as one element: its row has a
+  number box that chooses it (`joint_states.position[3]`, 0 until changed), for double click, Enter
+  and drag; the shelf field picker always adds element 0. A field the target shelf does not take (a list of texts on Y) is refused with a toast that says why, the
   same rule as a drop on an inspector shelf.
 
 ### Inspector and shelves
@@ -94,7 +101,9 @@ Layout and builder decisions: [0010](../decisions/0010-docking-layout-shelves-bu
   Events and Summary read every field on its own times and never show it.
 - **Style**: title, axis labels, colour scale, bin size, ranges.
 - **Export**: PNG, SVG, CSV, JSON of this view; disabled with the reason when the view shows
-  nothing (every lane of an Events view hidden).
+  nothing (every lane of an Events view hidden). An image has the notices of
+  the view (points, axes or split values left out, larger cells) as text lines below the chart. A
+  view that shows a message instead of a chart gives no image and says so.
 
 ### New view
 
@@ -146,12 +155,12 @@ Layout and builder decisions: [0010](../decisions/0010-docking-layout-shelves-bu
 
 | View | Behaviour |
 |---|---|
-| Time series | several fields, each drawn at its own topic's times, second Y axis, legend toggles, crosshair tooltip with the previous sample of every topic within its hold, condition bands, drag to zoom; the margins grow with the axis labels, and two fields with the same split values get different colours while the palette lasts |
+| Time series | several fields, each drawn at its own topic's times, up to four Y axes (left, right, second left, second right): a field added to Y goes to the axis of its unit, the chip menu moves it, an axis with one line has its colour, and outer axes that would leave the plot less than half of the width are left out with a note; legend toggles, crosshair tooltip with the previous sample of every topic within its hold (with time bins the value of the bin; a count has no unit), condition bands, drag to zoom; the margins grow with the axis labels, and two fields with the same split values get different colours while the palette lasts |
 | Table | one topic, virtual scrolling, sort, per column filters (`<-80`, text), click a row for the raw record drawer (indented tree as recorded) |
 | Events and states | shelves Y, Tooltip (several fields; the hover tooltip shows the value each had at the start of the event, or "no sample" beyond its hold) and Filter; one lane per field (enum, bool, text, integer; fields of message arrays have no events), its name in a label column of at most about 40 % of the view width (a longer name is cut at its start, the hover tooltip shows it whole): state fields as coloured bands with names, counters and errors as markers (errors red, warnings amber), click to move the playhead; arrow keys choose an item and Enter moves the playhead to it; Style hides and orders lanes (a removed field forgets its lane settings; a hidden lane is not requested and not exported; with every lane hidden the view says so) |
 | Summary | tiles with min, max, mean, count, time in state, for chosen fields, over the window |
 | Map 2D | ground plane x and y of `map` (metres, equal scale): path coloured by any field, heatmap bins with aggregation and cell size, goals, planned paths, base, robot at playhead, colour bar, scale bar, area brush |
-| Scatter, bar, histogram | any fields including Time; binning and aggregation; split by field |
+| Scatter, bar, histogram | any fields including Time; binning and aggregation; split by field: the 15 values with the most samples and one group Other for the rest; the legend of a scatter hides and shows split values and the view keeps the choice, the legend of bars only names them |
 | 3D scene | voxel map at playhead or final, coarse level for the whole area and full detail in a crop box, colour by height or time first seen, robot, path, markers, click a voxel for details, play along the timeline. Needs WebGPU; otherwise explains why and offers Map 2D |
 
 Linked behaviour: hover in one time view shows the crosshair in all; the playhead is shared; the
@@ -174,7 +183,10 @@ excluded by conditions, alignment tolerance too small) and offers the fix.
   keyboard shortcuts, about the data (receive time, precision, old formats).
 - "?" popovers on every panel, inspector section and shelf.
 - Keyboard: Space play and pause, Left and Right step, Ctrl+K search, N new view, ? help, Esc close, Alt+Up
-  and Alt+Down move a field on its shelf.
+  and Alt+Down move a field on its shelf. Space, Left, Right and N do nothing while the focus is in
+  an open popover (a menu, a form, a field picker) or a dialog. A popover with a field search opens
+  with the focus in it. Esc in a field search with text clears the text; the next Esc closes the
+  popover, dialog or tour.
 
 ## Mockups
 

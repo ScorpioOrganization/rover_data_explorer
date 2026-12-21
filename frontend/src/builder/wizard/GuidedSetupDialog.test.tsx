@@ -100,6 +100,18 @@ describe("GuidedSetupDialog", () => {
     expect(chosen).toHaveTextContent("vesc1_current.data");
   });
 
+  it("Escape in the search clears it; the next one closes the setup", () => {
+    const { onClose } = show();
+    click(/Value over time/);
+    const search = screen.getByRole("searchbox");
+    fireEvent.change(search, { target: { value: "vesc" } });
+    fireEvent.keyDown(search, { key: "Escape" });
+    expect(search).toHaveValue("");
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.keyDown(search, { key: "Escape" });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
   it("the picker offers only the fields of the goal", () => {
     show();
     click(/Events and states/);

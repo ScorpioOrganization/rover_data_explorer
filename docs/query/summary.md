@@ -22,7 +22,8 @@ type:
 
 Bools count as 0 and 1 and enums as their code, also for an explicit aggregate. Texts and whole lists can
 only be counted. Null, nan and infinity are no values and are not counted. `first` and `last` go by
-receive time, then by the order in the file. A `mean` or `sum` beyond the range of a float is null.
+receive time, then by the order in the file. A `mean` of an angle that jumps from pi to -pi is misleading
+([bins.md](bins.md), "Values"). A `mean` or `sum` beyond the range of a float is null.
 
 A field can be on Y more than once, with different aggregates: each gives its own rows.
 

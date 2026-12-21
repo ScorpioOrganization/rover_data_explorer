@@ -1,5 +1,5 @@
 import { QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { Table } from "apache-arrow";
 import * as echarts from "echarts/core";
 import type { ReactNode } from "react";
@@ -18,7 +18,7 @@ import { mockCanvas } from "../../test/canvas";
 import { mockFetch } from "../../test/fetchMock";
 import { at } from "../../test/fixtures/schema";
 import { TEST_SCHEMA, makeTable } from "../common2d";
-import { getViewHandle } from "../viewHandles";
+import { NothingDrawnError, getViewHandle } from "../viewHandles";
 import { scatterType } from "./index";
 import { ScatterRenderer } from "./ScatterRenderer";
 
@@ -131,6 +131,47 @@ describe("ScatterRenderer", () => {
       const { encodings } = (c.body as QueryRequest).view;
       expect(encodings).toMatchObject({ split: null, size: null });
     }
+  });
+
+  it("a click in the legend hides a split value and is kept in the style", async () => {
+    const split = makeTable(
+      {
+        x: [5, 50],
+        y: [10, 20],
+        color: [null, null],
+        size: [null, null],
+        split: ["a", "b"],
+        t_ns: [BigInt(at(0)), BigInt(at(1))],
+        segment: [0, 0],
+      },
+      Object.fromEntries(points().schema.metadata),
+    );
+    const s = {
+      ...addFieldToSpec(spec, STATE, "split"),
+      style: { point_size: 9, hidden: ["old"] },
+    };
+    const { onChange } = show(s, split);
+    await waitFor(() => expect(chartOf()?.getOption().series).toHaveLength(2));
+    act(() => chartOf()?.dispatchAction({ type: "legendToggleSelect", name: "b" }));
+    expect(onChange).toHaveBeenLastCalledWith({
+      ...s,
+      style: { point_size: 9, hidden: ["old", "b"] },
+    });
+  });
+
+  it("the image says what the notices on the screen say", async () => {
+    show(spec, points({ "rde.downsampled": "true", "rde.total_rows": "90000" }));
+    const note = (await screen.findByText(/2 of 90000 points/)).textContent ?? "";
+    const svg = await (await getViewHandle(spec.id)?.toSvg())?.text();
+    const text = new DOMParser().parseFromString(svg ?? "", "image/svg+xml").documentElement
+      .textContent;
+    expect(text?.replace(/\s+/g, "")).toContain(note.replace(/\s+/g, ""));
+  });
+
+  it("a view without a chart gives no image", async () => {
+    const s = addFieldToSpec(emptyViewSpec("scatter"), PING, "x");
+    show(s);
+    await expect(getViewHandle(s.id)?.toPng()).rejects.toBeInstanceOf(NothingDrawnError);
   });
 
   it("exports the chart as svg", async () => {

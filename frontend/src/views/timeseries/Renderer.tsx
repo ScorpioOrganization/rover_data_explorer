@@ -9,27 +9,30 @@ import type { Interval } from "../../model/generated/Interval";
 import type { ViewSpec } from "../../model/generated/ViewSpec";
 import { effectiveTimeFormat, formatTime, sessionWindow } from "../../model/time";
 import {
-  chartToPng,
+  optionToPng,
   optionToSvg,
   useECharts,
   type ECharts,
   type EChartsOption,
 } from "../common/echarts";
 import { emptyReason } from "../common/emptyReason";
+import { withNotes } from "../common/imageNotes";
+import { hiddenAfter } from "../common/legend";
 import { nullStampRows } from "../common/nullStamps";
 import { ViewEmptyState } from "../common/ViewEmptyState";
 import type { RendererProps } from "../types";
-import { useRegisterViewHandle, type ViewHandle } from "../viewHandles";
+import { NothingDrawnError, useRegisterViewHandle, type ViewHandle } from "../viewHandles";
 import {
   OVERLAY_ID,
   buildTimeSeriesOption,
   overlayLines,
   plotArea,
+  undrawnAxes,
   withOverlayLines,
 } from "./buildOption";
 import { drawnSeries, parseSeriesName, seriesColor, seriesLabel, seriesOf } from "./series";
 import { readStyle } from "./style";
-import { formatNumber, formatValue } from "./format";
+import { formatNumber, formatValue, isPlainSeries } from "./format";
 import { valuesAt } from "./tooltip";
 import "./timeseries.css";
 
@@ -108,15 +111,8 @@ export function TimeSeriesRenderer({
   const chartEl = useRef<HTMLDivElement>(null);
   const plotEl = useRef<HTMLDivElement>(null);
   const chart = useECharts(chartEl, option, {
-    legendselectchanged: (p) => {
-      const selected = (p as { selected?: Record<string, boolean> }).selected ?? {};
-      // series of the style that are not in this result keep their state
-      const kept = (style.hidden ?? []).filter((name) => !(name in selected));
-      const off = Object.entries(selected)
-        .filter(([, on]) => !on)
-        .map(([name]) => name);
-      onChange({ ...spec, style: { ...spec.style, hidden: [...kept, ...off] } });
-    },
+    legendselectchanged: (p) =>
+      onChange({ ...spec, style: { ...spec.style, hidden: hiddenAfter(p, style.hidden ?? []) } }),
   });
 
   // Pushes the mark lines after every commit in which the chart, its option or the lines
@@ -149,22 +145,46 @@ export function TimeSeriesRenderer({
     pushed.current = { chart: c, option, lines };
   });
 
-  // Image exports: the live chart as PNG, the same option rendered at the view size as SVG.
-  const latest = useRef({ option, lines, width, height });
+  // What the chart does not show, above it and below it in an exported image.
+  const nulls = nullStampRows(table);
+  const undrawn = undrawnAxes(option);
+  const splitLeftOut = meta?.splitValuesLeftOut ?? 0;
+  const notes: { id: string; text: string }[] = [];
+  if (nulls.count > 0) {
+    const series = nulls.series.join(", ");
+    notes.push({
+      id: "null-stamps",
+      text: t("timeseries.nullStampRows", { count: nulls.count, series }),
+    });
+  }
+  if (splitLeftOut > 0) {
+    notes.push({
+      id: "split-left-out",
+      text: t("timeseries.splitLeftOut", { count: splitLeftOut }),
+    });
+  }
+  if (undrawn > 0) {
+    notes.push({ id: "undrawn-axes", text: t("timeseries.undrawnAxes", { count: undrawn }) });
+  }
+
+  // Image exports: the option on screen with the notes, rendered afresh at the size of the chart.
+  const latest = useRef({ option, lines, notes });
   useLayoutEffect(() => {
-    latest.current = { option, lines, width, height };
+    latest.current = { option, lines, notes };
   });
   // One handle per mount: its functions read the chart and the latest option when called.
-  const [handle] = useState<ViewHandle>(() => ({
-    toPng: () => {
+  const [handle] = useState<ViewHandle>(() => {
+    const image = async <T,>(render: (o: EChartsOption, w: number, h: number) => T) => {
       const c = chart.current;
-      return c ? chartToPng(c) : Promise.reject(new Error("the time series chart is not shown"));
-    },
-    toSvg: async () => {
-      const l = latest.current;
-      return optionToSvg(withOverlayLines(l.option, l.lines), l.width, l.height);
-    },
-  }));
+      if (!c) throw new NothingDrawnError();
+      const { option, lines, notes } = latest.current;
+      const texts = notes.map((n) => n.text);
+      const all = withOverlayLines(option, lines);
+      const img = withNotes(all, texts, c.getWidth(), c.getHeight());
+      return render(img.option, c.getWidth(), img.height);
+    };
+    return { toPng: async () => image(optionToPng), toSvg: () => image(optionToSvg) };
+  });
   useRegisterViewHandle(spec.id, handle);
 
   /** The pointer in the plot: position, the time under it (x clamped to the plot) and inside. */
@@ -230,7 +250,6 @@ export function TimeSeriesRenderer({
   const banner = reason?.kind === "tolerance_too_small" && reason.partial;
   if (reason && !banner) return <ViewEmptyState reason={reason} spec={spec} onChange={onChange} />;
 
-  const nulls = nullStampRows(table);
   const fmt = effectiveTimeFormat(spec.encodings.x, mode);
   const hidden = new Set(style.hidden ?? []);
   const all = table ? seriesOf(table) : [];
@@ -238,9 +257,7 @@ export function TimeSeriesRenderer({
   const colorOf = new Map(drawn.map((s) => [s.name, seriesColor(s, spec, colors)]));
   const tooltipRows =
     pointer && table && !drag
-      ? valuesAt(table, pointer.ns, meta?.downsampled ? meta.bucketNs : 0, ctx).filter(
-          (r) => !hidden.has(r.series),
-        )
+      ? valuesAt(table, pointer.ns, meta?.bucketNs ?? 0, ctx).filter((r) => !hidden.has(r.series))
       : [];
   const boolText = (b: boolean) =>
     b ? t("timeseries.tooltip.true") : t("timeseries.tooltip.false");
@@ -250,11 +267,11 @@ export function TimeSeriesRenderer({
   return (
     <div className="rde-ts" data-rows={table ? table.numRows : undefined}>
       {reason && <ViewEmptyState reason={reason} spec={spec} onChange={onChange} />}
-      {nulls.count > 0 && (
-        <div className="rde-ts-note">
-          {t("timeseries.nullStampRows", { count: nulls.count, series: nulls.series.join(", ") })}
+      {notes.map((note) => (
+        <div key={note.id} className="rde-ts-note" data-testid={note.id}>
+          {note.text}
         </div>
-      )}
+      ))}
       <div
         ref={plotEl}
         className="rde-ts-plot"
@@ -317,10 +334,14 @@ export function TimeSeriesRenderer({
             </div>
             {tooltipRows.map((r) => {
               const s = parseSeriesName(r.series);
+              const shelf = s.tooltip ? encodings.tooltip : encodings.y;
+              const encoding = shelf.find((e) => e.field === s.field);
               const value =
                 r.v === null
                   ? t("timeseries.tooltip.noValue")
-                  : formatValue(r.v, s.field, ctx, boolText);
+                  : isPlainSeries(encoding, encodings, ctx)
+                    ? formatNumber(r.v)
+                    : formatValue(r.v, s.field, ctx, boolText);
               const range =
                 meta?.downsampled && r.vMin !== null && r.vMax !== null && r.vMin !== r.vMax
                   ? `${formatNumber(r.vMin)} .. ${formatNumber(r.vMax)}`

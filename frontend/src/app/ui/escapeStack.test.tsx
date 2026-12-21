@@ -54,6 +54,23 @@ describe("escapeStack", () => {
     expect(outer).not.toHaveBeenCalled();
   });
 
+  it("leaves Escape to a search that clears its text first", () => {
+    const close = vi.fn();
+    const seen = vi.fn();
+    render(
+      <Layer name="dialog" onClose={close}>
+        <input data-escape-clears data-testid="search" defaultValue="vesc" onKeyDown={seen} />
+      </Layer>,
+    );
+    const search = screen.getByTestId<HTMLInputElement>("search");
+    fireEvent.keyDown(search, { key: "Escape" });
+    expect(seen).toHaveBeenCalledTimes(1);
+    expect(close).not.toHaveBeenCalled();
+    search.value = "";
+    fireEvent.keyDown(search, { key: "Escape" });
+    expect(close).toHaveBeenCalledTimes(1);
+  });
+
   it("does nothing for inactive layers", () => {
     const close = vi.fn();
     function Inactive() {

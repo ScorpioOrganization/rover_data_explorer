@@ -13,7 +13,7 @@ import { addFieldToSpec, emptyViewSpec } from "../../model/viewSpec";
 import { arrowResponse } from "../../test/arrow";
 import { apiErrorResponse, mockFetch } from "../../test/fetchMock";
 import { S0, at } from "../../test/fixtures/schema";
-import { getViewHandle } from "../viewHandles";
+import { NothingDrawnError, getViewHandle } from "../viewHandles";
 import { GRID } from "./buildOption";
 import { eventsCtx as ctx, eventsSchema, eventsTable, sampleRows } from "./fixtures";
 import { EventsRenderer } from "./Renderer";
@@ -290,6 +290,14 @@ describe("Renderer", () => {
     expect(screen.queryByTestId("events-plot")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Show all lanes" }));
     expect(onChange.mock.calls[0]?.[0].style).toEqual({ hidden: [] });
+  });
+
+  it("a view without a chart gives no image", async () => {
+    mockFetch({ [QUERY]: () => arrowResponse(eventsTable(sampleRows)) });
+    const spec = { ...specOf(), style: { hidden: [...FIELDS] } };
+    show(spec);
+    await expect(getViewHandle(spec.id)?.toPng()).rejects.toBeInstanceOf(NothingDrawnError);
+    await expect(getViewHandle(spec.id)?.toSvg()).rejects.toBeInstanceOf(NothingDrawnError);
   });
 
   it("hidden event lanes are not requested", async () => {

@@ -18,9 +18,10 @@ import {
   type TooltipTable,
 } from "../common2d";
 import type { RendererProps } from "../types";
-import { useRegisterViewHandle, type ViewHandle } from "../viewHandles";
+import { NothingDrawnError, useRegisterViewHandle, type ViewHandle } from "../viewHandles";
 import { optionToPng, optionToSvg, useECharts, type EChartsOption } from "./echarts";
 import { emptyReason } from "./emptyReason";
+import { withNotes } from "./imageNotes";
 import { useLayerResults } from "./layerQueries";
 import { nullStampRows } from "./nullStamps";
 import { useAsOf } from "./useAsOf";
@@ -48,12 +49,14 @@ export function ChartView(
     asked: ViewSpec | null;
     tooltips(asked: ViewSpec, ctx: SchemaContext): TooltipLayer[];
     draw: DrawChart;
+    /** A click in the legend: the ECharts event `legendselectchanged` (see hiddenAfter). */
+    onLegend?(event: unknown): void;
     /** What the view leaves out, and what the result says about itself. */
     notes?: string[];
     resultNotes?(table: Table, meta: ResultMeta): string[];
   },
 ) {
-  const { spec, ctx, height, onChange, asked, tooltips, draw } = p;
+  const { spec, ctx, height, onChange, asked, tooltips, draw, onLegend } = p;
   const { t } = useTranslation();
   const query = useMemo(() => asked ?? { ...spec, encodings: NO_ENCODINGS }, [asked, spec]);
   const { table, meta, error, loading } = useViewData(query);
@@ -79,30 +82,12 @@ export function ChartView(
     [draw, table, spec, encodings, ctx, t, utc, mode, height, tips],
   );
   const chartEl = useRef<HTMLDivElement>(null);
-  const chart = useECharts(chartEl, option);
-
-  const latest = useRef(option);
-  useLayoutEffect(() => {
-    latest.current = option;
-  });
-  const [handle] = useState<ViewHandle>(() => {
-    const image = async <T,>(render: (o: EChartsOption, w: number, h: number) => T) => {
-      const c = chart.current;
-      if (!c) throw new Error("the view has no chart to draw");
-      return render(latest.current, c.getWidth(), c.getHeight());
-    };
-    return { toPng: async () => image(optionToPng), toSvg: () => image(optionToSvg) };
-  });
-  useRegisterViewHandle(spec.id, handle);
+  const chart = useECharts(chartEl, option, onLegend && { legendselectchanged: onLegend });
 
   const reason =
     emptyReason(spec, ctx, meta, table?.numRows ?? 0, error) ??
     (asked ? null : ({ kind: "no_fields" } as const));
   const banner = reason?.kind === "tolerance_too_small" && reason.partial;
-  if (reason && !banner) {
-    return <ViewEmptyState reason={reason} spec={spec} onChange={onChange} />;
-  }
-
   const notes = [...(p.notes ?? [])];
   if (table && meta) notes.push(...(p.resultNotes?.(table, meta) ?? []));
   const raised = table && binsRaisedNote(table, { ...spec, encodings }, ctx, t);
@@ -120,6 +105,27 @@ export function ChartView(
       notes.push(t("common2d.tooltip_failed", problem));
     }
   }
+
+  const latest = useRef({ option, notes });
+  useLayoutEffect(() => {
+    latest.current = { option, notes };
+  });
+  const [handle] = useState<ViewHandle>(() => {
+    const image = async <T,>(render: (o: EChartsOption, w: number, h: number) => T) => {
+      const c = chart.current;
+      if (!c) throw new NothingDrawnError();
+      const { option, notes } = latest.current;
+      const img = withNotes(option, notes, c.getWidth(), c.getHeight());
+      return render(img.option, c.getWidth(), img.height);
+    };
+    return { toPng: async () => image(optionToPng), toSvg: () => image(optionToSvg) };
+  });
+  useRegisterViewHandle(spec.id, handle);
+
+  if (reason && !banner) {
+    return <ViewEmptyState reason={reason} spec={spec} onChange={onChange} />;
+  }
+
   const rows = table ? { [isBinnedTable(table) ? "cell" : "point"]: table.numRows } : {};
   return (
     <div

@@ -11,6 +11,10 @@ use crate::QueryError;
 use crate::meta;
 use crate::session::{Ctx, ident};
 
+/// Most split values of a view: a time series leaves the others out, bars and histograms put them
+/// into one group.
+pub(crate) const MAX_SPLITS: usize = 15;
+
 /// The schema metadata every result carries (interfaces.md "Query result layouts") plus `extra`.
 pub(crate) fn result_metadata(
     kind: &str,

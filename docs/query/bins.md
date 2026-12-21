@@ -44,6 +44,9 @@ from `rde.bin_x` of the first.
 | `histogram` | the number of samples |
 
 - A bool counts as 0 and 1, so its mean is the share of `true`. An enum counts as its code.
+- An angle is a number like any other: the mean of headings on both sides of pi and -pi (3.1 and -3.1 rad,
+  almost the same direction) is near 0, the opposite direction. This holds for the time bins of a time
+  series and for a summary too. Use `first` or `last`, or color points instead of cells.
 - The median of an even number of values is the middle of the two in the middle. `first` and `last`
   go by the time of the samples.
 - Null, nan and infinity are no values: they are in no cell and in no count.

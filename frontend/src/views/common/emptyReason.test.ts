@@ -18,6 +18,7 @@ function meta(m: Partial<ResultMeta> = {}): ResultMeta {
     rowsInWindow: 10,
     rowsAfterConditions: 10,
     unmatchedSeries: [],
+    splitValuesLeftOut: 0,
     failedConditions: [],
     bucketNs: 0,
     truncated: false,

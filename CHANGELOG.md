@@ -2,21 +2,74 @@
 
 Versions of Rover Data Explorer (RDE). The plan of each milestone is in
 
-## Unreleased
+## 0.2.0 (2026-12-21)
+
+Second release (milestone M3): the 2D map and more kinds of views, templates, guided setup and
+help.
+
+Every session has to be ingested again with this version (click Ingest once per session): the
+ingest writes new columns and events, and the cache records more. Saved workspaces are kept. They
+live in the cache folder, so do not delete it.
 
 ### Added
 
-- Configuration: `query.max_open_sessions` (default 8, profile small 3) limits how many sessions
-  keep their query engine open; opening one more closes the one used longest ago, so a long
-  running server no longer holds the memory of every session it ever showed.
-- Configuration: `allowed_hosts` takes an IPv6 address in brackets (`[fd00::5]`).
+- Map 2D: the driven path coloured by any field, a heatmap in cells with an aggregation and a cell
+  size, goals, planned paths, the base and the robot at the playhead, scale bar, colour
+  bar. Dragging an area with the brush adds it as a condition.
+- Scatter, with points or as a heatmap of two fields; Bar and Histogram, with bins, aggregation and
+  a split; Summary, tiles with minimum, maximum, mean, median, count and the time in each state.
+- "Show me" offers the marks that fit the fields on the shelves; shelves for Color and Size.
+- Templates: Health check, Radio coverage, Drive and power, Autonomy run and Blind spots. A
+  template binds to the topics the session has and names the views it had to leave out.
+- Guided setup: asks what you want to see, then the fields, and shows a preview before it adds the
+  view.
+- Help: a tour of seven steps, a help sheet (`?`), a "?" on every panel, inspector section and
+  shelf, a welcome card on the first start and a start panel in an empty workspace. `N` adds a
+  view.
+- Time series: up to four Y axes (Left, Right, Left 2, Right 2). A field added to Y goes to the
+  axis of its unit, and "Axis" in the menu of its chip moves it. An axis with one line has the
+  colour of that line. Saved views keep their axes.
+- Workspace: the header shows "Saving is off" when the saved workspace could not be loaded; closing
+  the page asks first, and leaving the session says that the changes were not saved.
+- A synthetic sample session inside the app, listed after your own sessions.
+- Derived fields: yaw, pitch and roll of orientations and the speed of positions
+  ([docs/derived-fields.md](docs/derived-fields.md)).
+- Conditions: "inside an area" of the map.
+- Events of fields inside lists of messages, one lane per element, for example `restart_counter` of
+  each CAN device.
 - Events view: a Tooltip shelf; hovering an event shows the value each of its fields had at the
   start of the event.
 - Shelves: the fields of Y and Tooltip are reordered by dragging a chip onto another one, or with
   Alt+Up and Alt+Down; the help lists the keys.
+- The time display of the timeline (clock or since start) applies to every view; a view can still
+  choose its own.
+- Data tree: a list of numbers has a box that chooses the element to add.
+- Keyboard: the data tree, the menus and the dialogs work without a mouse.
+- Configuration: `query.max_points_2d` (default 20000, profile small 5000) limits the points of a
+  Map 2D or Scatter layer, `query.max_bins` (20000, small 5000) the cells of a heatmap and the bars
+  of a histogram.
+- Configuration: `query.max_open_sessions` (default 8, profile small 3) limits how many sessions
+  keep their query engine open; opening one more closes the one used longest ago, so a long
+  running server no longer holds the memory of every session it ever showed.
+- Configuration: `allowed_hosts` takes an IPv6 address in brackets (`[fd00::5]`).
+- API: `POST .../templates/{id}/bind`, and queries of the kinds `map2d`, `scatter`, `bar`,
+  `histogram` and `summary`.
 
 ### Changed
 
+- Time series: the "right axis" switches of the Style section are gone; the axis of a field is
+  chosen in the menu of its Y chip.
+- Scatter: Split by draws the 15 values with the most points and one group Other; a field with
+  thousands of values no longer freezes the page. Values switched off in the legend stay off and are
+  saved with the view. The legend of bars takes no clicks.
+- Time series: Split by draws the 15 values with the most samples, and the view says how many are
+  left out (API: `rde.split_values_left_out`); a field with hundreds of values no longer blocks the
+  session for minutes. Exports keep all values.
+- Export: PNG and SVG carry the notices of the view (points, axes or split values left out, larger
+  cells) as text below the chart.
+- Conditions: one that cannot be evaluated no longer fails all conditions and views of the
+  workspace. Its chip says why, a view drawn without it says so in its header. API: such a
+  condition answers with its own `error`, `/query` lists its id in `rde.failed_conditions`.
 - API: `GET .../workspaces/{name}` answers `204 No Content` when no workspace of that name is
   saved, instead of `404 workspace_not_found` (the code is gone).
 - Ingest: a cache records the `[timing]` settings it was made with; a server or CLI with other
@@ -31,6 +84,31 @@ Versions of Rover Data Explorer (RDE). The plan of each milestone is in
 
 ### Fixed
 
+- Shelves: a long field name on a chip is cut at its start, so the end that tells fields apart
+  stays, and the remove button can be reached at every inspector width.
+- Long conditions wrap in the condition bar, and a popover (for example the filter form) stays
+  inside the window when its content grows.
+- Keys typed in an open popover (field picker, condition form) no longer start playback, and the
+  search of a field picker has the focus when it opens.
+- A menu opened with the keyboard has its first item focused, so the arrow keys and Enter work at once.
+- Escape in a field search clears the text first and no longer closes the condition form.
+- Edits made during playback are saved within five seconds.
+- A save whose answer was lost, or a session reopened while it was being saved, is no longer reported
+  as a change in another tab.
+- "Export workspace" no longer writes an empty file while the saved workspace is loading.
+- Time series with time bins: the crosshair tooltip shows the value over the whole bin, and a count
+  has no unit there or on the axis.
+- Only and Exclude conditions with thousands of intervals no longer make time series, tables and
+  events take seconds.
+- `linear` alignment of yaw, pitch and roll turns the short way through 180 degrees.
+- The export of a time series with a list field beside another base topic says which topic to leave
+  out.
+- Export: a view that shows a message instead of a chart no longer saves an empty picture.
+- Ingest: when ingesting an out of date session again fails, the session list says that it failed and
+  why, instead of still calling it out of date.
+- Cache: workspaces of an old cache are also kept on a file system without hard links.
+- "Match nearest" on a view without a base topic picks the first topic of the view instead of doing
+  nothing.
 - Ingest: a cut or damaged `.tar.xz` keeps every file before the damage, with the warning
   "An archive part is damaged", instead of failing the whole session.
 - Ingest: a read error of a `.zst` file (a dropped network share) fails the ingest instead of
@@ -93,6 +171,35 @@ Versions of Rover Data Explorer (RDE). The plan of each milestone is in
 - "Show the whole session" works on a view with a pinned time window: it unpins the view.
 - Ingest: a session list loaded before an ingest started no longer ends its progress bar.
 - Version errors of views and workspaces print the version the file has, also a very large one.
+
+### Known limits
+
+- Exported images of a map have no scale bar.
+- Not in 0.2: the 3D scene and the voxel coverage of Blind spots (version 0.3).
+- The small profile was not checked on a Raspberry Pi 5; the procedure is in
+  [docs/measurements.md](docs/measurements.md).
+- List fields: the field picker of a shelf adds only element `[0]`; the data tree has a box for the
+  element. Fields of a list nested in a list are not queryable.
+- Autonomy run shows no goals and no path follower state on the sample session, which has neither.
+- An area condition fails in a session without its position topic.
+- Short state bands in the Events view (for example a one minute HALT in a 10 minute window) are
+  too narrow for their label.
+- Times in the browser are exact to 256 ns (JSON numbers); the server keeps nanoseconds.
+- The session picker shows the start in the rover's local time; the workspace shows times in the
+  browser's time zone or UTC.
+
+### Performance
+
+On the same laptop and generated 5 hour session as 0.1.0, slowest of five runs
+(`docs/measurements.md`):
+
+| What | Measured | Target |
+|---|---|---|
+| Time series query, any zoom from 5 h to 10 s | 79 ms (aligned split), 59 ms without alignment | under 200 ms |
+| Map 2D path coloured by the radio signal | 15 ms | under 200 ms |
+| Map 2D heatmap, 2 m cells | 15 ms | under 200 ms |
+| Bar, Histogram and Scatter heatmap | 31 ms | under 200 ms |
+| Summary | 66 ms | under 200 ms |
 
 ## 0.1.0 (2026-12-09)
 

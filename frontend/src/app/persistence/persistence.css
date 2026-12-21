@@ -1,0 +1,10 @@
+/* "Saving is off" in the header (SavingOff.tsx); takes no room while saving is on. */
+.rde-saving-off {
+  color: var(--rde-warn);
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+.rde-saving-off:empty {
+  position: absolute;
+}

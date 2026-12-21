@@ -55,7 +55,7 @@ facts adds an optional `details` object next to `message`, present only where th
 |---|---|---|
 | `not_found` | 404 | an unknown `/api` path, also the bare `/api` and `/api/` |
 | `session_not_found` | 404 | no session of the data directory has the key (looked up again before answering) |
-| `not_ingested` | 409 | the session has no cache yet, or its last ingest failed |
+| `not_ingested` | 409 | the session has no cache yet, or its last ingest failed (also when an out of date cache is still there) |
 | `stale` | 409 | the cache was written by another ingest version or the session changed; ingest it again |
 | `bad_request` | 400 | the request is malformed (a path that cannot be decoded, `GET /api/v1/events` without the WebSocket upgrade) |
 | `method_not_allowed` | 405 | a known API path called with another method (`POST /api/v1/health`, `GET .../ingest`) |
@@ -121,7 +121,7 @@ answer is `session_not_found`. So a key from a bookmark works right after a rest
 | field | meaning |
 |---|---|
 | `key`, `name`, `kind`, `size_bytes`, `start_local`, `relative_path` | from the source: the session name (without `.tar.xz`), `dir` or `tar_xz`, bytes of the directory or archive, the start time in the name, the path below the data directory |
-| `status` | `CacheStatus` of the cache; `{"type":"ingesting","progress":0.0}` while an ingest of the session is queued, then the fraction of bytes read; `{"type":"failed","code":"ingest_corrupt","reason":"..."}` after a failed ingest (see "Ingest failure codes") |
+| `status` | `CacheStatus` of the cache; `{"type":"ingesting","progress":0.0}` while an ingest of the session is queued, then the fraction of bytes read; `{"type":"failed","code":"ingest_corrupt","reason":"..."}` after a failed ingest (see "Ingest failure codes"), also when an out of date cache of the session is still there; a cache of the current versions stays `ingested` when a new ingest of it fails |
 | `warnings` | `SessionWarning`s, see below |
 | `duration_s`, `topic_count`, `has_voxels` | from the cache when the session is ingested, else `null` |
 | `formats` | distinct record formats of the topics, sorted (`["rdm-yaml-v3"]`); empty before ingest |
@@ -261,6 +261,13 @@ usual case (bins still start at the session start; a cap below 2 counts as 2, si
 does not start on a bin touches two bins whatever their width), and `rde.bucket_ns` says the width used (for time bins it is always the
 bin width; `rde.downsampled` stays "false").
 
+A split of a time series draws at most 15 split values: those with the most values in the window
+that the conditions leave, summed over the Y fields, so every Y shows the same ones; of values with
+equally many the first in value order (numbers and enum codes by number, texts by text, no value last).
+The others are left out, not merged into one series. `rde.split_values_left_out` is their number,
+"0" when all are drawn and without a split. `rde.rows_in_window` and `rde.rows_after_conditions` count
+their rows too, and the export has them all.
+
 ## Export
 
 `POST /sessions/{key}/export` with an `ExportRequest` `{ "request": QueryRequest, "format":
@@ -272,11 +279,20 @@ its status, never a cut file after a `200`. The errors are those of `POST .../qu
 Only or Exclude condition that cannot be evaluated, which a query only lists in
 `rde.failed_conditions`.
 
-- Kinds: TimeSeries, Table, Events, Map2d and Scatter; other kinds are `400 unsupported`.
+- Kinds: every view kind but Scene3d, which is `400 unsupported`.
 - The request is checked before the session is looked up: a view of another `spec_version` is
   `400 unsupported_version`, a malformed one `400 invalid_request`. A failure while the temp file
   is written (a full disk, for example) answers that error and leaves no file behind.
-- Map2d and Scatter: the columns of their points without the point limit ([query/points.md](query/points.md)).
+- Map2d and Scatter: the columns of their points without the point limit ([query/points.md](query/points.md));
+  with a bin on X or Y they give cells, as in the view.
+- Bar, Histogram and binned Map2d and Scatter: the rows of the view without the limit on bins, so a bin
+  that the view had to make wider has its own width in the file ([query/bins.md](query/bins.md)).
+- Summary: the rows of the view ([query/summary.md](query/summary.md)).
+- A time series with a field of a list of messages (`devices.data[].temperature`) and a base topic
+  other than that of the list is `400 invalid_request`, although the view draws it. The list has several
+  values at one time, so only its own topic can give the rows of the file, and that would leave out
+  samples of the base topic (the Y topic with the most messages). Export the list in a time series of
+  its own. A list of the base topic itself can stand beside fields of other topics.
 - Full resolution: no downsampling and no row cap; `pixel_width` is ignored (any value passes).
   The conditions apply as in the view, but an Only or Exclude condition that cannot be evaluated
   fails the export with its error: a file cannot say that a filter is missing from it.
@@ -328,7 +344,9 @@ checked before any file name is built); the autosave is `default`.
   cannot both win: the second learns of the first. To overwrite on purpose a client PUTs again
   based on the revision of `details`. Templates and exported files carry `revision: 0`; it means
   nothing there. The web UI stops its autosave of the session on `workspace_conflict` and asks
-  the user to load the saved copy or keep theirs (it never retries it); `409 ingesting`,
+  the user to load the saved copy or keep theirs (it never retries it), except when an earlier PUT
+  of its own got no answer and the saved copy equals what it sent: then it goes on from the saved
+  revision; `409 ingesting`,
   `not_ingested` and `stale` stay retried as before, told apart by the code.
 - `GET /templates`: the `*.json` files of `templates_dir` (`docs/configuration.md`) that parse as
   workspaces, sorted by file name, read on every request; a file that does not parse is left out

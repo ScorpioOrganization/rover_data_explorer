@@ -5,7 +5,7 @@ import { useBuilderDialogs } from "../../builder/dialogs";
 import { HelpSheet } from "../../help/HelpSheet";
 import { useHelpStore } from "../../help/store";
 import { Tour } from "../../help/Tour";
-import { useShortcut } from "../keyboard";
+import { inPopover, useShortcut } from "../keyboard";
 import { SessionPicker } from "../sessions/SessionPicker";
 import { useIngestFeed } from "../sessions/useSessions";
 import { addEmptyView } from "../workspace/newView";
@@ -38,7 +38,7 @@ export function Shell() {
   const inWorkspace = useBuilderDialogs((s) => s.ready);
   // a held key counts once
   const free = (e: KeyboardEvent) => !e.repeat && !modalOpen();
-  useShortcut("N", (e) => free(e) && addEmptyView(), { enabled: inWorkspace });
+  useShortcut("N", (e) => free(e) && !inPopover(e) && addEmptyView(), { enabled: inWorkspace });
   useShortcut("?", (e) => free(e) && useHelpStore.getState().toggleSheet());
 
   return (

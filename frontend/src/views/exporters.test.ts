@@ -16,6 +16,7 @@ import type { ViewType } from "./types";
 import { eventsType } from "./events";
 import {
   DEFAULT_VIEW_WIDTH,
+  NothingDrawnError,
   failedConditions,
   getViewHandle,
   reportFailedConditions,
@@ -129,6 +130,19 @@ describe("exporters", () => {
     const second = calls[1]?.body as ExportRequest;
     expect(second.format).toBe("json");
     expect(second.request.window).toEqual({ t0_ns: at(100), t1_ns: at(200) });
+  });
+
+  it("says that a view without a chart has no image", async () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    const refuse = () => Promise.reject(new NothingDrawnError());
+    const id = addView(addFieldToSpec(emptyViewSpec(), "vesc1_current.data"));
+    renderHook(() => useRegisterViewHandle(id, { toPng: refuse, toSvg: refuse }));
+    await runExporter(id, "png");
+    expect(downloads).toEqual([]);
+    expect(logged).not.toHaveBeenCalled();
+    expect(document.querySelector(".rde-toasts")?.textContent).toContain(
+      "No image: this view shows no chart.",
+    );
   });
 
   it("refuses to export a view that leaves out a failed Only or Exclude condition", async () => {

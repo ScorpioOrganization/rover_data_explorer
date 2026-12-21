@@ -138,17 +138,31 @@ pub(crate) fn time_column_sql(
     Ok("stamp_ns".to_string())
 }
 
-/// A table `(t0, t1)` of the intervals for joins, as a parenthesized subquery.
-pub(crate) fn intervals_sql(list: &[Interval]) -> String {
-    if list.is_empty() {
-        return "(SELECT CAST(NULL AS BIGINT) AS t0, CAST(NULL AS BIGINT) AS t1 WHERE false)"
-            .to_string();
-    }
-    let rows: Vec<String> = list
-        .iter()
-        .map(|i| format!("(CAST({} AS BIGINT), CAST({} AS BIGINT))", i.t0_ns, i.t1_ns))
-        .collect();
-    format!("(SELECT * FROM (VALUES {}) AS k(t0, t1))", rows.join(", "))
+/// A table `(t0, t1)` of the intervals as a subquery. The numbers are in two string literals, not
+/// one expression each: a condition in the noise of a signal gives thousands of intervals, and
+/// parsing and binding that many expressions took seconds.
+fn intervals_sql(list: &[Interval]) -> String {
+    let numbers = |of: fn(&Interval) -> i64| -> String {
+        let texts: Vec<String> = list.iter().map(|i| of(i).to_string()).collect();
+        format!("unnest(CAST('[{}]' AS BIGINT[]))", texts.join(","))
+    };
+    format!(
+        "(SELECT {} AS t0, {} AS t1)",
+        numbers(|i| i.t0_ns),
+        numbers(|i| i.t1_ns)
+    )
+}
+
+/// The join of rows with the keep set `list` (normalized) and the condition that keeps a row:
+/// ` ASOF [LEFT] JOIN ... AS kk ON <time> >= kk.t0` finds the last interval that starts at or
+/// before the row, which holds it when `<time> < kk.t1`. With `left` a row without such an
+/// interval stays, with a null `kk`.
+pub(crate) fn keep_join_sql(time: &str, list: &[Interval], left: bool) -> (String, String) {
+    let join = if left { "ASOF LEFT JOIN" } else { "ASOF JOIN" };
+    (
+        format!(" {join} {} AS kk ON {time} >= kk.t0", intervals_sql(list)),
+        format!("{time} < kk.t1"),
+    )
 }
 
 /// Whether the view's X is `@time` with `use_stamp`. A time series then reads every Y and
@@ -346,4 +360,30 @@ pub(crate) fn keep_window(ctx: &Ctx, req: &QueryRequest) -> Result<Interval, Que
         t0_ns: window.t0_ns.saturating_sub(margin),
         t1_ns: window.t1_ns.saturating_add(margin),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_sql_of_a_keep_set_has_the_same_syntax_for_any_length() {
+        let list = |n: i64| -> Vec<Interval> {
+            (0..n)
+                .map(|i| Interval {
+                    t0_ns: 10 * i,
+                    t1_ns: 10 * i + 5,
+                })
+                .collect()
+        };
+        // Every number of the intervals is inside a string literal, which costs the SQL parser
+        // nothing; an expression per interval made a query take seconds.
+        let syntax = |n: i64| -> String {
+            (intervals_sql(&list(n)).split('\'').step_by(2))
+                .collect::<Vec<_>>()
+                .join("'")
+        };
+        assert_eq!(syntax(1), syntax(5000));
+        assert_eq!(syntax(0), syntax(5000));
+    }
 }

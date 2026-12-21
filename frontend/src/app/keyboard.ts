@@ -30,6 +30,11 @@ function isButtonActivation(e: KeyboardEvent): boolean {
   return e.target instanceof Element && e.target.closest("button") !== null;
 }
 
+/** True while the key goes to an open popover (a menu, a form, a picker), not to the page. */
+export function inPopover(e: KeyboardEvent): boolean {
+  return e.target instanceof Element && e.target.closest(".rde-popover") !== null;
+}
+
 /**
  * Whether a key event matches a combo such as "Space", "ArrowLeft", "Mod+K" or "Shift+N".
  * Modifiers are Mod (Ctrl or Cmd), Ctrl, Meta (or Cmd), Alt and Shift; Ctrl, Cmd and Alt must

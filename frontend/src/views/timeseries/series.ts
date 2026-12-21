@@ -91,8 +91,9 @@ export function seriesOf(table: Table): Series[] {
 }
 
 /**
- * The drawn series (not tooltip) in Y shelf order: for each Y field its series in result order,
- * then any other drawn series of the result. Colours follow this order.
+ * The drawn series (not tooltip) in Y shelf order: for each Y field its series in result order.
+ * Colours follow this order. A series of a field that has left Y (the result on screen is older than
+ * the edit) is not drawn: its axis is forgotten already.
  */
 export function drawnSeries(all: Series[], spec: Pick<ViewSpec, "encodings">): Series[] {
   const drawn = all.filter((s) => !s.tooltip);
@@ -100,7 +101,6 @@ export function drawnSeries(all: Series[], spec: Pick<ViewSpec, "encodings">): S
   for (const y of spec.encodings.y) {
     for (const s of drawn) if (s.field === y.field && !out.includes(s)) out.push(s);
   }
-  for (const s of drawn) if (!out.includes(s)) out.push(s);
   return out;
 }
 

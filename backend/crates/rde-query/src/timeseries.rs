@@ -1,7 +1,8 @@
 //! The TimeSeries kind (decision 0013): every series at its own topic's times, downsampled on
 //! its own to min/max buckets, with null rows where the line must break.
 
-use std::collections::BTreeMap;
+use std::cmp::Ordering;
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
 
 use arrow::array::{ArrayRef, Float64Builder, Int64Builder, StringBuilder};
@@ -13,8 +14,8 @@ use rde_model::{
 };
 
 use crate::fields::{ResolvedField, resolve};
-use crate::frame::{BASE, Source, build_frame, intervals_sql, x_uses_stamp};
-use crate::result::count;
+use crate::frame::{BASE, Source, build_frame, keep_join_sql, x_uses_stamp};
+use crate::result::{MAX_SPLITS, count};
 use crate::run::effective_window;
 use crate::session::{Ctx, literal};
 use crate::{QueryError, hold, intervals, meta};
@@ -462,23 +463,20 @@ struct Counts {
     splits: Vec<(Option<String>, u64)>,
 }
 
-/// The rows of `win` (see `run_group`) counted per split value; `keep_join` joins the keep set
-/// as `kk` (normalized, so a row meets at most one interval).
+/// The rows of `win` (see `count_group`) counted per split value, with the keep set `keep`.
 fn group_counts(
     ctx: &Ctx,
     with: &str,
-    keep_join: &str,
+    keep: Option<&[Interval]>,
     drop_null_split: bool,
 ) -> Result<Counts, QueryError> {
-    let kept = if keep_join.is_empty() {
-        "true"
-    } else {
-        "kk.t0 IS NOT NULL"
+    let (join, kept) = match keep {
+        Some(list) => keep_join_sql("win.rt", list, true),
+        None => (String::new(), "true".to_string()),
     };
     let sql = format!(
         "{with} SELECT s, count(*), count(*) FILTER (WHERE {kept}), count(v) FILTER (WHERE {kept}) \
-         FROM win {} GROUP BY sk, s ORDER BY sk NULLS LAST, s",
-        keep_join.replacen("JOIN", "LEFT JOIN", 1)
+         FROM win{join} GROUP BY sk, s ORDER BY sk NULLS LAST, s"
     );
     let mut stmt = ctx.prepare(&sql)?;
     let per_split = stmt
@@ -511,7 +509,7 @@ fn group_counts(
     Ok(counts)
 }
 
-/// The rows of one split value (`filter` on `kept`, see `run_group`) with `n` values: time bins,
+/// The rows of one split value (`filter` on `kept`, see `count_group`) with `n` values: time bins,
 /// every sample when they fit the budget, else min/max buckets; the bucket width when
 /// downsampled.
 fn split_rows(
@@ -604,85 +602,179 @@ fn split_rows(
     Ok((rows, mode, Some(width)))
 }
 
-/// Reads the rows of one group: its counts, the samples next to the window, then the rows of
-/// each split value.
-fn run_group(
+/// A group read as far as its counts and the samples next to the window.
+struct Counted<'a> {
+    group: &'a Group,
+    /// The `WITH` of its statements: `src`, `win` (the window) and `kept` (the keep set).
+    with: String,
+    edges: Edges,
+    counts: Counts,
+    null_stamp_rows: u64,
+}
+
+impl Counted<'_> {
+    /// The samples before the window that are still valid at its start (on change: always;
+    /// periodic: within the hold).
+    fn valid_prev(&self, window: Interval) -> impl Iterator<Item = &EdgeSample> {
+        let hold = self.group.hold_ns;
+        (self.edges.prev.iter()).filter(move |e| hold.is_none_or(|h| window.t0_ns - e.t <= h))
+    }
+
+    /// Those of `valid_prev` that are drawn, as the window start is kept.
+    fn carried(&self, window: Interval, keep: Option<&[Interval]>) -> Vec<&EdgeSample> {
+        self.valid_prev(window)
+            .filter(|e| kept_at(keep, prev_rt(window, e)))
+            .collect()
+    }
+
+    /// The split values of the series with something to draw and their count of values, in split
+    /// order; those of a carried sample alone (none in the window) are last.
+    fn splits(&self, carried: &[&EdgeSample]) -> Vec<(Option<String>, u64)> {
+        let is_carried = |s: &Option<String>| carried.iter().any(|e| e.s == *s);
+        let mut splits: Vec<(Option<String>, u64)> = (self.counts.splits.iter())
+            .filter(|(s, n)| *n > 0 || is_carried(s))
+            .cloned()
+            .collect();
+        for e in carried {
+            if !splits.iter().any(|(s, _)| *s == e.s) {
+                splits.push((e.s.clone(), 0));
+            }
+        }
+        splits
+    }
+}
+
+/// Whether the keep set (normalized; None: everything) holds the receive time `rt`.
+fn kept_at(keep: Option<&[Interval]>, rt: i64) -> bool {
+    keep.is_none_or(|k| intervals::contains(k, rt))
+}
+
+/// The receive time of the window start on the clock of the sample `e`.
+fn prev_rt(window: Interval, e: &EdgeSample) -> i64 {
+    window.t0_ns + (e.rt - e.t)
+}
+
+/// Counts the rows of one group and reads the samples next to the window, but not for time bins
+/// (`binned`, see `Edges`).
+fn count_group<'a>(
     ctx: &Ctx,
-    group: &Group,
+    group: &'a Group,
+    window: Interval,
+    keep: Option<&[Interval]>,
+    binned: bool,
+) -> Result<Counted<'a>, QueryError> {
+    let kept = match keep {
+        Some(list) => {
+            let (join, kept) = keep_join_sql("win.rt", list, false);
+            format!("SELECT win.* FROM win{join} WHERE {kept}")
+        }
+        None => "SELECT * FROM win".to_string(),
+    };
+    let with = format!(
+        "WITH src AS ({}), \
+         win AS (SELECT * FROM src WHERE t >= {} AND t < {}), \
+         kept AS ({kept})",
+        group.src_sql, window.t0_ns, window.t1_ns
+    );
+    let edges = if binned {
+        Edges::default()
+    } else {
+        edges(ctx, group, window)?
+    };
+    let counts = group_counts(ctx, &with, keep, group.drop_null_split)?;
+    let null_stamp_rows = match &group.null_stamp_sql {
+        Some(sql) => count(ctx, sql)?,
+        None => 0,
+    };
+    Ok(Counted {
+        group,
+        with,
+        edges,
+        counts,
+        null_stamp_rows,
+    })
+}
+
+/// The order of two split texts as in the results: by number when `numeric` (a number, or the
+/// code of an enum), else by text; samples without a value last.
+fn split_order(a: &str, b: &str, numeric: bool) -> Ordering {
+    let number = |s: &str| s.parse::<f64>().ok().filter(|_| numeric);
+    (a == NULL_SPLIT)
+        .cmp(&(b == NULL_SPLIT))
+        .then_with(|| match (number(a), number(b)) {
+            (Some(x), Some(y)) => x.total_cmp(&y),
+            _ => Ordering::Equal,
+        })
+        .then_with(|| a.cmp(b))
+}
+
+/// The split values a view draws, the [`MAX_SPLITS`] with the most values over all its Y fields
+/// (of equal ones the first in value order), and how many values are left out. Each is a series
+/// with statements of its own, so a split by a counter would run for minutes.
+fn drawn_splits<'a>(
+    groups: impl Iterator<Item = &'a Counted<'a>>,
+    window: Interval,
+    keep: Option<&[Interval]>,
+    numeric: bool,
+) -> (HashSet<String>, usize) {
+    let mut totals: HashMap<String, u64> = HashMap::new();
+    for group in groups {
+        for (s, n) in group.splits(&group.carried(window, keep)) {
+            if let Some(s) = s {
+                *totals.entry(s).or_default() += n;
+            }
+        }
+    }
+    let mut ranked: Vec<(String, u64)> = totals.into_iter().collect();
+    ranked.sort_by(|(a, n), (b, m)| m.cmp(n).then_with(|| split_order(a, b, numeric)));
+    let left_out = ranked.len().saturating_sub(MAX_SPLITS);
+    ranked.truncate(MAX_SPLITS);
+    (ranked.into_iter().map(|(s, _)| s).collect(), left_out)
+}
+
+/// Reads the rows of the split values `drawn` of a counted group.
+#[allow(clippy::too_many_arguments)]
+fn draw_group(
+    ctx: &Ctx,
+    counted: &Counted,
+    drawn: &HashSet<String>,
     window: Interval,
     keep: Option<&[Interval]>,
     budget: u64,
     bin: Option<(i64, Aggregate)>,
     session_end_ns: i64,
 ) -> Result<GroupOut, QueryError> {
-    let keep_join = match keep {
-        Some(list) => format!(
-            "JOIN {} AS kk ON win.rt >= kk.t0 AND win.rt < kk.t1",
-            intervals_sql(list)
-        ),
-        None => String::new(),
-    };
-    let with = format!(
-        "WITH src AS ({}), \
-         win AS (SELECT * FROM src WHERE t >= {} AND t < {}), \
-         kept AS (SELECT win.* FROM win {keep_join})",
-        group.src_sql, window.t0_ns, window.t1_ns
-    );
-    // The samples next to the window, not for time bins (see `Edges`). One before is carried when
-    // it is still valid at the window start (on change: always; periodic: within its hold) and
-    // the window start is kept. It counts as a row of the window when its line reaches into the
+    let Counted {
+        group,
+        with,
+        edges,
+        counts,
+        null_stamp_rows,
+    } = counted;
+    // A sample before the window counts as a row of the window when its line reaches into the
     // window (another row with a value follows it), or when only the keep set left it out.
-    let edges = if bin.is_none() {
-        edges(ctx, group, window)?
-    } else {
-        Edges::default()
-    };
-    let kept_at = |rt: i64| keep.is_none_or(|k| k.iter().any(|i| rt >= i.t0_ns && rt < i.t1_ns));
-    let valid_prev: Vec<&EdgeSample> = edges
-        .prev
-        .iter()
-        .filter(|e| group.hold_ns.is_none_or(|h| window.t0_ns - e.t <= h))
-        .collect();
-    // The receive time of the window start on the sample's clock.
-    let prev_rt = |e: &EdgeSample| window.t0_ns + (e.rt - e.t);
-    let carried: Vec<&EdgeSample> = valid_prev
-        .iter()
-        .copied()
-        .filter(|e| kept_at(prev_rt(e)))
-        .collect();
+    let carried = counted.carried(window, keep);
     // The receive time of the last ns of the window on the sample's clock.
     let end_rt = |lat: i64| window.t1_ns - 1 + lat;
+    let kept_at = |rt: i64| kept_at(keep, rt);
     let next: Vec<&EdgeSample> = edges
         .next
         .iter()
         .filter(|e| kept_at(end_rt(e.rt - e.t)))
         .collect();
 
-    let counts = group_counts(ctx, &with, &keep_join, group.drop_null_split)?;
     // Carried samples are added below, per series, when their line reaches into the window.
-    let mut rows_in_window = counts.in_window + (valid_prev.len() - carried.len()) as u64;
+    let valid_prev = counted.valid_prev(window).count();
+    let mut rows_in_window = counts.in_window + (valid_prev - carried.len()) as u64;
     let mut rows_after_conditions = counts.kept;
-    let null_stamp_rows = match &group.null_stamp_sql {
-        Some(sql) => count(ctx, sql)?,
-        None => 0,
-    };
-    let unmatched = group.drop_null_split
-        && valid_prev.is_empty()
-        && counts.in_window > 0
-        && counts.matched == 0;
-
-    let mut splits = counts.splits;
-    // A carried sample alone makes a series (its split value had no row in the window).
-    for e in &carried {
-        if !splits.iter().any(|(s, _)| *s == e.s) {
-            splits.push((e.s.clone(), 0));
-        }
-    }
+    let unmatched =
+        group.drop_null_split && valid_prev == 0 && counts.in_window > 0 && counts.matched == 0;
 
     let keep_ends: Vec<i64> = keep.map_or_else(Vec::new, |k| k.iter().map(|i| i.t1_ns).collect());
     let mut bucket_ns = None;
     let mut series = Vec::new();
-    for (s, n) in splits {
+    let splits = counted.splits(&carried).into_iter();
+    for (s, n) in splits.filter(|(s, _)| s.as_ref().is_none_or(|s| drawn.contains(s))) {
         let name = match &s {
             Some(s) => format!("{}|{s}", group.name),
             None => group.name.clone(),
@@ -691,7 +783,7 @@ fn run_group(
             Some(s) => format!("s = {}", literal(s)),
             None => "true".to_string(),
         };
-        let (rows, mode, width) = split_rows(ctx, &with, &filter, n, budget, bin, window)?;
+        let (rows, mode, width) = split_rows(ctx, with, &filter, n, budget, bin, window)?;
         bucket_ns = bucket_ns.or(width);
         // Time bins carry nothing from outside the window (see `Edges`).
         let rows = if bin.is_some() {
@@ -702,9 +794,9 @@ fn run_group(
                 &s,
                 &carried,
                 &next,
-                &edges,
+                edges,
                 group.hold_ns,
-                |e| (prev_rt(e), end_rt(e.rt - e.t)),
+                |e| (prev_rt(window, e), end_rt(e.rt - e.t)),
                 window,
                 session_end_ns,
                 &kept_at,
@@ -731,7 +823,7 @@ fn run_group(
         rows_in_window,
         unmatched,
         rows_after_conditions,
-        null_stamp_rows,
+        null_stamp_rows: *null_stamp_rows,
         bucket_ns,
         series,
     })
@@ -975,12 +1067,26 @@ pub(crate) fn timeseries(
     let mut v_min = Float64Builder::new();
     let mut v_max = Float64Builder::new();
     let session_end_ns = hold::session_end_ns(ctx.schema);
-    for (group, binning) in &groups {
-        let out = run_group(
+    // Every group is counted before one is drawn: all Y fields draw the same split values.
+    let keep = keep.as_deref();
+    let counted = groups
+        .iter()
+        .map(|(group, binning)| count_group(ctx, group, window, keep, binning.is_some()))
+        .collect::<Result<Vec<_>, _>>()?;
+    let numeric = (split.as_ref()).is_some_and(|sf| {
+        matches!(
+            sf.ty,
+            ColumnType::Int | ColumnType::UInt | ColumnType::Enum | ColumnType::Float
+        )
+    });
+    let (drawn, left_out) = drawn_splits(counted.iter(), window, keep, numeric);
+    for (counted, (group, binning)) in counted.iter().zip(&groups) {
+        let out = draw_group(
             ctx,
-            group,
+            counted,
+            &drawn,
             window,
-            keep.as_deref(),
+            keep,
             budget,
             *binning,
             session_end_ns,
@@ -1026,6 +1132,7 @@ pub(crate) fn timeseries(
             meta::NULL_STAMP_ROWS,
             serde_json::to_string(&null_stamps).unwrap_or_else(|_| "{}".to_string()),
         ),
+        (meta::SPLIT_VALUES_LEFT_OUT, left_out.to_string()),
     ]
     .into_iter()
     .map(|(k, v)| (k.to_string(), v))

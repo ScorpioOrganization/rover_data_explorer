@@ -11,7 +11,7 @@ import { formatNumber, formatValue } from "../timeseries/format";
 import { tableMeta } from "./arrow";
 import { cellsFromTable } from "./cells";
 import { isBinnedTable, pointColumns } from "./points";
-import { boolText, isState, unitOf } from "./values";
+import { boolText, isPlainNumber, unitOf } from "./values";
 
 /** A Tooltip field with the result of its own query (tooltipSpecs). */
 export interface TooltipTable {
@@ -47,10 +47,7 @@ export function aggregateLine(
   ctx: SchemaContext,
   timeText: (ns: number) => string,
 ): string {
-  // a count, and the mean, median or sum of states, is a number and not a value of the field
-  const isNumber =
-    aggregate === "count" || (isState(field, ctx) && ["mean", "median", "sum"].includes(aggregate));
-  const value = isNumber
+  const value = isPlainNumber(field, aggregate, ctx)
     ? formatNumber(v)
     : isTime(field)
       ? timeText(v)

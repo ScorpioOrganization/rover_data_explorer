@@ -8,7 +8,7 @@ import type { Encoding } from "../model/generated/Encoding";
 import type { ViewSpec } from "../model/generated/ViewSpec";
 import type { SchemaContext } from "../model/schemaContext";
 import type { ShelfDef } from "../views/types";
-import { ChipMenu, NUMERIC_BIN_TYPES } from "./ChipMenu";
+import { ChipMenu, NUMERIC_BIN_TYPES, type ChipAxis } from "./ChipMenu";
 import { stampAvailable } from "./shelfLogic";
 import { TimeChipMenu } from "./TimeChipMenu";
 
@@ -26,10 +26,11 @@ export interface ChipOrder {
 }
 
 /**
- * A field on a shelf: the name (monospace, cut at its start when there is no room; Time by its label), the unit, "header stamp" when the
- * chip uses it, an x, and a click on the body opens its menu (aggregation, show as, bin, header
- * stamp) when the shelf offers any of them. With `order` the chip is moved by dragging it onto
- * another chip of the shelf or with Alt+ArrowUp and Alt+ArrowDown.
+ * A field on a shelf: the name (monospace, cut at its start when there is no room; Time by its
+ * label), the unit, "header stamp" when the chip uses it, the Y axis and the colour of the line when
+ * the view has several axes, an x, and a click on the body opens its menu (aggregation, show as,
+ * bin, axis, header stamp) when the shelf offers any of them. With `order` the chip is moved by
+ * dragging it onto another chip of the shelf or with Alt+ArrowUp and Alt+ArrowDown.
  */
 export function FieldChip(p: {
   encoding: Encoding;
@@ -39,6 +40,13 @@ export function FieldChip(p: {
   ctx: SchemaContext;
   onChange(next: Encoding): void;
   onRemove(): void;
+  /** The Y axis of the field; undefined on a shelf (or a view) without axes to choose. */
+  axis?: ChipAxis & {
+    /** The chip shows its axis: the view has several. */
+    shown: boolean;
+    /** Colour of the field's line, null when it has several. */
+    color: string | null;
+  };
   /** Moving the chip in its shelf; undefined when there is nothing to order. */
   order?: ChipOrder;
 }) {
@@ -53,10 +61,21 @@ export function FieldChip(p: {
   const stamp = p.encoding.use_stamp || stampAvailable(field, p.spec, p.ctx);
   const numeric = info !== undefined && NUMERIC_BIN_TYPES.has(info.ty);
   const hasMenu =
-    time || stamp || p.shelf?.aggregate === true || (p.shelf?.bin === true && numeric);
+    time ||
+    stamp ||
+    p.axis !== undefined ||
+    p.shelf?.aggregate === true ||
+    (p.shelf?.bin === true && numeric);
   const menuLabel = t("shelves.menu.open", { field: name });
-  // name, unit and stamp as one name (the spans alone would run together without spaces)
-  const accessibleName = [name, info?.unit, p.encoding.use_stamp ? t("shelves.headerStamp") : null]
+  const axisKey = p.axis?.shown && p.axis.choices.find((c) => c.axis === p.axis?.value)?.name;
+  const axisName = axisKey ? t(axisKey) : null;
+  // name, unit, stamp and axis as one name (the spans alone would run together without spaces)
+  const accessibleName = [
+    name,
+    info?.unit,
+    p.encoding.use_stamp ? t("shelves.headerStamp") : null,
+    axisName,
+  ]
     .filter(Boolean)
     .join(" ");
 
@@ -72,9 +91,17 @@ export function FieldChip(p: {
 
   const body = (
     <>
+      {axisName && p.axis?.color && (
+        <span className="rde-shelf-dot" style={{ background: p.axis.color }} />
+      )}
       <CutStart className={time ? undefined : "rde-mono"}>{name}</CutStart>
       {info?.unit && <span className="rde-shelf-unit">{info.unit}</span>}
       {p.encoding.use_stamp && <span className="rde-shelf-stamp">{t("shelves.headerStamp")}</span>}
+      {axisName && (
+        <span className="rde-shelf-axis" data-testid="chip-axis">
+          {axisName}
+        </span>
+      )}
     </>
   );
 
@@ -131,6 +158,7 @@ export function FieldChip(p: {
             shelf={p.shelf}
             numeric={numeric}
             stamp={stamp}
+            axis={p.axis}
             onChange={p.onChange}
           />
         )}

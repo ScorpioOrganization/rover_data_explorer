@@ -45,7 +45,8 @@ impl ApiError {
         )
     }
 
-    /// 409 `not_ingested`: the session has no cache (never ingested, or the ingest failed).
+    /// 409 `not_ingested`: the session has no cache, or its last ingest failed and there is no current
+    /// cache to read.
     pub fn not_ingested(key: &str) -> Self {
         Self::new(
             StatusCode::CONFLICT,

@@ -803,6 +803,65 @@ fn conditions_on_whole_session_under_200_ms() {
     });
 }
 
+/// A condition in the noise of a signal: `joint_states.velocity[8]` is noise around 0 at 2 Hz, so
+/// `> 0` changes at every other sample and the keep set has about 9000 intervals.
+#[test]
+#[ignore = "performance check on a generated 5 h session; run in release with --ignored"]
+fn thousands_of_keep_intervals_under_200_ms() {
+    let _lock = LOCK.lock().unwrap_or_else(PoisonError::into_inner);
+    let p = prepared();
+    let rt = runtime();
+    rt.block_on(async {
+        let app = fresh_app(p);
+        let s = schema(&app, p).await;
+        let current = "vesc1_current.data";
+        let velocity = "joint_states.velocity[8]";
+        let noisy = |mode| compare("noisy", velocity, CondOp::Gt, json!(0.0), None, mode);
+        let mut lines = Vec::new();
+        let body = json!({ "conditions": [noisy(CondMode::Highlight)], "window": whole(&s) });
+        let url = path(p, "conditions");
+        let m = measure(&app, Method::POST, &url, Some(&body), json_len).await;
+        lines.push(Line::new(
+            "conditions: joint_states.velocity[8] > 0",
+            "5 h",
+            m,
+            // the condition and @highlight, at least 5000 each
+            10_000,
+            Some(INTERACTIVE),
+        ));
+        let two = vec![enc(current), enc("vesc1_temperature.data")];
+        for (case, kind, y, min_rows) in [
+            (
+                "time series, 1 Y",
+                ViewKind::TimeSeries,
+                vec![enc(current)],
+                3000,
+            ),
+            ("time series, 2 Y", ViewKind::TimeSeries, two, 3000),
+            ("table", ViewKind::Table, vec![enc(current)], 10_000),
+            (
+                "events, change lane",
+                ViewKind::Events,
+                vec![enc(current)],
+                10_000,
+            ),
+            (
+                "summary, time in state of a 9 Hz bool",
+                ViewKind::Summary,
+                vec![enc(current), enc("obrotowa_enabled.data")],
+                5,
+            ),
+        ] {
+            let body = query(view(kind, y), whole(&s), vec![noisy(CondMode::Only)]);
+            let url = path(p, "query");
+            let m = measure(&app, Method::POST, &url, Some(&body), arrow_rows).await;
+            let case = format!("{case}, Only joint_states.velocity[8] > 0");
+            lines.push(Line::new(&case, "5 h", m, min_rows, Some(INTERACTIVE)));
+        }
+        report("Thousands of keep intervals", &lines);
+    });
+}
+
 #[test]
 #[ignore = "performance check on a generated 5 h session; run in release with --ignored"]
 fn timeline_and_events_on_whole_session() {

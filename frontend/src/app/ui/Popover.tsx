@@ -28,7 +28,10 @@ export interface PopoverProps {
   /** Horizontal alignment with the anchor. */
   align?: "start" | "end";
   className?: string;
-  /** Focus the popover itself when it opens (default true); a menu focuses its first item. */
+  /**
+   * Focus the popover when it opens (default true): the element inside it with the attribute
+   * data-popover-focus (the search of a FieldPicker), else the panel. A menu focuses its first item.
+   */
   autoFocus?: boolean;
   onKeyDown?: (e: React.KeyboardEvent<HTMLDivElement>) => void;
   children: ReactNode;
@@ -103,7 +106,7 @@ function PopoverPanel(p: PopoverProps) {
   useEffect(() => {
     const anchor = anchorRef.current;
     const el = panel.current;
-    if (autoFocus) el?.focus();
+    if (autoFocus) (el?.querySelector<HTMLElement>("[data-popover-focus]") ?? el)?.focus();
     const onPointerDown = (e: PointerEvent) => {
       if (insideEvents.has(e)) return;
       if (e.target instanceof Node && anchor?.contains(e.target)) return;
@@ -126,7 +129,9 @@ function PopoverPanel(p: PopoverProps) {
       aria-labelledby={p.labelledBy}
       tabIndex={-1}
       className={["rde-popover", p.className].filter(Boolean).join(" ")}
-      style={pos ? { top: pos.top, left: pos.left } : { visibility: "hidden" }}
+      // not hidden before it has its place: a browser gives a hidden element no focus, and the focus
+      // is set before the second render
+      style={pos ? { top: pos.top, left: pos.left } : { top: 0, left: 0, opacity: 0 }}
       onPointerDown={(e) => insideEvents.add(e.nativeEvent)}
       onKeyDown={p.onKeyDown}
     >

@@ -228,6 +228,39 @@ describe("Show me", () => {
     expect(s.encodings).toEqual(specOf("summary", { y: [enc(CURRENT), enc(STATE)] }).encodings);
   });
 
+  it("Line shows samples again after Bar or Heatmap", () => {
+    const from = specOf("timeseries", {
+      x: enc("@time"),
+      y: [enc(CURRENT)],
+      color: enc(PING),
+      tooltip: [enc(PING)],
+    });
+    for (const mark of [barMark, heatmapMark]) {
+      const s = line.apply(mark.apply(from, ctx), ctx);
+      expect(s.kind).toBe("timeseries");
+      expect(s.encodings.x).toEqual(enc("@time"));
+      expect(s.encodings.y).toEqual([enc(CURRENT)]);
+      expect(s.encodings.tooltip).toEqual([enc(PING)]);
+    }
+    const max = { ...enc(PING), aggregate: "max" as const, bin: { width: 2 } };
+    const bar = specOf("bar", { y: [max], tooltip: [max] });
+    const s = line.apply(bar, ctx);
+    expect([s.encodings.y, s.encodings.tooltip]).toEqual([[enc(PING)], [enc(PING)]]);
+    // the bins and aggregates of a time series itself stay
+    const x = { ...enc("@time"), bin: { time_ns: 60e9 } };
+    const binned = specOf("timeseries", { x, y: [{ ...enc(CURRENT), aggregate: "max" }] });
+    expect(line.apply(binned, ctx).encodings).toEqual(binned.encodings);
+  });
+
+  it("Summary after Bar shows every figure, not the mean of the bars", () => {
+    const from = specOf("timeseries", { x: enc("@time"), y: [enc(CURRENT)] });
+    const s = summaryMark.apply(barMark.apply(from, ctx), ctx);
+    expect(s.encodings.y).toEqual([enc(CURRENT)]);
+    // an aggregate of a summary itself stays
+    const own = specOf("summary", { y: [{ ...enc(CURRENT), aggregate: "max" }] });
+    expect(summaryMark.apply(own, ctx).encodings).toEqual(own.encodings);
+  });
+
   it("markOf reads the mark back from kind and bins", () => {
     const from = specOf("timeseries", { ...positions, color: enc(PING) });
     expect(markOf(heatmapMark.apply(from, ctx))).toBe("heatmap");

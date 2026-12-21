@@ -7,6 +7,7 @@ import {
   LegendComponent,
   MarkAreaComponent,
   MarkLineComponent,
+  TitleComponent,
   TooltipComponent,
   VisualMapContinuousComponent,
 } from "echarts/components";
@@ -26,6 +27,7 @@ echarts.use([
   TooltipComponent,
   AxisPointerComponent,
   LegendComponent,
+  TitleComponent,
   MarkLineComponent,
   MarkAreaComponent,
   DataZoomInsideComponent,

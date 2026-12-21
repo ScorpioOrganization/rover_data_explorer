@@ -10,7 +10,7 @@
       "menu": "Help",
       "shortcuts": "Keyboard shortcuts",
       "about": "About RDE",
-      "aboutText": "Rover Data Explorer shows the recordings of the rover: topics and fields over time, tables, events and states.",
+      "aboutText": "Rover Data Explorer shows the recordings of the rover: values over time, maps, scatter plots, bar charts, histograms, tables, events and states, and key figures.",
       "shortcut": "Shortcut",
       "action": "Action"
     },

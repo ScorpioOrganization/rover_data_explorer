@@ -23,7 +23,7 @@ any script, so a plain `./run.ps1` fails with "running scripts is disabled on th
 script with the policy bypassed for this one call, from the repository folder:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\run.ps1 [start|dev|stop|logs]
+powershell -ExecutionPolicy Bypass -File .\run.ps1 [start|demo|dev|stop|logs]
 ```
 
 Files from a ZIP download carry the "downloaded from the internet" mark (Mark of the Web), which
@@ -38,7 +38,7 @@ A `git clone` does not set the mark. Everywhere below, `./run.ps1` stands for th
 | Variable | Meaning | Default |
 |---|---|---|
 | `RDE_DATA_DIR` | Folder with the recorder sessions (rover_data_manager output). Not used by `demo`. Mounted read only at `/data`; RDE never writes there. A relative path is relative to where you start the script. The script creates the folder when it is missing and says so. | `~/rover_data` |
-| `RDE_CACHE_DIR` | Folder for RDE's own cache (converted data, indexes); the only place RDE writes. Not used by `demo` (it uses `.rde_demo/cache`). Created by the script as you, so the files belong to you. A relative path is relative to where you start the script. Safe to delete; it is rebuilt from the sessions. | `./.rde_cache` (in the repository) |
+| `RDE_CACHE_DIR` | Folder for RDE's own cache (converted data, indexes); the only place RDE writes. Not used by `demo` (it uses `.rde_demo/cache`). Created by the script as you, so the files belong to you. A relative path is relative to where you start the script. It also holds your saved workspaces, and deleting it deletes them: the converted data is made again from the sessions, the workspaces are not. To free space keep `sessions/<key>/workspaces/`, or save each workspace first with Export menu, "Export workspace (JSON)". | `./.rde_cache` (in the repository) |
 | `RDE_PORT` | Port on your machine. It is published on `127.0.0.1` only, so other machines cannot reach RDE. | `8080` |
 | `RDE_PROFILE` | Resource profile, `default` or `small` (see "Profiles"). Use `small` on a Raspberry Pi. | `default` |
 | `RDE_NO_BROWSER` | `1`: do not open a browser after the start. | unset (open it) |
@@ -55,7 +55,7 @@ image label `rde.git_rev`) to Docker Compose. You do not set them.
 
 | Command | What it does |
 |---|---|
-| `start` | Builds the image `rde:local` when it is missing or was built from another commit than the checkout's `HEAD` (uncommitted edits are not detected: rebuild with `docker compose -p rde -f docker/compose.yml build`), starts it, waits until it is healthy, prints `Rover Data Explorer is running at http://localhost:<port>` and opens it. Running it again while RDE runs just reprints the address. |
+| `start` | Builds the image `rde:local` when it is missing or was built from another commit than the checkout's `HEAD` (uncommitted edits are not detected: run `./run.sh stop` and `docker image rm rde:local` first), starts it, waits until it is healthy, prints `Rover Data Explorer is running at http://localhost:<port>` and opens it. Running it again while RDE runs just reprints the address. |
 | `demo` | Starts like `start`, but with demo data, so you can try RDE without your own sessions. It rebuilds the folder `.rde_demo/data` in the repository from the fixtures on every call (the old content is deleted first, so never edit it) and mounts it as the data folder, with `.rde_demo/cache` as the cache, so demo conversions never mix with the cache of your real data. The data are the synthetic sample session (`fixtures/sample`, 20 minutes, v3), the three trimmed real sessions of `fixtures/real/local-v1` (v1 and header only) and, when the checkout has it, `fixtures/generated/drive_short_v3`. All sessions start as not ingested. `RDE_DATA_DIR` and `RDE_CACHE_DIR` are ignored (the script says so); `RDE_PORT`, `RDE_PROFILE`, `RDE_NO_BROWSER`, `RDE_DRY_RUN` and `RDE_HEALTH_TIMEOUT` work as for `start`, and a dry run only prints the copy commands. `stop` and `logs` are the same. Running `start` afterwards replaces the demo container with one on your data. |
 | `dev` | Dev mode: Vite with live reload on `http://localhost:5173` plus the server restarted by `cargo watch` (see [development.md](development.md)). |
 | `stop` | Stops and removes the RDE container and the dev services. The cache and data folders are left alone. |
@@ -84,6 +84,10 @@ as it needs to write its cache (from milestone M1 on).
 Set by `docker/compose.yml` (and as defaults in the image); you normally do not change them. Each
 is the environment variable of a key in "`rde.toml`" (the table there lists all of them), except
 `RDE_CONFIG` and `RUST_LOG`.
+
+The run scripts pass only the variables of "Run script variables" on to the container. Any other
+server variable set in your shell, for example `RDE_ALLOWED_HOSTS=rde.lan ./run.sh`, has no effect;
+see "Changing a key" below.
 
 | Variable | Meaning | Value in the image |
 |---|---|---|
@@ -118,6 +122,24 @@ comes from `RDE_CONFIG` (default `/etc/rde/rde.toml`): a missing default file is
 apply), a missing file named by `RDE_CONFIG` is an error. Keys in a section are written in the file
 under `[query]` or `[timing]` (the section line is commented out too).
 
+### Changing a key
+
+The file is part of the image, so a change needs a new image:
+
+1. Edit `docker/rde.toml`: remove the `#` of the key, and of its `[query]` or `[timing]` line.
+2. Remove the old image and start again, with the variables you always use (`RDE_DATA_DIR`, ...).
+   The start script does not notice an edit that is not committed, but it builds a missing image:
+
+```bash
+./run.sh stop
+docker image rm rde:local
+./run.sh
+```
+
+The build reuses the unchanged parts, so it is short. The cache and your saved workspaces stay.
+
+### Keys
+
 | Key | Environment variable | Default | `small` profile | Meaning |
 |---|---|---|---|---|
 | `profile` | `RDE_PROFILE` | `"default"` | `"small"` | Resource profile, `default` or `small` (see "Profiles"). |
@@ -141,7 +163,7 @@ under `[query]` or `[timing]` (the section line is commented out too).
 | `templates_dir` | `RDE_TEMPLATES_DIR` | `"/usr/share/rde/templates"` | same | Folder with the workspace templates (`*.json`) that `GET /api/v1/templates` returns, sorted by file name. Read on every request; a file that is not a valid workspace is left out with a log warning, a missing folder means no templates. `./run.sh dev` sets `RDE_TEMPLATES_DIR=/work/templates` (the working tree). |
 | `timing.periodic_hold_factor` | `RDE_TIMING__PERIODIC_HOLD_FACTOR` | `2.5` | same | A periodic topic holds its last value for this many times its median interval. Above 1. |
 | `timing.on_change_cv` | `RDE_TIMING__ON_CHANGE_CV` | `1.0` | same | A topic whose coefficient of variation of the intervals is above this is "on change". Above 0. |
-| `timing.outlier_factor` | `RDE_TIMING__OUTLIER_FACTOR` | `10.0` | same | Intervals longer than this many times the median are left out of that coefficient of variation. Above 1. Changing a `timing.*` value makes every cache stale, so each session is ingested again when it is opened; `rde ingest` always uses the default values. |
+| `timing.outlier_factor` | `RDE_TIMING__OUTLIER_FACTOR` | `10.0` | same | Intervals longer than this many times the median are left out of that coefficient of variation. Above 1. Changing a `timing.*` value makes every cache stale: click Ingest once per session to open it again (saved workspaces are kept); `rde ingest` always uses the default values. |
 | `allowed_hosts` | `RDE_ALLOWED_HOSTS` | `[]` | same | Extra host names the Host header check accepts, besides `localhost`, `127.0.0.1` and `[::1]`, which are always accepted (protection against DNS rebinding). Host names or IP addresses only: no port, scheme, `/` or whitespace. An IPv6 address goes in brackets, as in the Host header (`[fd00::5]`); a bare one is refused. |
 
 `allowed_hosts` is a list in the file (`allowed_hosts = ["app", "rde.lan"]`); in the environment it
