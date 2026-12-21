@@ -13,6 +13,7 @@ import {
   trimRanges,
   withStyle,
   type AxisRange,
+  type TimeSeriesStyle,
 } from "./style";
 
 /** i18n keys of the axis names, by axis. */
@@ -100,39 +101,34 @@ export function moveToAxis(spec: ViewSpec, field: string, axis: number): ViewSpe
 export function keepAxesValid(spec: ViewSpec): ViewSpec {
   const style = readStyle(spec.style);
   const used = new Set(usedAxes(spec));
-  /** The axis whose fields, label and range end up on `axis`; null for none. */
+  /** The axis that ends up on `axis`; null for none. */
   const from = (axis: number): number | null => {
     if (used.size === 0) return axis === 0 ? 0 : null;
     if (axis >= 2) return used.has(axis) && used.has(axis - 2) ? axis : null;
     return used.has(axis) ? axis : used.has(axis + 2) ? axis + 2 : null;
   };
-  const patch: Record<string, unknown> = {};
-  const take = (key: string, now: unknown, next: unknown) => {
-    if (now !== undefined && JSON.stringify(now) !== JSON.stringify(next)) patch[key] = next;
-  };
-  const axes: Record<string, number> = {};
-  for (const { field } of spec.encodings.y) {
-    const old = axisOf(style, field);
-    if (style.axes && field in style.axes) {
-      axes[field] = ALL_AXES.find((axis) => from(axis) === old) ?? old;
+  const sources = ALL_AXES.map(from);
+  const patch: Partial<TimeSeriesStyle> = {};
+  const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+  if (style.axes) {
+    const axes: Record<string, number> = {};
+    for (const { field } of spec.encodings.y) {
+      if (field in style.axes) axes[field] = sources.indexOf(axisOf(style, field));
     }
+    // compared without the order of the keys
+    const keys = Object.keys(style.axes);
+    if (keys.length !== Object.keys(axes).length || keys.some((f) => axes[f] !== axisOf(style, f)))
+      patch.axes = axes;
   }
-  take("axes", style.axes, axes);
-  take(
-    "yLabel",
-    style.yLabel,
-    trimLabels(
-      ALL_AXES.map((axis) => (from(axis) === null ? null : axisLabel(style, from(axis)!))),
-    ),
-  );
-  take(
-    "yRange",
-    style.yRange,
-    trimRanges(
-      ALL_AXES.map((axis): AxisRange =>
-        from(axis) === null ? [null, null] : axisRange(style, from(axis)!),
-      ),
-    ),
-  );
+  if (style.yLabel) {
+    const labels = trimLabels(sources.map((a) => (a === null ? null : axisLabel(style, a))));
+    if (!same(labels, trimLabels(style.yLabel))) patch.yLabel = labels;
+  }
+  if (style.yRange) {
+    const ranges = trimRanges(
+      sources.map((a): AxisRange => (a === null ? [null, null] : axisRange(style, a))),
+    );
+    if (!same(ranges, trimRanges(style.yRange))) patch.yRange = ranges;
+  }
   return Object.keys(patch).length > 0 ? withStyle(spec, patch) : spec;
 }

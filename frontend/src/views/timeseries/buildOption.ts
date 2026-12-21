@@ -273,12 +273,11 @@ function yAxes(
 
   /** The colour of an axis with one line beside other axes, else the text colour. */
   const colorOf = (index: number) => {
-    const own = drawn.filter((s) => axisOf(style, s.field) === index);
     const [field, more] = fields[index] ?? [];
-    if (used.length < 2 || field === undefined || more !== undefined || own.length > 1) {
-      return colors.text;
-    }
-    return seriesColor(own[0] ?? { field, split: null }, spec, colors);
+    if (used.length < 2 || field === undefined || more !== undefined) return colors.text;
+    const lines = drawn.filter((s) => s.field === field);
+    if (lines.length > 1) return colors.text;
+    return seriesColor(lines[0] ?? { field, split: null }, spec, colors);
   };
 
   const axes: Record<string, unknown>[] = [];

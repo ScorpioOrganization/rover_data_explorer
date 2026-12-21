@@ -26,10 +26,11 @@ export interface ChipOrder {
 }
 
 /**
- * A field on a shelf: the name (monospace, cut at its start when there is no room; Time by its label), the unit, "header stamp" when the
- * chip uses it, its Y axis when the view has several, an x, and a click on the body opens its menu (aggregation, show as, bin, header
- * stamp) when the shelf offers any of them. With `order` the chip is moved by dragging it onto
- * another chip of the shelf or with Alt+ArrowUp and Alt+ArrowDown.
+ * A field on a shelf: the name (monospace, cut at its start when there is no room; Time by its
+ * label), the unit, "header stamp" when the chip uses it, the Y axis and the colour of the line when
+ * the view has several axes, an x, and a click on the body opens its menu (aggregation, show as,
+ * bin, axis, header stamp) when the shelf offers any of them. With `order` the chip is moved by
+ * dragging it onto another chip of the shelf or with Alt+ArrowUp and Alt+ArrowDown.
  */
 export function FieldChip(p: {
   encoding: Encoding;
