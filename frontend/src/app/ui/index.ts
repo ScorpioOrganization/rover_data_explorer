@@ -3,6 +3,7 @@
 // SplitButton.label, InspectorSection.title).
 export { Button, type ButtonVariant } from "./Button";
 export { Chip, type ChipTone } from "./Chip";
+export { CutStart } from "./CutStart";
 export { Dialog } from "./Dialog";
 export { downloadBlob } from "./download";
 export { Drawer } from "./Drawer";

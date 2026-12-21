@@ -1,6 +1,7 @@
 import { useRef, useState, type KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Chip } from "../app/ui/Chip";
+import { CutStart } from "../app/ui/CutStart";
 import { Popover } from "../app/ui/Popover";
 import { isTime } from "../model/fieldRef";
 import type { Encoding } from "../model/generated/Encoding";
@@ -25,7 +26,7 @@ export interface ChipOrder {
 }
 
 /**
- * A field on a shelf: the name (monospace; Time by its label), the unit, "header stamp" when the
+ * A field on a shelf: the name (monospace, cut at its start when there is no room; Time by its label), the unit, "header stamp" when the
  * chip uses it, an x, and a click on the body opens its menu (aggregation, show as, bin, header
  * stamp) when the shelf offers any of them. With `order` the chip is moved by dragging it onto
  * another chip of the shelf or with Alt+ArrowUp and Alt+ArrowDown.
@@ -71,7 +72,7 @@ export function FieldChip(p: {
 
   const body = (
     <>
-      <span className={time ? undefined : "rde-mono"}>{name}</span>
+      <CutStart className={time ? undefined : "rde-mono"}>{name}</CutStart>
       {info?.unit && <span className="rde-shelf-unit">{info.unit}</span>}
       {p.encoding.use_stamp && <span className="rde-shelf-stamp">{t("shelves.headerStamp")}</span>}
     </>

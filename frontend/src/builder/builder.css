@@ -107,14 +107,12 @@
   display: inline-flex;
   align-items: center;
   gap: 0.3rem;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .rde-shelf-unit,
 .rde-shelf-stamp {
+  flex: none; /* only the name gives way */
   padding: 0 0.3rem;
   font-size: 0.7rem;
   border: 1px solid var(--rde-border);
@@ -147,6 +145,13 @@
   align-items: flex-start;
   gap: 0.3rem;
   width: 100%;
+}
+
+/* A condition is wider than a narrow column: its controls go to a second row. */
+.rde-filter-shelf .rde-cond {
+  box-sizing: border-box;
+  flex-wrap: wrap;
+  max-width: 100%;
 }
 
 /* Show me, align on, export */

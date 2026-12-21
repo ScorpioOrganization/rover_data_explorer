@@ -4,7 +4,15 @@
 // signal is -60, -75 and -90 dBm in the three minutes) and m3_v1_no_pose (no robot_pose).
 import { readFile } from "node:fs/promises";
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { ingestAndOpen, resetSessionNamed, sessionRowNamed, viewBodies } from "./helpers";
+import {
+  dropField,
+  ingestAndOpen,
+  newView,
+  resetSessionNamed,
+  searchTree,
+  sessionRowNamed,
+  viewBodies,
+} from "./helpers";
 
 const POSE_GAP = "00000000000000000030_2026-11-29_10_00_00";
 const NO_POSE = "00000000000000000032_2026-03-21_23_20_39";
@@ -152,6 +160,114 @@ test.describe("v0.2: from templates", () => {
     expect(Number(x?.[2])).toBeGreaterThan(30);
     expect(Number(x?.[2])).toBeLessThan(1000);
   });
+});
+
+/**
+ * What a user meets at the x `remove` of a chip: whether it lies inside its shelf, how far it is from
+ * the right edge of the inspector (a scrollbar drawn over the content is up to 12 px wide) and
+ * whether a click at its centre reaches it.
+ */
+const reach = (remove: Locator) =>
+  remove.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    const column = el.closest(".rde-workspace-side") as HTMLElement;
+    const shelf = (el.closest("[data-shelf]") as HTMLElement).getBoundingClientRect();
+    const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    const inspector = el.closest(".rde-inspector") as HTMLElement;
+    return {
+      inShelf: r.left >= shelf.left && r.right <= shelf.right,
+      clear: column.getBoundingClientRect().right - r.right >= 12,
+      hit: at !== null && el.contains(at),
+      wide: r.width >= 12,
+      scrollsSideways:
+        inspector.scrollWidth > inspector.clientWidth || column.scrollWidth > column.clientWidth,
+    };
+  });
+const REACHED = { inShelf: true, clear: true, hit: true, wide: true, scrollsSideways: false };
+
+test("the x of a chip with a long name can be clicked in a narrow inspector", async ({
+  page,
+  request,
+}) => {
+  await resetSessionNamed(request, POSE_GAP);
+  await ingestAndOpen(page, POSE_GAP);
+  await newView(page);
+  const field = `${RADIO}.tx_throughput_bps`;
+  await searchTree(page, "tx_throughput_bps");
+  const inspector = page.locator('[data-panel="inspector"]');
+  const chipsOf = (shelf: string) =>
+    inspector.locator(`[data-shelf="${shelf}"]`).getByTestId("field-chip");
+  for (const shelf of ["y", "tooltip"]) {
+    const target = inspector.locator(`[data-shelf="${shelf}"]`);
+    await target.scrollIntoViewIfNeeded();
+    await dropField(page, field, target, async () => (await chipsOf(shelf).count()) === 1);
+  }
+  // a view condition on the Filter shelf, through its form
+  const filter = inspector.locator('[data-shelf="filter"]');
+  const condition = filter.locator('[data-testid^="condition-"]');
+  const form = page.getByRole("dialog", { name: "New view filter" });
+  await filter.scrollIntoViewIfNeeded();
+  await dropField(page, field, filter, () => form.isVisible());
+  await form.getByRole("textbox", { name: "Value", exact: true }).fill("5");
+  await form.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(condition).toHaveCount(1);
+
+  await page.setViewportSize({ width: 1600, height: 500 }); // low: the inspector scrolls
+  const removes = {
+    y: chipsOf("y").getByRole("button", { name: `Remove ${field}` }),
+    tooltip: chipsOf("tooltip").getByRole("button", { name: `Remove ${field}` }),
+    filter: condition.getByRole("button", { name: "Remove", exact: true }),
+  };
+  const handle = page.getByRole("separator", { name: "Resize the inspector" });
+  const width = async () => Number(await handle.getAttribute("aria-valuenow"));
+  const check = async () => {
+    for (const [shelf, remove] of Object.entries(removes)) {
+      await remove.scrollIntoViewIfNeeded();
+      expect(await reach(remove), `${shelf} at ${await width()} px`).toEqual(REACHED);
+    }
+  };
+  await check(); // the default width
+  await handle.focus();
+  while ((await width()) > 180) await page.keyboard.press("ArrowRight");
+  await check();
+  // the end of the name is shown, it tells the fields of a topic apart
+  const cut = chipsOf("y").locator(".rde-cut-start");
+  expect(
+    await cut.evaluate((el) => {
+      const text = el.firstElementChild as HTMLElement;
+      const [a, b] = [el.getBoundingClientRect(), text.getBoundingClientRect()];
+      return b.width > a.width && Math.abs(b.right - a.right) < 2;
+    }),
+  ).toBe(true);
+  for (const remove of Object.values(removes)) {
+    await remove.click();
+    await expect(remove).toHaveCount(0);
+  }
+});
+
+test("a long workspace condition stays readable and removable in a narrow window", async ({
+  page,
+  request,
+}) => {
+  await resetSessionNamed(request, POSE_GAP);
+  await ingestAndOpen(page, POSE_GAP);
+  await page.getByRole("button", { name: "+ Condition" }).click();
+  const form = page.getByTestId("condition-form");
+  await form.getByRole("searchbox").fill("tx_throughput_bps");
+  await form.getByRole("option", { name: "tx_throughput_bps" }).first().click();
+  await form.getByRole("textbox", { name: "Value", exact: true }).fill("5");
+  await form.getByLabel("Minimum duration in seconds").fill("5");
+  await form.getByRole("button", { name: "Add", exact: true }).click();
+  await page.setViewportSize({ width: 520, height: 900 });
+  const chip = page.locator('.rde-condbar [data-testid^="condition-"]');
+  // the whole text is shown, over several lines, and the x is inside the window
+  const text = chip.locator(".rde-cut-start");
+  await expect(text).toHaveText(/^routerboard_base_link_2_4ghz\.tx_throughput_bps .* 5/);
+  expect(
+    await text.evaluate((el) => el.scrollWidth <= el.clientWidth && el.clientHeight > 20),
+  ).toBe(true);
+  const box = await chip.getByRole("button", { name: "Remove", exact: true }).boundingBox();
+  expect(box && box.x + box.width).toBeLessThanOrEqual(520);
 });
 
 test("first run starts the tour with the sample session", async ({ page, request }) => {
