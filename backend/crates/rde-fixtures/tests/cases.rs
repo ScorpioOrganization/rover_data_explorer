@@ -85,6 +85,8 @@ fn case_names_are_the_ones_of_the_plan() {
         "voxels",
         "rdm_v4_complete",
         "rdm_v4_cut",
+        "rdm_v4_manifest",
+        "rdm_v4_manifest_corrupt",
         "rdm_v4_strings",
         "rdm_v4_values",
         "drive_short_v3",

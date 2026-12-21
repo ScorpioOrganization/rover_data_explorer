@@ -42,6 +42,7 @@ fn meta(session_name: &str, ingest_version: u32) -> Meta {
         start_ns: 1,
         end_ns: 2,
         timing: Some(TimingConfig::default()),
+        recorder: None,
     }
 }
 

@@ -62,3 +62,15 @@ fn parse_name_with_impossible_time_has_no_start() {
     );
     assert_eq!(parse_session_name("0005_2026-08-08_12:58"), Some((5, None)));
 }
+
+/// `manifest` is a reserved entry name (format v4): no file of that name is a topic.
+#[test]
+fn classify_manifest_is_other() {
+    for name in ["manifest.yaml", "manifest.yaml.zst", "manifest.backup.yaml"] {
+        assert_eq!(classify_file(name), None, "{name}");
+    }
+    assert_eq!(
+        classify_file("manifest_state.yaml"),
+        Some(("manifest_state".into(), EntryRole::Main, false))
+    );
+}

@@ -8,8 +8,8 @@ use std::io::{BufWriter, Read, Write};
 use arrow::array::{Array, Int64Array};
 use arrow::record_batch::RecordBatch;
 use rde_formats::{
-    EntryInfo, FileHeader, FormatError, FormatRegistry, FormatWarning, RawRecord, ReadReport,
-    RecordSink, Value, read_entry_from,
+    EntryInfo, FileHeader, FormatError, FormatRegistry, FormatWarning, RawRecord, RdmYamlV4,
+    ReadReport, RecordFormat, RecordSink, Value, read_entry_from,
 };
 use rde_model::{Flattener, TopicInfo, leaf_paths};
 use rde_schema::{Registry, Resolution, ResolvedBy, Semantics};
@@ -49,8 +49,8 @@ pub(crate) struct EntryOutcome {
     pub extractor: EventExtractor,
     /// `|stamp_ns - t_ns|` of every row that has a stamp.
     pub stamp_offsets: Vec<u64>,
-    /// The single record of the file was dropped because it misses a top level field of its
-    /// type (`cut_tail`).
+    /// The last record of the file was dropped because it misses a field of its type
+    /// (`cut_tail`): any leaf from format v4 on, before it a top level field of a single record.
     pub cut_tail_dropped: bool,
     pub voxel: Option<VoxelHistory>,
     /// Rows of a voxel entry whose payload is no byte list, so it was not stored (its
@@ -146,6 +146,8 @@ struct EntrySink<'c, 'a> {
     held: Option<RawRecord>,
     /// Records with a message (`Map`) released before the held one.
     released_maps: u64,
+    /// Leaf paths of the first of them.
+    first_paths: Option<Vec<String>>,
     stats: EntryStats,
     /// Set once the type is decided and has a voxel field.
     voxel: Option<VoxelSink<BufWriter<File>>>,
@@ -172,6 +174,7 @@ impl<'c, 'a> EntrySink<'c, 'a> {
             phase: Phase::Pending(Vec::new()),
             held: None,
             released_maps: 0,
+            first_paths: None,
             stats: EntryStats::new(),
             voxel: None,
             voxel_field: None,
@@ -281,6 +284,9 @@ impl<'c, 'a> EntrySink<'c, 'a> {
     fn release(&mut self, record: RawRecord) -> Result<(), IngestError> {
         if matches!(record.value, Value::Map(_)) {
             self.released_maps += 1;
+            if self.first_paths.is_none() {
+                self.first_paths = Some(self.written_paths(&record.value));
+            }
         }
         match &mut self.phase {
             Phase::Pending(records) => {
@@ -341,22 +347,64 @@ impl<'c, 'a> EntrySink<'c, 'a> {
         Ok(())
     }
 
-    /// The resolved type of the entry has a top level field `last` lacks (the payload field of
-    /// a voxel entry counts as present when its offset replaced it).
-    fn misses_top_level_field(&self, last: &RawRecord) -> bool {
-        let resolution = match &self.phase {
-            Phase::Ready(ready) => ready.resolution.clone(),
+    /// The type of the entry, decided from the waiting records and `last` when it is still open.
+    fn type_with(&self, last: &RawRecord) -> Option<String> {
+        match &self.phase {
+            Phase::Ready(ready) => ready.resolution.full_type.clone(),
             Phase::Pending(records) => {
                 let mut all = records.clone();
                 all.push(last.clone());
-                self.resolve_from(&all)
+                self.resolve_from(&all).full_type
             }
+        }
+    }
+
+    /// Leaf paths of a record as it was written: the payload field of a voxel entry is there again
+    /// instead of the offset that replaced it.
+    fn written_paths(&self, value: &Value) -> Vec<String> {
+        let mut paths = leaf_paths(value);
+        if let Some(field) = &self.voxel_field
+            && value.get("data_offset").is_some()
+        {
+            paths.retain(|p| p != "data_offset" && p != "data_len");
+            paths.push(field.clone());
+        }
+        paths
+    }
+
+    /// `last` lacks a leaf of the resolved type because it was cut. Not when it has a path the
+    /// type does not know (then the type is another one of the same short name), and not for a
+    /// leaf the first record of the file lacks too: only the last record can be cut, so the
+    /// recorder's definition of the type does not have that leaf.
+    fn misses_leaf(&self, last: &RawRecord) -> bool {
+        let registry = self.ctx.registry;
+        let Some(ty) = self.type_with(last) else {
+            return false;
         };
-        let Some(ty) = resolution
-            .full_type
-            .as_deref()
-            .and_then(|t| self.ctx.registry.get(t))
-        else {
+        let Some(leaves) = registry.leaf_paths(&ty) else {
+            return false;
+        };
+        let present = self.written_paths(&last.value);
+        let known = |path: &String| {
+            let element = format!("{path}[].");
+            leaves.iter().any(|l| l == path || l.starts_with(&element))
+        };
+        if !present.iter().all(known) {
+            return false;
+        }
+        let mut missing = registry.missing_leaf_paths(&ty, &present);
+        if let Some(first) = &self.first_paths {
+            let never_written = registry.missing_leaf_paths(&ty, first);
+            missing.retain(|leaf| !never_written.contains(leaf));
+        }
+        !missing.is_empty()
+    }
+
+    /// The resolved type of the entry has a top level field `last` lacks (the payload field of
+    /// a voxel entry counts as present when its offset replaced it).
+    fn misses_top_level_field(&self, last: &RawRecord) -> bool {
+        let ty = self.type_with(last);
+        let Some(ty) = ty.as_deref().and_then(|t| self.ctx.registry.get(t)) else {
             return false;
         };
         let Value::Map(fields) = &last.value else {
@@ -375,15 +423,25 @@ impl<'c, 'a> EntrySink<'c, 'a> {
         if let Some(last) = self.held.take() {
             // The format layer kept a last record that had no message record before it (a
             // single record file, decision 0015): it is cut when its type has a top level
-            // field it lacks.
-            let kept_alone = read.as_ref().is_ok_and(|report| {
-                !report
-                    .warnings
-                    .iter()
-                    .any(|w| matches!(w, FormatWarning::CutTail { .. }))
-            }) && self.released_maps == 0
-                && matches!(last.value, Value::Map(_));
-            if kept_alone && self.misses_top_level_field(&last) {
+            // field it lacks. From format v4 on every last record is compared with its type,
+            // leaf by leaf (decision 0015).
+            let kept = matches!(last.value, Value::Map(_))
+                && read.as_ref().is_ok_and(|report| {
+                    !report
+                        .warnings
+                        .iter()
+                        .any(|w| matches!(w, FormatWarning::CutTail { .. }))
+                });
+            let v4 = self
+                .header
+                .as_ref()
+                .is_some_and(|h| h.format == RdmYamlV4.id());
+            let cut = if v4 {
+                kept && self.misses_leaf(&last)
+            } else {
+                kept && self.released_maps == 0 && self.misses_top_level_field(&last)
+            };
+            if cut {
                 cut_tail_dropped = true;
                 if let Some(Value::UInt(offset)) = last.value.get("data_offset") {
                     truncate_voxels_at = Some(*offset);

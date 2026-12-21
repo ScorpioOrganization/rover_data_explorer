@@ -131,7 +131,7 @@ fn write_string(out: &mut String, v: FormatVersion, text: &str, indent: usize) {
 /// A v4 string: always one line, YAML double quoted. `"` and `\` are escaped, `\n`, `\r`, `\t`
 /// and NUL have short escapes, the other C0 controls and DEL are `\xNN`, U+0085, U+2028 and
 /// U+2029 are `\N`, `\L` and `\P`; everything else is written as is.
-fn escaped(text: &str) -> String {
+pub(crate) fn escaped(text: &str) -> String {
     let mut out = String::with_capacity(text.len() + 2);
     out.push('"');
     for c in text.chars() {

@@ -1,10 +1,11 @@
 //! The files of one entry (topic) of a session: `DataManager::SaverPack` of
 //! the recorder sources.
 
+use std::fmt::Write as _;
 use std::path::Path;
 
-use crate::emit::{header, record};
-use crate::val::{FormatVersion, Val};
+use crate::emit::{escaped, header, record};
+use crate::val::{FormatVersion, Val, fmt_float_v4};
 use crate::zst::{zstd_frames, zstd_standalone_frame};
 
 /// How an entry is stored (`topics.<name>.compress` of the recorder config).
@@ -103,4 +104,85 @@ pub fn write_entry(
     let bytes = entry_bytes(spec, records, clean_end);
     std::fs::write(session_dir.join(spec.file_name()), &bytes)?;
     std::fs::write(session_dir.join(spec.backup_file_name()), &bytes)
+}
+
+/// The session manifest of format v4 (`rover_data_manager::Manifest` of
+/// the recorder sources).
+#[derive(Clone, Debug, PartialEq)]
+pub struct ManifestSpec {
+    pub format_version: u32,
+    pub recorder_revision: String,
+    pub rover_hostname: String,
+    /// RFC 3339 with milliseconds and `Z`.
+    pub start_time_utc: String,
+    pub timezone: String,
+    pub utc_offset_s: i32,
+    pub timer_period_s: f64,
+    /// In the order they are written (the recorder sorts them by name).
+    pub entries: Vec<ManifestEntrySpec>,
+}
+
+/// One entry of the manifest.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ManifestEntrySpec {
+    pub name: String,
+    pub topic: String,
+    /// `pkg/msg/Name`.
+    pub full_type: String,
+    pub queue_size: u32,
+    pub reliable: bool,
+    pub transient_local: bool,
+    pub filter_period_s: Option<f64>,
+    pub last_message_only: bool,
+    pub compress: u8,
+    /// Empty: the entry has no sync hook.
+    pub sync_request_topic: String,
+}
+
+/// The text of `manifest.yaml`, as `rover_data_manager::to_yaml` writes it.
+pub fn manifest_text(spec: &ManifestSpec) -> String {
+    let mut out = String::from("manifest:\n");
+    let mut line = |indent: usize, key: &str, value: &str| {
+        let _ = writeln!(out, "{:indent$}{key}:{value}", "");
+    };
+    let text = |value: &str| format!(" {}", escaped(value));
+    line(2, "format_version", &format!(" {}", spec.format_version));
+    line(2, "recorder_revision", &text(&spec.recorder_revision));
+    line(2, "rover_hostname", &text(&spec.rover_hostname));
+    line(2, "start_time_utc", &text(&spec.start_time_utc));
+    line(2, "timezone", &text(&spec.timezone));
+    line(2, "utc_offset_s", &format!(" {}", spec.utc_offset_s));
+    let period = fmt_float_v4(spec.timer_period_s);
+    line(2, "timer_period_s", &format!(" {period}"));
+    let empty = if spec.entries.is_empty() { " {}" } else { "" };
+    line(2, "entries", empty);
+    for entry in &spec.entries {
+        let plain = !entry.name.is_empty()
+            && entry
+                .name
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-');
+        let key = if plain {
+            entry.name.clone()
+        } else {
+            escaped(&entry.name)
+        };
+        line(4, &key, "");
+        line(6, "topic", &text(&entry.topic));
+        line(6, "type", &text(&entry.full_type));
+        line(6, "queue_size", &format!(" {}", entry.queue_size));
+        line(6, "reliable", &format!(" {}", entry.reliable));
+        line(6, "transient_local", &format!(" {}", entry.transient_local));
+        if let Some(period) = entry.filter_period_s {
+            line(6, "filter_period_s", &format!(" {}", fmt_float_v4(period)));
+        }
+        line(
+            6,
+            "last_message_only",
+            &format!(" {}", entry.last_message_only),
+        );
+        line(6, "compress", &format!(" {}", entry.compress));
+        line(6, "sync_request_topic", &text(&entry.sync_request_topic));
+    }
+    out
 }

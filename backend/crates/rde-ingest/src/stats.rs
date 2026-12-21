@@ -82,6 +82,19 @@ impl EntryStats {
         cfg: &TimingConfig,
         session_end_ns: i64,
     ) -> StatsResult {
+        self.finish_with_hints(rule, false, cfg, session_end_ns)
+    }
+
+    /// `finish` with what the session manifest says. `latched`: the entry was recorded with
+    /// `transient_local` or `last_message_only`, so a sample holds until the next one, unless
+    /// `rule` decides.
+    pub fn finish_with_hints(
+        &self,
+        rule: Option<TimingRule>,
+        latched: bool,
+        cfg: &TimingConfig,
+        session_end_ns: i64,
+    ) -> StatsResult {
         let count = self.times.len() as u64;
         let first_ns = self.times.first().copied();
         let last_ns = self.times.last().copied();
@@ -112,6 +125,7 @@ impl EntryStats {
         };
         let timing = classify(
             rule,
+            latched,
             cfg,
             count,
             &intervals,

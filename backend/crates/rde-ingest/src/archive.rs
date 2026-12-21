@@ -14,8 +14,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use crossbeam_channel::{Receiver, Sender, bounded};
 use rde_formats::{
-    EntryInfo, EntryRole, FormatError, Source, SourceInfo, SourceKind, TarXzSource, pick_entries,
-    pick_notes,
+    EntryInfo, EntryRole, FormatError, MANIFEST_FILE, Source, SourceInfo, SourceKind, TarXzSource,
+    parse_manifest, pick_entries, pick_notes, read_manifest_bytes,
 };
 
 use crate::entry::{RunCtx, read_entry};
@@ -129,6 +129,8 @@ impl<R: Read> Read for Counted<R> {
 /// What one pass read: the results of its jobs, and the damage that ended it early.
 struct PassResult {
     results: Results,
+    /// The bytes of `manifest.yaml`, when the pass read all of it.
+    manifest: Option<Vec<u8>>,
     damage: Option<ArchiveDamage>,
 }
 
@@ -148,12 +150,19 @@ fn pass(
     let results = Results::default();
     // the entry being handed out, until its bytes were all sent
     let reading: RefCell<Option<EntryInfo>> = RefCell::new(None);
+    let mut manifest = None;
     let walked = pool.in_place_scope(|scope| {
         source.for_each_entry(&mut |entry, reader| {
             *reading.borrow_mut() = Some(entry.clone());
             if !wanted(entry) || results.failed() {
                 // not wanted, but listed once its bytes are known to be there
+                let bytes = if entry.path == MANIFEST_FILE {
+                    Some(read_manifest_bytes(reader)?)
+                } else {
+                    None
+                };
                 skip(reader, ctx)?;
+                manifest = bytes.or(manifest.take());
                 *reading.borrow_mut() = None;
                 seen.push(entry.clone());
                 return Ok(());
@@ -188,6 +197,9 @@ fn pass(
             let cut = reading
                 .into_inner()
                 .or_else(|| if garbled { seen.pop() } else { None });
+            if cut.as_ref().is_some_and(|info| info.path == MANIFEST_FILE) {
+                manifest = None;
+            }
             Some(ArchiveDamage {
                 // the first file not read: the one cut, or the one after the last complete one
                 detail: match (&cut, seen.last()) {
@@ -200,7 +212,11 @@ fn pass(
         }
         Err(e) => return Err(e.into()),
     };
-    Ok(PassResult { results, damage })
+    Ok(PassResult {
+        results,
+        manifest,
+        damage,
+    })
 }
 
 /// Reads an archive session: one pass, plus a second one when a backup is picked.
@@ -278,6 +294,7 @@ pub(crate) fn read_archive(
     Ok(Collected {
         outcomes,
         notes,
+        manifest: first.manifest.as_deref().map(parse_manifest),
         damage,
     })
 }

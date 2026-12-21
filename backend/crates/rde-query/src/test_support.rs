@@ -387,6 +387,7 @@ pub fn build_session_in(
         end_ns,
         // the default timing keys, which a server of the default configuration expects
         timing: Some(rde_ingest::TimingConfig::default()),
+        recorder: None,
     };
     std::fs::write(
         cache.meta_path(),

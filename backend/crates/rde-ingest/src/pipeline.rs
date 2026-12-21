@@ -3,9 +3,10 @@
 //! The entries are read in parallel on a rayon pool of `threads` workers. A directory gives one
 //! job per picked entry; an archive is streamed once and its main files reach the workers as
 //! 1 MiB chunks (`archive.rs`). Each job writes its tables into a work dir of the staging dir;
-//! once every entry is read, the session bounds decide the timing of every topic, the events
-//! and the report, the files move into place and `meta.json` is written last before the
-//! staging dir is committed.
+//! once every entry is read, the session bounds and the session manifest (format v4) decide the
+//! timing of every topic, the events and the report, the files move into place and `meta.json` is
+//! written last before the staging dir is committed. The manifest is read when it is met, which in
+//! an archive is after some entries: it never changes how the records of an entry are read.
 
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
@@ -14,10 +15,11 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Instant;
 
 use rde_formats::{
-    FormatRegistry, PickNote, Source, SourceInfo, SourceKind, pick_entries, pick_notes,
+    FormatError, FormatRegistry, MANIFEST_FILE, Manifest, ManifestEntry, PickNote, Source,
+    SourceInfo, SourceKind, parse_manifest, pick_entries, pick_notes, read_manifest_bytes,
 };
-use rde_model::{SessionSchema, SessionWarning, TopicNote};
-use rde_schema::{Registry, Semantics};
+use rde_model::{SessionSchema, SessionWarning, TopicInfo, TopicNote};
+use rde_schema::{Registry, ResolvedBy, Semantics, normalize_type_name};
 
 use crate::cache::{CACHE_VERSION, CacheDir, INGEST_VERSION, SessionCache, Staging};
 use crate::derive::append_derived;
@@ -26,8 +28,8 @@ use crate::error::IngestError;
 use crate::events::{EventRow, gap_rows, write_events};
 use crate::fingerprint::fingerprint;
 use crate::key::{EntryReport, IngestEvent, IngestReport, SessionKey};
-use crate::meta::{Meta, source_path_text};
-use crate::report::{add_warning, entry_warnings};
+use crate::meta::{Meta, RecorderMeta, source_path_text};
+use crate::report::{add_warning, entry_warnings, unreadable_reason};
 use crate::stats::TimingConfig;
 use crate::timing::timing_note;
 
@@ -173,6 +175,8 @@ pub(crate) struct Collected {
     /// One per picked entry, sorted by entry name.
     pub outcomes: Vec<EntryOutcome>,
     pub notes: Vec<PickNote>,
+    /// `manifest.yaml`, `None` when the session has none (or it is in the damaged part).
+    pub manifest: Option<Result<Manifest, FormatError>>,
     /// Damage that ended the reading of an archive early (None for a folder session).
     pub damage: Option<ArchiveDamage>,
 }
@@ -349,6 +353,15 @@ fn read_dir_source(
     let all = source.entries()?;
     let picked = pick_entries(&all);
     let notes = pick_notes(&all);
+    let manifest = match all.iter().find(|e| e.path == MANIFEST_FILE) {
+        Some(entry) => {
+            let bytes = source
+                .open(entry)
+                .and_then(|mut raw| Ok(read_manifest_bytes(&mut raw)?))?;
+            Some(parse_manifest(&bytes))
+        }
+        None => None,
+    };
     ctx.progress
         .started(picked.len(), picked.iter().map(|e| e.size_bytes).sum());
     let results = Results::default();
@@ -375,8 +388,40 @@ fn read_dir_source(
     Ok(Collected {
         outcomes,
         notes,
+        manifest,
         damage: None,
     })
+}
+
+/// Applies the manifest record of an entry to its finished topic. The data decided the type: the
+/// manifest confirms it, names it when no type fitted, or gets the note `manifest_type_differs`.
+fn apply_manifest(topic: &mut TopicInfo, entry: &ManifestEntry) {
+    if let Some(filter_period_s) = entry.filter_period_s {
+        topic.notes.push(TopicNote {
+            code: "recorder_filter_period".to_string(),
+            params: serde_json::json!({ "filter_period_s": filter_period_s }),
+        });
+    }
+    let manifest_type = normalize_type_name(&entry.full_type);
+    match &topic.full_type {
+        Some(resolved) if *resolved != manifest_type => topic.notes.push(TopicNote {
+            code: "manifest_type_differs".to_string(),
+            params: serde_json::json!({
+                "manifest_type": manifest_type,
+                "resolved_type": resolved,
+            }),
+        }),
+        Some(_) => {
+            // the type is no longer a guess from the fields
+            topic.notes.retain(|note| note.code != "type_by_field_set");
+            topic.resolved_by = ResolvedBy::Manifest;
+        }
+        None => {
+            topic.short_type = manifest_type.rsplit('/').next().map(str::to_string);
+            topic.full_type = Some(manifest_type);
+            topic.resolved_by = ResolvedBy::Manifest;
+        }
+    }
 }
 
 /// Median of the offsets in nanoseconds.
@@ -442,8 +487,14 @@ fn finalize(
     let Collected {
         outcomes,
         notes,
+        manifest,
         damage,
     } = collected;
+    let (manifest, manifest_error) = match manifest {
+        Some(Ok(manifest)) => (Some(manifest), None),
+        Some(Err(error)) => (None, Some(error)),
+        None => (None, None),
+    };
 
     // Session bounds: the earliest header start or first receive time, the latest last receive
     // time.
@@ -463,9 +514,15 @@ fn finalize(
     let mut events: Vec<EventRow> = Vec::new();
     for outcome in outcomes {
         let entry = outcome.info.entry_name.clone();
-        let stats = outcome
-            .stats
-            .finish(opts.semantics.timing_rule(&entry), &opts.timing, end_ns);
+        let recorded = manifest
+            .as_ref()
+            .and_then(|m| m.entries.iter().find(|e| e.name == entry));
+        let stats = outcome.stats.finish_with_hints(
+            opts.semantics.timing_rule(&entry),
+            recorded.is_some_and(|e| e.transient_local || e.last_message_only),
+            &opts.timing,
+            end_ns,
+        );
         let mut topic = outcome.topic;
         topic.format = outcome.format.clone();
         topic.count = stats.count;
@@ -520,6 +577,9 @@ fn finalize(
             &mut topic,
             &opts.semantics,
         )?;
+        if let Some(recorded) = recorded {
+            apply_manifest(&mut topic, recorded);
+        }
         move_tree(&outcome.work.dir, &staging.cache.dir)?;
         topics.push(topic);
         reports.push(EntryReport {
@@ -527,6 +587,24 @@ fn finalize(
             file: outcome.info.path.clone(),
             format: outcome.format,
             records: stats.count,
+            warnings,
+        });
+    }
+    // A manifest that cannot be used is a warning of the session, in a report row of its own: the
+    // name is reserved, so no topic has it.
+    if let Some(error) = manifest_error {
+        let mut warnings = Vec::new();
+        add_warning(
+            &mut warnings,
+            "manifest_unreadable",
+            &unreadable_reason(&error),
+            1,
+        );
+        reports.push(EntryReport {
+            entry: "manifest".to_string(),
+            file: MANIFEST_FILE.to_string(),
+            format: String::new(),
+            records: 0,
             warnings,
         });
     }
@@ -596,6 +674,7 @@ fn finalize(
             start_ns,
             end_ns,
             timing: Some(opts.timing),
+            recorder: manifest.as_ref().map(RecorderMeta::from),
         },
     )?;
     staging.commit()?;

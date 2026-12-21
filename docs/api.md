@@ -381,6 +381,7 @@ machine readable and never shown as it is (empty where the table says nothing).
 | `plain_and_zst` | |
 | `bad_record` | `<index>:<line>:<reason>` |
 | `unreadable_entry` | the reason, for example `empty file` |
+| `manifest_unreadable` | the reason; the entry of the report row is `manifest` |
 | `old_format` | |
 | `unresolved_type` | the entry name; one warning per topic, `count` 1 |
 | `clock_backwards` | |

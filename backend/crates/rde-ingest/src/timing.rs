@@ -21,15 +21,18 @@ pub(crate) fn median_ns(intervals: &[i64]) -> f64 {
     }
 }
 
-/// Decides the class of a topic from the semantics rule and the data.
+/// Decides the class of a topic from the semantics rule, the manifest and the data.
 ///
 /// `intervals` are the positive receive time differences of consecutive samples in file order,
 /// `changed_share` the share of consecutive pairs whose value differs. A `Periodic` rule applies
-/// only with at least one interval; otherwise the data rules decide, and fewer than
+/// only with at least one interval. Then a topic the manifest marks `latched` is on
+/// change; the manifest never makes one periodic. Otherwise the data rules decide, and fewer than
 /// 3 samples or no interval at all mean on change, so no median or deviation is ever taken over
 /// an empty set.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn classify(
     rule: Option<TimingRule>,
+    latched: bool,
     cfg: &TimingConfig,
     count: u64,
     intervals: &[i64],
@@ -59,6 +62,9 @@ pub(crate) fn classify(
     }
     if rule == Some(TimingRule::Periodic) && !intervals.is_empty() {
         return periodic(median_ns(intervals), "semantics");
+    }
+    if latched {
+        return on_change("manifest");
     }
     if count < 3 || intervals.is_empty() {
         return on_change("data");

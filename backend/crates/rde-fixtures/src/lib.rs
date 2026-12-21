@@ -21,7 +21,10 @@ pub use cases::{case_names, write_case};
 pub use emit::{header, record};
 pub use long::write_long_session;
 pub use names::{NameStyle, case_rng, session_name};
-pub use session::{Compression, EntrySpec, entry_bytes, write_entry};
+pub use session::{
+    Compression, EntrySpec, ManifestEntrySpec, ManifestSpec, entry_bytes, manifest_text,
+    write_entry,
+};
 pub use tarxz::write_tar_xz;
 pub use val::{FormatVersion, Val, fmt_float, fmt_float_v4, fmt_float32_v4};
 pub use zst::{zstd_frames, zstd_standalone_frame};

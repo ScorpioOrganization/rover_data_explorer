@@ -49,7 +49,8 @@ fn parse_start(rest: &str) -> Option<NaiveDateTime> {
 /// Classifies a file name of a session: `(entry_name, role, is_zst)`.
 ///
 /// `<name>.yaml` and `<name>.yaml.zst` are `Main`, `<name>.backup.yaml` and
-/// `<name>.backup.yaml.zst` are `Backup`. `None` is every other file (role `Other`).
+/// `<name>.backup.yaml.zst` are `Backup`. `None` is every other file (role `Other`), and every
+/// file of the reserved name `manifest` (`manifest.yaml` is the session manifest of format v4).
 pub fn classify_file(path: &str) -> Option<(String, EntryRole, bool)> {
     if path.contains('/') {
         return None;
@@ -62,7 +63,7 @@ pub fn classify_file(path: &str) -> Option<(String, EntryRole, bool)> {
         Some(entry) => (entry, EntryRole::Backup),
         None => (stem, EntryRole::Main),
     };
-    if entry.is_empty() {
+    if entry.is_empty() || entry == "manifest" {
         return None;
     }
     Some((entry.to_string(), role, zst))

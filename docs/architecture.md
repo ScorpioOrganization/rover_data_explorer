@@ -124,7 +124,9 @@ A `FormatRegistry` tries every `RecordFormat` on the first 4 KiB of each entry a
   `STOPPED = 3` next to a `uint8 state` field become enum labels for that field.
 - **Type resolution**: an entry's full type comes, in order, from the session manifest (format v4),
   the header `type:` (short name, matched against the registry and the field set), or a field set
-  match against all known types (v1). Unknown types still ingest, without enums.
+  match against all known types (v1). Unknown types still ingest, without enums. In the ingest the
+  data decides first, because an archive can hold the manifest after the entries: the manifest then
+  confirms the type, names it when none fitted, or leaves the note `manifest_type_differs`.
 - **Semantics** (`schemas/semantics/*.yaml`): per type and field: unit, label, role
   (`position.x`, `orientation`, `path`, `voxel_stream`, `joint_state`, `state`, `counter`), and
   derived fields (`yaw`, `pitch`, `roll` from a quaternion; `speed` from consecutive positions).
@@ -155,7 +157,9 @@ Source -> StreamDecoder -> RecordFormat -> flatten (rde-model + rde-schema) -> A
   archive order. Parquet is written as a stream of row groups, so a topic is never held in memory
   whole; rows keep the file order (there is no sorted runs spill).
 - Every topic gets a timing class (periodic with its median interval, or on change) and a hold,
-  stored in the schema; they drive alignment tolerance defaults, conditions and gap lanes.
+  stored in the schema; they drive alignment tolerance defaults, conditions and gap lanes. In
+  order: the semantics rule, the session manifest (an entry recorded with `transient_local` or
+  `last_message_only` is on change), then the data.
 - Progress and warnings stream to the UI over WebSocket.
 - The cache key is the session name plus a fingerprint (entry paths, sizes, mtimes); any change
   triggers a new ingest. The cache and ingest versions are not part of the key: they are stored in

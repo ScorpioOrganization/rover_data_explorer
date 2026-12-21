@@ -93,6 +93,24 @@ impl Registry {
             .map(|p| p.leaves.into_iter().collect())
     }
 
+    /// Leaves of the type missing from `present` (observed paths syntax), sorted. A list seen
+    /// empty (its plain name in `present`) has every leaf of its elements. Empty for a type the
+    /// registry does not know.
+    pub fn missing_leaf_paths(&self, full_name: &str, present: &[String]) -> Vec<String> {
+        let present: BTreeSet<&str> = present.iter().map(String::as_str).collect();
+        let seen = |leaf: &str| {
+            present.contains(leaf)
+                || leaf
+                    .match_indices("[].")
+                    .any(|(at, _)| present.contains(&leaf[..at]))
+        };
+        self.leaf_paths(full_name)
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|leaf| !seen(leaf))
+            .collect()
+    }
+
     /// Manifest type > header short name with a field match > field set match over all types.
     pub fn resolve(
         &self,
