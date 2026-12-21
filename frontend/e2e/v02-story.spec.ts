@@ -270,7 +270,7 @@ test("a long workspace condition stays readable and removable in a narrow window
   expect(box && box.x + box.width).toBeLessThanOrEqual(520);
 });
 
-test("send rate and ping get axes of their own", async ({ page, request }) => {
+test("send rate, signal and current get axes of their own", async ({ page, request }) => {
   await resetSessionNamed(request, POSE_GAP);
   await ingestAndOpen(page, POSE_GAP);
   await newView(page);
