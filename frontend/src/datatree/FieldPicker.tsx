@@ -14,7 +14,8 @@ const MAX_ROWS = 300;
  * A searchable list of the fields of the open session (and Time with `allowTime`), with the same
  * search as the data tree. `filter` hides fields it rejects (it gets null for Time). The focus
  * stays in the search; ArrowUp, ArrowDown, Home and End move the active option (announced with
- * aria-activedescendant) and Enter picks it. `describedBy` describes the search (a form error).
+ * aria-activedescendant) and Enter picks it. A popover that holds the picker opens with the focus
+ * in the search. `describedBy` describes the search (a form error).
  */
 export function FieldPicker(p: {
   value: string | null;
@@ -55,6 +56,8 @@ export function FieldPicker(p: {
     <div className="rde-picker">
       <TextInput
         type="search"
+        data-popover-focus
+        data-escape-clears
         label={t("datatree.picker.label")}
         placeholder={t("datatree.searchPlaceholder")}
         value={query}

@@ -66,7 +66,7 @@
     },
     "inspector_mark": {
       "title": "Mark",
-      "body": "How the data is drawn: line, scatter, table, events and others. Marks that do not fit the fields on the shelves are disabled."
+      "body": "How the data is drawn: line, scatter, table, events and others. The list offers every mark; choosing one removes the fields that it does not draw. Show me offers only the marks that fit the fields on the shelves."
     },
     "inspector_showme": {
       "title": "Show me",
@@ -138,11 +138,11 @@
     },
     "panel_workspace": {
       "title": "Workspace",
-      "body": "The views, their layout, the conditions, the time window and the playhead of a session. It is saved automatically a second after each change and restored the next time you open the session."
+      "body": "The views, their layout, the conditions, the time window and the playhead of a session. It is saved automatically a second after your last change, during playback within five seconds, and restored the next time you open the session. While the header says that saving is off, nothing is saved; export the workspace to keep it."
     },
     "help_tour": {
       "title": "Tour",
-      "body": "A short walk through the main parts of the app: opening a session, the data tree, a new view, the time window, conditions, export and templates. It starts on first use and again from the Help menu."
+      "body": "A short walk through the main parts of the app: opening a session, the data tree, a new view, the time window, conditions, export and templates. The welcome card on the session list offers it on first use, and the Help menu starts it at any time."
     },
     "tour": {
       "count": "{{n}} / {{total}}",

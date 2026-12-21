@@ -2,8 +2,14 @@
 // edited: the answer would replace it.
 import { create } from "zustand";
 
-/** `settledKey`: the session whose load has answered (loaded, none saved, or failed), else null. */
-export const useLoadState = create<{ settledKey: string | null }>()(() => ({ settledKey: null }));
+export interface LoadState {
+  /** The session whose load has answered (loaded, none saved, or failed), else null. */
+  settledKey: string | null;
+  /** The session whose changes are not saved: its saved workspace could not be loaded; else null. */
+  savingOffKey: string | null;
+}
+
+export const useLoadState = create<LoadState>()(() => ({ settledKey: null, savingOffKey: null }));
 
 /** True once the load of `key`'s saved workspace has answered. */
 export function workspaceLoaded(key: string): boolean {

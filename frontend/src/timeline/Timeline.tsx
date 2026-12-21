@@ -3,7 +3,7 @@
 // registered lanes below it.
 import { useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useShortcut } from "../app/keyboard";
+import { inPopover, useShortcut } from "../app/keyboard";
 import { useSessionStore } from "../app/stores/sessionStore";
 import { useTimeStore } from "../app/stores/timeStore";
 import { useWorkspaceStore } from "../app/stores/workspaceStore";
@@ -26,15 +26,16 @@ const LANE_GAP_PX = 3;
 const DEFAULT_WIDTH_PX = 1000;
 /**
  * Widgets that use Space and the arrow keys themselves (data tree, field picker, menus, sliders,
- * resize handles): a key there is not a timeline shortcut.
+ * resize handles), and modal dialogs, which cover the timeline: a key there is not a timeline
+ * shortcut.
  */
 const OWN_KEYS_SELECTOR =
   "[role=tree], [role=treeitem], [role=listbox], [role=option], [role=menu], [role=menuitem], " +
-  "[role=slider], [role=separator]";
+  "[role=slider], [role=separator], [aria-modal=true]";
 
-/** Whether a key event belongs to the focused widget, not to the timeline shortcuts. */
+/** Whether a key event belongs to the focused widget or an open popover, not to the timeline shortcuts. */
 function handledElsewhere(e: KeyboardEvent): boolean {
-  if (e.defaultPrevented) return true;
+  if (e.defaultPrevented || inPopover(e)) return true;
   return e.target instanceof Element && e.target.closest(OWN_KEYS_SELECTOR) !== null;
 }
 

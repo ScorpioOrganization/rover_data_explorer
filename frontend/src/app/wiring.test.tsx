@@ -6,6 +6,7 @@ import { TOUR_STEPS } from "../help/tourSteps";
 import { useBuilderDialogs } from "../builder/dialogs";
 import { SAMPLE, openPicker, openWorkspace, resetApp, server } from "../test/appHarness";
 import { SHORTCUTS } from "./keyboard";
+import { useTimeStore } from "./stores/timeStore";
 import { useWorkspaceStore } from "./stores/workspaceStore";
 
 beforeEach(resetApp);
@@ -159,6 +160,56 @@ describe("wiring", () => {
     press("?", screen.getByRole("dialog", { name: "From template" }));
     expect(viewCount()).toBe(0);
     expect(useHelpStore.getState().sheetOpen).toBe(false);
+  });
+
+  it("keys typed in an open popover are no shortcuts of the page", async () => {
+    await openWorkspace();
+    fireEvent.click(screen.getByRole("button", { name: "+ Condition" }));
+    const form = screen.getByRole("dialog", { name: "New condition" });
+    // the form is ready for typing, and its other parts take no shortcut either
+    expect(within(form).getByRole("searchbox")).toHaveFocus();
+    for (const target of [form, within(form).getByRole("button", { name: "Cancel" })]) {
+      for (const key of ["n", " ", "ArrowLeft", "ArrowRight"]) press(key, target);
+    }
+    expect(viewCount()).toBe(0);
+    expect(useTimeStore.getState().playing).toBe(false);
+    expect(useTimeStore.getState().playheadNs).toBeNull();
+    // the help sheet still opens
+    press("?", form);
+    expect(useHelpStore.getState().sheetOpen).toBe(true);
+  });
+
+  it("the field picker of a shelf opens with its search focused and stays while typing", async () => {
+    await openWorkspace();
+    press("n");
+    fireEvent.click(await screen.findByRole("button", { name: "Add a field to X" }));
+    const picker = screen.getByRole("dialog", { name: "Add a field to X" });
+    expect(within(picker).getByRole("searchbox")).toHaveFocus();
+    press("n", picker);
+    expect(viewCount()).toBe(1);
+    expect(picker).toBeInTheDocument();
+  });
+
+  it("Space and the arrows do not play or step behind a dialog", async () => {
+    await openWorkspace();
+    menu("Templates");
+    fireEvent.click(item("From template"));
+    const dialog = await screen.findByRole("dialog", { name: "From template" });
+    for (const key of [" ", "ArrowRight"]) press(key, dialog);
+    expect(useTimeStore.getState().playing).toBe(false);
+    expect(useTimeStore.getState().playheadNs).toBeNull();
+  });
+
+  it("the header says that saving is off for as long as it is", async () => {
+    server.workspaceFails = true;
+    await openWorkspace();
+    const header = within(screen.getByTestId("app-header"));
+    expect(header.getByRole("status")).toHaveTextContent("Saving is off");
+    press("n"); // the start panel, which says it too, goes away
+    expect(header.getByRole("status")).toHaveTextContent("Saving is off");
+    server.workspaceFails = false;
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(header.getByRole("status")).toBeEmptyDOMElement());
   });
 
   it("? opens the help sheet, and closes it again", async () => {

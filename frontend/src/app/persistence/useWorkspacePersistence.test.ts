@@ -15,6 +15,7 @@ import { useWorkspaceStore } from "../stores/workspaceStore";
 import {
   DEFAULT_WORKSPACE,
   INGEST_RETRY_MS,
+  MAX_EDIT_WAIT_MS,
   PENDING_RETRY_MAX_MS,
   SAVE_DELAY_MS,
   forgetPendingSaves,
@@ -1105,5 +1106,196 @@ describe("first load and failure toasts (M3.27)", () => {
     window.dispatchEvent(event);
     expect(event.defaultPrevented).toBe(true);
     expect((event as BeforeUnloadEvent).returnValue).toBe("");
+  });
+});
+
+describe("release review of v0.2", () => {
+  const unload = () => {
+    const event = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+  const addView = () => {
+    const view = specOf("timeseries", {});
+    act(() => {
+      useWorkspaceStore.getState().addView(view);
+    });
+    return view;
+  };
+  const viewIds = (ws: Workspace | null | undefined) => ws?.views.map((v) => v.id);
+
+  it("with saving off the page asks before it goes, and leaving says what is lost", async () => {
+    const { calls } = mockFetch({ [`GET ${PATH}`]: () => apiErrorResponse(500, "internal") });
+    openSession();
+    const hook = renderHook(() => useWorkspacePersistence());
+    await flush();
+    expect(unload()).toBe(false); // nothing to lose yet
+    addView();
+    expect(unload()).toBe(true);
+    hook.unmount();
+    await flush();
+    expect(toasts()).toHaveLength(1);
+    expect(toasts()[0]).toMatch(/were not saved/);
+    expect(unload()).toBe(false);
+    expect(puts(calls)).toHaveLength(0);
+  });
+
+  it("leaving with saving off and no changes says nothing", async () => {
+    mockFetch({ [`GET ${PATH}`]: () => apiErrorResponse(500, "internal") });
+    openSession();
+    const hook = renderHook(() => useWorkspacePersistence());
+    await flush();
+    hook.unmount();
+    expect(toasts()).toEqual([]);
+  });
+
+  /** Playback for `ms`: the playhead moves every 50 ms. */
+  const play = async (ms: number) => {
+    for (let t = 0; t < ms; t += 50) {
+      act(() => useTimeStore.getState().setPlayhead(at(1 + t / 1000)));
+      await act(() => vi.advanceTimersByTimeAsync(50));
+    }
+    await flush();
+  };
+
+  it("an edit during playback is saved within the longest wait, playback alone after it", async () => {
+    const { routes, server } = revisionServer(null);
+    const { calls } = mockFetch(routes);
+    openSession();
+    renderHook(() => useWorkspacePersistence());
+    await flush();
+    const view = addView();
+    await play(MAX_EDIT_WAIT_MS + 100);
+    expect(puts(calls)).toHaveLength(1);
+    expect(viewIds(server.saved)).toEqual([view.id]);
+    await play(4 * MAX_EDIT_WAIT_MS);
+    expect(puts(calls)).toHaveLength(1);
+    await act(() => vi.advanceTimersByTimeAsync(SAVE_DELAY_MS));
+    await flush();
+    expect(puts(calls)).toHaveLength(2);
+  });
+
+  it("a failed save during playback is tried again within the longest wait", async () => {
+    let fail = true;
+    const { calls } = mockFetch({
+      [`GET ${PATH}`]: () => none(),
+      [`PUT ${PATH}`]: (c) => (fail ? apiErrorResponse(500, "internal") : Response.json(c.body)),
+    });
+    openSession();
+    renderHook(() => useWorkspacePersistence());
+    await flush();
+    addView();
+    await play(MAX_EDIT_WAIT_MS + 100);
+    expect(puts(calls)).toHaveLength(1);
+    fail = false;
+    await play(MAX_EDIT_WAIT_MS + 100);
+    expect(puts(calls)).toHaveLength(2);
+  });
+
+  /** revisionServer whose next PUT is stored, but its answer never arrives. */
+  function lossyServer(start: Workspace | null) {
+    const { server, routes } = revisionServer(start);
+    const lossy = { lose: false };
+    return {
+      server,
+      lossy,
+      routes: {
+        ...routes,
+        [`PUT ${PATH}`]: (c: FetchCall) => {
+          const answer = routes[`PUT ${PATH}`]!(c);
+          if (!lossy.lose) return answer;
+          lossy.lose = false;
+          throw new TypeError("connection lost");
+        },
+      },
+    };
+  }
+
+  it("a save whose answer was lost is no conflict with another tab", async () => {
+    const { server, lossy, routes } = lossyServer(saved({ revision: 3 }));
+    mockFetch(routes);
+    openSession();
+    renderHook(() => useWorkspacePersistence());
+    await flush();
+    lossy.lose = true;
+    addView();
+    await act(() => vi.advanceTimersByTimeAsync(SAVE_DELAY_MS));
+    await flush();
+    expect(server.saved?.revision).toBe(4);
+    const second = addView();
+    await act(() => vi.advanceTimersByTimeAsync(SAVE_DELAY_MS));
+    await flush();
+    expect(conflictDialog()).toBeNull();
+    expect(server.saved?.revision).toBe(5);
+    expect(viewIds(server.saved)).toContain(second.id);
+    expect(useWorkspaceStore.getState().dirty).toBe(false);
+  });
+
+  it("a lost answer hides no change of another tab", async () => {
+    const { server, lossy, routes } = lossyServer(null);
+    mockFetch(routes);
+    openSession();
+    renderHook(() => useWorkspacePersistence());
+    await flush();
+    lossy.lose = true;
+    addView();
+    await act(() => vi.advanceTimersByTimeAsync(SAVE_DELAY_MS));
+    await flush();
+    savedElsewhere(server, saved({ views: [] }));
+    addView();
+    await act(() => vi.advanceTimersByTimeAsync(SAVE_DELAY_MS));
+    await flush();
+    expect(conflictDialog()).toHaveTextContent(CONFLICT_TEXT);
+    expect(server.saved?.views).toEqual([]);
+  });
+
+  it("a workspace marked changed after a load (import, template) asks again on a conflict", async () => {
+    const { routes, server } = revisionServer(saved({ revision: 1 }));
+    mockFetch(routes);
+    openSession();
+    renderHook(() => useWorkspacePersistence());
+    await flush();
+    savedElsewhere(server, saved());
+    addView();
+    await act(() => vi.advanceTimersByTimeAsync(SAVE_DELAY_MS));
+    await flush();
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    await flush();
+    expect(conflictDialog()).toBeNull();
+    act(() => {
+      useWorkspaceStore.getState().load(saved());
+      useWorkspaceStore.setState({ dirty: true });
+    });
+    await flush();
+    expect(conflictDialog()).toHaveTextContent(CONFLICT_TEXT);
+  });
+
+  it("a session opened again while its close-save runs loads it without a question", async () => {
+    const { server, routes } = revisionServer(null);
+    let release: () => void = () => {};
+    const { calls } = mockFetch({
+      ...routes,
+      [`PUT ${PATH}`]: async (c) => {
+        const answer = routes[`PUT ${PATH}`]!(c);
+        await new Promise<void>((r) => (release = r));
+        return answer;
+      },
+    });
+    openSession();
+    const first = renderHook(() => useWorkspacePersistence());
+    await flush();
+    const view = addView();
+    first.unmount();
+    await flush();
+    expect(puts(calls)).toHaveLength(1); // in flight
+    renderHook(() => useWorkspacePersistence());
+    await flush();
+    release();
+    await flush();
+    expect(conflictDialog()).toBeNull();
+    expect(puts(calls)).toHaveLength(1);
+    expect(viewIds(server.saved)).toEqual([view.id]);
+    expect(Object.keys(useWorkspaceStore.getState().views)).toEqual([view.id]);
+    expect(useWorkspaceStore.getState().dirty).toBe(false);
   });
 });

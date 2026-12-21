@@ -7,8 +7,9 @@ Versions of Rover Data Explorer (RDE). The plan of each milestone is in
 Second release (milestone M3): the 2D map and more kinds of views, templates, guided setup and
 help.
 
-Every session is ingested again when it is first opened with this version: the ingest writes new
-columns and events, and the cache records more. Saved workspaces are kept.
+Every session has to be ingested again with this version (click Ingest once per session): the
+ingest writes new columns and events, and the cache records more. Saved workspaces are kept. They
+live in the cache folder, so do not delete it.
 
 ### Added
 
@@ -28,6 +29,8 @@ columns and events, and the cache records more. Saved workspaces are kept.
 - Time series: up to four Y axes (Left, Right, Left 2, Right 2). A field added to Y goes to the
   axis of its unit, and "Axis" in the menu of its chip moves it. An axis with one line has the
   colour of that line. Saved views keep their axes.
+- Workspace: the header shows "Saving is off" when the saved workspace could not be loaded; closing
+  the page asks first, and leaving the session says that the changes were not saved.
 - A synthetic sample session inside the app, listed after your own sessions.
 - Derived fields: yaw, pitch and roll of orientations and the speed of positions
   ([docs/derived-fields.md](docs/derived-fields.md)).
@@ -56,6 +59,11 @@ columns and events, and the cache records more. Saved workspaces are kept.
 
 - Time series: the "right axis" switches of the Style section are gone; the axis of a field is
   chosen in the menu of its Y chip.
+- Scatter: Split by draws the 15 values with the most points and one group Other; a field with
+  thousands of values no longer freezes the page. Values switched off in the legend stay off and are
+  saved with the view. The legend of bars takes no clicks.
+- Export: PNG and SVG carry the notices of the view (points, axes or split values left out, larger
+  cells) as text below the chart.
 - Conditions: one that cannot be evaluated no longer fails all conditions and views of the
   workspace. Its chip says why, a view drawn without it says so in its header. API: such a
   condition answers with its own `error`, `/query` lists its id in `rde.failed_conditions`.
@@ -77,6 +85,19 @@ columns and events, and the cache records more. Saved workspaces are kept.
   stays, and the remove button can be reached at every inspector width.
 - Long conditions wrap in the condition bar, and a popover (for example the filter form) stays
   inside the window when its content grows.
+- Keys typed in an open popover (field picker, condition form) no longer start playback, and the
+  search of a field picker has the focus when it opens.
+- Escape in a field search clears the text first and no longer closes the condition form.
+- Edits made during playback are saved within five seconds.
+- A save whose answer was lost, or a session reopened while it was being saved, is no longer reported
+  as a change in another tab.
+- "Export workspace" no longer writes an empty file while the saved workspace is loading.
+- Time series with time bins: the crosshair tooltip shows the value over the whole bin, and a count
+  has no unit there or on the axis.
+- Export: a view that shows a message instead of a chart no longer saves an empty picture.
+- Ingest: when ingesting an out of date session again fails, the session list says that it failed and
+  why, instead of still calling it out of date.
+- Cache: workspaces of an old cache are also kept on a file system without hard links.
 - "Match nearest" on a view without a base topic picks the first topic of the view instead of doing
   nothing.
 - Ingest: a cut or damaged `.tar.xz` keeps every file before the damage, with the warning
@@ -144,6 +165,7 @@ columns and events, and the cache records more. Saved workspaces are kept.
 
 ### Known limits
 
+- Exported images of a map have no scale bar.
 - Not in 0.2: the 3D scene and the voxel coverage of Blind spots (version 0.3).
 - The small profile was not checked on a Raspberry Pi 5; the procedure is in
   [docs/measurements.md](docs/measurements.md).

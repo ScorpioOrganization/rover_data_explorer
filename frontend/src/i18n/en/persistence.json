@@ -2,6 +2,9 @@
   "persistence": {
     "loadFailed": "The saved workspace could not be loaded. {{reason}} Changes in this session are not saved, so the saved workspace stays as it is.",
     "loading": "Loading the saved workspace...",
+    "savingOff": "Saving is off",
+    "savingOffHint": "The saved workspace of this session could not be loaded, so your changes are not saved. Export the workspace to keep them.",
+    "leftUnsaved": "The changes of the session you left were not saved, because its saved workspace could not be loaded.",
     "load": {
       "failed": "The saved workspace could not be loaded. {{reason}} Changes are not saved until it is. If Retry finds a saved workspace, it replaces changes made since.",
       "retry": "Retry"
