@@ -52,7 +52,7 @@ interface Opt {
     axisLabel: { formatter(v: number): string; customValues?: number[] };
   };
   yAxis: { name: string };
-  legend: { show: boolean };
+  legend: { show: boolean; selectedMode?: boolean };
   series: { name: string; type: string; stack?: string; data: (number[] | number | null)[] }[];
   tooltip: { formatter(p: unknown): HTMLElement | string };
 }
@@ -118,6 +118,8 @@ describe("barOption", () => {
     const o = draw(t, specOf(CURRENT, [[PING], [ERRORS]]));
     expect(o.series.map((s) => s.name)).toEqual([PING, "Errors"]);
     expect(o.legend.show).toBe(true);
+    // the places of the other bars are computed with this one, so a click must not hide it
+    expect(o.legend.selectedMode).toBe(false);
     // side by side in the bin
     expect(o.series.map((s) => s.data)).toEqual([
       [

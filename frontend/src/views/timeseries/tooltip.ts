@@ -26,7 +26,8 @@ function lastAtOrBefore(t: number[], ns: number): number {
 /**
  * Per series of the result (drawn and tooltip:, in result order) the value of its previous row
  * (t <= ns) when that row is within the hold of the series' topic (ctx.holdS; unbounded for on
- * change topics; at least `bucketNs` when the result is downsampled, 0 otherwise), else null.
+ * change topics; at least `bucketNs`, the width of the buckets or time bins of the result, 0
+ * without), else null.
  * A later row is never used, and a break row (null value) ends the previous value.
  */
 export function valuesAt(

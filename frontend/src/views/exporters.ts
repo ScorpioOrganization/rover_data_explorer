@@ -13,7 +13,7 @@ import { i18nKey } from "../i18n/keys";
 import type { ViewSpec } from "../model/generated/ViewSpec";
 import { getViewType } from "./registry";
 import type { ExportContext, Exporter } from "./types";
-import { failedConditions, getViewHandle, viewWidth } from "./viewHandles";
+import { NothingDrawnError, failedConditions, getViewHandle, viewWidth } from "./viewHandles";
 
 /** File name of an image: title or kind, characters outside [A-Za-z0-9._-] as "_" (as the server). */
 export function imageFileName(spec: ViewSpec, ext: "png" | "svg"): string {
@@ -129,6 +129,8 @@ export async function runExporter(
   } catch (e) {
     if (e instanceof ApiError) {
       showToast(errorText(e), "error");
+    } else if (e instanceof NothingDrawnError) {
+      showToast(i18n.t("views.export.nothingDrawn"), "warn");
     } else {
       // not the server's answer but a fault here (no handle, a renderer bug): keep the stack
       console.error(e);

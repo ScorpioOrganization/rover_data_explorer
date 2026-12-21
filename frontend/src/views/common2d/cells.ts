@@ -48,7 +48,7 @@ export function cellsFromTable(t: Table, minCount = 0): Cell[] {
 }
 
 /** The server's split value of the series beyond the series limit (interfaces.md, M3.3). */
-const OTHER_SPLIT = "__other__";
+export const OTHER_SPLIT = "__other__";
 
 /** Name of a split value: no split is "", the overflow split reads "Other", else the value. */
 export function splitName(split: string | null, t: TFunction): string {

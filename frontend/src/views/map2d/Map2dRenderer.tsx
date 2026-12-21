@@ -16,6 +16,7 @@ import {
   type ECharts,
   type EChartsOption,
 } from "../common/echarts";
+import { withNotes } from "../common/imageNotes";
 import { useLayerResults } from "../common/layerQueries";
 import { emptyReason } from "../common/emptyReason";
 import { nullStampRows } from "../common/nullStamps";
@@ -34,7 +35,7 @@ import {
 } from "../common2d";
 
 import type { RendererProps } from "../types";
-import { useRegisterViewHandle, type ViewHandle } from "../viewHandles";
+import { NothingDrawnError, useRegisterViewHandle, type ViewHandle } from "../viewHandles";
 import { areaCondition } from "./area";
 import {
   GRID,
@@ -232,14 +233,55 @@ export function Map2dRenderer({ spec, ctx, width, height, onChange }: RendererPr
     }
   });
 
-  const latest = useRef({ option, moving, range, width, height });
+  const cellCount = useMemo(
+    () => (table && isBinnedTable(table) ? cellsOf(table, style).length : null),
+    [table, style],
+  );
+
+  const reason =
+    emptyReason(spec, ctx, meta, table?.numRows ?? 0, error) ??
+    (ready ? null : ({ kind: "no_fields" } as const));
+  const banner = reason?.kind === "tolerance_too_small" && reason.partial;
+
+  const notes: string[] = [];
+  if (table && meta?.downsampled) {
+    notes.push(t("map2d.downsampled", { shown: table.numRows, total: meta.totalRows }));
+  }
+  const raised = table && binsRaisedNote(table, drawn, ctx, t);
+  if (raised) notes.push(raised);
+  if (table && table.numRows > 0 && cellCount === 0) {
+    notes.push(t("map2d.min_count_hides_all", { count: style.min_count ?? 1 }));
+  }
+  const nulls = nullStampRows(table);
+  if (nulls.count > 0) {
+    notes.push(
+      t("timeseries.nullStampRows", { count: nulls.count, series: nulls.series.join(", ") }),
+    );
+  }
+  if (robotTable && playheadNs !== null && !robot) {
+    notes.push(outside ? t("map2d.playhead_outside") : t("map2d.no_pose_at_playhead"));
+  }
+  const failed = (id: string, name: string) => {
+    const error = results[id]?.error;
+    if (error) notes.push(t("map2d.layer_failed", { layer: name, error: errorText(error) }));
+  };
+  for (const l of layers) {
+    const overlay = effectiveOverlays(spec, ctx).find((o) => overlayLayerId(o.id) === l.id);
+    failed(l.id, overlay?.label ?? t("map2d.robot"));
+  }
+  for (const l of tipLayers) failed(l.id, l.encoding.field);
+
+  const latest = useRef({ option, moving, range, notes, width, height });
   useLayoutEffect(() => {
-    latest.current = { option, moving, range, width, height };
+    latest.current = { option, moving, range, notes, width, height };
   });
   const [handle] = useState<ViewHandle>(() => {
     const image = async (draw: typeof optionToPng) => {
+      if (!chart.current) throw new NothingDrawnError();
       const l = latest.current;
-      return draw(imageOption(l.option, l.moving, l.range), l.width, l.height);
+      const map = imageOption(l.option, l.moving, l.range);
+      const img = withNotes(map, l.notes, l.width, l.height);
+      return draw(img.option, l.width, img.height);
     };
     return {
       toPng: () => image(optionToPng),
@@ -304,15 +346,6 @@ export function Map2dRenderer({ spec, ctx, width, height, onChange }: RendererPr
     };
   }, [dragging]);
 
-  const cellCount = useMemo(
-    () => (table && isBinnedTable(table) ? cellsOf(table, style).length : null),
-    [table, style],
-  );
-
-  const reason =
-    emptyReason(spec, ctx, meta, table?.numRows ?? 0, error) ??
-    (ready ? null : ({ kind: "no_fields" } as const));
-  const banner = reason?.kind === "tolerance_too_small" && reason.partial;
   if (reason && !banner) {
     const noPosition = reason.kind === "no_fields" && defaults(ctx).encodings.x === null;
     return (
@@ -322,34 +355,6 @@ export function Map2dRenderer({ spec, ctx, width, height, onChange }: RendererPr
       </div>
     );
   }
-
-  const notes: string[] = [];
-  if (table && meta?.downsampled) {
-    notes.push(t("map2d.downsampled", { shown: table.numRows, total: meta.totalRows }));
-  }
-  const raised = table && binsRaisedNote(table, drawn, ctx, t);
-  if (raised) notes.push(raised);
-  if (table && table.numRows > 0 && cellCount === 0) {
-    notes.push(t("map2d.min_count_hides_all", { count: style.min_count ?? 1 }));
-  }
-  const nulls = nullStampRows(table);
-  if (nulls.count > 0) {
-    notes.push(
-      t("timeseries.nullStampRows", { count: nulls.count, series: nulls.series.join(", ") }),
-    );
-  }
-  if (robotTable && playheadNs !== null && !robot) {
-    notes.push(outside ? t("map2d.playhead_outside") : t("map2d.no_pose_at_playhead"));
-  }
-  const failed = (id: string, name: string) => {
-    const error = results[id]?.error;
-    if (error) notes.push(t("map2d.layer_failed", { layer: name, error: errorText(error) }));
-  };
-  for (const l of layers) {
-    const overlay = effectiveOverlays(spec, ctx).find((o) => overlayLayerId(o.id) === l.id);
-    failed(l.id, overlay?.label ?? t("map2d.robot"));
-  }
-  for (const l of tipLayers) failed(l.id, l.encoding.field);
 
   const bar = scaleBar(perPixel);
   const pixels = (r: Bounds) => ({

@@ -13,7 +13,7 @@ import { addFieldToSpec, emptyViewSpec } from "../../model/viewSpec";
 import { arrowResponse, arrowTable, f64, i64, utf8 } from "../../test/arrow";
 import { mockFetch } from "../../test/fetchMock";
 import { S0, at, testSchema } from "../../test/fixtures/schema";
-import { getViewHandle } from "../viewHandles";
+import { NothingDrawnError, getViewHandle } from "../viewHandles";
 import { GRID } from "./buildOption";
 import { TimeSeriesRenderer } from "./Renderer";
 import { sessionWindow } from "../../model/time";
@@ -229,6 +229,70 @@ describe("Renderer", () => {
     });
   });
 
+  describe("tooltip of a series with time bins", () => {
+    const MINUTE = { "rde.bucket_ns": "60000000000" };
+    const STATE = "autonomy_manager_state.state";
+    type Aggregate = ViewSpec["encodings"]["y"][number]["aggregate"];
+    /** The value in the tooltip 40 s after the start of a bin of `field`. */
+    async function valueAt(field: string, aggregate: Aggregate, v: number, shelf: "y" | "tooltip") {
+      const series = shelf === "tooltip" ? `tooltip:${field}` : field;
+      const rows = [
+        { series: "vesc1_current.data", s: 120, v: 0.5 },
+        { series: "vesc1_current.data", s: 180, v: 0.5 },
+        ...(series === "vesc1_current.data" ? [] : [{ series, s: 120, v }]),
+      ].map((r) => (r.series === series ? { ...r, v } : r));
+      mockFetch({ [QUERY]: () => arrowResponse(result(rows, MINUTE)) });
+      const spec = addFieldToSpec(
+        addFieldToSpec(currentSpec(), "@time", "x"),
+        field,
+        shelf === "tooltip" ? "tooltip" : "y",
+      );
+      const { encodings: e } = spec;
+      const own = (y: (typeof e.y)[number]) => (y.field === field ? { ...y, aggregate } : y);
+      const { container, unmount } = show({
+        ...spec,
+        encodings: {
+          ...e,
+          x: { ...e.x!, bin: { time_ns: 60e9 } },
+          y: e.y.map(own),
+          tooltip: e.tooltip.map(own),
+        },
+      });
+      await waitFor(() => expect(container.querySelector("[data-rows]")).not.toBeNull());
+      fireEvent.mouseMove(screen.getByTestId("timeseries-plot"), {
+        clientX: xOf(at(160)),
+        clientY: 200,
+      });
+      await screen.findByRole("tooltip");
+      const row = container.querySelector(`[data-series="${series}"] .rde-ts-tooltip-value`);
+      const text = row?.textContent;
+      unmount();
+      return text;
+    }
+
+    it("shows the value of the bin over its whole width", async () => {
+      expect(await valueAt("vesc1_current.data", null, 5, "y")).toBe("5 A");
+      expect(await valueAt("vesc1_current.data", "max", 7, "y")).toBe("7 A");
+    });
+
+    it("a count and a mean of states are plain numbers", async () => {
+      expect(await valueAt("vesc1_current.data", "count", 60, "y")).toBe("60");
+      expect(await valueAt("vesc1_temperature.data", "count", 6, "tooltip")).toBe("6");
+      // the server takes the mean without an aggregate
+      expect(await valueAt(STATE, null, 1, "tooltip")).toBe("1");
+      expect(await valueAt(STATE, "max", 1, "tooltip")).toMatch(/ \(1\)$/);
+    });
+  });
+
+  it("a view without a chart gives no image", async () => {
+    mockFetch({ [QUERY]: () => arrowResponse(result([], {})) });
+    const spec = currentSpec();
+    show(spec);
+    await screen.findByTestId("empty-state");
+    await expect(getViewHandle(spec.id)?.toPng()).rejects.toBeInstanceOf(NothingDrawnError);
+    await expect(getViewHandle(spec.id)?.toSvg()).rejects.toBeInstanceOf(NothingDrawnError);
+  });
+
   it("drag selects a window and double click resets", async () => {
     mockFetch({ [QUERY]: () => arrowResponse(result(currentRows, {})) });
     const { onChange } = show(currentSpec());
@@ -305,6 +369,16 @@ describe("Renderer", () => {
     // one more path: the playhead line
     const paths = (text: string | undefined) => (text?.match(/<path/g) ?? []).length;
     expect(paths(svg)).toBe(paths(without) + 1);
+  });
+
+  it("the svg export carries the notes of the view", async () => {
+    const meta = { "rde.split_values_left_out": "585" };
+    mockFetch({ [QUERY]: () => arrowResponse(result(currentRows, meta)) });
+    const spec = currentSpec();
+    show(spec);
+    await screen.findByTestId("split-left-out");
+    const svg = await (await getViewHandle(spec.id)?.toSvg())?.text();
+    expect(svg).toContain("585 values of Split by are left out");
   });
 
   it("double click on a pinned view shows the whole session in it", () => {

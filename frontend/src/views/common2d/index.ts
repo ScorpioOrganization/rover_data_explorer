@@ -3,7 +3,7 @@ export { numCol, strCol, tableMeta } from "./arrow";
 export { axisValue, fieldAxis, type TimeDisplay } from "./axis";
 export { VIRIDIS, categoricalColor, categoryIndex } from "./colors";
 export { equalScaleRanges, niceWidth, scaleBar, type Bounds } from "./scale";
-export { cellsFromTable, splitName, splitOrder, type Cell } from "./cells";
+export { OTHER_SPLIT, cellsFromTable, splitName, splitOrder, type Cell } from "./cells";
 export { formatDurationS } from "./duration";
 export { binsRaisedNote, onBinsOf } from "./binSize";
 export { colorBar, colorValue, onScale } from "./colorScale";
@@ -19,6 +19,6 @@ export {
   type TooltipTable,
 } from "./readout";
 export { tooltipSpecs, type TooltipLayer } from "./tooltipSpecs";
-export { boolText, isState, unitOf } from "./values";
+export { boolText, isPlainNumber, isState, unitOf } from "./values";
 export { TEST_SCHEMA } from "./testSchema";
 export { makeTable } from "./testTables";

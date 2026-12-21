@@ -45,7 +45,7 @@ interface Opt {
   useUTC?: boolean;
   xAxis: Axis;
   yAxis: Axis;
-  legend: { show: boolean; data: string[] };
+  legend: { show: boolean; data: string[]; selected?: Record<string, boolean> };
   visualMap?: { min: number; max: number; seriesIndex: number[]; inRange: { color: string[] } };
   series: {
     name?: string;
@@ -235,5 +235,35 @@ describe("scatterOption", () => {
     const spec = specOf({ x: PING, y: CURRENT, split: STATE });
     const o = option(points(rows), spec, ctx, i18n.t, utc);
     expect(o.series.map((s) => s.name)).toEqual(["z", "Other", "No value"]);
+  });
+
+  it("hides the split values of the style", () => {
+    const rows = [{ split: "a" }, { split: "b" }];
+    const spec = {
+      ...specOf({ x: PING, y: CURRENT, split: STATE }),
+      style: { hidden: ["b", "z"] },
+    };
+    const o = option(points(rows), spec, ctx, i18n.t, utc);
+    expect(o.legend.selected).toEqual({ a: true, b: false });
+  });
+
+  it("the split values beyond the 15 with most points are one series, Other", () => {
+    // 20 values; 1 to 4 have one point, the others two
+    const rows = Array.from({ length: 40 }, (_, i) => ({ split: String((i % 20) + 1), y: i }))
+      .filter((r, i) => i < 20 || Number(r.split) > 4)
+      .concat([{ split: null as unknown as string, y: 99 }]);
+    const spec = specOf({ x: PING, y: CURRENT, split: STATE });
+    const o = option(points(rows), spec, ctx, i18n.t, utc);
+    // of 16 values with two points the last by name, 9, is left out
+    const kept = Array.from({ length: 16 }, (_, i) => String(i + 5)).filter((v) => v !== "9");
+    expect(o.series.map((s) => s.name)).toEqual([...kept, "Other", "No value"]);
+    const other = o.series[15];
+    expect(other?.data).toHaveLength(6);
+    // a point of Other says its own value
+    const el = o.tooltip.formatter({
+      seriesName: other?.name,
+      value: other?.data[0],
+    }) as HTMLElement;
+    expect(el.children[0]?.textContent).toBe("1");
   });
 });

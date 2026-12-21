@@ -210,6 +210,27 @@ describe("buildOption", () => {
     expect(left).toMatchObject({ name: "Current", min: 0, max: 10 });
   });
 
+  it("an axis of counts has no unit and no state names", () => {
+    const STATE = "autonomy_manager_state.state";
+    type Axis = { name?: string; axisLabel?: { formatter?: (v: number) => string } };
+    const axisOf = (field: string, aggregate: "count" | "max" | null, binned = true) => {
+      const spec = addFieldToSpec(specOf([field]), "@time", "x");
+      const e = spec.encodings;
+      const x = { ...e.x!, bin: binned ? { time_ns: 60e9 } : null };
+      const y = e.y.map((v) => ({ ...v, aggregate }));
+      const t = table([{ series: field, s: 110, v: 1 }]);
+      const o = build(t, { ...spec, encodings: { ...e, x, y } }).option;
+      return (o.yAxis as Axis[])[0];
+    };
+    expect(axisOf("vesc1_current.data", "count")?.name).toBeUndefined();
+    expect(axisOf("vesc1_current.data", "max")?.name).toBe("A");
+    // without bins the server draws the samples whatever the aggregate
+    expect(axisOf("vesc1_current.data", "count", false)?.name).toBe("A");
+    expect(axisOf(STATE, "count")?.axisLabel?.formatter?.(1)).toBe("1");
+    expect(axisOf(STATE, null)?.axisLabel?.formatter?.(1)).toBe("1");
+    expect(axisOf(STATE, "max")?.axisLabel?.formatter?.(1)).not.toBe("1");
+  });
+
   it("no empty left axis when every Y field is on the right", () => {
     const t = table([{ series: "vesc1_current.data", s: 110, v: 1 }]);
     const spec = specOf(["vesc1_current.data"], { axes: { "vesc1_current.data": 1 } });

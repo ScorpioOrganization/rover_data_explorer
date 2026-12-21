@@ -59,13 +59,16 @@ const line: MarkDef = {
   accepts: lineAccepts,
   apply(from: ViewSpec, ctx: SchemaContext): ViewSpec {
     const e = from.encodings;
-    const numeric = (list: Encoding[]) => list.filter((x) => isNumeric(x.field, ctx));
+    const own = from.kind === "timeseries";
+    // the bins and aggregates of another kind would draw means where the user expects the samples
+    const raw = (x: Encoding) => (own ? x : { ...x, aggregate: null, bin: null });
+    const numeric = (list: Encoding[]) => list.filter((x) => isNumeric(x.field, ctx)).map(raw);
     const split = e.split && CATEGORICAL.has(ctx.field(e.split.field)?.ty ?? "") ? e.split : null;
     const next: ViewSpec = {
       ...from,
       kind: "timeseries",
       encodings: {
-        x: e.x && isTime(e.x.field) ? e.x : null,
+        x: e.x && isTime(e.x.field) ? raw(e.x) : null,
         y: numeric(e.y),
         color: null,
         size: null,
@@ -73,9 +76,9 @@ const line: MarkDef = {
         tooltip: numeric(e.tooltip),
       },
       // the style keys of another kind mean nothing here
-      style: from.kind === "timeseries" ? (from.style ?? {}) : {},
+      style: own ? (from.style ?? {}) : {},
     };
-    return from.kind === "timeseries" ? next : assignAllAxes(next, ctx);
+    return own ? next : assignAllAxes(next, ctx);
   },
 };
 
