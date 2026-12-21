@@ -328,7 +328,9 @@ checked before any file name is built); the autosave is `default`.
   cannot both win: the second learns of the first. To overwrite on purpose a client PUTs again
   based on the revision of `details`. Templates and exported files carry `revision: 0`; it means
   nothing there. The web UI stops its autosave of the session on `workspace_conflict` and asks
-  the user to load the saved copy or keep theirs (it never retries it); `409 ingesting`,
+  the user to load the saved copy or keep theirs (it never retries it), except when an earlier PUT
+  of its own got no answer and the saved copy equals what it sent: then it goes on from the saved
+  revision; `409 ingesting`,
   `not_ingested` and `stale` stay retried as before, told apart by the code.
 - `GET /templates`: the `*.json` files of `templates_dir` (`docs/configuration.md`) that parse as
   workspaces, sorted by file name, read on every request; a file that does not parse is left out

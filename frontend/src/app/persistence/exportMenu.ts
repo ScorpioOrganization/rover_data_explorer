@@ -48,10 +48,18 @@ function sessionName(key: string): string {
   return list?.find((s) => s.key === key)?.name ?? key;
 }
 
-/** Downloads the workspace of the open session as pretty printed JSON (toWorkspace()). */
+/**
+ * Downloads the workspace of the open session as pretty printed JSON (toWorkspace()). Refused with
+ * a toast while the saved workspace loads into an empty one: the file would hold no views. After a
+ * failed load what is on screen is exported, also while a Retry waits for its answer.
+ */
 export function exportWorkspace(): void {
   const key = useSessionStore.getState().key;
   if (key === null) return;
+  if (!workspaceLoaded(key) && replacedContent() === null) {
+    showToast(i18n.t("persistence.import.notReady"), "warn");
+    return;
+  }
   const ws = useWorkspaceStore.getState().toWorkspace(key);
   const blob = new Blob([JSON.stringify(ws, null, 2)], { type: "application/json" });
   downloadBlob(blob, workspaceFileName(sessionName(key)));

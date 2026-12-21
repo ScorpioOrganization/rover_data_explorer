@@ -16,7 +16,7 @@ import type { ViewKind } from "../model/generated/ViewKind";
 import { TEST_SCHEMA } from "../views/common2d/testSchema";
 import { allViewTypes } from "../views/registry";
 import { FakeSocket } from "./fakeSocket";
-import { mockFetch, type FetchCall } from "./fetchMock";
+import { apiErrorResponse, mockFetch, type FetchCall } from "./fetchMock";
 import { summary } from "./fixtures/sessions";
 
 /** The sample session of the stubbed server, and a recorded one. */
@@ -35,6 +35,8 @@ export const server = {
   ingests: [] as string[],
   /** Paths of the template bind requests. */
   binds: [] as string[],
+  /** The saved workspace answers 500 (a damaged file). */
+  workspaceFails: false,
   /** Keeps the answer to "load the saved workspace" back until releaseWorkspace(). */
   holdWorkspace() {
     held = new Promise((r) => (release = r));
@@ -69,6 +71,7 @@ function sessionRoutes(key: string) {
     [`GET ${base}/schema`]: () => Response.json({ ...TEST_SCHEMA, session_key: key }),
     [`GET ${base}/workspaces/default`]: async () => {
       await held;
+      if (server.workspaceFails) return apiErrorResponse(500, "internal");
       return new Response(null, { status: 204 });
     },
     [`PUT ${base}/workspaces/default`]: (c: FetchCall) => Response.json(c.body),
@@ -92,6 +95,7 @@ export function resetApp(): void {
     sampleStatus: { type: "ingested" },
     ingests: [],
     binds: [],
+    workspaceFails: false,
   });
   localStorage.clear();
   document.querySelector(".rde-toasts")?.remove();

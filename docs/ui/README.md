@@ -47,11 +47,18 @@ Layout and builder decisions: [0010](../decisions/0010-docking-layout-shelves-bu
 
 - Panes are resizable; views can be tabbed, split, moved, duplicated, closed. The arrangement is
   part of the workspace and is saved with it.
-- The workspace (views, layout, conditions, window and playhead) is saved one second after each
-  change. When another tab or window saved the same session's workspace meanwhile, the save is
+- The workspace (views, layout, conditions, window and playhead) is saved one second after the last
+  change; an edit of views, layout or conditions waits five seconds at most, so it is saved during
+  playback too. When another tab or window saved the same session's workspace meanwhile, the save is
   refused (docs/api.md, revision) and a dialog says "This workspace was changed in another tab or
-  window." with **Load theirs** (the saved copy replaces the unsaved changes here) and **Keep
-  mine** (this workspace is saved over theirs); nothing is saved until one is chosen.
+  window." with **Load theirs** (the saved copy replaces the unsaved changes here) and **Keep mine**
+  (this workspace is saved over theirs); nothing is saved until one is chosen. A save of this page
+  whose answer was lost on the way does not count as a change elsewhere.
+- When the saved workspace cannot be loaded, saving is off, so it is not overwritten by views that
+  never saw it. The header says "Saving is off" until a Retry loads it, or a template or an import
+  replaces it. The page asks before it is closed with changes, leaving the session says that they
+  were not saved, and "Export workspace" keeps them in a file. While the saved workspace still
+  loads, that export is refused: it would be empty.
 - Clicking a view selects it; the inspector follows the selection.
 - Every view header has a title, a "?" popover explaining the view, and a menu (duplicate, export,
   close, reset).
@@ -174,7 +181,10 @@ excluded by conditions, alignment tolerance too small) and offers the fix.
   keyboard shortcuts, about the data (receive time, precision, old formats).
 - "?" popovers on every panel, inspector section and shelf.
 - Keyboard: Space play and pause, Left and Right step, Ctrl+K search, N new view, ? help, Esc close, Alt+Up
-  and Alt+Down move a field on its shelf.
+  and Alt+Down move a field on its shelf. Space, Left, Right and N do nothing while the focus is in
+  an open popover (a menu, a form, a field picker) or a dialog. A popover with a field search opens
+  with the focus in it. Esc in a field search with text clears the text; the next Esc closes the
+  popover, dialog or tour.
 
 ## Mockups
 

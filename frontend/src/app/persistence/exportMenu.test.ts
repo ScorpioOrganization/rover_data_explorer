@@ -150,6 +150,18 @@ describe("exportMenu", () => {
     expect(name).toBe(`${KEY}.rde-workspace.json`);
   });
 
+  it("refuses an export of the empty workspace while the saved one loads", () => {
+    useLoadState.setState({ settledKey: null });
+    exportWorkspace();
+    expect(downloadBlob).not.toHaveBeenCalled();
+    expect(toasts()).toHaveLength(1);
+    expect(toasts()[0]).toMatch(/still loading/);
+    // edits of a session whose load failed can be exported, also while Retry waits for an answer
+    useWorkspaceStore.getState().addView(specOf("timeseries", {}));
+    exportWorkspace();
+    expect(downloadBlob).toHaveBeenCalledTimes(1);
+  });
+
   it("imports a file without missing topics at once and says so", async () => {
     const view = specOf("timeseries", { y: [enc("vesc1_current.data")] });
     await importWorkspaceFile(file(workspace({ views: [view] })));

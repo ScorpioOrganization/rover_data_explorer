@@ -5,6 +5,7 @@ import { i18nKey } from "../../i18n/keys";
 import { useBuilderDialogs } from "../../builder/dialogs";
 import type { TourStepId } from "../../help/tourSteps";
 import { useMenuItems } from "../menus";
+import { SavingOff } from "../persistence/SavingOff";
 import { Button, SplitButton } from "../ui";
 import { HeaderMenu } from "./HeaderMenu";
 import { HelpMenu } from "./HelpMenu";
@@ -16,7 +17,7 @@ import "./shell.css";
 const SESSIONS_ANCHOR = { "data-tour": "sessions" satisfies TourStepId };
 
 /**
- * The header. The session chip, Export and New view belong to the workspace and are shown only
+ * The header. The session chip, "Saving is off", Export and New view belong to the workspace and are shown only
  * there; `onNavigate` changes the route (the chip and Sessions go to the picker).
  */
 export function Header(p: { route: Route; onNavigate(r: Route): void }) {
@@ -48,6 +49,7 @@ export function Header(p: { route: Route; onNavigate(r: Route): void }) {
     <header className="rde-header rde-shell-header" data-testid="app-header">
       <h1>{t("app.title")}</h1>
       {route.screen === "workspace" && <SessionChip sessionKey={route.key} onClick={toSessions} />}
+      {route.screen === "workspace" && <SavingOff sessionKey={route.key} />}
       <nav className="rde-header-nav">
         <Button variant="ghost" {...SESSIONS_ANCHOR} onClick={toSessions}>
           {t("app.sessions")}
