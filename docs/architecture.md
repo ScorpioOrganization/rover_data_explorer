@@ -73,7 +73,7 @@ rover_data_explorer/
 
 Rust stable, edition 2024. Main crates: `axum`, `tokio`, `duckdb` (linked to the prebuilt
 `libduckdb`, not the bundled build), `arrow` and `parquet`, `zstd`, `xz2`/`liblzma`, `tar`, `rayon`, `serde`, `ts-rs` (TypeScript types from Rust),
-r3v-voxelizer (git dependency) for voxel geometry and downsampling. The image links the official
+and an own downsampler in `rde-voxels` with the rule of r3v-voxelizer. The image links the official
 prebuilt `libduckdb` of a pinned version (no DuckDB compile in `./run.sh`).
 Exact signatures of every crate are in [interfaces.md](interfaces.md).
 
@@ -167,7 +167,7 @@ Source -> StreamDecoder -> RecordFormat -> flatten (rde-model + rde-schema) -> A
   by 4x4x2 blocks.
 - Writes a keyframe (FULL group format, zstd) every `keyframe_period_s` (start value 120 s) or
   every `keyframe_changed_blocks` (300000) changes, plus the deltas in between with a time index.
-- Builds LOD levels by downsampling (r3v-voxelizer's downsampling, threshold configurable):
+- Builds LOD levels by downsampling (a coarse voxel is set when one of its fine voxels is):
   0.02 m (full), 0.08 m, 0.32 m. Coverage for blind spots uses cells of `coverage_cell_m` (0.5 m).
   The start values are `VoxelConfig` in interfaces.md (rde-voxels) and are tuned by M6.3.
 - Tracks validity: history is valid from a FULL on; a sequence gap or new voxelizer session marks
