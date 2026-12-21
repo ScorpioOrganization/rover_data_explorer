@@ -28,7 +28,10 @@ export interface PopoverProps {
   /** Horizontal alignment with the anchor. */
   align?: "start" | "end";
   className?: string;
-  /** Focus the popover itself when it opens (default true); a menu focuses its first item. */
+  /**
+   * Focus the popover when it opens (default true): the element inside it with the attribute
+   * data-popover-focus (the search of a FieldPicker), else the panel. A menu focuses its first item.
+   */
   autoFocus?: boolean;
   onKeyDown?: (e: React.KeyboardEvent<HTMLDivElement>) => void;
   children: ReactNode;
@@ -103,7 +106,7 @@ function PopoverPanel(p: PopoverProps) {
   useEffect(() => {
     const anchor = anchorRef.current;
     const el = panel.current;
-    if (autoFocus) el?.focus();
+    if (autoFocus) (el?.querySelector<HTMLElement>("[data-popover-focus]") ?? el)?.focus();
     const onPointerDown = (e: PointerEvent) => {
       if (insideEvents.has(e)) return;
       if (e.target instanceof Node && anchor?.contains(e.target)) return;

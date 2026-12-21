@@ -270,6 +270,44 @@ test("a long workspace condition stays readable and removable in a narrow window
   expect(box && box.x + box.width).toBeLessThanOrEqual(520);
 });
 
+test("a field picker takes the keys typed right after it opens", async ({ page, request }) => {
+  await resetSessionNamed(request, POSE_GAP);
+  await ingestAndOpen(page, POSE_GAP);
+  await newView(page);
+  await expect(viewBodies(page)).toHaveCount(1);
+  await page.getByRole("button", { name: "Add a field to X", exact: true }).click();
+  const picker = page.getByRole("dialog", { name: "Add a field to X", exact: true });
+  const search = picker.getByRole("searchbox");
+  await expect(search).toBeFocused();
+  // "n" is the shortcut of New view and Space the one of play: not here
+  await page.keyboard.type("n x");
+  await expect(search).toHaveValue("n x");
+  await expect(viewBodies(page)).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Play", exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(search).toHaveValue("");
+  await page.keyboard.press("Escape");
+  await expect(picker).toHaveCount(0);
+});
+
+test("Escape in the field search of the guided setup keeps the setup open", async ({
+  page,
+  request,
+}) => {
+  await resetSessionNamed(request, POSE_GAP);
+  await ingestAndOpen(page, POSE_GAP);
+  await page.getByTestId("start-panel").getByRole("button", { name: "Guided setup" }).click();
+  const setup = dialog(page, "Guided setup");
+  await setup.getByRole("button", { name: /^Value over time/ }).click();
+  const search = setup.getByRole("searchbox");
+  await search.fill("signal");
+  await page.keyboard.press("Escape");
+  await expect(search).toHaveValue("");
+  await expect(setup).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(setup).toHaveCount(0);
+});
+
 test("first run starts the tour with the sample session", async ({ page, request }) => {
   test.setTimeout(120_000); // it ingests the 20 min sample first
   // every test has a fresh browser profile, so this is a first run

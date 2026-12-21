@@ -2,7 +2,11 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Dialog } from "../app/ui";
+import { useSessionStore } from "../app/stores/sessionStore";
+import { DataTree } from "../datatree/DataTree";
 import i18n from "../i18n";
+import { makeSchemaContext } from "../model/schemaContext";
+import { testSchema } from "../test/fixtures/schema";
 import { hasSeenTour } from "./firstRun";
 import { useHelpStore } from "./store";
 import { Tour } from "./Tour";
@@ -33,6 +37,26 @@ afterEach(() => {
 });
 
 describe("Tour", () => {
+  it("Escape in the data tree search clears it and the tour goes on", () => {
+    const before = useSessionStore.getState();
+    useSessionStore.setState({ schema: testSchema, ctx: makeSchemaContext(testSchema) });
+    const { unmount } = render(
+      <>
+        <DataTree />
+        <Tour />
+      </>,
+    );
+    start();
+    const search = screen.getByRole("searchbox");
+    fireEvent.change(search, { target: { value: "vesc" } });
+    fireEvent.keyDown(search, { key: "Escape" });
+    expect(search).toHaveValue("");
+    expect(useHelpStore.getState().tourStep).toBe(0);
+    expect(hasSeenTour()).toBe(false);
+    unmount(); // before afterEach takes the anchor of the tree off the page
+    useSessionStore.setState(before, true);
+  });
+
   it("draws nothing while no tour runs", () => {
     render(<Tour />);
     expect(screen.queryByRole("dialog")).toBeNull();

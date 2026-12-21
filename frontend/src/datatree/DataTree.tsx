@@ -191,6 +191,7 @@ export function DataTree() {
       <TextInput
         ref={search}
         type="search"
+        data-escape-clears
         className="rde-datatree-search"
         label={t("datatree.search")}
         placeholder={t("datatree.searchPlaceholder")}
