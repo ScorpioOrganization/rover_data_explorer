@@ -62,6 +62,9 @@ live in the cache folder, so do not delete it.
 - Scatter: Split by draws the 15 values with the most points and one group Other; a field with
   thousands of values no longer freezes the page. Values switched off in the legend stay off and are
   saved with the view. The legend of bars takes no clicks.
+- Time series: Split by draws the 15 values with the most samples, and the view says how many are
+  left out (API: `rde.split_values_left_out`); a field with hundreds of values no longer blocks the
+  session for minutes. Exports keep all values.
 - Export: PNG and SVG carry the notices of the view (points, axes or split values left out, larger
   cells) as text below the chart.
 - Conditions: one that cannot be evaluated no longer fails all conditions and views of the
@@ -95,6 +98,11 @@ live in the cache folder, so do not delete it.
 - "Export workspace" no longer writes an empty file while the saved workspace is loading.
 - Time series with time bins: the crosshair tooltip shows the value over the whole bin, and a count
   has no unit there or on the axis.
+- Only and Exclude conditions with thousands of intervals no longer make time series, tables and
+  events take seconds.
+- `linear` alignment of yaw, pitch and roll turns the short way through 180 degrees.
+- The export of a time series with a list field beside another base topic says which topic to leave
+  out.
 - Export: a view that shows a message instead of a chart no longer saves an empty picture.
 - Ingest: when ingesting an out of date session again fails, the session list says that it failed and
   why, instead of still calling it out of date.
