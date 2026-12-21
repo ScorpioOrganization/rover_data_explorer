@@ -4,6 +4,9 @@ What `rde ingest` and the server write for every ingested session, documented fo
 from Python, DuckDB or a notebook. Every table is a plain Parquet file (zstd), every other file is
 JSON or raw bytes, so no RDE code is needed to read a cache.
 
+The converted data can be made again from the sessions at any time. The saved workspaces
+(`workspaces/` below) cannot: they exist only here, so keep them when you delete a cache by hand.
+
 ## Layout
 
 ```text
@@ -39,12 +42,16 @@ cache aside and moving its workspaces) is renamed to `<key>.kept-<pid>-<n>/` ins
 of the same key (the CLI and the server, for example) put their caches in place one after the other:
 each holds `<cache_dir>/locks/<key>.commit.lock` while it replaces `<key>/`, and the second one
 replaces the cache of the first.
-A failed ingest leaves no `<key>/` and no `.tmp-` dir, only `<key>.failed.json` (`code`: the
+A failed ingest leaves no new `<key>/` and no `.tmp-` dir, only `<key>.failed.json` (`code`: the
 error code the UI translates, see "Ingest failure codes" in [api.md](api.md); `reason`: the error
 text; a file without `code`, written before codes existed, reads as `internal`); the next
-successful ingest of the key removes it. Ingesting a session again replaces `<key>/` as a whole,
+successful ingest of the key removes it. An older `<key>/` with its saved workspaces stays as it
+was: a cache of the current versions can still be opened, an out of date one shows the failure
+(`Failed`) instead of `Stale` until an ingest works. Ingesting a session again replaces `<key>/` as
+a whole,
 except its saved workspaces: they move file by file into the new `<key>/workspaces/` (a name that
-is taken gets the hex part of the key); when one cannot move, the old cache is kept as
+is taken gets the hex part of the key); on a disk without hard links, such as exFAT or FAT, they are
+copied; when one cannot move, the old cache is kept as
 `<key>.kept-<pid>-<n>/` and the log names it.
 
 A `.kept-` dir is never removed by RDE, and the server logs a warning for each one at every start.
@@ -57,8 +64,9 @@ recorded, or touched, gets a new key). Its saved workspaces move file by file in
 `<key>/workspaces/`; a name that is taken there gets the hex part of the old key
 (`w.json` becomes `w-<12 hex>.json`), so nothing is overwritten, and a cache that still holds a
 workspace file after the move is kept. The web UI loads only `default.json`, so such a copy of the
-autosave is not shown: to get it back, copy `<cache_dir>/<key>/workspaces/default-<12 hex>.json`
-out of the cache and open it with Import (Export menu, "Import workspace"). A cache whose own
+autosave is not shown: to get it back, copy
+`<cache_dir>/sessions/<key>/workspaces/default-<12 hex>.json` out of the cache and open it with
+Import (Export menu, "Import workspace"). A cache whose own
 ingest runs is kept, and so is one with a later `fingerprinted_at` (it holds newer files: an
 ingest of older files that ends last does not remove it). A session of the same name in another folder of the data dir has another
 `source_path` and is never touched.
@@ -265,7 +273,8 @@ Notes are `{ "code", "params" }` in `topics[].notes`; the UI translates `topics.
   cache.
 - `INGEST_VERSION` (`ingest_version`) is raised by one whenever the content of a cache changes
   meaning: other rows kept, other columns, other timing or warnings for the same recording. A
-  cache with another version of either number has the status `Stale` and is ingested again; the
+  cache with another version of either number has the status `Stale` (`Failed` when ingesting it
+  again failed) until it is ingested again; the
   versions are not part of the key.
 
 Every change of `INGEST_VERSION` adds a row below. Tasks that raise it on parallel branches

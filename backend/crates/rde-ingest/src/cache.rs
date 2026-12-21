@@ -5,7 +5,7 @@
 //! ```text
 //! sessions/<key>/                  a complete cache (meta.json is written last)
 //! sessions/<key>.tmp-<pid>-<n>/    an ingest in progress (staging), or a dir being removed
-//! sessions/<key>.failed.json       {"reason": "..."} of an ingest that failed
+//! sessions/<key>.failed.json       {"code", "reason"} of the last ingest, when it failed
 //! sessions/<key>.kept-<pid>-<n>/   an older cache kept for its saved workspaces (never removed)
 //! locks/<key>.commit.lock          lock file that orders the commits of one key (stays)
 //! ```
@@ -17,6 +17,7 @@
 //! removes the lock file from the finished cache.
 
 use std::fs::{self, File, OpenOptions, TryLockError};
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -559,11 +560,31 @@ fn has_workspaces(dir: &Path) -> bool {
     fs::read_dir(dir.join(WORKSPACES_DIR)).is_ok_and(|mut entries| entries.next().is_some())
 }
 
+/// The two file operations of a workspace move that a disk may refuse; the tests replace them.
+struct MoveOps {
+    link: fn(&Path, &Path) -> std::io::Result<()>,
+    write: fn(&mut File, &[u8]) -> std::io::Result<()>,
+}
+
+const MOVE_OPS: MoveOps = MoveOps {
+    link: |src, to| fs::hard_link(src, to),
+    write: |file, bytes| file.write_all(bytes),
+};
+
 /// Moves the files of the workspaces dir `from` into `to` (created when needed) without ever
 /// overwriting: a name that is taken in `to` becomes `<stem>-<suffix>.<ext>`, then
 /// `<stem>-<suffix>-2.<ext>` and so on. Returns whether `from` is empty (or missing) afterwards;
 /// a file that cannot move is logged and stays.
 fn move_workspaces(from: &Path, to: &Path, suffix: &str) -> Result<bool, IngestError> {
+    move_workspaces_with(&MOVE_OPS, from, to, suffix)
+}
+
+fn move_workspaces_with(
+    ops: &MoveOps,
+    from: &Path,
+    to: &Path,
+    suffix: &str,
+) -> Result<bool, IngestError> {
     let entries = match fs::read_dir(from) {
         Ok(entries) => entries,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(true),
@@ -577,7 +598,7 @@ fn move_workspaces(from: &Path, to: &Path, suffix: &str) -> Result<bool, IngestE
             all_moved = false;
             continue;
         };
-        if let Err(e) = move_one(&entry.path(), to, name, suffix) {
+        if let Err(e) = move_one(ops, &entry.path(), to, name, suffix) {
             tracing::warn!("cannot move workspace {}: {e}", entry.path().display());
             all_moved = false;
         }
@@ -585,9 +606,16 @@ fn move_workspaces(from: &Path, to: &Path, suffix: &str) -> Result<bool, IngestE
     Ok(all_moved)
 }
 
-/// Moves the file `src` into `dir` under `name` or the first free suffixed name. A hard link
-/// fails when the name exists, so a file saved there meanwhile is never replaced.
-fn move_one(src: &Path, dir: &Path, name: &str, suffix: &str) -> std::io::Result<()> {
+/// Moves the file `src` into `dir` under `name` or the first free suffixed name. A hard link (or
+/// `copy_new` on a disk without them) fails when the name exists, so a file saved there meanwhile
+/// is never replaced.
+fn move_one(
+    ops: &MoveOps,
+    src: &Path,
+    dir: &Path,
+    name: &str,
+    suffix: &str,
+) -> std::io::Result<()> {
     fs::create_dir_all(dir)?;
     let (stem, ext) = match name.rsplit_once('.') {
         Some((stem, ext)) if !stem.is_empty() => (stem, format!(".{ext}")),
@@ -599,11 +627,148 @@ fn move_one(src: &Path, dir: &Path, name: &str, suffix: &str) -> std::io::Result
             1 => format!("{stem}-{suffix}{ext}"),
             _ => format!("{stem}-{suffix}-{n}{ext}"),
         };
-        match fs::hard_link(src, dir.join(&candidate)) {
+        let to = dir.join(&candidate);
+        // A disk without hard links (exFAT, FAT) refuses the link: copy instead.
+        let placed = (ops.link)(src, &to).or_else(|e| match e.kind() {
+            std::io::ErrorKind::AlreadyExists => Err(e),
+            _ => copy_new(ops, src, &to),
+        });
+        match placed {
             Ok(()) => return fs::remove_file(src),
             Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
             Err(e) => return Err(e),
         }
     }
     unreachable!("u32 names run out")
+}
+
+/// Copies the file `src` to `to`, which must not exist (`AlreadyExists` otherwise). The bytes go to
+/// a temp file next to `to` first: a copy that is cut short leaves no half file under the name `to`.
+/// `src` stays.
+fn copy_new(ops: &MoveOps, src: &Path, to: &Path) -> std::io::Result<()> {
+    let bytes = fs::read(src)?;
+    let n = NEXT.fetch_add(1, Ordering::Relaxed);
+    let part = to.with_extension(format!("part-{}-{n}", std::process::id()));
+    let written = File::create(&part).and_then(|mut file| {
+        (ops.write)(&mut file, &bytes)?;
+        file.sync_all()
+    });
+    // Creating the file takes the name; the rename then replaces only this empty file.
+    let placed = written
+        .and_then(|()| File::create_new(to))
+        .and_then(|_| fs::rename(&part, to).inspect_err(|_| drop(fs::remove_file(to))));
+    if placed.is_err() {
+        let _ = fs::remove_file(&part);
+    }
+    placed
+}
+
+#[cfg(test)]
+mod tests {
+    use std::io::{Error, ErrorKind, Result};
+
+    use super::*;
+
+    /// What `link` answers on exFAT and FAT: the name check comes first, then EPERM.
+    fn no_links(_src: &Path, to: &Path) -> Result<()> {
+        if to.exists() {
+            return Err(ErrorKind::AlreadyExists.into());
+        }
+        Err(ErrorKind::PermissionDenied.into())
+    }
+
+    /// A disk that is full after the first bytes.
+    fn cut_write(file: &mut File, bytes: &[u8]) -> Result<()> {
+        file.write_all(&bytes[..bytes.len() / 2])?;
+        Err(Error::from(ErrorKind::StorageFull))
+    }
+
+    const NO_LINKS: MoveOps = MoveOps {
+        link: no_links,
+        ..MOVE_OPS
+    };
+
+    /// `old/` with `default.json` ("mine") and a `new/` that does not exist yet.
+    fn dirs() -> (tempfile::TempDir, PathBuf, PathBuf) {
+        let tmp = tempfile::tempdir().unwrap();
+        let (old, new) = (tmp.path().join("old"), tmp.path().join("new"));
+        fs::create_dir(&old).unwrap();
+        fs::write(old.join("default.json"), "mine").unwrap();
+        (tmp, old, new)
+    }
+
+    /// Name and text of every file of `dir`, sorted.
+    fn files(dir: &Path) -> Vec<(String, String)> {
+        let mut files: Vec<_> = fs::read_dir(dir)
+            .unwrap()
+            .map(|e| e.unwrap().path())
+            .map(|p| (file_name(&p), fs::read_to_string(&p).unwrap()))
+            .collect();
+        files.sort();
+        files
+    }
+
+    fn file(name: &str, text: &str) -> (String, String) {
+        (name.to_string(), text.to_string())
+    }
+
+    #[test]
+    fn workspaces_move_on_a_disk_without_hard_links() {
+        let (_tmp, old, new) = dirs();
+        assert!(move_workspaces_with(&NO_LINKS, &old, &new, "0123456789ab").unwrap());
+        assert_eq!(files(&new), [file("default.json", "mine")]);
+        assert_eq!(files(&old), []);
+    }
+
+    #[test]
+    fn a_copied_workspace_never_overwrites() {
+        let (_tmp, old, new) = dirs();
+        fs::create_dir(&new).unwrap();
+        fs::write(new.join("default.json"), "theirs").unwrap();
+        assert!(move_workspaces_with(&NO_LINKS, &old, &new, "0123456789ab").unwrap());
+        assert_eq!(
+            files(&new),
+            [
+                file("default-0123456789ab.json", "mine"),
+                file("default.json", "theirs"),
+            ]
+        );
+        assert_eq!(files(&old), []);
+    }
+
+    #[test]
+    fn a_name_taken_while_a_workspace_is_copied_is_kept() {
+        // another process saves the name between the refused link and the copy
+        fn taken_meanwhile(_src: &Path, to: &Path) -> Result<()> {
+            if to.ends_with("default.json") && !to.exists() {
+                fs::write(to, "theirs")?;
+            }
+            Err(ErrorKind::PermissionDenied.into())
+        }
+        let ops = MoveOps {
+            link: taken_meanwhile,
+            ..MOVE_OPS
+        };
+        let (_tmp, old, new) = dirs();
+        assert!(move_workspaces_with(&ops, &old, &new, "0123456789ab").unwrap());
+        assert_eq!(
+            files(&new),
+            [
+                file("default-0123456789ab.json", "mine"),
+                file("default.json", "theirs"),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_copy_cut_short_leaves_the_source() {
+        let ops = MoveOps {
+            write: cut_write,
+            ..NO_LINKS
+        };
+        let (_tmp, old, new) = dirs();
+        assert!(!move_workspaces_with(&ops, &old, &new, "0123456789ab").unwrap());
+        assert_eq!(files(&old), [file("default.json", "mine")]);
+        assert_eq!(files(&new), [], "no half file is left");
+    }
 }
