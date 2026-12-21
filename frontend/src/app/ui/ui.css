@@ -137,6 +137,11 @@
   background: var(--rde-bg);
 }
 
+/* Inside the item: the menu clips what lies beyond it. */
+.rde-menu-item:focus-visible {
+  outline-offset: -2px;
+}
+
 .rde-menu-item[aria-disabled="true"] {
   opacity: 0.55;
   cursor: default;
@@ -327,6 +332,7 @@ button.rde-chip-body {
 
 .rde-switch-label {
   min-width: 0;
+  text-align: start;
   overflow-wrap: anywhere; /* a long field name breaks in a narrow column */
 }
 
@@ -336,6 +342,7 @@ button.rde-chip-body {
 }
 
 .rde-switch-track {
+  flex: none;
   position: relative;
   width: 1.8rem;
   height: 1rem;

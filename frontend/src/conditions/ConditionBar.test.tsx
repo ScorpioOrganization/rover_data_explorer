@@ -65,6 +65,23 @@ function renderBar() {
 const chip = (id: string) => screen.getByTestId(`condition-${id}`);
 
 describe("ConditionBar", () => {
+  it("a chip has its whole text as title, with the reason when it failed", () => {
+    // no such topic
+    const broken: Condition = {
+      ...halt("c2"),
+      expr: { type: "compare", field: "gone.data", op: "==", value: 1 },
+    };
+    useWorkspaceStore.setState({ conditions: [halt(), broken] });
+    renderBar();
+    const titleOf = (id: string) =>
+      within(screen.getByTestId(`condition-${id}`))
+        .getByRole("button", { name: /^Edit/ })
+        .closest("[title]")
+        ?.getAttribute("title");
+    expect(titleOf("c1")).toMatch(/HALT/);
+    expect(titleOf("c2")).toMatch(/^gone\.data .*\n\S/);
+  });
+
   it("shows interval count and total length", async () => {
     useWorkspaceStore.setState({ conditions: [halt()] });
     mockFetch({ [CONDITIONS]: answer({ c1: [iv(10, 70), iv(100, 130)] }) });

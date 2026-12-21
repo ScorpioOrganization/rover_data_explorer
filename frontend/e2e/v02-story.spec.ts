@@ -245,6 +245,31 @@ test("the x of a chip with a long name can be clicked in a narrow inspector", as
   }
 });
 
+test("a long workspace condition stays readable and removable in a narrow window", async ({
+  page,
+  request,
+}) => {
+  await resetSessionNamed(request, POSE_GAP);
+  await ingestAndOpen(page, POSE_GAP);
+  await page.getByRole("button", { name: "+ Condition" }).click();
+  const form = page.getByTestId("condition-form");
+  await form.getByRole("searchbox").fill("tx_throughput_bps");
+  await form.getByRole("option", { name: "tx_throughput_bps" }).first().click();
+  await form.getByRole("textbox", { name: "Value", exact: true }).fill("5");
+  await form.getByLabel("Minimum duration in seconds").fill("5");
+  await form.getByRole("button", { name: "Add", exact: true }).click();
+  await page.setViewportSize({ width: 520, height: 900 });
+  const chip = page.locator('.rde-condbar [data-testid^="condition-"]');
+  // the whole text is shown, over several lines, and the x is inside the window
+  const text = chip.locator(".rde-cut-start");
+  await expect(text).toHaveText(/^routerboard_base_link_2_4ghz\.tx_throughput_bps .* 5/);
+  expect(
+    await text.evaluate((el) => el.scrollWidth <= el.clientWidth && el.clientHeight > 20),
+  ).toBe(true);
+  const box = await chip.getByRole("button", { name: "Remove", exact: true }).boundingBox();
+  expect(box && box.x + box.width).toBeLessThanOrEqual(520);
+});
+
 test("first run starts the tour with the sample session", async ({ page, request }) => {
   test.setTimeout(120_000); // it ingests the 20 min sample first
   // every test has a fresh browser profile, so this is a first run

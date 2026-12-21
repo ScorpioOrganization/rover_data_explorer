@@ -98,7 +98,7 @@ export function FieldsStep(p: {
         >
           {fields.map((field) => (
             <li key={field}>
-              <Chip onRemove={() => setFields(fields.filter((f) => f !== field))}>
+              <Chip title={field} onRemove={() => setFields(fields.filter((f) => f !== field))}>
                 <CutStart className="rde-mono">{field}</CutStart>
               </Chip>
             </li>
