@@ -65,6 +65,7 @@
       "plain_and_zst": "Files present both plain and as .zst: {{count}}",
       "bad_record": "Records that could not be read and were skipped: {{count}}",
       "unreadable_entry": "Files that could not be read at all: {{count}}",
+      "manifest_unreadable": "The session manifest could not be read; types and timing come from the data only.",
       "old_format": "Topics in the old format v1 (no type names): {{count}}",
       "unresolved_type": "The message type of topic {{detail}} is unknown.",
       "clock_backwards": "Times that go backwards: {{count}}",

@@ -4,7 +4,7 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
-use rde_formats::SourceKind;
+use rde_formats::{Manifest, SourceKind};
 
 use crate::stats::TimingConfig;
 
@@ -30,6 +30,36 @@ pub struct Meta {
     /// `Stale` when they differ from the caller's or are missing (a cache from before M3.30).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub timing: Option<TimingConfig>,
+    /// What the session manifest says about the recorder; `None` without a readable manifest
+    /// (formats v1 to v3) and in caches from before M4.9.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub recorder: Option<RecorderMeta>,
+}
+
+/// The recorder of a session, from its manifest (format v4).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RecorderMeta {
+    /// Git revision of the rover software, `unknown` when the build did not give it.
+    pub revision: String,
+    pub hostname: String,
+    /// RFC 3339, UTC, milliseconds.
+    pub start_time_utc: String,
+    pub timezone: String,
+    pub utc_offset_s: i32,
+}
+
+impl From<&Manifest> for RecorderMeta {
+    fn from(manifest: &Manifest) -> Self {
+        Self {
+            revision: manifest.recorder_revision.clone(),
+            hostname: manifest.rover_hostname.clone(),
+            start_time_utc: manifest
+                .start_time_utc
+                .to_rfc3339_opts(chrono::SecondsFormat::Millis, true),
+            timezone: manifest.timezone.clone(),
+            utc_offset_s: manifest.utc_offset_s,
+        }
+    }
 }
 
 /// The text that names a source in `meta.json` and in the `source_path` arguments of

@@ -67,6 +67,8 @@ plain `f`). A type matches "exactly" when the sets are equal.
 `resolve_hinted(manifest_type, header_type, observed_paths, entry_type_hint)`, in this order:
 
 1. A manifest type (format v4) wins: `(that type, Manifest)`, even when the registry does not know it.
+   The ingest passes no manifest type here and applies the manifest once the entry is read
+   ([architecture.md](architecture.md), "Type resolution").
 2. The header `type:` is a short name (`PoseStamped`). The candidates are the types with that
    short name that fit. One candidate: `HeaderName`. Several: the hint when it is among them, else
    the first by package order `std_msgs`, `builtin_interfaces`, `geometry_msgs`, `nav_msgs`,

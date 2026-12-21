@@ -85,6 +85,7 @@ ingest of older files that ends last does not remove it). A session of the same 
 | `ingested_at` | RFC 3339 UTC time the cache was complete, nanoseconds |
 | `start_ns`, `end_ns` | session bounds, as in `schema.json` |
 | `timing` | the `[timing]` settings the ingest used (`docs/configuration.md`); the CLI uses the defaults. A cache whose `timing` differs from the settings of the reader, or that has none, is `stale`, so the next ingest makes it match |
+| `recorder` | what the session manifest says about the recorder (format v4): `revision` (git revision of the rover software, or `unknown`), `hostname`, `start_time_utc` (RFC 3339, milliseconds), `timezone`, `utc_offset_s`; left out without a readable manifest |
 
 All times in the cache are nanoseconds since the Unix epoch (UTC), as the recorder writes them.
 
@@ -229,12 +230,13 @@ per entry ones; the codes marked "session list only" are added by the sessions A
 | Code | Detail | Meaning |
 |---|---|---|
 | `leftover_directory` | the directory | a session directory next to its archive; the archive is used (session list only) |
-| `cut_tail` | | the last record was cut and dropped (also a single record file that lacks a top level field of its type) |
+| `cut_tail` | | the last record was cut and dropped (also a single record file that lacks a top level field of its type, and from format v4 on any last record that lacks a leaf of its type) |
 | `truncated_stream` | decoded bytes | a zstd stream ends inside a frame (a killed recording); the records before are kept |
 | `used_backup` | `main_missing` or `main_shorter` | the backup file was read instead of the main file |
 | `plain_and_zst` | | both `<file>` and `<file>.zst` exist; the `.zst` one is read |
 | `bad_record` | `<index>:<line>:<reason>` | a record that does not parse was skipped; or, as `<row>::voxel payload is not a byte list`, the row of a voxel entry is kept but its payload is not stored (null `data_offset`/`data_len`) |
 | `unreadable_entry` | the reason (`empty file`, `header cut`, ...) | the file could not be read at all |
+| `manifest_unreadable` | the reason | `manifest.yaml` (format v4) does not parse or is of a later version; types and timing come from the data only. The entry of the report row is `manifest`, a reserved name that is never a topic |
 | `old_format` | | `count` entries are in format v1 (no `type:` line); session list and `rde inspect` only |
 | `unresolved_type` | the entry name | no message type fits, columns are inferred from the records; session list only, one per topic |
 | `clock_backwards` | | the receive time stepped back `count` times; rows keep the file order |
@@ -289,3 +291,4 @@ constant and its row.
 | 2 | M1 final fixes | `data_len` of voxel streams has role `voxel_stream`; topic note `extra_fields`; `std_msgs/Empty` found by the recorder's placeholder field in v1 (no placeholder column); `file` in `report.json` entries; caches of earlier versions of a session are removed; canonical `source_path`; `fingerprinted_at` in `meta.json` |
 | 3 | M3.2 | derived columns yaw, pitch, roll, speed ([derived-fields.md](derived-fields.md)); position roles of `geometry_msgs/Pose` and of the poses of `nav_msgs/Path`; units of `scorpio_interfaces/RouterboardLink` |
 | 4 | M3.25 | `events.parquet` has the column `element` and rows of list elements (`state` and `counter` fields of child tables); `position` and `element_key` of child tables in `schema.json`; role `state` only on bool, integer and enum fields, else the topic note `state_role_ignored` (`cache_version` 2) |
+| 5 | M4.9 | session manifest of format v4: `resolved_by` `manifest`, timing decided by the manifest for latched entries, notes `recorder_filter_period` and `manifest_type_differs`, `recorder` in `meta.json`, warning `manifest_unreadable`; the last record of a v4 entry is dropped when it lacks a leaf of its type |

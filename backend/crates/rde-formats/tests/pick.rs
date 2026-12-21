@@ -114,3 +114,18 @@ fn pick_is_sorted_by_entry_name() {
         .collect();
     assert_eq!(names, ["a", "b"]);
 }
+
+#[test]
+fn pick_ignores_manifest() {
+    let dir = tempfile::tempdir().unwrap();
+    for name in ["manifest.yaml", "a.yaml"] {
+        std::fs::write(dir.path().join(name), "x").unwrap();
+    }
+    let all = rde_formats::Source::entries(&rde_formats::DirSource::open(dir.path()).unwrap());
+    let all = all.unwrap();
+    let manifest = all.iter().find(|e| e.path == "manifest.yaml").unwrap();
+    assert_eq!(manifest.role, EntryRole::Other);
+    assert_eq!(manifest.entry_name, "manifest.yaml");
+    let picked: Vec<String> = pick_entries(&all).into_iter().map(|e| e.path).collect();
+    assert_eq!(picked, ["a.yaml"]);
+}
