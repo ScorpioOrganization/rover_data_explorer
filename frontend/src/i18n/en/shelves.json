@@ -50,6 +50,7 @@
       "sinceStart": "since start (T+00:23:41)",
       "secondsSinceStart": "seconds since start"
     },
+    "axis": "Axis",
     "useStamp": "Use header stamp",
     "filter": {
       "add": "Filter",

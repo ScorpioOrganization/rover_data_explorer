@@ -4,6 +4,7 @@ import type { Encoding } from "../model/generated/Encoding";
 import type { ViewSpec } from "../model/generated/ViewSpec";
 import type { SchemaContext } from "../model/schemaContext";
 import { removeFieldFromSpec } from "../model/viewSpec";
+import { getViewType } from "../views/registry";
 import type { ShelfDef, ShelfId } from "../views/types";
 import { FieldChip } from "./FieldChip";
 import { FilterShelf } from "./FilterShelf";
@@ -71,6 +72,7 @@ function FieldShelf(p: {
   const chips = encodingsOf(spec, id);
   const list = id === "y" || id === "tooltip" ? id : null;
   const ordered = list !== null && def?.multiple === true && chips.length > 1;
+  const axes = id === "y" ? getViewType(spec.kind)?.yAxes : undefined;
   /** The chip being dragged, by place. */
   const [dragged, setDragged] = useState<number | null>(null);
   /** What the last move did, for screen readers. */
@@ -105,7 +107,7 @@ function FieldShelf(p: {
       def={def}
       spec={spec}
       ctx={p.ctx}
-      onField={(field) => p.onChange(addToShelf(spec, field, id, def))}
+      onField={(field) => p.onChange(addToShelf(spec, field, id, def, p.ctx))}
     >
       {chips.map((encoding, i) => (
         <FieldChip
@@ -116,6 +118,15 @@ function FieldShelf(p: {
           ctx={p.ctx}
           onChange={(next) => p.onChange(withEncoding(spec, id, i, next))}
           onRemove={() => p.onChange(removeFieldFromSpec(spec, id, i))}
+          axis={
+            axes && {
+              shown: axes.count(spec) > 1,
+              value: axes.of(spec, encoding.field),
+              choices: axes.choices(spec, encoding.field),
+              color: axes.color(spec, encoding.field),
+              onChange: (axis) => p.onChange(axes.move(spec, encoding.field, axis)),
+            }
+          }
           order={
             ordered
               ? {

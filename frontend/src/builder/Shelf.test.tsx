@@ -36,10 +36,10 @@ function Harness(p: { id: ShelfId; initial: ViewSpec; spy(s: ViewSpec): void }) 
 
 function show(id: ShelfId, spec: ViewSpec) {
   const spy = vi.fn<(s: ViewSpec) => void>();
-  render(withQueryClient(<Harness id={id} initial={spec} spy={spy} />));
+  const { unmount } = render(withQueryClient(<Harness id={id} initial={spec} spy={spy} />));
   const shelf = document.querySelector<HTMLElement>(`[data-shelf="${id}"]`);
   if (!shelf) throw new Error(`no shelf ${id}`);
-  return { spy, shelf };
+  return { spy, shelf, unmount };
 }
 
 function drop(target: HTMLElement, field: string) {
@@ -130,6 +130,54 @@ describe("Shelf", () => {
     // the name alone is shortened, at its start; the unit is not part of it
     const name = within(shelf).getByText("vesc1_current.data").closest(".rde-cut-start");
     expect(name).toHaveTextContent(/^vesc1_current\.data$/);
+  });
+
+  it("the chip menu moves a field to another axis", () => {
+    const y = [enc("vesc1_current.data"), enc("vesc1_temperature.data")];
+    const { shelf, spy } = show("y", specOf("timeseries", { y }));
+    // one axis: the chips say nothing about it
+    expect(within(shelf).queryByTestId("chip-axis")).toBeNull();
+    fireEvent.click(within(shelf).getByRole("button", { name: "vesc1_temperature.data °C" }));
+    const select = screen.getByRole("combobox", { name: "Axis" });
+    expect(select).toHaveValue("0");
+    expect([...select.querySelectorAll("option")].map((o) => o.textContent)).toEqual([
+      "Left",
+      "Right",
+      "Left 2",
+    ]);
+    fireEvent.change(select, { target: { value: "1" } });
+    expect(spy.mock.lastCall?.[0].style).toEqual({ axes: { "vesc1_temperature.data": 1 } });
+    expect(
+      within(shelf)
+        .getAllByTestId("chip-axis")
+        .map((e) => e.textContent),
+    ).toEqual(["Left", "Right"]);
+    expect(
+      within(shelf).getByRole("button", { name: "vesc1_temperature.data °C Right" }),
+    ).toBeInTheDocument();
+  });
+
+  it("chips of several axes have a dot in the colour of their line", () => {
+    const root = document.documentElement.style;
+    for (let i = 1; i <= 8; i++) root.setProperty(`--rde-c${i}`, `rgb(${i}, 0, 0)`);
+    const y = [enc("vesc1_current.data"), enc("vesc1_temperature.data")];
+    const style = { axes: { "vesc1_temperature.data": 1 } };
+    const dots = () =>
+      [...document.querySelectorAll<HTMLElement>(".rde-shelf-dot")].map((e) => e.style.background);
+    const first = show("y", { ...specOf("timeseries", { y }), style });
+    expect(dots()).toEqual(["rgb(1, 0, 0)", "rgb(2, 0, 0)"]);
+    first.unmount();
+    // a split field has several lines
+    const split = enc("autonomy_manager_state.state");
+    show("y", { ...specOf("timeseries", { y, split }), style });
+    expect(dots()).toEqual([]);
+    root.cssText = "";
+  });
+
+  it("a dropped field of another unit gets the next axis", () => {
+    const { shelf, spy } = show("y", specOf("timeseries", { y: [enc("vesc1_current.data")] }));
+    drop(shelf, "vesc1_temperature.data");
+    expect(spy.mock.lastCall?.[0].style).toEqual({ axes: { "vesc1_temperature.data": 1 } });
   });
 
   it("names a chip with its unit and its remove button with the field", () => {

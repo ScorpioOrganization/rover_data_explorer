@@ -270,6 +270,57 @@ test("a long workspace condition stays readable and removable in a narrow window
   expect(box && box.x + box.width).toBeLessThanOrEqual(520);
 });
 
+test("send rate, signal and current get axes of their own", async ({ page, request }) => {
+  await resetSessionNamed(request, POSE_GAP);
+  await ingestAndOpen(page, POSE_GAP);
+  await newView(page);
+  const y = page.locator('[data-panel="inspector"] [data-shelf="y"]');
+  const chips = y.getByTestId("field-chip");
+  // bit/s, dBm and A: three units
+  const fields = [`${RADIO}.tx_throughput_bps`, `${RADIO}.signal_dbm`, "vesc1_current.data"];
+  for (const [i, field] of fields.entries()) {
+    await searchTree(page, field.split(".")[i === 2 ? 0 : 1] ?? field);
+    await dropField(page, field, y, async () => (await chips.count()) === i + 1);
+  }
+  await expect(y.getByTestId("chip-axis")).toHaveText(["Left", "Right", "Left 2"]);
+
+  // every line has a scale of its own: the drop from -60 to -90 dBm takes most of the plot height
+  const download = page.waitForEvent("download");
+  await page.locator('[data-panel="inspector"]').getByRole("button", { name: "SVG" }).click();
+  const svg = await readFile(await (await download).path(), "utf8");
+  const heights = await page.evaluate((text) => {
+    const doc = new DOMParser().parseFromString(text, "image/svg+xml");
+    // the lines are the unfilled paths 1.5 px wide, in the colours of the first three series
+    return ["#e69f00", "#56b4e9", "#009e73"].map((color) => {
+      const lines = [...doc.querySelectorAll(`path[stroke="${color}"][fill="none"]`)];
+      const ys = lines.flatMap((p) =>
+        [...(p.getAttribute("d") ?? "").matchAll(/[ML ]?(-?[\d.]+)[ ,](-?[\d.]+)/g)].map((m) =>
+          Number(m[2]),
+        ),
+      );
+      return Math.max(...ys) - Math.min(...ys);
+    });
+  }, svg);
+  const plot = await page.getByTestId("timeseries-plot").boundingBox();
+  expect(heights[1]).toBeGreaterThan((plot?.height ?? 0) / 2); // the signal
+  expect(heights[2]).toBeGreaterThan((plot?.height ?? 0) / 2); // the current
+
+  // the menu moves the current to the axis of the signal; its own axis is gone
+  await chips
+    .nth(2)
+    .getByRole("button", { name: /^vesc1_current\.data/ })
+    .click();
+  await page.getByRole("combobox", { name: "Axis" }).selectOption("Right");
+  await page.keyboard.press("Escape");
+  await expect(y.getByTestId("chip-axis")).toHaveText(["Left", "Right", "Right"]);
+  // without the send rate the others are on one axis: nothing to tell apart
+  await chips
+    .nth(0)
+    .getByRole("button", { name: /^Remove/ })
+    .click();
+  await expect(y.getByTestId("chip-axis")).toHaveCount(0);
+});
+
 test("first run starts the tour with the sample session", async ({ page, request }) => {
   test.setTimeout(120_000); // it ingests the 20 min sample first
   // every test has a fresh browser profile, so this is a first run

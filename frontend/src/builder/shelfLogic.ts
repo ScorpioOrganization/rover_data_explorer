@@ -112,14 +112,21 @@ export function shelfFieldRef(
   return def?.acceptsWholeList ? field : listElementRef(field, ctx);
 }
 
-/** addFieldToSpec for a shelf of the view's type: a list shelf that takes one field replaces it. */
+/**
+ * addFieldToSpec for a shelf of the view's type: a list shelf that takes one field replaces it, and
+ * the type sees a field that is new on Y (ViewType.onYAdded: a time series picks its axis).
+ */
 export function addToShelf(
   spec: ViewSpec,
   field: string,
   shelf: ShelfId,
   def: ShelfDef | undefined,
+  ctx: SchemaContext,
 ): ViewSpec {
-  const next = addFieldToSpec(spec, field, shelf);
+  let next = addFieldToSpec(spec, field, shelf);
+  if (shelf === "y" && next !== spec) {
+    next = getViewType(spec.kind)?.onYAdded?.(next, field, ctx) ?? next;
+  }
   if (def?.multiple !== false || (shelf !== "y" && shelf !== "tooltip")) return next;
   const only = next.encodings[shelf].filter((e) => e.field === field);
   return { ...next, encodings: { ...next.encodings, [shelf]: only } };
@@ -156,5 +163,5 @@ export function addFieldChecked(
   }
   const verdict = def.accepts(ref, ctx, spec);
   if (verdict !== true) return { refused: i18n.t(verdict) };
-  return { spec: keepAlignValid(addToShelf(spec, ref, target, def), ctx) };
+  return { spec: keepAlignValid(addToShelf(spec, ref, target, def, ctx), ctx) };
 }

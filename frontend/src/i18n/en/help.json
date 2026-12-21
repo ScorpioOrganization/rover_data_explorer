@@ -42,7 +42,7 @@
     },
     "shelf_y": {
       "title": "Y",
-      "body": "The vertical axis. A time series can show several fields here, each as its own series."
+      "body": "The vertical axis. A time series can show several fields here, each as its own series. Fields of one unit share an axis, a field of another unit gets the next one, up to four. Click a field to move it to another axis."
     },
     "shelf_color": {
       "title": "Color",

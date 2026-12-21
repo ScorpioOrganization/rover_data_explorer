@@ -19,11 +19,17 @@ const spec = addFieldToSpec(
   "vesc1_temperature.data",
 );
 
+const right = { axes: { "vesc1_temperature.data": 1 } };
+
 describe("StyleInspector", () => {
-  it("writes axis labels, ranges, the right axis and the band switch into the style", () => {
-    const onChange = show({ ...spec, style: { other: 1 } });
+  it("writes axis labels, ranges and the band switch into the style", () => {
+    const onChange = show({ ...spec, style: { other: 1, ...right } });
     fireEvent.change(screen.getByLabelText("Left axis label"), { target: { value: "Current" } });
-    expect(onChange.mock.lastCall?.[0].style).toEqual({ other: 1, yLabel: ["Current", null] });
+    expect(onChange.mock.lastCall?.[0].style).toEqual({
+      other: 1,
+      ...right,
+      yLabel: ["Current", null],
+    });
 
     fireEvent.change(screen.getByLabelText("Right axis max"), { target: { value: "80" } });
     expect(onChange.mock.lastCall?.[0].style).toMatchObject({
@@ -33,13 +39,6 @@ describe("StyleInspector", () => {
       ],
     });
 
-    fireEvent.click(
-      screen.getByRole("switch", { name: "vesc1_temperature.data on the right axis" }),
-    );
-    expect(onChange.mock.lastCall?.[0].style).toMatchObject({
-      axes: { "vesc1_temperature.data": 1 },
-    });
-
     const band = screen.getByRole("switch", { name: /min and max band/ });
     expect(band).toHaveAttribute("aria-checked", "true");
     fireEvent.click(band);
@@ -47,8 +46,26 @@ describe("StyleInspector", () => {
   });
 
   it("shows the units as the axis label placeholder", () => {
-    show({ ...spec, style: { axes: { "vesc1_temperature.data": 1 } } });
+    show({ ...spec, style: right });
     expect(screen.getByLabelText("Left axis label")).toHaveAttribute("placeholder", "A");
     expect(screen.getByLabelText("Right axis label")).toHaveAttribute("placeholder", "°C");
+  });
+
+  it("shows the axes in use only", () => {
+    show(spec);
+    expect(screen.getByLabelText("Left axis label")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Right axis label")).toBeNull();
+  });
+
+  it("writes the range of an outer axis", () => {
+    const onChange = show({ ...spec, style: { axes: { "vesc1_temperature.data": 2 } } });
+    fireEvent.change(screen.getByLabelText("Left 2 axis min"), { target: { value: "5" } });
+    expect(onChange.mock.lastCall?.[0].style).toMatchObject({
+      yRange: [
+        [null, null],
+        [null, null],
+        [5, null],
+      ],
+    });
   });
 });

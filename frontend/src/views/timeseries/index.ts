@@ -7,9 +7,21 @@ import type { Encodings } from "../../model/generated/Encodings";
 import type { ViewSpec } from "../../model/generated/ViewSpec";
 import type { SchemaContext } from "../../model/schemaContext";
 import { emptyViewSpec } from "../../model/viewSpec";
+import { themeColors } from "../../app/ui/themeColors";
 import { dataExporters, imageExporters } from "../exporters";
 import type { MarkDef, ShelfDef, ViewType } from "../types";
+import {
+  AXIS_NAME,
+  assignAllAxes,
+  assignAxis,
+  axisChoices,
+  keepAxesValid,
+  moveToAxis,
+  usedAxes,
+} from "./axes";
 import { TimeSeriesRenderer } from "./Renderer";
+import { seriesColor } from "./series";
+import { axisOf, readStyle } from "./style";
 import { TimeSeriesStyleInspector } from "./StyleInspector";
 
 /** Column types a series can draw: the server reads them as numbers (bool as 0 and 1). */
@@ -49,7 +61,7 @@ const line: MarkDef = {
     const e = from.encodings;
     const numeric = (list: Encoding[]) => list.filter((x) => isNumeric(x.field, ctx));
     const split = e.split && CATEGORICAL.has(ctx.field(e.split.field)?.ty ?? "") ? e.split : null;
-    return {
+    const next: ViewSpec = {
       ...from,
       kind: "timeseries",
       encodings: {
@@ -63,6 +75,7 @@ const line: MarkDef = {
       // the style keys of another kind mean nothing here
       style: from.kind === "timeseries" ? (from.style ?? {}) : {},
     };
+    return from.kind === "timeseries" ? next : assignAllAxes(next, ctx);
   },
 };
 
@@ -113,4 +126,15 @@ export const timeSeriesType: ViewType = {
   Inspector: TimeSeriesStyleInspector,
   Renderer: TimeSeriesRenderer,
   exporters: [...imageExporters<ViewSpec>(), ...dataExporters<ViewSpec>()],
+  yAxes: {
+    count: (spec) => usedAxes(spec).length,
+    of: (spec, field) => axisOf(readStyle(spec.style), field),
+    choices: (spec, field) =>
+      axisChoices(spec, field).map((axis) => ({ axis, name: AXIS_NAME[axis] ?? "" })),
+    move: moveToAxis,
+    color: (spec, field) =>
+      spec.encodings.split ? null : seriesColor({ field, split: null }, spec, themeColors()),
+  },
+  onYAdded: assignAxis,
+  keepStyleValid: keepAxesValid,
 };

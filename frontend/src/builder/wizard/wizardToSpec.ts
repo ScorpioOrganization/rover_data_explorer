@@ -8,7 +8,7 @@ import { addFieldToSpec, emptyViewSpec, type ShelfId } from "../../model/viewSpe
 import { isNumeric } from "../../views/common2d";
 import { positionOf, positionTopics } from "../../views/map2d/defaults";
 import { heatmapMark, pathMark } from "../../views/marks2d";
-import { keepAlignValid } from "../shelfLogic";
+import { addToShelf, keepAlignValid, shelfDef } from "../shelfLogic";
 import { DEFAULT_AGGREGATE, DEFAULT_CELL_M, tableFields, type WizardAnswers } from "./answers";
 
 /** An empty view of `kind` with each field added to its shelf. */
@@ -57,7 +57,11 @@ function unaligned(a: WizardAnswers, ctx: SchemaContext): ViewSpec {
   const onY = (fields: string[]) => fields.map((f): [string, ShelfId] => [f, "y"]);
   switch (a.goal) {
     case "over_time":
-      return build("timeseries", onY(a.fields));
+      // as on the Y shelf, where a field gets the axis of its unit
+      return a.fields.reduce(
+        (spec, field) => addToShelf(spec, field, "y", shelfDef(spec, "y"), ctx),
+        emptyViewSpec("timeseries"),
+      );
     case "over_position":
       return overPosition(a, ctx);
     case "compare":

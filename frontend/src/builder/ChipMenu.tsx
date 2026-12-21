@@ -38,6 +38,13 @@ export function StampSwitch(p: { encoding: Encoding; onChange(next: Encoding): v
   );
 }
 
+/** The Y axis of a chip: the axis it is on and those it can move to (names are i18n keys). */
+export interface ChipAxis {
+  value: number;
+  choices: { axis: number; name: string }[];
+  onChange(axis: number): void;
+}
+
 /** Text of a bin width: "" without a width bin. */
 function widthText(e: Encoding): string {
   return e.bin && "width" in e.bin ? String(e.bin.width) : "";
@@ -45,13 +52,15 @@ function widthText(e: Encoding): string {
 
 /**
  * The menu of a field chip (not Time): aggregation when the shelf aggregates, a bin width for a
- * number field when the shelf bins (empty: no bin), and the header stamp switch with `stamp`.
+ * number field when the shelf bins (empty: no bin), the Y axis with `axis`, and the header stamp
+ * switch with `stamp`.
  */
 export function ChipMenu(p: {
   encoding: Encoding;
   shelf: ShelfDef | undefined;
   numeric: boolean;
   stamp: boolean;
+  axis?: ChipAxis;
   onChange(next: Encoding): void;
 }) {
   const { t } = useTranslation();
@@ -99,6 +108,17 @@ export function ChipMenu(p: {
             placeholder={t("shelves.bin.none")}
             value={width}
             onChange={changeWidth}
+          />
+        </label>
+      )}
+      {p.axis && (
+        <label className="rde-chip-menu-row">
+          <span>{t("shelves.axis")}</span>
+          <Select
+            label={t("shelves.axis")}
+            value={String(p.axis.value)}
+            options={p.axis.choices.map((c) => ({ value: String(c.axis), label: t(c.name) }))}
+            onChange={(axis) => p.axis?.onChange(Number(axis))}
           />
         </label>
       )}

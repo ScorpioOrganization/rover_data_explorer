@@ -99,9 +99,3 @@
   min-width: 0;
   flex: 1;
 }
-
-.rde-ts-style-axes {
-  display: flex;
-  flex-direction: column;
-  gap: 0.2rem;
-}

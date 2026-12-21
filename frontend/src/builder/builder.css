@@ -111,6 +111,7 @@
 }
 
 .rde-shelf-unit,
+.rde-shelf-axis,
 .rde-shelf-stamp {
   flex: none; /* only the name gives way */
   padding: 0 0.3rem;
@@ -122,6 +123,14 @@
 .rde-shelf-stamp {
   color: var(--rde-accent);
   border-color: var(--rde-accent);
+}
+
+/* The colour of the field's line. */
+.rde-shelf-dot {
+  flex: none;
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
 }
 
 .rde-chip-menu-body {
