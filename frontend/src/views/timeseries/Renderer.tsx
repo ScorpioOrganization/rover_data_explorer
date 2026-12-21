@@ -25,6 +25,7 @@ import {
   buildTimeSeriesOption,
   overlayLines,
   plotArea,
+  undrawnAxes,
   withOverlayLines,
 } from "./buildOption";
 import { drawnSeries, parseSeriesName, seriesColor, seriesLabel, seriesOf } from "./series";
@@ -231,6 +232,7 @@ export function TimeSeriesRenderer({
   if (reason && !banner) return <ViewEmptyState reason={reason} spec={spec} onChange={onChange} />;
 
   const nulls = nullStampRows(table);
+  const undrawn = undrawnAxes(option);
   const fmt = effectiveTimeFormat(spec.encodings.x, mode);
   const hidden = new Set(style.hidden ?? []);
   const all = table ? seriesOf(table) : [];
@@ -253,6 +255,11 @@ export function TimeSeriesRenderer({
       {nulls.count > 0 && (
         <div className="rde-ts-note">
           {t("timeseries.nullStampRows", { count: nulls.count, series: nulls.series.join(", ") })}
+        </div>
+      )}
+      {undrawn > 0 && (
+        <div className="rde-ts-note" data-testid="undrawn-axes">
+          {t("timeseries.undrawnAxes", { count: undrawn })}
         </div>
       )}
       <div

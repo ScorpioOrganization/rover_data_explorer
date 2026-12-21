@@ -21,11 +21,11 @@ import {
 } from "./series";
 import { textWidth } from "../common/textWidth";
 import { axisLabels } from "./axisLabels";
-import { axisOf, showRange, type TimeSeriesStyle } from "./style";
+import { MAX_Y_AXES, axisLabel, axisOf, axisRange, showRange, type TimeSeriesStyle } from "./style";
 import { formatNumber } from "./format";
 
 /**
- * Margins of the plot area in CSS pixels; `rightAxis` replaces `right` with a second Y axis. The
+ * Margins of the plot area in CSS pixels; `rightAxis` replaces `right` with a Y axis on the right. The
  * sides with a Y axis are at least this wide and grow with its labels (axisSpace), so views with
  * short labels line up. The plot area is exactly the view minus the margins of the option
  * (outerBoundsMode "none"), so the renderer maps mouse positions to times without asking the chart.
@@ -41,6 +41,8 @@ const NAME_GAP_PX = 48;
 /** Widest axis labels drawn whole, in pixels and as a share of the view; longer ones are cut. */
 const MAX_LABEL_PX = 160;
 const MAX_LABEL_SHARE = 0.3;
+/** Share of the view the plot keeps: outer axes that would take more are not drawn. */
+const MIN_PLOT_SHARE = 0.5;
 /** The margins grow in steps, so small changes of the labels do not move the plot. */
 const MARGIN_STEP_PX = 8;
 
@@ -139,10 +141,15 @@ function enumLabels(fields: string[], ctx: SchemaContext): Map<number, string> |
 }
 
 /** The name of axis `index`: its style label, else the units of its fields; null for none. */
-function axisName(index: 0 | 1, fields: string[], a: BuildArgs): string | null {
+function axisName(index: number, fields: string[], a: BuildArgs): string | null {
   const units = [...new Set(fields.map((f) => a.ctx.field(f)?.unit).filter((u) => !!u))];
-  return a.style.yLabel?.[index] ?? (units.join(", ") || null);
+  return axisLabel(a.style, index) ?? (units.join(", ") || null);
 }
+
+/** True for the second axis of a side, drawn beside the first one. */
+const isOuter = (index: number) => index >= 2;
+/** True for an axis on the right of the plot. */
+const isRight = (index: number) => index % 2 === 1;
 
 /** The room an axis takes: its margin, the distance of its name and the widest label drawn. */
 interface AxisSpace {
@@ -153,12 +160,12 @@ interface AxisSpace {
 
 /** The room axis `index` takes for drawn values from `lo` to `hi` (Infinity, -Infinity: none). */
 function axisSpace(
-  index: 0 | 1,
+  index: number,
   fields: string[],
   [lo, hi]: [number, number],
   a: BuildArgs,
 ): AxisSpace {
-  const [min, max] = a.style.yRange?.[index] ?? [null, null];
+  const [min, max] = axisRange(a.style, index);
   // ECharts swaps ends in the wrong order (a fixed end beyond the data)
   const from = Math.min(min ?? lo, max ?? hi);
   const to = Math.max(min ?? lo, max ?? hi);
@@ -173,49 +180,130 @@ function axisSpace(
   const widest = Math.max(0, ...texts.map((text) => textWidth(text, AXIS_FONT_PX)));
   const maxLabel = Math.min(MAX_LABEL_PX, (a.width ?? Infinity) * MAX_LABEL_SHARE);
   const shown = AXIS_LABEL_GAP_PX + Math.min(widest, maxLabel);
-  const nameGap = Math.max(NAME_GAP_PX, Math.ceil(shown) + 4);
+  // an outer axis lines up with nothing, so it takes only the room it needs
+  const nameGap = Math.max(isOuter(index) ? 0 : NAME_GAP_PX, Math.ceil(shown) + 4);
   const needed =
     axisName(index, fields, a) === null ? shown + AXIS_LABEL_GAP_PX : nameGap + AXIS_FONT_PX + 4;
-  const least = index === 1 ? GRID.rightAxis : GRID.left;
+  const least = isOuter(index) ? 0 : isRight(index) ? GRID.rightAxis : GRID.left;
   const margin = Math.max(least, Math.ceil(needed / MARGIN_STEP_PX) * MARGIN_STEP_PX);
   return { margin, nameGap, maxLabel };
 }
 
-/** Axis `index` with the given Y fields; `grid` draws the horizontal grid lines of the plot. */
+/** How an axis is drawn beside its room. */
+interface AxisLook {
+  /** Colour of the labels and the name. */
+  color: string;
+  /** Draws the horizontal grid lines of the plot. */
+  grid: boolean;
+  /** Distance from the plot: the room of the inner axis of its side. */
+  offset: number;
+  /** False: no room, only the scale of its lines. */
+  show: boolean;
+}
+
+/** Axis `index` with the given Y fields. */
 function yAxis(
-  index: 0 | 1,
+  index: number,
   fields: string[],
   a: BuildArgs,
-  grid: boolean,
   space: AxisSpace,
+  look: AxisLook,
 ): Record<string, unknown> {
   const { style, ctx, colors } = a;
   const label = axisName(index, fields, a);
-  const [min, max] = style.yRange?.[index] ?? [null, null];
+  const [min, max] = axisRange(style, index);
   const labels = enumLabels(fields, ctx);
   return {
     type: "value",
     scale: true,
-    position: index === 1 ? "right" : "left",
+    position: isRight(index) ? "right" : "left",
+    ...(look.offset > 0 ? { offset: look.offset } : {}),
+    ...(look.show ? {} : { show: false }),
     ...(label ? { name: label, nameLocation: "middle", nameGap: space.nameGap } : {}),
     ...(min !== null ? { min } : {}),
     ...(max !== null ? { max } : {}),
     ...(labels ? { minInterval: 1 } : {}),
-    nameTextStyle: { color: colors.text },
+    nameTextStyle: { color: look.color },
     axisLine: { show: true, lineStyle: { color: colors.border } },
     axisLabel: {
-      color: colors.text,
+      color: look.color,
       hideOverlap: true,
       width: space.maxLabel,
       overflow: "truncate",
       formatter: (v: number) => (labels ? (labels.get(v) ?? "") : formatNumber(v)),
     },
-    splitLine: { show: grid, lineStyle: { color: colors.border, opacity: 0.5 } },
+    splitLine: { show: look.grid, lineStyle: { color: colors.border, opacity: 0.5 } },
   };
 }
 
 function lineData(s: Series, values: number[]): [number, number | null][] {
   return s.t.map((t, i) => [t, orNull(values[i])]);
+}
+
+/**
+ * The Y axes for the drawn values `extents` (lowest and highest per axis) with the margins they
+ * need. Every axis up to the last one in use has an entry, so a series finds its axis by number.
+ */
+function yAxes(
+  drawn: Series[],
+  extents: [number, number][],
+  a: BuildArgs,
+): { left: number; right: number; axes: Record<string, unknown>[] } {
+  const { spec, style, colors } = a;
+  const fields: string[][] = Array.from({ length: MAX_Y_AXES }, () => []);
+  for (const y of spec.encodings.y) fields[axisOf(style, y.field)]?.push(y.field);
+  const used = fields.flatMap((f, index) => (f.length > 0 ? [index] : []));
+  // a view without fields shows an empty left axis
+  if (used.length === 0) used.push(0);
+  const space = new Map(
+    used.map((i) => [i, axisSpace(i, fields[i] ?? [], extents[i] ?? [Infinity, -Infinity], a)]),
+  );
+
+  const shown = new Set(used);
+  const margin = (right: boolean) => {
+    const side = [...shown].filter((i) => isRight(i) === right);
+    // without an axis only the first (last) time label needs room
+    if (side.length === 0) return GRID.right;
+    return side.reduce((sum, i) => sum + (space.get(i)?.margin ?? 0), 0);
+  };
+  const most = (a.width ?? Infinity) * (1 - MIN_PLOT_SHARE);
+  for (const i of [3, 2]) {
+    if (shown.has(i) && shown.has(i - 2) && margin(false) + margin(true) > most) shown.delete(i);
+  }
+
+  /** The colour of an axis with one line beside other axes, else the text colour. */
+  const colorOf = (index: number) => {
+    const own = drawn.filter((s) => axisOf(style, s.field) === index);
+    const [field, more] = fields[index] ?? [];
+    if (used.length < 2 || field === undefined || more !== undefined || own.length > 1) {
+      return colors.text;
+    }
+    return seriesColor(own[0] ?? { field, split: null }, spec, colors);
+  };
+
+  const axes: Record<string, unknown>[] = [];
+  for (let i = 0; i <= Math.max(...used); i++) {
+    const own = space.get(i);
+    axes.push(
+      own
+        ? yAxis(i, fields[i] ?? [], a, own, {
+            color: colorOf(i),
+            grid: i === used[0],
+            offset: isOuter(i) ? (space.get(i - 2)?.margin ?? 0) : 0,
+            show: shown.has(i),
+          })
+        : // the overlay is on axis 0, so it is there without fields too
+          { type: "value", show: false },
+    );
+  }
+  return { left: margin(false), right: margin(true), axes };
+}
+
+/** Number of axes with lines that an option built here does not draw, for want of room. */
+export function undrawnAxes(option: EChartsOption): number {
+  const axes = (option.yAxis ?? []) as { show?: boolean }[];
+  const lines = ((option.series ?? []) as LineSeriesOption[]).filter((s) => s.id !== OVERLAY_ID);
+  return new Set(lines.map((s) => s.yAxisIndex ?? 0).filter((i) => axes[i]?.show === false)).size;
 }
 
 /** The ECharts option of a time series view (see the module comment and docs/ui/README.md). */
@@ -228,10 +316,7 @@ export function buildTimeSeriesOption(a: BuildArgs): EChartsOption {
 
   const series: LineSeriesOption[] = [];
   // the drawn values per axis: [lowest, highest]
-  const extents: [[number, number], [number, number]] = [
-    [Infinity, -Infinity],
-    [Infinity, -Infinity],
-  ];
+  const extents = Array.from({ length: MAX_Y_AXES }, (): [number, number] => [Infinity, -Infinity]);
   for (const whole of drawn) {
     const color = seriesColor(whole, spec, colors);
     const yAxisIndex = axisOf(style, whole.field);
@@ -239,7 +324,7 @@ export function buildTimeSeriesOption(a: BuildArgs): EChartsOption {
     const step: "end" | false = isOnChange(whole.field, ctx) ? "end" : false;
     const s = cutToWindow(whole, w, step === "end");
     if (!hidden.has(s.name)) {
-      const extent = extents[yAxisIndex];
+      const extent = extents[yAxisIndex] as [number, number];
       for (const values of band ? [s.v, s.vMin, s.vMax] : [s.v]) {
         for (const v of values) {
           if (v < extent[0]) extent[0] = v;
@@ -331,13 +416,7 @@ export function buildTimeSeriesOption(a: BuildArgs): EChartsOption {
     },
   });
 
-  const yFields: [string[], string[]] = [[], []];
-  for (const y of spec.encodings.y) yFields[axisOf(style, y.field)].push(y.field);
-  const twoAxes = yFields[1].length > 0;
-  // Every Y on the right: the left axis stays (the overlay uses it) but is not drawn.
-  const leftShown = yFields[0].length > 0 || !twoAxes;
-  const left = axisSpace(0, yFields[0], extents[0], a);
-  const right = axisSpace(1, yFields[1], extents[1], a);
+  const y = yAxes(drawn, extents, a);
 
   const fmt = effectiveTimeFormat(spec.encodings.x, a.mode);
   // ECharts draws about 5 ticks: their step decides the digits of a clock label.
@@ -348,9 +427,8 @@ export function buildTimeSeriesOption(a: BuildArgs): EChartsOption {
   return {
     animation: false,
     grid: {
-      // without an axis only the first time label needs room, as on the right
-      left: leftShown ? left.margin : GRID.right,
-      right: twoAxes ? right.margin : GRID.right,
+      left: y.left,
+      right: y.right,
       top: GRID.top,
       bottom: GRID.bottom,
       containLabel: false,
@@ -391,10 +469,7 @@ export function buildTimeSeriesOption(a: BuildArgs): EChartsOption {
         },
       },
     },
-    yAxis: [
-      leftShown ? yAxis(0, yFields[0], a, true, left) : { type: "value", show: false },
-      ...(twoAxes ? [yAxis(1, yFields[1], a, !leftShown, right)] : []),
-    ],
+    yAxis: y.axes,
     series,
   } as EChartsOption;
 }

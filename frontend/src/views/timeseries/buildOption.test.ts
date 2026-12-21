@@ -6,9 +6,10 @@ import { makeSchemaContext } from "../../model/schemaContext";
 import { addFieldToSpec, emptyViewSpec } from "../../model/viewSpec";
 import { arrowTable, f64, i64, utf8 } from "../../test/arrow";
 import { at, testSchema } from "../../test/fixtures/schema";
+import { enc } from "../../test/viewTypes";
 import { optionToSvg } from "../common/echarts";
 import { axisLabels } from "./axisLabels";
-import { buildTimeSeriesOption } from "./buildOption";
+import { buildTimeSeriesOption, undrawnAxes } from "./buildOption";
 import { formatNumber } from "./format";
 import { seriesColor } from "./series";
 import type { TimeSeriesStyle } from "./style";
@@ -220,6 +221,141 @@ describe("buildOption", () => {
     expect(yAxes[0]?.show).toBe(false);
     expect(yAxes[1]?.show).not.toBe(false);
     expect(yAxes[1]?.splitLine?.show).toBe(true);
+  });
+
+  describe("several axes", () => {
+    const A = "vesc1_current.data"; // A
+    const B = "vesc1_temperature.data"; // °C
+    const C = "robot_pose.pose.position.x"; // m
+    const D = "robot_pose.pose.position.y"; // m
+    const ALL = [A, B, C, D];
+    const four = table(
+      ALL.flatMap((series, i) => [
+        { series, s: 110, v: 10 ** i },
+        { series, s: 120, v: 2 * 10 ** i },
+      ]),
+    );
+    const axes = { [B]: 1, [C]: 2, [D]: 3 };
+    type Axis = {
+      show?: boolean;
+      name?: string;
+      position?: string;
+      offset?: number;
+      nameGap?: number;
+      min?: number;
+      nameTextStyle?: { color?: string };
+      axisLabel?: { color?: string };
+      splitLine?: { show?: boolean };
+    };
+    const axesOf = (o: ReturnType<typeof build>) => o.option.yAxis as Axis[];
+    const gridOf = (o: ReturnType<typeof build>) =>
+      o.option.grid as { left: number; right: number };
+
+    it("axes of one side do not overlap and the plot keeps half of the width", () => {
+      const wide = build(four, specOf(ALL, { axes }), { width: 1000 });
+      const [left, right, left2, right2] = axesOf(wide);
+      expect([left, right, left2, right2].map((x) => x?.position)).toEqual([
+        "left",
+        "right",
+        "left",
+        "right",
+      ]);
+      const { left: l, right: r } = gridOf(wide);
+      for (const [inner, outer, margin] of [
+        [left, left2, l],
+        [right, right2, r],
+      ] as [Axis, Axis, number][]) {
+        // the outer axis starts beyond the name (12 px) of the inner one, its own name inside
+        expect(outer.offset).toBeGreaterThanOrEqual((inner.nameGap ?? 0) + 12);
+        expect(margin).toBeGreaterThanOrEqual((outer.offset ?? 0) + (outer.nameGap ?? 0) + 12);
+      }
+      expect(undrawnAxes(wide.option)).toBe(0);
+      // the inner axes stay where a view with two axes has them
+      const two = build(four, specOf([A, B], { axes: { [B]: 1 } }), { width: 1000 });
+      expect(left2?.offset).toBe(gridOf(two).left);
+      expect(right2?.offset).toBe(gridOf(two).right);
+
+      for (const [width, undrawn] of [
+        [400, 1],
+        [280, 2],
+        [160, 2],
+      ] as const) {
+        const narrow = build(four, specOf(ALL, { axes }), { width });
+        expect(undrawnAxes(narrow.option), `${width}`).toBe(undrawn);
+        expect(axesOf(narrow)[3]?.show).toBe(false);
+        expect(narrow.lines).toHaveLength(4); // the lines stay, on their own scales
+        expect(narrow.lines.map((x) => x.yAxisIndex)).toEqual([0, 1, 2, 3]);
+        const g = gridOf(narrow);
+        if (width >= 280) expect(width - g.left - g.right).toBeGreaterThanOrEqual(width / 2);
+      }
+    });
+
+    it("an axis with one line takes the colour of the line", () => {
+      const color = (o: ReturnType<typeof build>) =>
+        axesOf(o).map((x) => [x.nameTextStyle?.color, x.axisLabel?.color]);
+      expect(color(build(four, specOf(ALL, { axes: { [B]: 1 } })))).toEqual([
+        [colors.text, colors.text],
+        ["#c2", "#c2"],
+      ]);
+      expect(color(build(four, specOf([A, B, C], { axes: { [B]: 1, [C]: 2 } })))).toEqual([
+        ["#c1", "#c1"],
+        ["#c2", "#c2"],
+        ["#c3", "#c3"],
+      ]);
+      // the only axis of a view stays plain
+      expect(color(build(four, specOf([A])))).toEqual([[colors.text, colors.text]]);
+      // a split field is several lines
+      const split = table([
+        { series: `${A}|0`, s: 110, v: 1 },
+        { series: `${A}|1`, s: 110, v: 2 },
+        { series: `${B}|0`, s: 110, v: 3 },
+      ]);
+      const spec = specOf([A, B], { axes: { [B]: 1 } });
+      const bySplit = { ...spec, encodings: { ...spec.encodings, split: enc("x.y") } };
+      expect(color(build(split, bySplit))[0]).toEqual([colors.text, colors.text]);
+    });
+
+    it("the range of one axis does not change the others", () => {
+      const none: [null, null] = [null, null];
+      const plain = build(four, specOf(ALL, { axes }));
+      const set = build(four, specOf(ALL, { axes, yRange: [none, none, [0, null], none] }));
+      expect(axesOf(set).map((x) => x.min)).toEqual([undefined, undefined, 0, undefined]);
+      for (const i of [0, 1, 3]) {
+        expect(JSON.stringify(axesOf(set)[i])).toBe(JSON.stringify(axesOf(plain)[i]));
+      }
+    });
+
+    it("grid lines come from the first drawn axis only", () => {
+      const grid = (style: TimeSeriesStyle) =>
+        axesOf(build(four, specOf(ALL, style))).map((x) => x.splitLine?.show ?? false);
+      expect(grid({ axes })).toEqual([true, false, false, false]);
+      expect(grid({ axes: { [A]: 1, [B]: 1, [C]: 1, [D]: 3 } })).toEqual([
+        false,
+        true,
+        false,
+        false,
+      ]);
+    });
+
+    it("a spec saved with two axes gives the same option as before", () => {
+      const o = build(
+        four,
+        specOf([A, B], {
+          axes: { [B]: 1 },
+          yLabel: [null, "Temp"],
+          yRange: [
+            [0, 9],
+            [null, 50],
+          ],
+        }),
+      );
+      expect(gridOf(o)).toMatchObject({ left: 64, right: 64 });
+      expect(axesOf(o)).toMatchObject([
+        { position: "left", name: "A", nameGap: 48, min: 0, max: 9 },
+        { position: "right", name: "Temp", nameGap: 48, max: 50 },
+      ]);
+      expect(axesOf(o).map((x) => x.offset ?? 0)).toEqual([0, 0]);
+    });
   });
 
   it("series colours follow the Y shelf, not the series of the result", () => {

@@ -132,6 +132,37 @@ describe("Shelf", () => {
     expect(name).toHaveTextContent(/^vesc1_current\.data$/);
   });
 
+  it("the chip menu moves a field to another axis", () => {
+    const y = [enc("vesc1_current.data"), enc("vesc1_temperature.data")];
+    const { shelf, spy } = show("y", specOf("timeseries", { y }));
+    // one axis: the chips say nothing about it
+    expect(within(shelf).queryByTestId("chip-axis")).toBeNull();
+    fireEvent.click(within(shelf).getByRole("button", { name: "vesc1_temperature.data °C" }));
+    const select = screen.getByRole("combobox", { name: "Axis" });
+    expect(select).toHaveValue("0");
+    expect([...select.querySelectorAll("option")].map((o) => o.textContent)).toEqual([
+      "Left",
+      "Right",
+      "Left 2",
+    ]);
+    fireEvent.change(select, { target: { value: "1" } });
+    expect(spy.mock.lastCall?.[0].style).toEqual({ axes: { "vesc1_temperature.data": 1 } });
+    expect(
+      within(shelf)
+        .getAllByTestId("chip-axis")
+        .map((e) => e.textContent),
+    ).toEqual(["Left", "Right"]);
+    expect(
+      within(shelf).getByRole("button", { name: "vesc1_temperature.data °C Right" }),
+    ).toBeInTheDocument();
+  });
+
+  it("a dropped field of another unit gets the next axis", () => {
+    const { shelf, spy } = show("y", specOf("timeseries", { y: [enc("vesc1_current.data")] }));
+    drop(shelf, "vesc1_temperature.data");
+    expect(spy.mock.lastCall?.[0].style).toEqual({ axes: { "vesc1_temperature.data": 1 } });
+  });
+
   it("names a chip with its unit and its remove button with the field", () => {
     const { shelf } = show("y", specOf("timeseries", { y: [enc("vesc1_current.data")] }));
     expect(within(shelf).getByRole("button", { name: "vesc1_current.data A" })).toHaveAttribute(

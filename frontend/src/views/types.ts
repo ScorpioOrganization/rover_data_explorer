@@ -54,6 +54,19 @@ export interface ShelfDef {
   accepts(field: string, ctx: SchemaContext, spec: ViewSpec): true | string;
 }
 
+/** The Y axes of a view type whose Y fields can be on axes of their own (time series). */
+export interface YAxes<S extends ViewSpec = ViewSpec> {
+  /** Number of axes in use. */
+  count(spec: S): number;
+  /** The axis of a field on the Y shelf. */
+  of(spec: S, field: string): number;
+  /** The axes `field` can be on, with the i18n keys of their names; the present one is among them. */
+  choices(spec: S, field: string): { axis: number; name: string }[];
+  move(spec: S, field: string, axis: number): S;
+  /** The colour of the only line of `field`, null when it draws several. */
+  color(spec: S, field: string): string | null;
+}
+
 export interface InspectorProps<S> {
   spec: S;
   ctx: SchemaContext;
@@ -104,6 +117,10 @@ export interface ViewType<S extends ViewSpec = ViewSpec> {
   /** Draws the view; gets its data through useViewData(spec). */
   Renderer: FC<RendererProps<S>>;
   exporters: Exporter<S>[];
+  /** The Y axes the chips of the Y shelf offer. Default: one axis, nothing offered. */
+  yAxes?: YAxes<S>;
+  /** The spec after a gesture added `field` to its Y shelf. Default: the spec as it is. */
+  onYAdded?(spec: S, field: string, ctx: SchemaContext): S;
   /**
    * The spec the Renderer queries when it can differ from the view's own (encodings the server
    * refuses together left out), null while a field is missing the server needs. The view frame

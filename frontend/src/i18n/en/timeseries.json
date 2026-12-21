@@ -18,21 +18,24 @@
       "true": "true",
       "false": "false"
     },
+    "axis": {
+      "left": "Left",
+      "right": "Right",
+      "left2": "Left 2",
+      "right2": "Right 2"
+    },
+    "undrawnAxes_one": "{{count}} axis does not fit. Widen the view to see it.",
+    "undrawnAxes_other": "{{count}} axes do not fit. Widen the view to see them.",
     "nullStampRows_one": "{{count}} row of {{series}} has no header stamp and is left out.",
     "nullStampRows_other": "{{count}} rows of {{series}} have no header stamp and are left out.",
     "style": {
       "section": "Style",
       "title": "Title",
-      "leftLabel": "Left axis label",
-      "rightLabel": "Right axis label",
+      "axisLabel": "{{axis}} axis label",
       "unitPlaceholder": "Unit",
-      "leftMin": "Left axis min",
-      "leftMax": "Left axis max",
-      "rightMin": "Right axis min",
-      "rightMax": "Right axis max",
+      "axisMin": "{{axis}} axis min",
+      "axisMax": "{{axis}} axis max",
       "auto": "auto",
-      "secondAxis": "Right axis",
-      "secondAxisOf": "{{field}} on the right axis",
       "showRange": "Show min and max band when downsampled"
     }
   }
