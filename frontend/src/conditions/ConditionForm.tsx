@@ -1,7 +1,7 @@
 import { useCallback, useId, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useSessionStore } from "../app/stores/sessionStore";
-import { Button, Select, TextInput, type SelectOption } from "../app/ui";
+import { Button, CutStart, Select, TextInput, type SelectOption } from "../app/ui";
 import { FieldPicker } from "../datatree/FieldPicker";
 import type { CondMode } from "../model/generated/CondMode";
 import type { CondOp } from "../model/generated/CondOp";
@@ -134,7 +134,9 @@ export function ConditionForm(p: {
         ) : isTime(draft.field) ? (
           <span>{t("conditions.time")}</span>
         ) : (
-          <span className="rde-mono">{draft.field}</span>
+          <span className="rde-cond-form-field" title={draft.field}>
+            <CutStart className="rde-mono">{draft.field}</CutStart>
+          </span>
         )}
       </div>
       <FieldPicker

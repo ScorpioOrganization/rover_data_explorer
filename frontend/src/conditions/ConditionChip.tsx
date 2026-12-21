@@ -1,7 +1,16 @@
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSessionStore } from "../app/stores/sessionStore";
-import { Chip, IconButton, Popover, Select, Switch, errorText, type SelectOption } from "../app/ui";
+import {
+  Chip,
+  CutStart,
+  IconButton,
+  Popover,
+  Select,
+  Switch,
+  errorText,
+  type SelectOption,
+} from "../app/ui";
 import type { CondMode } from "../model/generated/CondMode";
 import type { Condition } from "../model/generated/Condition";
 import type { Interval } from "../model/generated/Interval";
@@ -63,7 +72,7 @@ export function ConditionChip(p: {
         label={t("conditions.edit", { text })}
         className="rde-cond-text"
       >
-        <span className="rde-mono">{text}</span>
+        <CutStart className="rde-mono">{text}</CutStart>
       </Chip>
       <Select
         label={t("conditions.mode.label")}

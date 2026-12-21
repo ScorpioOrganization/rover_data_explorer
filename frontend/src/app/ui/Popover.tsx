@@ -37,7 +37,7 @@ export interface PopoverProps {
 const GAP = 4;
 
 /**
- * Floating panel next to an anchor, rendered in a portal. Escape (innermost first) and a pointer
+ * Floating panel next to an anchor and inside the window, rendered in a portal. Escape (innermost first) and a pointer
  * press outside close it; focus returns to the anchor.
  */
 export function Popover(p: PopoverProps) {
@@ -65,12 +65,18 @@ function PopoverPanel(p: PopoverProps) {
       if (top + own.height > vh && anchor.top - own.height - GAP >= 0) {
         top = anchor.top - own.height - GAP;
       }
+      // no room on either side: over the anchor, inside the window
+      top = Math.max(GAP, Math.min(top, vh - own.height - GAP));
       setPos({ top, left });
     };
     place();
     window.addEventListener("resize", place);
     window.addEventListener("scroll", place, true);
+    // the content may grow while it is open (a form that shows more inputs)
+    const grown = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(place);
+    if (panel.current) grown?.observe(panel.current);
     return () => {
+      grown?.disconnect();
       window.removeEventListener("resize", place);
       window.removeEventListener("scroll", place, true);
     };

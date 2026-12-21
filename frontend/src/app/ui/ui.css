@@ -95,6 +95,9 @@
   position: fixed;
   z-index: 50;
   max-width: 22rem;
+  /* the window less the gaps of Popover.tsx, the padding and the border: longer content scrolls */
+  max-height: calc(100vh - 8px - 1rem - 2px);
+  overflow: auto;
   padding: 0.5rem;
   color: var(--rde-text);
   background: var(--rde-panel);
@@ -236,6 +239,10 @@
 /* Chips */
 .rde-chip {
   display: inline-flex;
+  /* never wider than its container: the body gives way, not the x */
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
   align-items: center;
   gap: 0.15rem;
   padding: 0.05rem 0.2rem 0.05rem 0.5rem;
@@ -260,6 +267,7 @@
 }
 
 .rde-chip-body {
+  min-width: 0;
   padding: 0;
   font: inherit;
   color: inherit;
@@ -272,7 +280,20 @@ button.rde-chip-body {
 }
 
 .rde-chip-remove {
+  flex: none;
   padding: 0.05rem;
+}
+
+/* A text cut at its start (CutStart): in a right to left box the overflow is on the left. */
+.rde-cut-start {
+  display: inline-block;
+  min-width: 0;
+  max-width: 100%;
+  vertical-align: bottom;
+  overflow: hidden;
+  direction: rtl;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* Form controls */
@@ -302,6 +323,11 @@ button.rde-chip-body {
   background: none;
   border: none;
   cursor: pointer;
+}
+
+.rde-switch-label {
+  min-width: 0;
+  overflow-wrap: anywhere; /* a long field name breaks in a narrow column */
 }
 
 .rde-switch:disabled {
