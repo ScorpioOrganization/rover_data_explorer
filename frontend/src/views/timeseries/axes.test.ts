@@ -70,6 +70,12 @@ describe("the axis of an added field", () => {
     expect(axesOf(added("link.bps", "count.data", STATE))).toEqual([0, 1, 2]);
   });
 
+  it("a field the session does not have shares its axis with nothing", () => {
+    const other = specOf("timeseries", { y: [enc("gone.data")] });
+    const r = addFieldChecked(other, "count.data", ctx);
+    expect("spec" in r && axesOf(r.spec)).toEqual([0, 1]);
+  });
+
   it("a view of one unit keeps an empty style", () => {
     expect(added("link.bps", "link.rx").style).toEqual({});
   });
@@ -206,6 +212,62 @@ describe("moving a field", () => {
     const moved = moveToAxis(three, "link.bps", 1);
     expect(axesOf(moved)).toEqual([1, 1, 0]);
     expect(usedAxes(moved)).toEqual([0, 1]);
+  });
+});
+
+describe("label and range of a moved field", () => {
+  const one: ViewSpec = {
+    ...specOf("timeseries", { y: [enc("link.bps"), enc("ping.ms")] }),
+    style: {
+      axes: { "ping.ms": 1 },
+      yLabel: ["rate", null],
+      yRange: [
+        [0, 50],
+        [20, 30],
+      ],
+    },
+  };
+
+  it("go with a field that is alone on its axis to a free one, and back", () => {
+    const alone = kept(removeFieldFromSpec(one, "y", 1));
+    const right = moveToAxis(alone, "link.bps", 1);
+    expect(right.style).toEqual({
+      axes: { "link.bps": 1 },
+      yLabel: [null, "rate"],
+      yRange: [
+        [null, null],
+        [0, 50],
+      ],
+    });
+    expect(moveToAxis(right, "link.bps", 0).style).toMatchObject({
+      yLabel: ["rate", null],
+      yRange: [
+        [0, 50],
+        [null, null],
+      ],
+    });
+    // over an outer axis two fields change places with everything that is theirs
+    const outer = moveToAxis(one, "link.bps", 3);
+    const swapped = moveToAxis(outer, "ping.ms", 0);
+    expect(axesOf(swapped)).toEqual([1, 0]);
+    expect(swapped.style).toMatchObject({
+      yLabel: [null, "rate"],
+      yRange: [
+        [20, 30],
+        [0, 50],
+      ],
+    });
+  });
+
+  it("stay with the axis when other fields are on it", () => {
+    const joined = moveToAxis(one, "link.bps", 1);
+    expect(joined.style).toMatchObject({
+      yLabel: [null, null],
+      yRange: [
+        [null, null],
+        [20, 30],
+      ],
+    });
   });
 });
 

@@ -265,7 +265,7 @@ interface ViewType<S extends ViewSpec> {
   exporters: Exporter<S>[];              // png, svg, csv, json
   ignoresStamp?: boolean;                // receive times only (table, events): no "Use header stamp"
   nothingShown?(spec: S): boolean; // nothing is drawn (every lane hidden): the exports are disabled
-  keepStyleValid?(spec: S, ctx: SchemaContext): S; // after every inspector edit: drop style keys of removed fields
+  keepStyleValid?(spec: S, ctx: SchemaContext): S; // on load and after every inspector edit: drop style keys of removed fields
   onYAdded?(spec: S, field: string, ctx: SchemaContext): S; // a gesture added a field to Y (time series: picks its axis)
   yAxes?: YAxes<S>;                      // the axes a Y chip shows and offers in its menu (time series)
 }

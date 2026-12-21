@@ -337,6 +337,32 @@ describe("buildOption", () => {
       ]);
     });
 
+    it("grid lines stay when the lines of the first axis are switched off", () => {
+      const o = build(four, specOf(ALL, { axes, hidden: [A] }));
+      expect(axesOf(o).map((x) => x.splitLine?.show)).toEqual([false, true, false, false]);
+      const none = build(four, specOf(ALL, { axes, hidden: ALL }));
+      expect(axesOf(none).map((x) => x.splitLine?.show)).toEqual([true, false, false, false]);
+    });
+
+    it("the time axis stays at the bottom with several axes", () => {
+      const onZero = (o: ReturnType<typeof build>) =>
+        (o.option.xAxis as { axisLine: { onZero?: boolean } }).axisLine.onZero;
+      expect(onZero(build(four, specOf([A, B], { axes: { [B]: 1 } })))).toBe(false);
+      // with one axis it marks the zero of that axis, as before
+      expect(onZero(build(four, specOf([A])))).toBeUndefined();
+    });
+
+    it("a field that has left Y is not drawn from the old result", () => {
+      const o = build(four, specOf([A, B], { axes: { [B]: 1 } }));
+      expect(o.lines.map((x) => x.name)).toEqual([A, B]);
+    });
+
+    it("an axis whose lines are switched off is not missed", () => {
+      const o = build(four, specOf(ALL, { axes, hidden: [D] }), { width: 400 });
+      expect(axesOf(o)[3]?.show).toBe(false);
+      expect(undrawnAxes(o.option)).toBe(0);
+    });
+
     it("a spec saved with two axes gives the same option as before", () => {
       const o = build(
         four,

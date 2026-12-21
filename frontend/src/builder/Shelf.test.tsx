@@ -36,10 +36,10 @@ function Harness(p: { id: ShelfId; initial: ViewSpec; spy(s: ViewSpec): void }) 
 
 function show(id: ShelfId, spec: ViewSpec) {
   const spy = vi.fn<(s: ViewSpec) => void>();
-  render(withQueryClient(<Harness id={id} initial={spec} spy={spy} />));
+  const { unmount } = render(withQueryClient(<Harness id={id} initial={spec} spy={spy} />));
   const shelf = document.querySelector<HTMLElement>(`[data-shelf="${id}"]`);
   if (!shelf) throw new Error(`no shelf ${id}`);
-  return { spy, shelf };
+  return { spy, shelf, unmount };
 }
 
 function drop(target: HTMLElement, field: string) {
@@ -155,6 +155,23 @@ describe("Shelf", () => {
     expect(
       within(shelf).getByRole("button", { name: "vesc1_temperature.data °C Right" }),
     ).toBeInTheDocument();
+  });
+
+  it("chips of several axes have a dot in the colour of their line", () => {
+    const root = document.documentElement.style;
+    for (let i = 1; i <= 8; i++) root.setProperty(`--rde-c${i}`, `rgb(${i}, 0, 0)`);
+    const y = [enc("vesc1_current.data"), enc("vesc1_temperature.data")];
+    const style = { axes: { "vesc1_temperature.data": 1 } };
+    const dots = () =>
+      [...document.querySelectorAll<HTMLElement>(".rde-shelf-dot")].map((e) => e.style.background);
+    const first = show("y", { ...specOf("timeseries", { y }), style });
+    expect(dots()).toEqual(["rgb(1, 0, 0)", "rgb(2, 0, 0)"]);
+    first.unmount();
+    // a split field has several lines
+    const split = enc("autonomy_manager_state.state");
+    show("y", { ...specOf("timeseries", { y, split }), style });
+    expect(dots()).toEqual([]);
+    root.cssText = "";
   });
 
   it("a dropped field of another unit gets the next axis", () => {

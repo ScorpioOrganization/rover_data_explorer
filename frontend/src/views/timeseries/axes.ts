@@ -60,7 +60,9 @@ export function assignAxis(spec: ViewSpec, field: string, ctx: SchemaContext): V
   const style = readStyle(spec.style);
   const unitOf = (f: string) => {
     const info = ctx.field(f);
-    return info?.ty === "enum" ? `enum ${f}` : `unit ${info?.unit ?? ""}`;
+    // a field the session does not have: its unit is not known
+    if (!info) return `missing ${f}`;
+    return info.ty === "enum" ? `enum ${f}` : `unit ${info.unit ?? ""}`;
   };
   const unit = unitOf(field);
   const others = spec.encodings.y.map((y) => y.field).filter((f) => f !== field);
@@ -88,9 +90,28 @@ export function axisChoices(spec: ViewSpec, field: string): number[] {
   return ALL_AXES.filter((axis) => axis < 2 || others.has(axis - 2));
 }
 
-/** The spec with `field` moved to `axis`, the gap it leaves closed. */
+/**
+ * The spec with `field` moved to `axis`, the gap it leaves closed. A field that is alone on its axis
+ * takes the label and range along when nothing is on `axis` yet.
+ */
 export function moveToAxis(spec: ViewSpec, field: string, axis: number): ViewSpec {
-  return keepAxesValid(withAxis(spec, field, axis));
+  const style = readStyle(spec.style);
+  const old = axisOf(style, field);
+  const others = otherAxes(spec, field);
+  let moved = withAxis(spec, field, axis);
+  if (old !== axis && !others.has(old) && !others.has(axis)) {
+    // the two axes change places; the one without fields is forgotten below
+    const source = (a: number) => (a === axis ? old : a === old ? axis : a);
+    moved = withStyle(moved, {
+      ...(style.yLabel
+        ? { yLabel: trimLabels(ALL_AXES.map((a) => axisLabel(style, source(a)))) }
+        : {}),
+      ...(style.yRange
+        ? { yRange: trimRanges(ALL_AXES.map((a) => axisRange(style, source(a)))) }
+        : {}),
+    });
+  }
+  return keepAxesValid(moved);
 }
 
 /**

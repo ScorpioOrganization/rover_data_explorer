@@ -1,5 +1,5 @@
 import { QueryClientProvider } from "@tanstack/react-query";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import * as echarts from "echarts/core";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -92,13 +92,13 @@ const currentRows = [
   { series: "vesc1_current.data", s: 159.5, v: 2 },
 ];
 
-function show(spec: ViewSpec, onChange = vi.fn<(next: ViewSpec) => void>()) {
+function show(spec: ViewSpec, onChange = vi.fn<(next: ViewSpec) => void>(), width = WIDTH) {
   const client = createQueryClient();
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
   );
   const view = render(
-    <TimeSeriesRenderer spec={spec} ctx={ctx} width={WIDTH} height={HEIGHT} onChange={onChange} />,
+    <TimeSeriesRenderer spec={spec} ctx={ctx} width={width} height={HEIGHT} onChange={onChange} />,
     { wrapper },
   );
   return { ...view, onChange };
@@ -124,6 +124,29 @@ describe("Renderer", () => {
     expect(screen.getByText("Drag fields from the data tree onto X, Y, Color")).toBeInTheDocument();
     expect(screen.queryByTestId("timeseries-plot")).toBeNull();
     expect(calls).toHaveLength(0);
+  });
+
+  it("says how many axes do not fit into a narrow view", async () => {
+    const fields = ["vesc1_current.data", "vesc1_temperature.data", "robot_pose.pose.position.x"];
+    mockFetch({
+      [QUERY]: () =>
+        arrowResponse(
+          result(
+            fields.map((series) => ({ series, s: 110, v: 1 })),
+            {},
+          ),
+        ),
+    });
+    const spec = {
+      ...fields.reduce((s, f) => addFieldToSpec(s, f, "y"), emptyViewSpec("timeseries")),
+      style: { axes: { "vesc1_temperature.data": 1, "robot_pose.pose.position.x": 2 } },
+    };
+    show(spec, undefined, 300);
+    expect(await screen.findByTestId("undrawn-axes")).toHaveTextContent("1 axis does not fit.");
+    cleanup();
+    show(spec, undefined, 1000);
+    await waitFor(() => expect(document.querySelector("[data-rows='3']")).not.toBeNull());
+    expect(screen.queryByTestId("undrawn-axes")).toBeNull();
   });
 
   it("shows the tolerance banner for a partially unmatched series", async () => {

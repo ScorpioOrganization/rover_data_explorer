@@ -242,13 +242,13 @@ function lineData(s: Series, values: number[]): [number, number | null][] {
 
 /**
  * The Y axes for the drawn values `extents` (lowest and highest per axis) with the margins they
- * need. Every axis up to the last one in use has an entry, so a series finds its axis by number.
+ * need and how many are in use. Every axis up to the last one in use has an entry, so a series finds its axis by number.
  */
 function yAxes(
   drawn: Series[],
   extents: [number, number][],
   a: BuildArgs,
-): { left: number; right: number; axes: Record<string, unknown>[] } {
+): { left: number; right: number; count: number; axes: Record<string, unknown>[] } {
   const { spec, style, colors } = a;
   const fields: string[][] = Array.from({ length: MAX_Y_AXES }, () => []);
   for (const y of spec.encodings.y) fields[axisOf(style, y.field)]?.push(y.field);
@@ -280,6 +280,11 @@ function yAxes(
     return seriesColor(lines[0] ?? { field, split: null }, spec, colors);
   };
 
+  // ECharts draws no grid lines for an axis whose lines are all switched off
+  const hidden = new Set(a.style.hidden ?? []);
+  const seen = new Set(drawn.filter((s) => !hidden.has(s.name)).map((s) => axisOf(style, s.field)));
+  const gridAxis = used.find((i) => shown.has(i) && seen.has(i)) ?? used[0];
+
   const axes: Record<string, unknown>[] = [];
   for (let i = 0; i <= Math.max(...used); i++) {
     const own = space.get(i);
@@ -287,7 +292,7 @@ function yAxes(
       own
         ? yAxis(i, fields[i] ?? [], a, own, {
             color: colorOf(i),
-            grid: i === used[0],
+            grid: i === gridAxis,
             offset: isOuter(i) ? (space.get(i - 2)?.margin ?? 0) : 0,
             show: shown.has(i),
           })
@@ -295,13 +300,16 @@ function yAxes(
           { type: "value", show: false },
     );
   }
-  return { left: margin(false), right: margin(true), axes };
+  return { left: margin(false), right: margin(true), count: used.length, axes };
 }
 
-/** Number of axes with lines that an option built here does not draw, for want of room. */
+/** Number of axes with visible lines that an option built here does not draw, for want of room. */
 export function undrawnAxes(option: EChartsOption): number {
   const axes = (option.yAxis ?? []) as { show?: boolean }[];
-  const lines = ((option.series ?? []) as LineSeriesOption[]).filter((s) => s.id !== OVERLAY_ID);
+  const { selected = {} } = (option.legend ?? {}) as { selected?: Record<string, boolean> };
+  const lines = ((option.series ?? []) as LineSeriesOption[]).filter(
+    (s) => s.id !== OVERLAY_ID && selected[String(s.name)] !== false,
+  );
   return new Set(lines.map((s) => s.yAxisIndex ?? 0).filter((i) => axes[i]?.show === false)).size;
 }
 
@@ -447,7 +455,11 @@ export function buildTimeSeriesOption(a: BuildArgs): EChartsOption {
       type: "value",
       min: w.t0_ns,
       max: w.t1_ns,
-      axisLine: { lineStyle: { color: colors.border } },
+      // With one Y axis the line marks its zero; with more it would mark the zero of one of them only.
+      axisLine: {
+        lineStyle: { color: colors.border },
+        ...(y.count > 1 ? { onZero: false } : {}),
+      },
       axisLabel: {
         color: colors.text,
         hideOverlap: true,
