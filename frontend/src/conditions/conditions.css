@@ -37,6 +37,13 @@
   border-radius: 6px;
 }
 
+/* A long condition is shown whole, over several lines (the filter shelf cuts it, builder.css). */
+.rde-condbar .rde-cond .rde-cut-start {
+  direction: ltr;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .rde-cond-has-error {
   border-color: var(--rde-error);
 }
@@ -87,6 +94,12 @@
 .rde-cond-form-label {
   min-width: 7rem;
   font-size: 0.8rem;
+}
+
+.rde-cond-form-field {
+  display: inline-flex;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .rde-cond-number {

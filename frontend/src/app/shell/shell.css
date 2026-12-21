@@ -20,6 +20,12 @@
   margin-left: auto;
 }
 
+/* The name of the session is never cut or broken. */
+.rde-chip.rde-session-chip {
+  min-width: auto;
+  max-width: none;
+}
+
 .rde-session-chip-start {
   margin-left: 0.5rem;
   opacity: 0.8;

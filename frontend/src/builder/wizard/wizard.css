@@ -79,6 +79,11 @@
   list-style: none;
 }
 
+.rde-wizard-chosen > li {
+  display: flex;
+  max-width: 100%;
+}
+
 .rde-wizard-preview {
   position: relative;
   align-self: center;

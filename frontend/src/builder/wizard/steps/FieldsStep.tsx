@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { Chip } from "../../../app/ui/Chip";
+import { CutStart } from "../../../app/ui/CutStart";
 import { Select } from "../../../app/ui/Select";
 import { FieldPicker } from "../../../datatree/FieldPicker";
 import { TIME_FIELD, isTime } from "../../../model/fieldRef";
@@ -97,8 +98,8 @@ export function FieldsStep(p: {
         >
           {fields.map((field) => (
             <li key={field}>
-              <Chip onRemove={() => setFields(fields.filter((f) => f !== field))}>
-                <span className="rde-mono">{field}</span>
+              <Chip title={field} onRemove={() => setFields(fields.filter((f) => f !== field))}>
+                <CutStart className="rde-mono">{field}</CutStart>
               </Chip>
             </li>
           ))}

@@ -123,6 +123,15 @@ describe("Shelf", () => {
     expect(screen.queryByRole("dialog", { name: "Add a field to Split by" })).toBeNull();
   });
 
+  it("a chip has its full name as title and accessible name", () => {
+    const { shelf } = show("y", specOf("timeseries", { y: [enc("vesc1_current.data")] }));
+    const body = within(shelf).getByRole("button", { name: "vesc1_current.data A" });
+    expect(body.closest("[title]")).toHaveAttribute("title", "vesc1_current.data");
+    // the name alone is shortened, at its start; the unit is not part of it
+    const name = within(shelf).getByText("vesc1_current.data").closest(".rde-cut-start");
+    expect(name).toHaveTextContent(/^vesc1_current\.data$/);
+  });
+
   it("names a chip with its unit and its remove button with the field", () => {
     const { shelf } = show("y", specOf("timeseries", { y: [enc("vesc1_current.data")] }));
     expect(within(shelf).getByRole("button", { name: "vesc1_current.data A" })).toHaveAttribute(
