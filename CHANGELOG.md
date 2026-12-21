@@ -2,7 +2,7 @@
 
 Versions of Rover Data Explorer (RDE). The plan of each milestone is in
 
-## 0.2.0 (2026-12-18)
+## 0.2.0 (2026-12-21)
 
 Second release (milestone M3): the 2D map and more kinds of views, templates, guided setup and
 help.
@@ -25,6 +25,9 @@ columns and events, and the cache records more. Saved workspaces are kept.
 - Help: a tour of seven steps, a help sheet (`?`), a "?" on every panel, inspector section and
   shelf, a welcome card on the first start and a start panel in an empty workspace. `N` adds a
   view.
+- Time series: up to four Y axes (Left, Right, Left 2, Right 2). A field added to Y goes to the
+  axis of its unit, and "Axis" in the menu of its chip moves it. An axis with one line has the
+  colour of that line. Saved views keep their axes.
 - A synthetic sample session inside the app, listed after your own sessions.
 - Derived fields: yaw, pitch and roll of orientations and the speed of positions
   ([docs/derived-fields.md](docs/derived-fields.md)).
@@ -51,6 +54,8 @@ columns and events, and the cache records more. Saved workspaces are kept.
 
 ### Changed
 
+- Time series: the "right axis" switches of the Style section are gone; the axis of a field is
+  chosen in the menu of its Y chip.
 - Conditions: one that cannot be evaluated no longer fails all conditions and views of the
   workspace. Its chip says why, a view drawn without it says so in its header. API: such a
   condition answers with its own `error`, `/query` lists its id in `rde.failed_conditions`.
@@ -68,6 +73,12 @@ columns and events, and the cache records more. Saved workspaces are kept.
 
 ### Fixed
 
+- Shelves: a long field name on a chip is cut at its start, so the end that tells fields apart
+  stays, and the remove button can be reached at every inspector width.
+- Long conditions wrap in the condition bar, and a popover (for example the filter form) stays
+  inside the window when its content grows.
+- "Match nearest" on a view without a base topic picks the first topic of the view instead of doing
+  nothing.
 - Ingest: a cut or damaged `.tar.xz` keeps every file before the damage, with the warning
   "An archive part is damaged", instead of failing the whole session.
 - Ingest: a read error of a `.zst` file (a dropped network share) fails the ingest instead of
