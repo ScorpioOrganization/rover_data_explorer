@@ -213,7 +213,14 @@ export const summaryMark: MarkDef = {
   icon: "summary",
   accepts: summaryAccepts,
   apply(from, ctx) {
-    const y = from.encodings.y.filter((e) => !isTime(e.field)).map((e) => ({ ...e, bin: null }));
+    const y = from.encodings.y
+      .filter((e) => !isTime(e.field))
+      .map((e) => ({
+        ...e,
+        bin: null,
+        // the aggregate of a bar would leave one figure on the tile
+        aggregate: from.kind === "summary" ? e.aggregate : null,
+      }));
     return as(from, "summary", { y }, ctx);
   },
 };
