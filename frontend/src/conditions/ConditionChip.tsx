@@ -70,6 +70,8 @@ export function ConditionChip(p: {
         tone={hasError ? "error" : c.enabled ? "accent" : "default"}
         onClick={editable ? () => setEditing(true) : undefined}
         label={t("conditions.edit", { text })}
+        // the text may be cut; this title hides the one of the group, so it has the reason too
+        title={reason ? `${text}\n${reason}` : text}
         className="rde-cond-text"
       >
         <CutStart className="rde-mono">{text}</CutStart>

@@ -72,8 +72,21 @@ function PopoverPanel(p: PopoverProps) {
     place();
     window.addEventListener("resize", place);
     window.addEventListener("scroll", place, true);
-    // the content may grow while it is open (a form that shows more inputs)
-    const grown = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(place);
+    // The content may grow or shrink while it is open (a form that shows more inputs, a list that
+    // is searched): it stays where it is, moved only as far as the window asks.
+    const fit = () => {
+      const own = panel.current?.getBoundingClientRect();
+      if (!own) return;
+      const inside = (at: number, size: number, room: number) =>
+        Math.max(GAP, Math.min(at, room - size - GAP));
+      setPos((at) => {
+        if (!at) return at;
+        const top = inside(at.top, own.height, window.innerHeight);
+        const left = inside(at.left, own.width, window.innerWidth);
+        return top === at.top && left === at.left ? at : { top, left };
+      });
+    };
+    const grown = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(fit);
     if (panel.current) grown?.observe(panel.current);
     return () => {
       grown?.disconnect();

@@ -54,6 +54,9 @@ describe("Popover", () => {
     height = 600; // fits neither below nor above the anchor
     act(() => grown.forEach((cb) => cb()));
     expect(pop.style.top).toBe("164px"); // its end 4 px above the end of the window
+    height = 300; // would fit below the anchor again: it stays where the user works in it
+    act(() => grown.forEach((cb) => cb()));
+    expect(pop.style.top).toBe("164px");
   });
 
   it("opens next to its anchor and closes on Escape", () => {
