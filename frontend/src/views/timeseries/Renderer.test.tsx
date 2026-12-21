@@ -149,6 +149,24 @@ describe("Renderer", () => {
     expect(screen.queryByTestId("undrawn-axes")).toBeNull();
   });
 
+  it("says that a split has more values than it draws", async () => {
+    const rows = [{ series: "vesc1_current.data|1", s: 110, v: 1 }];
+    mockFetch({
+      [QUERY]: () => arrowResponse(result(rows, { "rde.split_values_left_out": "585" })),
+    });
+    show(currentSpec());
+    expect(await screen.findByTestId("split-left-out")).toHaveTextContent(
+      "585 values of Split by are left out, those with the fewest samples.",
+    );
+    cleanup();
+    mockFetch({
+      [QUERY]: () => arrowResponse(result(rows, { "rde.split_values_left_out": "0" })),
+    });
+    show(currentSpec());
+    await waitFor(() => expect(document.querySelector("[data-rows='1']")).not.toBeNull());
+    expect(screen.queryByTestId("split-left-out")).toBeNull();
+  });
+
   it("shows the tolerance banner for a partially unmatched series", async () => {
     mockFetch({
       [QUERY]: () =>

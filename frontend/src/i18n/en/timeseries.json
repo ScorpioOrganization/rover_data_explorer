@@ -26,6 +26,8 @@
     },
     "undrawnAxes_one": "{{count}} axis does not fit. Widen the view to see it.",
     "undrawnAxes_other": "{{count}} axes do not fit. Widen the view to see them.",
+    "splitLeftOut_one": "{{count}} value of Split by is left out, the one with the fewest samples.",
+    "splitLeftOut_other": "{{count}} values of Split by are left out, those with the fewest samples.",
     "nullStampRows_one": "{{count}} row of {{series}} has no header stamp and is left out.",
     "nullStampRows_other": "{{count}} rows of {{series}} have no header stamp and are left out.",
     "style": {

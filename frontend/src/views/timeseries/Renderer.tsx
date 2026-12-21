@@ -233,6 +233,7 @@ export function TimeSeriesRenderer({
 
   const nulls = nullStampRows(table);
   const undrawn = undrawnAxes(option);
+  const splitLeftOut = meta?.splitValuesLeftOut ?? 0;
   const fmt = effectiveTimeFormat(spec.encodings.x, mode);
   const hidden = new Set(style.hidden ?? []);
   const all = table ? seriesOf(table) : [];
@@ -255,6 +256,11 @@ export function TimeSeriesRenderer({
       {nulls.count > 0 && (
         <div className="rde-ts-note">
           {t("timeseries.nullStampRows", { count: nulls.count, series: nulls.series.join(", ") })}
+        </div>
+      )}
+      {splitLeftOut > 0 && (
+        <div className="rde-ts-note" data-testid="split-left-out">
+          {t("timeseries.splitLeftOut", { count: splitLeftOut })}
         </div>
       )}
       {undrawn > 0 && (
