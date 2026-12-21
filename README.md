@@ -40,6 +40,7 @@ Example: `RDE_DATA_DIR=/mnt/rover RDE_PORT=9000 ./run.sh`.
 
 | Document | What it is |
 |---|---|
+| [Status board](STATUS.md) | every milestone and task with its state |
 | [Design (spec)](design.md) | goals, non-goals, decisions, behaviour |
 | [Architecture](docs/architecture.md) | components, crates, API, cache, extension points |
 | [Data formats](docs/data-formats.md) | what rover_data_manager writes, quirks, voxel stream, adapter contract |
