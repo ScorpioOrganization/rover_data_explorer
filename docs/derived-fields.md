@@ -33,6 +33,12 @@ Yaw, pitch and roll follow the ROS convention (rotations about the fixed x, y an
 radians; yaw and roll from -pi to pi, pitch from -pi/2 to pi/2). The quaternion is normalised first.
 A quaternion with a null or not finite part, or with a length below 1e-6, gives null.
 
+A derived angle jumps from pi to -pi when the rover turns through that direction. The align method
+`linear` knows this and turns the short way between two samples; the result stays between -pi and pi.
+Recorded angles are not treated so, since one of a joint may count on beyond pi. A mean is taken of the
+numbers as they are, also of a derived angle: the mean of 3.1 and -3.1 is 0
+([query/bins.md](query/bins.md), "Values").
+
 The recorder formats v1 to v3 write numbers with 6 decimals, so an angle computed from them is exact
 to a few microradians, not more.
 

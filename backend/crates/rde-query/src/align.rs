@@ -73,13 +73,26 @@ fn uses_next(method: AlignMethod, ty: ColumnType) -> bool {
     }
 }
 
-/// The matched value of column `v` of matched topic `j` at the base time.
+/// Whether `field` is an angle that jumps from pi to -pi: the derived yaw, pitch and roll. A
+/// recorded angle (of a joint, for example) may count on beyond pi.
+fn is_wrapped_angle(field: &ResolvedField) -> bool {
+    field.info.derived && field.info.unit.as_deref() == Some("rad")
+}
+
+/// The angle `x` in rad moved by whole turns to -pi to pi; unchanged when it is there already.
+fn wrapped(x: &str) -> String {
+    format!("(({x}) - 2 * pi() * round(({x}) / (2 * pi())))")
+}
+
+/// The matched value of column `v` of matched topic `j` at the base time; `linear` turns an
+/// `angle` the short way.
 fn matched_value(
     j: usize,
     v: &str,
     ty: ColumnType,
     method: AlignMethod,
     tol: Option<i64>,
+    angle: bool,
 ) -> String {
     let (p, n) = (format!("p{j}"), format!("n{j}"));
     let dp = format!("{BT}.\"t_ns\" - {p}.\"t\"");
@@ -101,10 +114,19 @@ fn matched_value(
         AlignMethod::Linear => {
             let pv = format!("CAST({p}.{v} AS DOUBLE)");
             let nv = format!("CAST({n}.{v} AS DOUBLE)");
+            let mut change = format!("({nv} - {pv})");
+            if angle {
+                change = wrapped(&change);
+            }
+            let mut value = format!(
+                "{pv} + {change} * CAST({dp} AS DOUBLE) / CAST({n}.\"t\" - {p}.\"t\" AS DOUBLE)"
+            );
+            if angle {
+                value = wrapped(&value);
+            }
             format!(
                 "CASE WHEN {p}.\"t\" IS NOT NULL AND {n}.\"t\" IS NOT NULL{}{} THEN \
-                 CASE WHEN {n}.\"t\" = {p}.\"t\" THEN {pv} ELSE {pv} + ({nv} - {pv}) * \
-                 CAST({dp} AS DOUBLE) / CAST({n}.\"t\" - {p}.\"t\" AS DOUBLE) END END",
+                 CASE WHEN {n}.\"t\" = {p}.\"t\" THEN {pv} ELSE {value} END END",
                 within(&dp, tol),
                 within(&dn, tol)
             )
@@ -214,7 +236,14 @@ pub(crate) fn aligned_frame(
         m.1.push(format!("{BASE}.{} AS {name}", f.column_sql));
         m.2 = m.2.zip(tol).map(|(a, b)| a.max(b));
         m.3 |= uses_next(method, f.ty);
-        out.push(matched_value(j, &name, f.ty, method, tol));
+        out.push(matched_value(
+            j,
+            &name,
+            f.ty,
+            method,
+            tol,
+            is_wrapped_angle(f),
+        ));
     }
 
     let mut with = vec![format!(
