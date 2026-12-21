@@ -261,6 +261,13 @@ usual case (bins still start at the session start; a cap below 2 counts as 2, si
 does not start on a bin touches two bins whatever their width), and `rde.bucket_ns` says the width used (for time bins it is always the
 bin width; `rde.downsampled` stays "false").
 
+A split of a time series draws at most 15 split values: those with the most values in the window
+that the conditions leave, summed over the Y fields, so every Y shows the same ones; of values with
+equally many the first in value order (numbers and enum codes by number, texts by text, no value last).
+The others are left out, not merged into one series. `rde.split_values_left_out` is their number,
+"0" when all are drawn and without a split. `rde.rows_in_window` and `rde.rows_after_conditions` count
+their rows too, and the export has them all.
+
 ## Export
 
 `POST /sessions/{key}/export` with an `ExportRequest` `{ "request": QueryRequest, "format":

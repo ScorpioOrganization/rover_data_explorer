@@ -210,7 +210,10 @@ fn bands(
     let mut out = Vec::new();
     for (key, t0_ns, t1_ns) in runs {
         let (label, value) = band_label(rf, key, &texts);
-        for part in intervals::intersect(&[Interval { t0_ns, t1_ns }], keep) {
+        // From the first interval that ends after the run starts: a long list is not read again
+        // for every run.
+        let first = keep.partition_point(|k| k.t1_ns <= t0_ns);
+        for part in intervals::intersect(&[Interval { t0_ns, t1_ns }], &keep[first..]) {
             out.push(EventOut {
                 t0: part.t0_ns,
                 t1: part.t1_ns,
@@ -256,7 +259,7 @@ fn markers(
         let Some(prev) = last.replace(key) else {
             continue;
         };
-        if prev == key || !keep.iter().any(|k| t >= k.t0_ns && t < k.t1_ns) {
+        if prev == key || !intervals::contains(keep, t) {
             continue;
         }
         let (label, value) = match (kind, prev, key) {
@@ -403,7 +406,7 @@ pub(crate) fn events_rows(
         rows_in_window += times.iter().filter(|t| in_window(t)).count() as u64;
         rows_after_conditions += times
             .iter()
-            .filter(|&&t| keep.iter().any(|k| t >= k.t0_ns && t < k.t1_ns))
+            .filter(|&&t| intervals::contains(&keep, t))
             .count() as u64;
         let mut out = match kind {
             LaneKind::State => bands(ctx, &rf, &times, &keys, &keep)?,

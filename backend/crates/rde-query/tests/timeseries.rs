@@ -9,7 +9,7 @@ use parquet::arrow::ArrowWriter;
 use parquet::arrow::arrow_reader::ParquetRecordBatchReaderBuilder;
 use rde_model::{Bin, CondExpr, CondMode, CondOp, Condition, Interval};
 use rde_query::test_support::*;
-use rde_query::{QueryError, SessionQuery, meta};
+use rde_query::{QueryError, QueryOptions, SessionQuery, meta};
 
 /// Samples every `step_s` from `from_s` (inclusive) to `to_s` (exclusive).
 fn times(from_s: f64, to_s: f64, step_s: f64) -> Vec<i64> {
@@ -1375,4 +1375,198 @@ fn negative_latency_at_the_left_window_edge_keeps_rows() {
         .map(|r| r.0)
         .collect();
     assert_eq!(inside, [at(5.3), at(6.3), at(7.3)]);
+}
+
+/// `n` keep intervals of 1 s every 2 s from the session start: `[0, 1), [2, 3), ...`.
+fn every_other_second(n: usize) -> Vec<Interval> {
+    (0..n)
+        .map(|i| Interval {
+            t0_ns: at(2.0 * i as f64),
+            t1_ns: at(2.0 * i as f64 + 1.0),
+        })
+        .collect()
+}
+
+#[test]
+fn many_keep_intervals_keep_exactly_their_half_open_time() {
+    // Samples every 0.5 s: at the start of an interval, inside it, at its end and between two.
+    let t = times(0.0, 6000.0, 0.5);
+    let n = t.len();
+    let mut topic = topic(
+        "vesc1_current",
+        0.5,
+        t.clone(),
+        (0..n).map(|i| Some(i as f64)).collect(),
+    );
+    topic.cols.push((
+        "gear",
+        Col::I64((0..n).map(|i| Some(i as i64 % 3)).collect()),
+    ));
+    let tc = build_session(6000.0, vec![topic], vec![]);
+    let q = query(&tc);
+    let keep = every_other_second(3000);
+    let expected: Vec<i64> = t
+        .iter()
+        .copied()
+        .filter(|t| rde_query::intervals::contains(&keep, *t))
+        .collect();
+    assert_eq!(expected.len(), n / 2);
+    let mut req = ts_request(&["vesc1_current.data"], (0.0, 6000.0), 10_000);
+    let opts = QueryOptions {
+        max_points_per_series: 20_000,
+        ..QueryOptions::default()
+    };
+    let wide = SessionQuery::open_with(&tc.cache, opts).unwrap();
+    let kept = |b: &arrow::record_batch::RecordBatch| -> Vec<i64> {
+        let mut t: Vec<i64> = col_i64(b, "t_ns")
+            .into_iter()
+            .zip(col_f64(b, "v"))
+            .filter(|(_, v)| v.is_some())
+            .map(|(t, _)| t.unwrap())
+            .collect();
+        t.sort_unstable();
+        t
+    };
+    let b = timeseries_with_keep(&wide, &req, &keep).unwrap();
+    assert_eq!(kept(&b), expected);
+    assert_eq!(meta(&b, meta::ROWS_IN_WINDOW), n.to_string());
+    assert_eq!(
+        meta(&b, meta::ROWS_AFTER_CONDITIONS),
+        expected.len().to_string()
+    );
+    // the same rows spread over three split values
+    req.view.encodings.split = Some(enc("vesc1_current.gear"));
+    let b = timeseries_with_keep(&wide, &req, &keep).unwrap();
+    assert_eq!(kept(&b), expected);
+    // and as a table
+    req.view.encodings.split = None;
+    req.view.kind = rde_model::ViewKind::Table;
+    let b = table_with_keep(&q, &req, &keep).unwrap();
+    let rows: Vec<i64> = col_i64(&b, "t_ns").into_iter().flatten().collect();
+    assert_eq!(rows, expected);
+    // nothing kept
+    let b = table_with_keep(&q, &req, &[]).unwrap();
+    assert_eq!(b.num_rows(), 0);
+    assert_eq!(meta(&b, meta::TOTAL_ROWS), "0");
+}
+
+/// A periodic topic with one value per sample and the whole number `code` as the split of a view.
+fn coded(entry: &'static str, codes: &[i64]) -> TopicSpec {
+    let n = codes.len();
+    let mut t = topic(entry, 1.0, times(0.0, n as f64, 1.0), vec![Some(1.0); n]);
+    t.cols
+        .push(("code", Col::I64(codes.iter().map(|c| Some(*c)).collect())));
+    t
+}
+
+/// The split values of the series of `field`, in the order of the result.
+fn split_values(b: &arrow::record_batch::RecordBatch, field: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for name in col_str(b, "series").into_iter().flatten() {
+        if let Some(value) = name.strip_prefix(&format!("{field}|"))
+            && !out.iter().any(|o| o == value)
+        {
+            out.push(value.to_string());
+        }
+    }
+    out
+}
+
+#[test]
+fn a_split_draws_the_fifteen_values_with_the_most_samples() {
+    // 1 to 20: the values 3 and 19 have three samples, the others one each.
+    let mut codes: Vec<i64> = (1..=20).collect();
+    codes.extend([19, 19, 3, 3]);
+    let tc = build_session(600.0, vec![coded("vesc1_current", &codes)], vec![]);
+    let mut req = ts_request(&["vesc1_current.data"], (0.0, 600.0), 1000);
+    req.view.encodings.split = Some(enc("vesc1_current.code"));
+    let b = query(&tc).run(&req).unwrap();
+    // The two with most samples, then the smallest numbers: 2 before 10, in value order.
+    let mut expected: Vec<String> = (1..=14).map(|v| v.to_string()).collect();
+    expected.push("19".to_string());
+    assert_eq!(split_values(&b, "vesc1_current.data"), expected);
+    assert_eq!(meta(&b, meta::SPLIT_VALUES_LEFT_OUT), "5");
+    // The rows of the values left out are still rows of the window.
+    assert_eq!(meta(&b, meta::ROWS_IN_WINDOW), "24");
+}
+
+#[test]
+fn every_y_of_a_split_draws_the_same_values() {
+    // The code of another topic counts 0 to 19 in 20 s; vesc1 has one sample per second, vesc2
+    // two, in the last 10 s only. Alone vesc1 would draw 0 to 14, vesc2 10 to 19.
+    let mut second = periodic("vesc2_current", 0.5);
+    second.t_ns = times(10.0, 20.0, 0.5);
+    second.cols = vec![("data", Col::F64(vec![Some(2.0); 20]))];
+    let codes: Vec<i64> = (0..20).collect();
+    let tc = build_session(
+        600.0,
+        vec![
+            topic(
+                "vesc1_current",
+                1.0,
+                times(0.0, 20.0, 1.0),
+                vec![Some(1.0); 20],
+            ),
+            second,
+            coded("mode", &codes),
+        ],
+        vec![],
+    );
+    let mut req = ts_request(
+        &["vesc1_current.data", "vesc2_current.data"],
+        (0.0, 600.0),
+        1000,
+    );
+    req.view.encodings.split = Some(enc("mode.code"));
+    let b = query(&tc).run(&req).unwrap();
+    let text = |codes: &mut dyn Iterator<Item = i64>| -> Vec<String> {
+        codes.map(|c| c.to_string()).collect()
+    };
+    assert_eq!(
+        split_values(&b, "vesc1_current.data"),
+        text(&mut (0..5).chain(10..20))
+    );
+    assert_eq!(split_values(&b, "vesc2_current.data"), text(&mut (10..20)));
+    assert_eq!(meta(&b, meta::SPLIT_VALUES_LEFT_OUT), "5");
+}
+
+#[test]
+fn a_time_series_with_few_split_values_leaves_none_out() {
+    let codes: Vec<i64> = (0..15).collect();
+    let tc = build_session(600.0, vec![coded("vesc1_current", &codes)], vec![]);
+    let mut req = ts_request(&["vesc1_current.data"], (0.0, 600.0), 1000);
+    let b = query(&tc).run(&req).unwrap();
+    assert_eq!(meta(&b, meta::SPLIT_VALUES_LEFT_OUT), "0");
+    req.view.encodings.split = Some(enc("vesc1_current.code"));
+    let b = query(&tc).run(&req).unwrap();
+    assert_eq!(split_values(&b, "vesc1_current.data").len(), 15);
+    assert_eq!(meta(&b, meta::SPLIT_VALUES_LEFT_OUT), "0");
+}
+
+#[test]
+fn the_carried_samples_of_a_split_are_limited_too() {
+    // One record with 20 devices before the window and one after it, none in it.
+    let mut t = periodic("devices", 10.0);
+    t.t_ns = vec![at(0.0), at(10.0)];
+    let names = [
+        "a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o", "p", "q", "r",
+        "s", "t",
+    ];
+    t.children = vec![ChildSpec {
+        field: "data",
+        parent_row: (0..40).map(|i| i / 20).collect(),
+        cols: vec![
+            (
+                "name",
+                Col::Text(names.iter().cycle().take(40).map(|n| Some(*n)).collect()),
+            ),
+            ("value", Col::I64((0..40).map(Some).collect())),
+        ],
+    }];
+    let tc = build_session(600.0, vec![t], vec![]);
+    let mut req = ts_request(&["devices.data[].value"], (2.0, 8.0), 1000);
+    req.view.encodings.split = Some(enc("devices.data[].name"));
+    let b = query(&tc).run(&req).unwrap();
+    assert_eq!(split_values(&b, "devices.data[].value"), names[..15]);
+    assert_eq!(meta(&b, meta::SPLIT_VALUES_LEFT_OUT), "5");
 }

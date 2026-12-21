@@ -23,7 +23,9 @@ on an [area of the map](conditions-area.md)). Derived fields such as the yaw of 
 A time series has one series `<field>|<split value>` per split value. The name `<field>|__null__`
 is reserved for the samples whose split value is null; the UI shows it as "no value". A text value
 "null" is an ordinary split value. Bars and histograms keep only the split values with the most
-samples and put the rest into the group `__other__` ([bins.md](bins.md)).
+samples and put the rest into the group `__other__` ([bins.md](bins.md)). A time series draws the same
+number of values (15) and leaves the others out: `rde.split_values_left_out` says how many
+([api.md](../api.md), "Query endpoints").
 
 An `events` result has, after its fixed columns, one nullable text column `tooltip:<field>` per
 field of the Tooltip shelf: the value of the field's last sample at or before the start of the
@@ -44,6 +46,9 @@ The keys are in the schema metadata of the batch; every value is a string.
 | `rde.rows_after_conditions` | source rows left by the conditions |
 | `rde.failed_conditions` | JSON array of the ids of the conditions (and filters of the view) that could not be evaluated, in request order; the result was made without them |
 | `rde.unmatched_series` | JSON array of the fields (or series) that found no value within the tolerance |
-| `rde.bucket_ns` | width of the buckets of a downsampled time series, else `0` |
+| `rde.bucket_ns` | time series: the width of the time bins used (wider than asked when there were too many), without bins the width of the buckets when it is downsampled; else `0` |
+
+A time series also has `rde.split_values_left_out`, the number of split values that are not drawn (`0`
+when all are, or without a split).
 
 NaN and infinity are null in the results of views; the export of a table keeps them.
