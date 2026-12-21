@@ -12,12 +12,12 @@ import type { SessionSchema } from "../../model/generated/SessionSchema";
 import type { ViewSpec } from "../../model/generated/ViewSpec";
 import { makeSchemaContext } from "../../model/schemaContext";
 import { sessionWindow } from "../../model/time";
-import { addFieldToSpec } from "../../model/viewSpec";
+import { addFieldToSpec, emptyViewSpec } from "../../model/viewSpec";
 import { arrowResponse } from "../../test/arrow";
 import { apiErrorResponse, mockFetch } from "../../test/fetchMock";
 import { at } from "../../test/fixtures/schema";
 import { TEST_SCHEMA, makeTable } from "../common2d";
-import { getViewHandle } from "../viewHandles";
+import { NothingDrawnError, getViewHandle } from "../viewHandles";
 import { GRID } from "./chartOption";
 import { defaults } from "./defaults";
 import { Map2dRenderer } from "./Map2dRenderer";
@@ -468,6 +468,26 @@ describe("Map2dRenderer", () => {
     show(defaults(ctx));
     expect(await screen.findByText(/could not load path_planner_set_goal/i)).toBeInTheDocument();
     expect(root()).toHaveAttribute("data-point-count", "3");
+  });
+
+  it("the image of a map has the notices in its text", async () => {
+    serve(cells(), points({ "rde.downsampled": "true", "rde.total_rows": "90000" }));
+    const spec = pathSpec();
+    show(spec);
+    const note = (await screen.findByText(/3 of 90000/)).textContent ?? "";
+    const svg = await (await getViewHandle(spec.id)?.toSvg())?.text();
+    const text = new DOMParser().parseFromString(svg ?? "", "image/svg+xml").documentElement
+      .textContent;
+    expect(text?.replace(/\s+/g, "")).toContain(note.replace(/\s+/g, ""));
+  });
+
+  it("a map that shows nothing gives no image", async () => {
+    // no Y yet
+    const spec = addFieldToSpec(emptyViewSpec("map2d"), "robot_pose.pose.position.x", "x");
+    show(spec);
+    expect(screen.getByTestId("empty-state")).toBeInTheDocument();
+    await expect(getViewHandle(spec.id)?.toSvg()).rejects.toBeInstanceOf(NothingDrawnError);
+    await expect(getViewHandle(spec.id)?.toPng()).rejects.toBeInstanceOf(NothingDrawnError);
   });
 
   it("exports the map as svg", async () => {

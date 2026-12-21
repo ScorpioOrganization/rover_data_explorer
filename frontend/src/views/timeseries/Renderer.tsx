@@ -16,10 +16,11 @@ import {
   type EChartsOption,
 } from "../common/echarts";
 import { emptyReason } from "../common/emptyReason";
+import { hiddenAfter } from "../common/legend";
 import { nullStampRows } from "../common/nullStamps";
 import { ViewEmptyState } from "../common/ViewEmptyState";
 import type { RendererProps } from "../types";
-import { useRegisterViewHandle, type ViewHandle } from "../viewHandles";
+import { NothingDrawnError, useRegisterViewHandle, type ViewHandle } from "../viewHandles";
 import {
   OVERLAY_ID,
   buildTimeSeriesOption,
@@ -30,7 +31,7 @@ import {
 } from "./buildOption";
 import { drawnSeries, parseSeriesName, seriesColor, seriesLabel, seriesOf } from "./series";
 import { readStyle } from "./style";
-import { formatNumber, formatValue } from "./format";
+import { formatNumber, formatValue, isPlainSeries } from "./format";
 import { valuesAt } from "./tooltip";
 import "./timeseries.css";
 
@@ -109,15 +110,8 @@ export function TimeSeriesRenderer({
   const chartEl = useRef<HTMLDivElement>(null);
   const plotEl = useRef<HTMLDivElement>(null);
   const chart = useECharts(chartEl, option, {
-    legendselectchanged: (p) => {
-      const selected = (p as { selected?: Record<string, boolean> }).selected ?? {};
-      // series of the style that are not in this result keep their state
-      const kept = (style.hidden ?? []).filter((name) => !(name in selected));
-      const off = Object.entries(selected)
-        .filter(([, on]) => !on)
-        .map(([name]) => name);
-      onChange({ ...spec, style: { ...spec.style, hidden: [...kept, ...off] } });
-    },
+    legendselectchanged: (p) =>
+      onChange({ ...spec, style: { ...spec.style, hidden: hiddenAfter(p, style.hidden ?? []) } }),
   });
 
   // Pushes the mark lines after every commit in which the chart, its option or the lines
@@ -159,9 +153,10 @@ export function TimeSeriesRenderer({
   const [handle] = useState<ViewHandle>(() => ({
     toPng: () => {
       const c = chart.current;
-      return c ? chartToPng(c) : Promise.reject(new Error("the time series chart is not shown"));
+      return c ? chartToPng(c) : Promise.reject(new NothingDrawnError());
     },
     toSvg: async () => {
+      if (!chart.current) throw new NothingDrawnError();
       const l = latest.current;
       return optionToSvg(withOverlayLines(l.option, l.lines), l.width, l.height);
     },
@@ -240,9 +235,7 @@ export function TimeSeriesRenderer({
   const colorOf = new Map(drawn.map((s) => [s.name, seriesColor(s, spec, colors)]));
   const tooltipRows =
     pointer && table && !drag
-      ? valuesAt(table, pointer.ns, meta?.downsampled ? meta.bucketNs : 0, ctx).filter(
-          (r) => !hidden.has(r.series),
-        )
+      ? valuesAt(table, pointer.ns, meta?.bucketNs ?? 0, ctx).filter((r) => !hidden.has(r.series))
       : [];
   const boolText = (b: boolean) =>
     b ? t("timeseries.tooltip.true") : t("timeseries.tooltip.false");
@@ -324,10 +317,14 @@ export function TimeSeriesRenderer({
             </div>
             {tooltipRows.map((r) => {
               const s = parseSeriesName(r.series);
+              const shelf = s.tooltip ? encodings.tooltip : encodings.y;
+              const encoding = shelf.find((e) => e.field === s.field);
               const value =
                 r.v === null
                   ? t("timeseries.tooltip.noValue")
-                  : formatValue(r.v, s.field, ctx, boolText);
+                  : isPlainSeries(encoding, encodings, ctx)
+                    ? formatNumber(r.v)
+                    : formatValue(r.v, s.field, ctx, boolText);
               const range =
                 meta?.downsampled && r.vMin !== null && r.vMax !== null && r.vMin !== r.vMax
                   ? `${formatNumber(r.vMin)} .. ${formatNumber(r.vMax)}`

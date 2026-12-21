@@ -19,10 +19,11 @@ import {
   seriesOf,
   type Series,
 } from "./series";
+import { selectedNames } from "../common/legend";
 import { textWidth } from "../common/textWidth";
 import { axisLabels } from "./axisLabels";
 import { MAX_Y_AXES, axisLabel, axisOf, axisRange, showRange, type TimeSeriesStyle } from "./style";
-import { formatNumber } from "./format";
+import { formatNumber, isPlainSeries } from "./format";
 
 /**
  * Margins of the plot area in CSS pixels; `rightAxis` replaces `right` with a Y axis on the right. The
@@ -134,15 +135,27 @@ export function overlayLines(
   return lines;
 }
 
+/** Whether the Y field `field` is drawn as plain numbers, such as counts (isPlainSeries). */
+function isPlain(field: string, { spec: { encodings }, ctx }: BuildArgs): boolean {
+  return isPlainSeries(
+    encodings.y.find((y) => y.field === field),
+    encodings,
+    ctx,
+  );
+}
+
 /** The enum labels of an axis whose only field is an enum: its ticks are these. */
-function enumLabels(fields: string[], ctx: SchemaContext): Map<number, string> | null {
-  const info = fields.length === 1 ? ctx.field(fields[0] as string) : undefined;
+function enumLabels(fields: string[], a: BuildArgs): Map<number, string> | null {
+  const [field, more] = fields;
+  if (field === undefined || more !== undefined || isPlain(field, a)) return null;
+  const info = a.ctx.field(field);
   return info?.ty === "enum" && info.enum_labels ? new Map(info.enum_labels) : null;
 }
 
-/** The name of axis `index`: its style label, else the units of its fields; null for none. */
+/** The name of axis `index`: its style label, else the units of its values; null for none. */
 function axisName(index: number, fields: string[], a: BuildArgs): string | null {
-  const units = [...new Set(fields.map((f) => a.ctx.field(f)?.unit).filter((u) => !!u))];
+  const withUnit = fields.filter((f) => !isPlain(f, a));
+  const units = [...new Set(withUnit.map((f) => a.ctx.field(f)?.unit).filter((u) => !!u))];
   return axisLabel(a.style, index) ?? (units.join(", ") || null);
 }
 
@@ -169,7 +182,7 @@ function axisSpace(
   // ECharts swaps ends in the wrong order (a fixed end beyond the data)
   const from = Math.min(min ?? lo, max ?? hi);
   const to = Math.max(min ?? lo, max ?? hi);
-  const labels = enumLabels(fields, a.ctx);
+  const labels = enumLabels(fields, a);
   let texts: string[] = [];
   if (Number.isFinite(from) && Number.isFinite(to)) {
     texts = labels
@@ -209,10 +222,10 @@ function yAxis(
   space: AxisSpace,
   look: AxisLook,
 ): Record<string, unknown> {
-  const { style, ctx, colors } = a;
+  const { style, colors } = a;
   const label = axisName(index, fields, a);
   const [min, max] = axisRange(style, index);
-  const labels = enumLabels(fields, ctx);
+  const labels = enumLabels(fields, a);
   return {
     type: "value",
     scale: true,
@@ -437,7 +450,10 @@ export function buildTimeSeriesOption(a: BuildArgs): EChartsOption {
       type: "scroll",
       top: 4,
       data: drawn.map((s) => s.name),
-      selected: Object.fromEntries(drawn.map((s) => [s.name, !hidden.has(s.name)])),
+      selected: selectedNames(
+        drawn.map((s) => s.name),
+        style.hidden ?? [],
+      ),
       formatter: (name: string) => labels.get(name) ?? name,
       textStyle: { color: colors.text },
       inactiveColor: colors.border,

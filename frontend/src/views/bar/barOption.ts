@@ -182,6 +182,8 @@ export function barsOption(a: {
     legend: {
       show: several,
       type: "scroll",
+      // no clicks: a hidden bar would leave a hole, or stacked bars floating above it
+      selectedMode: false,
       left: 64,
       right: 24,
       top: 4,

@@ -2,6 +2,14 @@
 // inspector, the header Export menu) can reach the live chart by view id.
 import { useEffect } from "react";
 
+/** The view shows a message instead of a chart, so there is nothing to draw an image of. */
+export class NothingDrawnError extends Error {
+  constructor() {
+    super("the view shows no chart");
+  }
+}
+
+/** Both reject with NothingDrawnError while the view shows no chart. */
 export interface ViewHandle {
   toPng(): Promise<Blob>;
   toSvg(): Promise<Blob>;

@@ -8,7 +8,9 @@ import type { ViewSpec } from "../../model/generated/ViewSpec";
 import type { SchemaContext } from "../../model/schemaContext";
 import { effectiveTimeFormat, formatTime } from "../../model/time";
 import type { EChartsOption } from "../common/echarts";
+import { selectedNames } from "../common/legend";
 import {
+  OTHER_SPLIT,
   axisValue,
   categoryIndex,
   cellsFromTable,
@@ -39,6 +41,8 @@ const SYMBOLS = ["circle", "rect", "triangle", "diamond", "roundRect", "pin", "a
  * colour, index of the cell]. */
 const POINT = { color: 2, size: 3, row: 4 };
 const CELL = { color: 4, row: 5 };
+/** Split values with a series of their own, as the server has for bars; the others share one. */
+const MAX_SPLITS = 15;
 /** Space right of the plot for the colour bar, and without one. */
 const RIGHT = { bar: 96, plain: 24 };
 
@@ -62,6 +66,29 @@ function sizeScale(values: (number | null)[]): (v: number | null | undefined) =>
 const ends = (from: number, to: number): [number, number] =>
   from === to ? [from - 0.5, to + 0.5] : [from, to];
 
+/** The groups of the MAX_SPLITS values with most points, the others together as OTHER_SPLIT. */
+function largest(groups: Map<string | null, Row[]>): Map<string | null, Row[]> {
+  const named = [...groups].flatMap(([key, rows]) => (key === null ? [] : [{ key, rows }]));
+  // by name for the same number of points, so the choice does not depend on the order of the rows
+  named.sort((a, b) => b.rows.length - a.rows.length || (a.key < b.key ? -1 : 1));
+  const rest = named.slice(MAX_SPLITS);
+  if (rest.length === 0) return groups;
+  const out = new Map<string | null, Row[]>(
+    named.slice(0, MAX_SPLITS).map(({ key, rows }) => [key, rows]),
+  );
+  out.set(
+    OTHER_SPLIT,
+    // in the order of the result, as in the other groups
+    rest.flatMap(({ rows }) => rows).sort((a, b) => (a[POINT.row] ?? 0) - (b[POINT.row] ?? 0)),
+  );
+  const none = groups.get(null);
+  if (none) out.set(null, none);
+  return out;
+}
+
+const splitText = (split: string | null, tr: TFunction) =>
+  split === null ? tr(i18nKey.t("common2d.no_value")) : splitName(split, tr);
+
 function pointSeries(
   t: Table,
   spec: ViewSpec,
@@ -75,7 +102,7 @@ function pointSeries(
   const c = pointColumns(t);
   const sizes = size ? numCol(t, "size") : [];
   const splits = split ? strCol(t, "split") : [];
-  const groups = new Map<string | null, Row[]>();
+  const values = new Map<string | null, Row[]>();
   for (let i = 0; i < t.numRows; i++) {
     const [px, py] = [c.x[i], c.y[i]];
     if (typeof px !== "number" || typeof py !== "number") continue;
@@ -88,16 +115,17 @@ function pointSeries(
       sizes[i] ?? null,
       i,
     ];
-    const rows = groups.get(key);
+    const rows = values.get(key);
     if (rows) rows.push(row);
-    else groups.set(key, [row]);
+    else values.set(key, [row]);
   }
+  const groups = largest(values);
   const scale = sizeScale(sizes);
   return splitOrder(new Set(groups.keys())).flatMap((key, i) => {
     const rows = groups.get(key) ?? [];
     const common = {
       type: "scatter" as const,
-      name: split ? (key === null ? tr(i18nKey.t("common2d.no_value")) : splitName(key, tr)) : "",
+      name: split ? splitText(key, tr) : "",
       clip: true,
       // drawn in one go: the progressive mode of large data has no tooltips
       progressive: 0,
@@ -138,7 +166,7 @@ export function scatterOption(
   const colors = themeColors();
   const { x, color, split } = spec.encodings;
   const y = spec.encodings.y[0];
-  const range = readStyle(spec.style).color_range;
+  const { color_range: range, hidden = [] } = readStyle(spec.style);
   const timed = [x, y, color].find((e) => e && isTime(e.field));
   const format = effectiveTimeFormat(timed, time.mode);
   const timeText = (ns: number) => formatTime(ns, format, ctx.startNs, time.utc);
@@ -180,6 +208,7 @@ export function scatterOption(
       : undefined;
   const names = [...new Set(series.map((s) => s.name ?? ""))];
   const legend = !binned && split !== null;
+  const splits = legend ? strCol(t, "split") : [];
 
   const option = {
     animation: false,
@@ -196,6 +225,7 @@ export function scatterOption(
       top: 4,
       textStyle: { color: colors.text },
       data: legend ? names : [],
+      selected: legend ? selectedNames(names, hidden) : {},
     },
     tooltip: {
       trigger: "item",
@@ -203,13 +233,14 @@ export function scatterOption(
       backgroundColor: colors.panel,
       borderColor: colors.border,
       textStyle: { color: colors.text, fontSize: 12 },
-      formatter: (p: { seriesName?: string; value?: unknown }) => {
+      formatter: (p: { value?: unknown }) => {
         const index = Array.isArray(p.value)
           ? (p.value as Row)[binned ? CELL.row : POINT.row]
           : null;
         if (typeof index !== "number") return "";
         const lines = readoutLines(t, index, spec, ctx, 0, view.tips, timeText);
-        return tooltipElement(legend && p.seriesName ? [p.seriesName, ...lines] : lines);
+        // the value of the point itself, which the series Other does not say
+        return tooltipElement(legend ? [splitText(splits[index] ?? null, tr), ...lines] : lines);
       },
     },
     series,

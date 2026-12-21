@@ -20,7 +20,7 @@ import { emptyReason } from "../common/emptyReason";
 import { ViewEmptyState } from "../common/ViewEmptyState";
 import { OVERLAY_ID, overlayLines, plotArea, withOverlayLines } from "../timeseries/buildOption";
 import type { RendererProps } from "../types";
-import { useRegisterViewHandle, type ViewHandle } from "../viewHandles";
+import { NothingDrawnError, useRegisterViewHandle, type ViewHandle } from "../viewHandles";
 import {
   buildEventsOption,
   eventLanes,
@@ -162,9 +162,10 @@ export function EventsRenderer({ spec, ctx, width, height, onChange }: RendererP
   const [handle] = useState<ViewHandle>(() => ({
     toPng: () => {
       const c = chart.current;
-      return c ? chartToPng(c) : Promise.reject(new Error("the events chart is not shown"));
+      return c ? chartToPng(c) : Promise.reject(new NothingDrawnError());
     },
     toSvg: async () => {
+      if (!chart.current) throw new NothingDrawnError();
       const l = latest.current;
       return optionToSvg(withOverlayLines(l.option, l.lines), l.width, l.height);
     },

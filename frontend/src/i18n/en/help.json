@@ -98,7 +98,7 @@
     },
     "view_bar": {
       "title": "Bar chart",
-      "body": "One bar per category or per bin of a field. The height is an aggregate of the Y field (count, mean, sum and others) over the time window. Split by draws one bar per value in each group; values beyond the limit are summed as Other."
+      "body": "One bar per category or per bin of a field. The height is an aggregate of the Y field (count, mean, sum and others) over the time window. Split by draws one bar per value in each group; values beyond the limit share one bar, Other."
     },
     "view_histogram": {
       "title": "Histogram",
@@ -202,7 +202,7 @@
       },
       "exporting": {
         "title": "Exporting",
-        "body": "Export in the header, or in the menu of a view, saves the view. PNG and SVG save the picture. CSV and JSON save the data for the current time window at full resolution, even where the picture shows fewer points.\n\nThe Export menu in the header also saves the whole workspace (views, conditions and time window) as a file, and imports one, for example from another session; it replaces the workspace you have open."
+        "body": "Export in the header, or in the menu of a view, saves the view. PNG and SVG save the picture; for a map, a scatter plot, a bar chart or a histogram the notices on the chart are text lines below it. CSV and JSON save the data for the current time window at full resolution, even where the picture shows fewer points.\n\nThe Export menu in the header also saves the whole workspace (views, conditions and time window) as a file, and imports one, for example from another session; it replaces the workspace you have open."
       },
       "shortcuts": {
         "title": "Keyboard shortcuts",

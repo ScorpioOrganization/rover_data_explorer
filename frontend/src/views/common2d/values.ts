@@ -1,5 +1,6 @@
 // Small helpers for the text of values.
 import i18n from "../../i18n";
+import type { Aggregate } from "../../model/generated/Aggregate";
 import type { SchemaContext } from "../../model/schemaContext";
 
 export const boolText = (b: boolean) =>
@@ -9,6 +10,16 @@ export const boolText = (b: boolean) =>
 export function isState(field: string, ctx: SchemaContext): boolean {
   const ty = ctx.field(field)?.ty;
   return ty === "enum" || ty === "bool";
+}
+
+/**
+ * Whether an aggregate of the values of `field` is a plain number instead of a value of the field: a
+ * count, and the mean, median or sum of states.
+ */
+export function isPlainNumber(field: string, aggregate: Aggregate, ctx: SchemaContext): boolean {
+  return (
+    aggregate === "count" || (isState(field, ctx) && ["mean", "median", "sum"].includes(aggregate))
+  );
 }
 
 /** The unit of an axis field, "" without one. */
