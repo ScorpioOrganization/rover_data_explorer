@@ -770,6 +770,43 @@ fn status_is_stale_when_the_timing_differs() {
 }
 
 #[test]
+fn a_failed_ingest_over_a_stale_cache_is_failed() {
+    let tmp = tempfile::tempdir().unwrap();
+    let cache = CacheDir::new(tmp.path().to_path_buf());
+    let key = SessionKey("name-0123456789ab".to_string());
+    let timing = TimingConfig::default();
+    let status = || cache.status(&key, "/data/name", &timing);
+    let failed = CacheStatus::Failed {
+        code: "ingest_io".to_string(),
+        reason: "disk full".to_string(),
+    };
+
+    // A cache of an older version whose new ingest failed: the old cache stays, the failure shows.
+    commit_meta(&cache, &key, &meta("name", INGEST_VERSION - 1));
+    assert_eq!(status(), CacheStatus::Stale);
+    cache.write_failed(&key, "ingest_io", "disk full").unwrap();
+    assert_eq!(status(), failed);
+    assert_eq!(
+        cache.status_in(&cache.listing(), &key, "/data/name", &timing),
+        failed
+    );
+    assert!(cache.session(&key).meta_path().is_file());
+
+    // The next ingest that works ends it.
+    commit_meta(&cache, &key, &meta("name", INGEST_VERSION));
+    assert_eq!(status(), CacheStatus::Ingested);
+    // A current cache can still be read, so a failed ingest over it does not hide it.
+    cache.write_failed(&key, "ingest_io", "disk full").unwrap();
+    assert_eq!(status(), CacheStatus::Ingested);
+
+    // Removing the cache removes the failure too; a failure after that shows again.
+    cache.remove(&key).unwrap();
+    assert_eq!(status(), CacheStatus::NotIngested);
+    cache.write_failed(&key, "ingest_io", "disk full").unwrap();
+    assert_eq!(status(), failed);
+}
+
+#[test]
 fn status_in_a_listing_looks_for_siblings_only_in_it() {
     let tmp = tempfile::tempdir().unwrap();
     let cache = CacheDir::new(tmp.path().to_path_buf());

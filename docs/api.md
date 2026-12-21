@@ -55,7 +55,7 @@ facts adds an optional `details` object next to `message`, present only where th
 |---|---|---|
 | `not_found` | 404 | an unknown `/api` path, also the bare `/api` and `/api/` |
 | `session_not_found` | 404 | no session of the data directory has the key (looked up again before answering) |
-| `not_ingested` | 409 | the session has no cache yet, or its last ingest failed |
+| `not_ingested` | 409 | the session has no cache yet, or its last ingest failed (also when an out of date cache is still there) |
 | `stale` | 409 | the cache was written by another ingest version or the session changed; ingest it again |
 | `bad_request` | 400 | the request is malformed (a path that cannot be decoded, `GET /api/v1/events` without the WebSocket upgrade) |
 | `method_not_allowed` | 405 | a known API path called with another method (`POST /api/v1/health`, `GET .../ingest`) |
@@ -121,7 +121,7 @@ answer is `session_not_found`. So a key from a bookmark works right after a rest
 | field | meaning |
 |---|---|
 | `key`, `name`, `kind`, `size_bytes`, `start_local`, `relative_path` | from the source: the session name (without `.tar.xz`), `dir` or `tar_xz`, bytes of the directory or archive, the start time in the name, the path below the data directory |
-| `status` | `CacheStatus` of the cache; `{"type":"ingesting","progress":0.0}` while an ingest of the session is queued, then the fraction of bytes read; `{"type":"failed","code":"ingest_corrupt","reason":"..."}` after a failed ingest (see "Ingest failure codes") |
+| `status` | `CacheStatus` of the cache; `{"type":"ingesting","progress":0.0}` while an ingest of the session is queued, then the fraction of bytes read; `{"type":"failed","code":"ingest_corrupt","reason":"..."}` after a failed ingest (see "Ingest failure codes"), also when an out of date cache of the session is still there; a cache of the current versions stays `ingested` when a new ingest of it fails |
 | `warnings` | `SessionWarning`s, see below |
 | `duration_s`, `topic_count`, `has_voxels` | from the cache when the session is ingested, else `null` |
 | `formats` | distinct record formats of the topics, sorted (`["rdm-yaml-v3"]`); empty before ingest |

@@ -47,10 +47,11 @@ impl CacheDir {
     /// in `meta.json`: `source_path_text` of `SourceInfo::path`).
     ///
     /// 1. `<key>/meta.json` exists: `Ingested` when `cache_version` and `ingest_version` are the
-    ///    current ones and its `timing` equals `timing` (the caller's `timing.*` keys), else
-    ///    `Stale`: the CLI and a server with other timing keys re-ingest instead of reading a
-    ///    cache that means something else.
-    /// 2. `<key>.failed.json` exists: `Failed`.
+    ///    current ones and its `timing` equals `timing` (the caller's `timing.*` keys). Else the
+    ///    cache is out of date: `Failed` when `<key>.failed.json` exists (ingesting it again
+    ///    failed; a commit removes the record), else `Stale`. The CLI and a server with other
+    ///    timing keys re-ingest instead of reading a cache that means something else.
+    /// 2. No `meta.json`, but `<key>.failed.json` exists: `Failed`.
     /// 3. A sibling `<same name>-<other 12 hex>/meta.json` with the same `source_path` exists:
     ///    `Stale` (the source changed since that ingest). A session of the same name in another
     ///    folder of the data dir is not a sibling.
@@ -107,19 +108,11 @@ impl CacheDir {
                 {
                     CacheStatus::Ingested
                 }
-                _ => CacheStatus::Stale,
+                _ => self.failure(key).unwrap_or(CacheStatus::Stale),
             };
         }
-        if let Ok(text) = fs::read_to_string(self.failed_path(key)) {
-            let json = serde_json::from_str::<serde_json::Value>(&text).ok();
-            let field = |name: &str| {
-                json.as_ref()
-                    .and_then(|json| json.get(name)?.as_str().map(str::to_owned))
-            };
-            return CacheStatus::Failed {
-                code: field("code").unwrap_or_else(|| UNKNOWN_FAILURE_CODE.to_string()),
-                reason: field("reason").unwrap_or_else(|| UNREADABLE_FAILURE.to_string()),
-            };
+        if let Some(failed) = self.failure(key) {
+            return failed;
         }
         let has_sibling = match listing {
             Some(listing) => !self.siblings_in(&listing.0, key, source_path).is_empty(),
@@ -129,6 +122,20 @@ impl CacheDir {
             return CacheStatus::Stale;
         }
         CacheStatus::NotIngested
+    }
+
+    /// `Failed` as `<key>.failed.json` records it, `None` without a record.
+    fn failure(&self, key: &SessionKey) -> Option<CacheStatus> {
+        let text = fs::read_to_string(self.failed_path(key)).ok()?;
+        let json = serde_json::from_str::<serde_json::Value>(&text).ok();
+        let field = |name: &str| {
+            json.as_ref()
+                .and_then(|json| json.get(name)?.as_str().map(str::to_owned))
+        };
+        Some(CacheStatus::Failed {
+            code: field("code").unwrap_or_else(|| UNKNOWN_FAILURE_CODE.to_string()),
+            reason: field("reason").unwrap_or_else(|| UNREADABLE_FAILURE.to_string()),
+        })
     }
 
     /// The other keys of the same sanitized name whose `meta.json` has this `source_path`:
