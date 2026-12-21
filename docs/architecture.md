@@ -73,7 +73,7 @@ rover_data_explorer/
 
 Rust stable, edition 2024. Main crates: `axum`, `tokio`, `duckdb` (linked to the prebuilt
 `libduckdb`, not the bundled build), `arrow` and `parquet`, `zstd`, `xz2`/`liblzma`, `tar`, `rayon`, `serde`, `ts-rs` (TypeScript types from Rust),
-r3v-voxelizer (git dependency) for voxel geometry and downsampling. The image links the official
+and an own downsampler in `rde-voxels` with the rule of r3v-voxelizer. The image links the official
 prebuilt `libduckdb` of a pinned version (no DuckDB compile in `./run.sh`).
 Exact signatures of every crate are in [interfaces.md](interfaces.md).
 
@@ -167,7 +167,7 @@ Source -> StreamDecoder -> RecordFormat -> flatten (rde-model + rde-schema) -> A
   by 4x4x2 blocks.
 - Writes a keyframe (FULL group format, zstd) every `keyframe_period_s` (start value 120 s) or
   every `keyframe_changed_blocks` (300000) changes, plus the deltas in between with a time index.
-- Builds LOD levels by downsampling (r3v-voxelizer's downsampling, threshold configurable):
+- Builds LOD levels by downsampling (a coarse voxel is set when one of its fine voxels is):
   0.02 m (full), 0.08 m, 0.32 m. Coverage for blind spots uses cells of `coverage_cell_m` (0.5 m).
   The start values are `VoxelConfig` in interfaces.md (rde-voxels) and are tuned by M6.3.
 - Tracks validity: history is valid from a FULL on; a sequence gap or new voxelizer session marks
@@ -283,17 +283,18 @@ no registry line and no change elsewhere.
   Visualization Lite (`web_app/widgets/roverVisualizationLite/roverVisualizationLiteWorker.js`).
 - Voxels: a coarse LOD for the whole area plus full 0.02 m inside a crop box, both fetched as FULL
   bytes for the playhead time. They are drawn as two geometry layers (each with its own tint and
-  visibility), a r3v-renderer feature planned in M5.3. Two `replace_input_bytes` calls on one
+  visibility), the r3v-renderer feature of M5.3. Two `replace_input_bytes` calls on one
   tesselator would overwrite each other, because the renderer keys chunks by index only. Playback
   applies deltas.
 - Robot: URDF and meshes of the `description` package (synced into the image by a script), joints
   from `joint_states`, pose from `robot_pose`.
-- Path and markers: until the r3v-renderer additions of M5 land, drawn as instanced cylinder and
-  sphere meshes with per instance colour (supported today); then as line strips.
+- Paths and the outline of the crop box: line strips (M5.4) with a colour per vertex. Goals:
+  instanced meshes until the batched markers of M5.6.
 - Picking: CPU ray march through the voxel blocks the worker already holds (no renderer support
   needed); tooltip with position, time first seen, nearest pose sample.
 - Export: `render_rgba` to PNG.
-- Requires WebGPU; without it the scene view says so and offers the Map 2D view.
+- Requires WebGPU, which a browser offers only over https or on localhost; without it the scene view
+  says why and offers the Map 2D view.
 
 ## Running
 
