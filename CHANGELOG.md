@@ -87,6 +87,7 @@ live in the cache folder, so do not delete it.
   inside the window when its content grows.
 - Keys typed in an open popover (field picker, condition form) no longer start playback, and the
   search of a field picker has the focus when it opens.
+- A menu opened with the keyboard has its first item focused, so the arrow keys and Enter work at once.
 - Escape in a field search clears the text first and no longer closes the condition form.
 - Edits made during playback are saved within five seconds.
 - A save whose answer was lost, or a session reopened while it was being saved, is no longer reported

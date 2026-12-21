@@ -15,6 +15,19 @@ function Harness(p: { items: MenuItem[] }) {
 }
 
 describe("Menu", () => {
+  it("the first item can take the focus when the menu opens", () => {
+    // a browser ignores focus() on a hidden element, jsdom does not
+    const seen: string[] = [];
+    const spy = vi.spyOn(HTMLElement.prototype, "focus").mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      seen.push(`${this.textContent} ${getComputedStyle(this).visibility}`);
+    });
+    render(<Harness items={[{ id: "a", label: "Alpha", run: vi.fn() }]} />);
+    spy.mockRestore();
+    expect(seen).toEqual(["Alpha visible"]);
+  });
+
   it("runs an item, closes, and moves focus with the arrow keys", () => {
     const a = vi.fn();
     const b = vi.fn();

@@ -129,7 +129,9 @@ function PopoverPanel(p: PopoverProps) {
       aria-labelledby={p.labelledBy}
       tabIndex={-1}
       className={["rde-popover", p.className].filter(Boolean).join(" ")}
-      style={pos ? { top: pos.top, left: pos.left } : { visibility: "hidden" }}
+      // not hidden before it has its place: a browser gives a hidden element no focus, and the focus
+      // is set before the second render
+      style={pos ? { top: pos.top, left: pos.left } : { top: 0, left: 0, opacity: 0 }}
       onPointerDown={(e) => insideEvents.add(e.nativeEvent)}
       onKeyDown={p.onKeyDown}
     >

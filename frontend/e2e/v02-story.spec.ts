@@ -339,6 +339,10 @@ test("a field picker takes the keys typed right after it opens", async ({ page, 
   await expect(search).toHaveValue("");
   await page.keyboard.press("Escape");
   await expect(picker).toHaveCount(0);
+
+  // a menu opened with the keyboard has its first item ready for Enter
+  await page.getByRole("button", { name: "Export", exact: true }).first().press("Enter");
+  await expect(page.getByRole("menuitem").first()).toBeFocused();
 });
 
 test("Escape in the field search of the guided setup keeps the setup open", async ({
