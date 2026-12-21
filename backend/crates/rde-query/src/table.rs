@@ -5,7 +5,7 @@ use rde_model::{ColumnType, FieldInfo, FieldRef, Interval, QueryRequest};
 
 use crate::QueryError;
 use crate::fields::{ResolvedField, resolve};
-use crate::frame::{BASE, Source, intervals_sql};
+use crate::frame::{BASE, Source, keep_join_sql};
 use crate::result::{count, output_column_sql, query_batch, result_metadata, topic};
 use crate::run::effective_window;
 use crate::session::{Ctx, ident};
@@ -55,8 +55,8 @@ pub(crate) fn table(
         count(
             ctx,
             &format!(
-                "SELECT count(*) FROM {} WHERE {}{}",
-                plan.from_sql, plan.in_window, plan.keep_filter
+                "SELECT count(*) FROM {}{} WHERE {}{}",
+                plan.from_sql, plan.keep_join, plan.in_window, plan.keep_filter
             ),
         )?
     } else {
@@ -85,7 +85,9 @@ pub(crate) struct TablePlan {
     pub from_sql: String,
     /// The window condition on `b."t_ns"`.
     pub in_window: String,
-    /// ` AND EXISTS (...)` of the keep set, or empty.
+    /// The join with the keep set, or empty; it goes after `from_sql`.
+    pub keep_join: String,
+    /// ` AND ...` that leaves the rows of the keep set, or empty.
     pub keep_filter: String,
     /// Output column name and schema entry of every field column, in output order.
     pub columns: Vec<(String, FieldInfo)>,
@@ -183,15 +185,13 @@ pub(crate) fn table_plan(
         "{BASE}.\"t_ns\" >= {} AND {BASE}.\"t_ns\" < {}",
         window.t0_ns, window.t1_ns
     );
-    let keep_filter = match keep {
+    let (keep_join, keep_filter) = match keep {
         Some(k) => {
             let k = intervals::clip(&intervals::normalize(k.to_vec()), window);
-            format!(
-                " AND EXISTS (SELECT 1 FROM {} AS kk WHERE {BASE}.\"t_ns\" >= kk.t0 AND {BASE}.\"t_ns\" < kk.t1)",
-                intervals_sql(&k)
-            )
+            let (join, kept) = keep_join_sql(&format!("{BASE}.\"t_ns\""), &k, false);
+            (join, format!(" AND {kept}"))
         }
-        None => String::new(),
+        None => Default::default(),
     };
     let select: Vec<String> = lead
         .iter()
@@ -204,7 +204,7 @@ pub(crate) fn table_plan(
         .collect();
     let limit = cap.map_or_else(String::new, |n| format!(" LIMIT {n}"));
     let sql = format!(
-        "SELECT {} FROM {from_sql} WHERE {in_window}{keep_filter} ORDER BY {}{limit}",
+        "SELECT {} FROM {from_sql}{keep_join} WHERE {in_window}{keep_filter} ORDER BY {}{limit}",
         select.join(", "),
         order.join(", ")
     );
@@ -213,6 +213,7 @@ pub(crate) fn table_plan(
         entry,
         from_sql,
         in_window,
+        keep_join,
         keep_filter,
         columns: infos,
     })

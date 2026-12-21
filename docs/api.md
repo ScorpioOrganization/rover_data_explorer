@@ -261,6 +261,13 @@ usual case (bins still start at the session start; a cap below 2 counts as 2, si
 does not start on a bin touches two bins whatever their width), and `rde.bucket_ns` says the width used (for time bins it is always the
 bin width; `rde.downsampled` stays "false").
 
+A split of a time series draws at most 15 split values: those with the most values in the window
+that the conditions leave, summed over the Y fields, so every Y shows the same ones; of values with
+equally many the first in value order (numbers and enum codes by number, texts by text, no value last).
+The others are left out, not merged into one series. `rde.split_values_left_out` is their number,
+"0" when all are drawn and without a split. `rde.rows_in_window` and `rde.rows_after_conditions` count
+their rows too, and the export has them all.
+
 ## Export
 
 `POST /sessions/{key}/export` with an `ExportRequest` `{ "request": QueryRequest, "format":
@@ -272,11 +279,20 @@ its status, never a cut file after a `200`. The errors are those of `POST .../qu
 Only or Exclude condition that cannot be evaluated, which a query only lists in
 `rde.failed_conditions`.
 
-- Kinds: TimeSeries, Table, Events, Map2d and Scatter; other kinds are `400 unsupported`.
+- Kinds: every view kind but Scene3d, which is `400 unsupported`.
 - The request is checked before the session is looked up: a view of another `spec_version` is
   `400 unsupported_version`, a malformed one `400 invalid_request`. A failure while the temp file
   is written (a full disk, for example) answers that error and leaves no file behind.
-- Map2d and Scatter: the columns of their points without the point limit ([query/points.md](query/points.md)).
+- Map2d and Scatter: the columns of their points without the point limit ([query/points.md](query/points.md));
+  with a bin on X or Y they give cells, as in the view.
+- Bar, Histogram and binned Map2d and Scatter: the rows of the view without the limit on bins, so a bin
+  that the view had to make wider has its own width in the file ([query/bins.md](query/bins.md)).
+- Summary: the rows of the view ([query/summary.md](query/summary.md)).
+- A time series with a field of a list of messages (`devices.data[].temperature`) and a base topic
+  other than that of the list is `400 invalid_request`, although the view draws it. The list has several
+  values at one time, so only its own topic can give the rows of the file, and that would leave out
+  samples of the base topic (the Y topic with the most messages). Export the list in a time series of
+  its own. A list of the base topic itself can stand beside fields of other topics.
 - Full resolution: no downsampling and no row cap; `pixel_width` is ignored (any value passes).
   The conditions apply as in the view, but an Only or Exclude condition that cannot be evaluated
   fails the export with its error: a file cannot say that a filter is missing from it.

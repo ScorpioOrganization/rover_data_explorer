@@ -1,6 +1,6 @@
 //! Alignment of fields of several topics onto a base topic's times (M2.3).
 
-use rde_model::{Align, AlignMethod, ColumnType, ViewSpec};
+use rde_model::{Align, AlignMethod, ColumnType, SessionSchema, ViewSpec};
 use rde_query::test_support::*;
 use rde_query::{QueryError, SessionQuery, meta};
 
@@ -729,4 +729,55 @@ fn matched_split_order_is_stable_on_equal_times() {
     req.view.encodings.split = Some(enc(STATE));
     let split = rows(&q.run(&req).unwrap(), "vesc1_current.data|1");
     assert_eq!(split, plain);
+}
+
+/// `robot_pose` every 10 s with the given headings in the column `yaw`, a derived angle unless
+/// `recorded`.
+fn headings(yaw: &[f64], recorded: bool) -> TestCache {
+    let mut t = periodic("robot_pose", 10.0);
+    t.t_ns = (0..yaw.len()).map(|i| at(10.0 * i as f64)).collect();
+    t.cols = vec![("yaw", Col::F64(yaw.iter().map(|v| Some(*v)).collect()))];
+    let tc = session(vec![current(), t]);
+    let path = tc.cache.schema_path();
+    let mut schema: SessionSchema =
+        serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    for topic in schema.topics.iter_mut().filter(|t| t.entry == "robot_pose") {
+        topic.fields[0].unit = Some("rad".to_string());
+        topic.fields[0].derived = !recorded;
+    }
+    std::fs::write(&path, serde_json::to_string(&schema).unwrap()).unwrap();
+    tc
+}
+
+/// The heading matched with `linear` at `t_s`.
+fn heading_at(tc: &TestCache, t_s: f64) -> f64 {
+    let view = spec(
+        &[CURRENT, "robot_pose.yaw"],
+        Some(("vesc1_current", AlignMethod::Linear, None)),
+    );
+    let b = frame(&query(tc), &view, (0.0, 100.0));
+    value_at(&b, "robot_pose.yaw", at(t_s)).expect("a heading")
+}
+
+#[test]
+fn linear_turns_a_derived_angle_the_short_way() {
+    use std::f64::consts::PI;
+    let near = |a: f64, b: f64| assert!((a - b).abs() < 1e-9, "{a} is not {b}");
+    // From just below pi to just above -pi (a turn of 0.2 rad through pi) and back.
+    let tc = headings(&[PI - 0.1, -PI + 0.1, PI - 0.1, PI - 0.3], false);
+    near(heading_at(&tc, 2.5), PI - 0.05);
+    near(heading_at(&tc, 7.5), -PI + 0.05);
+    near(heading_at(&tc, 12.5), -PI + 0.05);
+    near(heading_at(&tc, 17.5), PI - 0.05);
+    // No wrap between two samples: as any other number.
+    near(heading_at(&tc, 25.0), PI - 0.2);
+    // At a sample its own value.
+    assert_eq!(heading_at(&tc, 10.0), -PI + 0.1);
+}
+
+#[test]
+fn linear_leaves_a_recorded_angle_a_number() {
+    // A joint may turn further than pi, so its values are not wrapped.
+    let tc = headings(&[3.0, -3.0], true);
+    assert_eq!(heading_at(&tc, 5.0), 0.0);
 }

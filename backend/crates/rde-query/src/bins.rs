@@ -19,13 +19,11 @@ use crate::frame::{Frame, build_frame};
 use crate::points::{
     check_number, column, int64, null_stamp_rows, numbers, split_labels, unmatched,
 };
-use crate::result::{query_batch, result_metadata};
+use crate::result::{MAX_SPLITS, query_batch, result_metadata};
 use crate::run::{effective_window, kind_name};
 use crate::session::Ctx;
 use crate::{QueryError, intervals, meta};
 
-/// Split values shown on their own; the rest is one group, [`OTHER`].
-const MAX_SPLITS: usize = 15;
 /// The reserved split value of the groups beyond [`MAX_SPLITS`].
 const OTHER: &str = "__other__";
 /// From here on a float cannot count bins one by one.

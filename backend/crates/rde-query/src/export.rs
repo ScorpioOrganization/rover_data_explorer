@@ -37,6 +37,7 @@ use rde_model::{
 
 use crate::QueryError;
 use crate::events::events_rows;
+use crate::fields::resolve;
 use crate::frame::build_frame;
 use crate::run::{self, checked_keep, effective_window, kind_name};
 use crate::session::{Ctx, QueryOptions};
@@ -378,6 +379,7 @@ fn timeseries(
             ..align.clone()
         });
     }
+    refuse_sparse_list(ctx, &spec, &fields)?;
     let frame = build_frame(ctx, &spec, &fields, window)?;
     let outs = |schema: &Schema| -> Result<Vec<Out>, QueryError> {
         let t = index_of(schema, "t_ns")?;
@@ -411,6 +413,26 @@ fn timeseries(
     };
     let keep = keep.map(|k| ("rt_ns", k));
     write_query(ctx, &frame.sql, outs, keep, format, out)
+}
+
+/// `InvalidRequest` when `fields` or the split have a field of a list of messages whose topic is
+/// not the base. Such a field has several values at one time, so only its own topic can give the
+/// rows, and that would leave out samples of the base, the Y topic with the most messages.
+fn refuse_sparse_list(ctx: &Ctx, spec: &ViewSpec, fields: &[String]) -> Result<(), QueryError> {
+    let Some(base) = spec.default_base_entry(ctx.schema) else {
+        return Ok(());
+    };
+    let split = spec.encodings.split.iter().map(|s| &s.field);
+    for field in fields.iter().chain(split.filter(|f| *f != FieldRef::TIME)) {
+        let rf = resolve(ctx, field)?;
+        if rf.child && rf.entry != base {
+            return Err(QueryError::InvalidRequest(format!(
+                "{field} has several values per message: export it in a time series without \
+                 fields of {base}"
+            )));
+        }
+    }
+    Ok(())
 }
 
 /// The Table export: every row of the Table query, nan and inf kept.

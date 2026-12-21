@@ -26,6 +26,9 @@ pub const TOTAL_ROWS: &str = "rde.total_rows";
 /// rows of the window (by receive time)
 /// left out because their `stamp_ns` is null (ruling R-M2-3); "{}" if none.
 pub const NULL_STAMP_ROWS: &str = "rde.null_stamp_rows";
+/// TimeSeries: how many values of the split field are not drawn, as only the 15 with the most
+/// samples are; "0" when all are, or without a split (M3.22).
+pub const SPLIT_VALUES_LEFT_OUT: &str = "rde.split_values_left_out";
 /// Binned results: the width of the bins of the x axis as decimal text, in ns on a time axis; ""
 /// for categories (M3.4).
 pub const BIN_X: &str = "rde.bin_x";
