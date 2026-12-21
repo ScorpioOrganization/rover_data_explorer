@@ -606,3 +606,32 @@ fn multi_topic_stamped_export_with_a_condition() {
     // The other topic is matched on its stamps: its value of 175 s, not of 180 s.
     assert!(lines(&text)[1].ends_with(",5,175"), "{}", lines(&text)[1]);
 }
+
+#[test]
+fn a_list_field_beside_a_denser_topic_says_what_to_do() {
+    let mut devices = periodic("devices", 1.0);
+    devices.t_ns = vec![at(0.0), at(1.0)];
+    devices.children = vec![ChildSpec {
+        field: "data",
+        parent_row: vec![0, 0, 1],
+        cols: vec![("restarts", Col::I64(vec![Some(7), Some(0), Some(8)]))],
+    }];
+    let tc = build_session(600.0, vec![current(), devices], vec![]);
+    let q = query(&tc);
+    let restarts = "devices.data[].restarts";
+    let both = request(ViewKind::TimeSeries, &[CURRENT, restarts], (0.0, 10.0));
+    // The view draws both series, the file cannot hold them in one row per time.
+    q.run(&both).expect("the view");
+    let e = q
+        .export(&both, ExportFormat::Csv, &mut Vec::new())
+        .unwrap_err();
+    let text = "devices.data[].restarts has several values per message: export it in a time \
+                series without fields of vesc1_current";
+    assert!(
+        matches!(&e, QueryError::InvalidRequest(t) if t == text),
+        "{e:?}"
+    );
+    // Alone it is exported, one row per element.
+    let alone = csv(&q, &request(ViewKind::TimeSeries, &[restarts], (0.0, 10.0)));
+    assert_eq!(lines(&alone).len(), 4);
+}
