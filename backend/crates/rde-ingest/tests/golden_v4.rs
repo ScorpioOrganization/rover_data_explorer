@@ -17,7 +17,7 @@ use rde_model::{SessionSchema, TopicInfo};
 use rde_schema::{Registry, ResolvedBy, Semantics};
 
 /// Short core revision the session was recorded with.
-const GOLDEN_V4_REV: &str = "PENDING";
+const GOLDEN_V4_REV: &str = "0000000";
 
 const VOXELS: &str = "r3v_voxels_recording";
 
@@ -119,6 +119,8 @@ fn golden_v4_session_ingests_with_empty_entries() {
 #[test]
 fn golden_v4_manifest_matches_the_recorder() {
     assert_eq!(GOLDEN.manifest.recorder_revision, GOLDEN_V4_REV);
+    // The name of nobody's computer goes into the repository
+    assert_eq!(GOLDEN.manifest.rover_hostname, "gazebo-simulation");
     let recorder = GOLDEN.meta.recorder.as_ref().unwrap();
     assert_eq!(recorder.revision, GOLDEN_V4_REV);
     assert!(!GOLDEN.manifest.entries.is_empty());
