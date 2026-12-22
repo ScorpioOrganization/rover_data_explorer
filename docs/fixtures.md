@@ -8,7 +8,7 @@ rover_data_manager output ([data-formats.md](data-formats.md)). There are four f
 |---|---|---|---|---|
 | generated | `fixtures/generated/<case>/` and `<case>.expected.json` | `rde-fixtures generate` (M0.7) | 8 MB | [fixtures/generated/README.md](../fixtures/generated/README.md) |
 | real | `fixtures/real/` | trimmed excerpts of real sessions, `rde-fixtures trim` (M0.8) | 4 MB | [fixtures/real/README.md](../fixtures/real/README.md) |
-| golden | `fixtures/golden/<core-rev>/` | sessions recorded by the real recorder in simulation (M0.9) | 4 MB | `fixtures/golden/README.md` (added by M0.9, deferred: needs the simulation images) |
+| golden | `fixtures/golden/<core-rev>/` | sessions recorded by the real recorder in simulation: v4 (M4.11); v3 still open (M0.9) | 4 MB | [fixtures/golden/README.md](../fixtures/golden/README.md) |
 | sample | `fixtures/sample/` and `fixtures/sample.expected.json` | the synthetic sample session of the app, `rde-fixtures generate --case sample` (M0.11) | 3 MB | [fixtures/sample/README.md](../fixtures/sample/README.md) |
 
 ## Size rules
@@ -17,8 +17,8 @@ MB means 1,000,000 bytes. No committed file is above 2,000,000 bytes (unless
 `scripts/size_allowlist.txt` lists it) and everything below `fixtures/` together stays below
 20,000,000 bytes; `./dev check` runs `scripts/check_fixture_sizes.sh`. The family budgets above sum
 to 19 MB (generated 8, real 4, golden 4, sample 3; ruling R-M3-7). The generated family was raised from 6 to 8 MB by
-owner decision O6 (M3.1) and golden lowered from 6 to 4 MB, because nothing is committed to golden while M0.9 is
-deferred; when M0.9 needs more, it raises the golden budget and lowers another family in the same change. The
+owner decision O6 (M3.1) and golden lowered from 6 to 4 MB, because M0.9 is
+deferred. The v4 session of M4.11 takes 2.2 MB of it; when M0.9 needs more, it raises the golden budget and lowers another family in the same change. The
 generated family also keeps every file below 1,000,000 bytes (test `fixture_budget`).
 
 ## Names: `_` instead of `:`
