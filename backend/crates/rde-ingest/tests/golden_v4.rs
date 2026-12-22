@@ -191,11 +191,9 @@ fn golden_v4_floats_are_shortest() {
     let long = batches.iter().any(|batch| {
         let x = batch.column_by_name("pose.pose.position.x").unwrap();
         let x = x.as_primitive::<Float64Type>();
-        x.iter().flatten().any(|v| {
-            let digits = format!("{v:e}");
-            let mantissa = digits.split('e').next().unwrap();
-            mantissa.bytes().filter(u8::is_ascii_digit).count() > 6 && (v * 1e6).fract() != 0.0
-        })
+        x.iter()
+            .flatten()
+            .any(|v| format!("{v:.6}").parse::<f64>().unwrap() != v)
     });
     assert!(long);
 }
