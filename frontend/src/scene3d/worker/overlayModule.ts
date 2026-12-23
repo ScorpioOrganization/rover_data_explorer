@@ -220,5 +220,6 @@ class Overlays {
 /** Whether the server will answer the same request the same way again. */
 function isRefusal(e: unknown): boolean {
   if (!(e instanceof ApiError)) return false;
-  return e.status >= 400 && e.status < 500 && e.status !== 408 && e.status !== 429;
+  // a timeout, a conflict (ingesting, not ingested, stale) and too many requests pass
+  return e.status >= 400 && e.status < 500 && ![408, 409, 429].includes(e.status);
 }

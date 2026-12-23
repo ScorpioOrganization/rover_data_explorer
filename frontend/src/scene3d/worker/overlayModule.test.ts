@@ -452,6 +452,23 @@ describe("overlay module", () => {
     expect(w.of_("/pose").map((c) => c.query.get("color"))).toEqual(["events.text", null]);
   });
 
+  it("tries a track again, with its Color field, after a conflict that passes", async () => {
+    let fails = true;
+    const w = setup(
+      { pose: () => (fails ? apiErrorResponse(409, "ingesting") : track()) },
+      { color: "battery.level" },
+    );
+    w.show(2 * S);
+    await w.told({ failed: "ingesting", loading: false });
+    fails = false;
+    w.show(3 * S);
+    await w.told({ failed: null, path: 4, tNs: 3 * S });
+    expect(w.of_("/pose").map((c) => c.query.get("color"))).toEqual([
+      "battery.level",
+      "battery.level",
+    ]);
+  });
+
   it("is loading while it tries again", async () => {
     let fails = true;
     const held: (() => void)[] = [];
