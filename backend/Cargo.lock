@@ -1786,6 +1786,8 @@ dependencies = [
  "arrow",
  "parquet",
  "rde-voxels",
+ "serde",
+ "serde_json",
  "tempfile",
  "thiserror",
  "zstd",

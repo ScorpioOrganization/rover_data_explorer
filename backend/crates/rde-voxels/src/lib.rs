@@ -1,6 +1,8 @@
 //! Voxel replay, keyframes, level of detail and crop.
 
+mod build;
 mod config;
+mod index;
 mod replay;
 mod store;
 mod table;
@@ -8,7 +10,9 @@ mod table;
 pub mod testing;
 mod wire;
 
+pub use build::{BuildReport, build, voxel_dir};
 pub use config::VoxelConfig;
+pub use index::{DeltaRef, KeyframeRef, VoxelIndex};
 pub use replay::{InvalidReason, Replay, ReplayObserver, ReplaySummary, Segment, ValidityInterval};
 pub use store::{BlockStore, CropBox, CropMode};
 pub use table::read_updates;

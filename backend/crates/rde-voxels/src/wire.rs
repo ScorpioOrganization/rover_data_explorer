@@ -62,6 +62,8 @@ pub enum VoxelError {
     Decompress(String),
     #[error("cannot read voxel table: {0}")]
     Table(String),
+    #[error("cannot access the voxel cache: {0}")]
+    Cache(String),
 }
 
 /// The payload of `update`, decompressed. Payloads above [`MAX_PAYLOAD_BYTES`] are rejected

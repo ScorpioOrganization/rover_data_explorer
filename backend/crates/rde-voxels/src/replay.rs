@@ -2,11 +2,14 @@
 //!
 //! A history is valid from a FULL on. A DELTA is never applied to a map that is not valid.
 
+use serde::{Deserialize, Serialize};
+
 use crate::store::BlockStore;
 use crate::wire::{BlockKey, UpdateKind, VoxelError, VoxelUpdate, decode_payload};
 
 /// Why a stretch of time has no map.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum InvalidReason {
     /// Nothing but DELTAs so far.
     NoInitialFull,
@@ -20,9 +23,22 @@ pub enum InvalidReason {
     DecodeError,
 }
 
+impl InvalidReason {
+    /// The name in `validity.json` and in the `voxel_validity` events.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::NoInitialFull => "no_initial_full",
+            Self::SequenceGap => "sequence_gap",
+            Self::NewSession => "new_session",
+            Self::ResolutionMismatch => "resolution_mismatch",
+            Self::DecodeError => "decode_error",
+        }
+    }
+}
+
 /// A half open stretch `[t0_ns, t1_ns)`; `reason` is `None` exactly when it is valid. An invalid
 /// stretch carries the session and resolution of the message that started it.
-#[derive(Clone, PartialEq, Debug)]
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub struct ValidityInterval {
     pub t0_ns: i64,
     pub t1_ns: i64,
@@ -33,7 +49,7 @@ pub struct ValidityInterval {
 }
 
 /// A valid stretch with one session and resolution.
-#[derive(Clone, PartialEq, Debug)]
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub struct Segment {
     pub t0_ns: i64,
     pub t1_ns: i64,
