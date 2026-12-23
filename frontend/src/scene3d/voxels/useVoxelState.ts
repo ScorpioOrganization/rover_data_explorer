@@ -80,6 +80,8 @@ export function useVoxelState(
   status: VoxelStatus | null;
   /** Why there is no voxel map at all. */
   error: ApiError | null;
+  /** The view shows the final map, not the one of the playhead. */
+  isFinal: boolean;
 } {
   const sessionKey = useSessionStore((s) => s.key);
   const entry = spec.align?.base ?? null;
@@ -134,5 +136,5 @@ export function useVoxelState(
   }, [post, isOn, sessionKey, entry, info, track, colorMode, isFinal, cropEdgeM]);
 
   const failure = useMemo(() => asApiError(error), [error]);
-  return { status, error: failure };
+  return { status, error: failure, isFinal };
 }

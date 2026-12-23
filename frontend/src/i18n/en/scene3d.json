@@ -31,8 +31,6 @@
     },
     "voxels": {
       "loading": "Loading the voxel map",
-      "invalid": "No voxel map at this time. The recording of the map has a break here.",
-      "no_data": "No voxel map at this time: it is after the last voxel message of the session.",
       "too_large": "The voxel map of this time is too large to be drawn, even at its coarsest level of detail.",
       "no_level": "The voxel map of this time cannot be drawn. The recording had another resolution then, so its map may lack the coarser levels of detail or be too large.",
       "behind": "Loading the voxel map of the playhead. {{picture}}",
@@ -60,6 +58,19 @@
       "noNavigatorGpu": "This browser has no WebGPU. Use a current Chrome, Edge, Firefox or Safari, and check that WebGPU is not turned off.",
       "noAdapter": "The browser found no graphics adapter for WebGPU. Turn on hardware acceleration in its settings, or update the graphics driver.",
       "noOffscreenCanvas": "This browser cannot draw from a background worker (OffscreenCanvas). Update the browser."
+    },
+    "incomplete": {
+      "title": "Voxel map incomplete here",
+      "noHistory": "This session has no time with a complete voxel map.",
+      "jump": "Go to the nearest time with a map",
+      "reason": {
+        "no_initial_full": "the recording has not sent the whole map yet",
+        "sequence_gap": "messages of the voxel map are missing",
+        "new_session": "the voxel mapper was restarted and has not sent the whole map yet",
+        "resolution_mismatch": "the voxel edge changed and the whole map has not been sent yet",
+        "decode_error": "a message of the voxel map could not be read",
+        "no_data": "it is after the last voxel message of the session"
+      }
     }
   }
 }

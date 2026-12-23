@@ -27,6 +27,7 @@ import type {
   VoxelShow,
   VoxelStatus,
 } from "../voxels/messages";
+import { gapAt } from "../voxels/validity";
 import { CropOutline } from "./cropOutline";
 import { isTimeOf } from "./follow";
 import { Refused } from "./layers";
@@ -236,6 +237,12 @@ class VoxelMap {
     const at = await this.timeOf(source, want, signal);
     if (at === null) {
       this.invalid(source, "no_data", source.info.validity.at(-1)?.t1_ns ?? 0, null);
+      return;
+    }
+    // known without asking: the map is cleared at once
+    const known = want.tNs === null ? null : gapAt(source.info.validity, want.tNs);
+    if (known) {
+      this.invalid(source, known.reason, known.t0Ns, known.t1Ns);
       return;
     }
     const { gap } = source;

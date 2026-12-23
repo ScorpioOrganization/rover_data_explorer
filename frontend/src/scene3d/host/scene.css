@@ -41,3 +41,8 @@
   right: 0;
   top: 0;
 }
+
+/* The one note with a button: it takes clicks although the notes let them through. */
+.rde-scene3d-incomplete {
+  pointer-events: auto;
+}

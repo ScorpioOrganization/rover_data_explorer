@@ -179,3 +179,21 @@
 .rde-timeline-condition-row[data-mode="exclude"] rect {
   fill: var(--rde-c8);
 }
+
+.rde-timeline-voxel-span[data-valid="true"] {
+  fill: var(--rde-c3);
+}
+
+.rde-timeline-voxel-span[data-valid="false"] {
+  stroke: var(--rde-warn);
+}
+
+.rde-timeline-voxel-hatch {
+  stroke: var(--rde-warn);
+  stroke-width: 3;
+}
+
+.rde-timeline-voxel-resolution {
+  stroke: var(--rde-c8);
+  stroke-width: 2;
+}
