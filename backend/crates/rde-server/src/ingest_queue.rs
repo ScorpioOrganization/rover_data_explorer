@@ -162,6 +162,7 @@ impl IngestQueue {
             memory_budget_mib: config.ingest_memory_budget_mib,
             threads: config.effective_threads(),
             timing: config.timing(),
+            voxels: config.voxel_config(),
             registry: Arc::clone(&state.registry),
             semantics: Arc::clone(&state.semantics),
         };

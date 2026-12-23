@@ -13,6 +13,7 @@ use rde_formats::{
 };
 use rde_model::{Flattener, TopicInfo, leaf_paths};
 use rde_schema::{Registry, Resolution, ResolvedBy, Semantics};
+use rde_voxels::{BuildReport, VoxelConfig, VoxelError};
 
 use crate::cache::SessionCache;
 use crate::error::IngestError;
@@ -20,13 +21,15 @@ use crate::events::EventExtractor;
 use crate::parquet_out::TableWriters;
 use crate::pipeline::Progress;
 use crate::stats::EntryStats;
-use crate::voxel::{VoxelHistory, VoxelSink, voxel_field};
+use crate::voxel::{VoxelHistory, VoxelSink, build_cache, voxel_field};
 
 /// What every entry of one ingest shares.
 pub(crate) struct RunCtx<'a> {
     pub registry: &'a Registry,
     pub semantics: &'a Semantics,
     pub formats: &'a FormatRegistry,
+    /// What the voxel caches are built with.
+    pub voxels: &'a VoxelConfig,
     /// A Flattener holding more than this many bytes is drained to its table files.
     pub drain_bytes: usize,
     pub progress: &'a Progress<'a>,
@@ -53,6 +56,8 @@ pub(crate) struct EntryOutcome {
     /// (`cut_tail`): any leaf from format v4 on, before it a top level field of a single record.
     pub cut_tail_dropped: bool,
     pub voxel: Option<VoxelHistory>,
+    /// The voxel cache of a voxel entry, or why it could not be written.
+    pub voxel_cache: Option<Result<BuildReport, VoxelError>>,
     /// Rows of a voxel entry whose payload is no byte list, so it was not stored (its
     /// `data_offset`/`data_len` are null).
     pub unstored_payload_rows: Vec<u64>,
@@ -92,6 +97,7 @@ pub(crate) fn read_entry(
         stamp_offsets: done.stamp_offsets,
         cut_tail_dropped: done.cut_tail_dropped,
         voxel: done.voxel,
+        voxel_cache: done.voxel_cache,
         unstored_payload_rows: done.unstored_payload_rows,
     })
 }
@@ -132,6 +138,7 @@ struct Finished {
     stamp_offsets: Vec<u64>,
     cut_tail_dropped: bool,
     voxel: Option<VoxelHistory>,
+    voxel_cache: Option<Result<BuildReport, VoxelError>>,
     unstored_payload_rows: Vec<u64>,
 }
 
@@ -474,6 +481,7 @@ impl<'c, 'a> EntrySink<'c, 'a> {
             )?;
         }
         self.tables.close()?;
+        let mut voxel_cache = None;
         if let Some(voxel) = self.voxel.take() {
             let mut out = voxel.into_inner();
             out.flush()?;
@@ -482,6 +490,8 @@ impl<'c, 'a> EntrySink<'c, 'a> {
                 // The dropped record's payload was the last one written.
                 file.set_len(offset)?;
             }
+            // The table is closed and `updates.bin` has its final length.
+            voxel_cache = Some(build_cache(&self.work, &self.entry, self.ctx.voxels));
         }
         self.ctx.progress.poll();
         Ok(Finished {
@@ -491,6 +501,7 @@ impl<'c, 'a> EntrySink<'c, 'a> {
             stamp_offsets: self.stamp_offsets,
             cut_tail_dropped,
             voxel: self.history,
+            voxel_cache,
             unstored_payload_rows: self.unstored_payload_rows,
         })
     }

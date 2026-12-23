@@ -28,6 +28,7 @@ export const WARNING_CODES = [
   "unresolved_type",
   "clock_backwards",
   "voxel_history_break",
+  "voxel_cache_failed",
   "archive_damaged",
 ] as const;
 

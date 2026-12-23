@@ -167,7 +167,7 @@ The build reuses the unchanged parts, so it is short. The cache and your saved w
 | `voxels.keyframe_period_s` | `RDE_VOXELS__KEYFRAME_PERIOD_S` | `120.0` | same | Longest time between keyframes of the voxel map inside a stretch of valid history, in seconds. Above 0. |
 | `voxels.keyframe_changed_blocks` | `RDE_VOXELS__KEYFRAME_CHANGED_BLOCKS` | `300000` | same | A keyframe is also written after this many changed voxel blocks since the last one. At least 1. |
 | `voxels.lod_levels` | `RDE_VOXELS__LOD_LEVELS` | `[0.02, 0.08, 0.32]` | same | Voxel edge lengths of the levels of detail, in meters, ascending; the first one is the resolution the map is recorded at. At least one, all above 0. |
-| `voxels.coverage_cell_m` | `RDE_VOXELS__COVERAGE_CELL_M` | `0.5` | same | Edge of a ground cell of the voxel coverage table, in meters. Above 0. |
+| `voxels.coverage_cell_m` | `RDE_VOXELS__COVERAGE_CELL_M` | `0.5` | same | Edge of a ground cell of the voxel coverage table, in meters. Above 0. Changing a `voxels.*` value makes the cache of every session with a voxel entry stale; `rde ingest` always uses the default values. |
 | `allowed_hosts` | `RDE_ALLOWED_HOSTS` | `[]` | same | Extra host names the Host header check accepts, besides `localhost`, `127.0.0.1` and `[::1]`, which are always accepted (protection against DNS rebinding). Host names or IP addresses only: no port, scheme, `/` or whitespace. An IPv6 address goes in brackets, as in the Host header (`[fd00::5]`); a bare one is refused. |
 
 A key that holds a list takes it comma separated in the environment, for example

@@ -5,6 +5,7 @@ use std::path::Path;
 use serde::{Deserialize, Serialize};
 
 use rde_formats::{Manifest, SourceKind};
+use rde_voxels::VoxelConfig;
 
 use crate::stats::TimingConfig;
 
@@ -30,10 +31,34 @@ pub struct Meta {
     /// `Stale` when they differ from the caller's or are missing (a cache from before M3.30).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub timing: Option<TimingConfig>,
+    /// The `voxels.*` settings the voxel caches were built with; `None` in a session without a
+    /// voxel entry. `CacheDir::status` answers `Stale` when they differ from the caller's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub voxels: Option<VoxelSettings>,
     /// What the session manifest says about the recorder; `None` without a readable manifest
     /// (formats v1 to v3) and in caches from before M4.9.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub recorder: Option<RecorderMeta>,
+}
+
+/// [`rde_voxels::VoxelConfig`] as `meta.json` records it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct VoxelSettings {
+    pub keyframe_period_s: f64,
+    pub keyframe_changed_blocks: u64,
+    pub lod_levels: Vec<f64>,
+    pub coverage_cell_m: f64,
+}
+
+impl From<&VoxelConfig> for VoxelSettings {
+    fn from(config: &VoxelConfig) -> Self {
+        Self {
+            keyframe_period_s: config.keyframe_period_s,
+            keyframe_changed_blocks: config.keyframe_changed_blocks,
+            lod_levels: config.lod_levels.clone(),
+            coverage_cell_m: config.coverage_cell_m,
+        }
+    }
 }
 
 /// The recorder of a session, from its manifest (format v4).

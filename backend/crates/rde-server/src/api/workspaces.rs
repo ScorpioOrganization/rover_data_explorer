@@ -66,10 +66,12 @@ async fn require_ingested(state: &AppState, key: &SessionKey) -> Result<(), ApiE
     let state = state.clone();
     let key = key.clone();
     blocking(move || {
-        match state
-            .cache
-            .status(&key, &source_path, &state.config.timing())
-        {
+        match state.cache.status(
+            &key,
+            &source_path,
+            &state.config.timing(),
+            &state.config.voxel_config(),
+        ) {
             CacheStatus::Ingested => Ok(()),
             CacheStatus::Stale => Err(ApiError::stale(&key.0)),
             _ => Err(ApiError::not_ingested(&key.0)),

@@ -9,7 +9,7 @@ use clap::{Args, ValueEnum};
 use rde_formats::open_source;
 use rde_ingest::{
     CacheDir, CacheStatus, IngestError, IngestEvent, IngestOptions, IngestReport, ProgressSink,
-    SessionKey, TimingConfig, fingerprint, ingest,
+    SessionKey, TimingConfig, VoxelConfig, fingerprint, ingest,
 };
 use rde_schema::{Registry, Semantics};
 
@@ -128,6 +128,7 @@ fn load_options(args: &IngestArgs) -> Result<IngestOptions> {
         memory_budget_mib: args.memory_mib.unwrap_or(limits.memory_budget_mib),
         threads: args.threads.unwrap_or(limits.threads),
         timing: TimingConfig::default(),
+        voxels: VoxelConfig::default(),
         registry: Arc::new(registry),
         semantics: Arc::new(semantics),
     })
@@ -175,8 +176,14 @@ pub fn run(args: &IngestArgs, out: &mut dyn Write) -> Result<()> {
     let name = source.info().name.clone();
     let key = SessionKey::new(&name, &fingerprint(source.as_ref())?);
     let source_path = rde_ingest::source_path_text(&source.info().path);
-    // the CLI always ingests with the default timing keys (TimingConfig::default)
-    if cache.status(&key, &source_path, &TimingConfig::default()) == CacheStatus::Ingested {
+    // the CLI always ingests with the default timing and voxel keys
+    let status = cache.status(
+        &key,
+        &source_path,
+        &TimingConfig::default(),
+        &VoxelConfig::default(),
+    );
+    if status == CacheStatus::Ingested {
         // The stored report is what `--json` consumers expect; the text line is the sign for
         // people (and the fallback of a report that cannot be read).
         let stored = std::fs::read_to_string(cache.session(&key).report_path());

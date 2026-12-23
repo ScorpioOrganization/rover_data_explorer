@@ -31,6 +31,7 @@ fn small_budget_spills_row_groups() {
         memory_budget_mib: 4,
         threads: 1,
         timing: TimingConfig::default(),
+        voxels: rde_ingest::VoxelConfig::default(),
         registry: Arc::new(Registry::load(&repo().join("schemas/msgs")).unwrap()),
         semantics: Arc::new(Semantics::load(&repo().join("schemas/semantics")).unwrap()),
     };

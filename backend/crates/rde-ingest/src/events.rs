@@ -26,6 +26,10 @@ pub enum EventKind {
     Counter,
     Gap,
     VoxelBreak,
+    /// A valid or invalid stretch of a voxel map.
+    VoxelValidity,
+    /// The voxel size from the start of a segment on.
+    VoxelResolution,
 }
 
 impl EventKind {
@@ -36,6 +40,8 @@ impl EventKind {
             EventKind::Counter => "counter",
             EventKind::Gap => "gap",
             EventKind::VoxelBreak => "voxel_break",
+            EventKind::VoxelValidity => "voxel_validity",
+            EventKind::VoxelResolution => "voxel_resolution",
         }
     }
 }
@@ -45,7 +51,7 @@ impl EventKind {
 pub struct EventRow {
     pub entry: String,
     pub kind: EventKind,
-    /// `FieldInfo.field`; `None` for gaps and voxel breaks.
+    /// `FieldInfo.field`; `None` for gaps and the voxel kinds.
     pub field: Option<String>,
     /// The list element of a child table field: its key (`left_front`) or index; `None` for a
     /// field of the main table.

@@ -28,6 +28,7 @@ fn summary(state: &AppState, listing: &CacheListing, session: &IndexedSession) -
         key,
         &rde_ingest::source_path_text(&info.path),
         &state.config.timing(),
+        &state.config.voxel_config(),
     );
     let status = match state.queue.progress(key) {
         Some(progress) => CacheStatus::Ingesting { progress },
@@ -202,10 +203,12 @@ where
 {
     let source_path = lookup(&state, &key).await?;
     blocking(move || {
-        match state
-            .cache
-            .status(&key, &source_path, &state.config.timing())
-        {
+        match state.cache.status(
+            &key,
+            &source_path,
+            &state.config.timing(),
+            &state.config.voxel_config(),
+        ) {
             CacheStatus::Ingested => {}
             CacheStatus::Stale => return Err(ApiError::stale(&key.0)),
             _ => return Err(ApiError::not_ingested(&key.0)),

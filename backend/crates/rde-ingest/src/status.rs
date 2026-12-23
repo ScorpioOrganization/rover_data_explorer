@@ -3,9 +3,11 @@
 use std::fs;
 
 pub use rde_model::CacheStatus;
+use rde_voxels::VoxelConfig;
 
 use crate::cache::{CACHE_VERSION, CacheDir, INGEST_VERSION};
 use crate::key::{SessionKey, has_name, sanitized_name};
+use crate::meta::VoxelSettings;
 use crate::stats::TimingConfig;
 
 /// Text of `Failed` when the failure record cannot be read.
@@ -31,6 +33,18 @@ fn timing_of(text: &str) -> Option<TimingConfig> {
     serde_json::from_value(json.get("timing")?.clone()).ok()
 }
 
+/// Whether the `voxels` of a `meta.json` fit `voxels`: a session without a voxel entry records
+/// none and fits any.
+fn voxels_fit(text: &str, voxels: &VoxelConfig) -> bool {
+    let Ok(json) = serde_json::from_str::<serde_json::Value>(text) else {
+        return false;
+    };
+    json.get("voxels").is_none_or(|recorded| {
+        serde_json::from_value::<VoxelSettings>(recorded.clone())
+            .is_ok_and(|recorded| recorded == VoxelSettings::from(voxels))
+    })
+}
+
 /// The entry names of the sessions dir of a cache, read once (`CacheDir::listing`) so the
 /// status of many keys (`GET /sessions`) does not read the dir once per key.
 #[derive(Debug, Clone, Default)]
@@ -47,7 +61,8 @@ impl CacheDir {
     /// in `meta.json`: `source_path_text` of `SourceInfo::path`).
     ///
     /// 1. `<key>/meta.json` exists: `Ingested` when `cache_version` and `ingest_version` are the
-    ///    current ones and its `timing` equals `timing` (the caller's `timing.*` keys). Else the
+    ///    current ones, its `timing` equals `timing` (the caller's `timing.*` keys) and, in a
+    ///    session with a voxel entry, its `voxels` equals `voxels` (the `voxels.*` keys). Else the
     ///    cache is out of date: `Failed` when `<key>.failed.json` exists (ingesting it again
     ///    failed; a commit removes the record), else `Stale`. The CLI and a server with other
     ///    timing keys re-ingest instead of reading a cache that means something else.
@@ -63,8 +78,9 @@ impl CacheDir {
         key: &SessionKey,
         source_path: &str,
         timing: &TimingConfig,
+        voxels: &VoxelConfig,
     ) -> CacheStatus {
-        self.status_with(None, key, source_path, timing)
+        self.status_with(None, key, source_path, timing, voxels)
     }
 
     /// The entry names of the sessions dir now; empty when it cannot be read.
@@ -88,8 +104,9 @@ impl CacheDir {
         key: &SessionKey,
         source_path: &str,
         timing: &TimingConfig,
+        voxels: &VoxelConfig,
     ) -> CacheStatus {
-        self.status_with(Some(listing), key, source_path, timing)
+        self.status_with(Some(listing), key, source_path, timing, voxels)
     }
 
     fn status_with(
@@ -98,13 +115,15 @@ impl CacheDir {
         key: &SessionKey,
         source_path: &str,
         timing: &TimingConfig,
+        voxels: &VoxelConfig,
     ) -> CacheStatus {
         if let Ok(text) = fs::read_to_string(self.session(key).meta_path()) {
             return match versions(&text) {
                 Some((cache, ingest))
                     if cache == u64::from(CACHE_VERSION)
                         && ingest == u64::from(INGEST_VERSION)
-                        && timing_of(&text).as_ref() == Some(timing) =>
+                        && timing_of(&text).as_ref() == Some(timing)
+                        && voxels_fit(&text, voxels) =>
                 {
                     CacheStatus::Ingested
                 }

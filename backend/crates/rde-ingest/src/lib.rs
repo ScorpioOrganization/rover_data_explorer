@@ -28,6 +28,8 @@ pub use key::*;
 pub use meta::*;
 #[allow(unused_imports)]
 pub use pipeline::*;
+/// The voxel settings of [`IngestOptions`] and [`CacheDir::status`].
+pub use rde_voxels::VoxelConfig;
 #[allow(unused_imports)]
 pub use report::*;
 #[allow(unused_imports)]

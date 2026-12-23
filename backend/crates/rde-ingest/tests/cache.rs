@@ -42,6 +42,7 @@ fn meta(session_name: &str, ingest_version: u32) -> Meta {
         start_ns: 1,
         end_ns: 2,
         timing: Some(TimingConfig::default()),
+        voxels: None,
         recorder: None,
     }
 }
@@ -160,13 +161,23 @@ fn status_transitions() {
     let cache = CacheDir::new(tmp.path().to_path_buf());
     let key = SessionKey::new("name", &"c".repeat(64));
     assert_eq!(
-        cache.status(&key, "/data/name", &TimingConfig::default()),
+        cache.status(
+            &key,
+            "/data/name",
+            &TimingConfig::default(),
+            &rde_ingest::VoxelConfig::default()
+        ),
         CacheStatus::NotIngested
     );
 
     commit_meta(&cache, &key, &meta("name", INGEST_VERSION));
     assert_eq!(
-        cache.status(&key, "/data/name", &TimingConfig::default()),
+        cache.status(
+            &key,
+            "/data/name",
+            &TimingConfig::default(),
+            &rde_ingest::VoxelConfig::default()
+        ),
         CacheStatus::Ingested
     );
 
@@ -174,7 +185,12 @@ fn status_transitions() {
     let old = SessionKey::new("old", &"d".repeat(64));
     commit_meta(&cache, &old, &meta("old", 0));
     assert_eq!(
-        cache.status(&old, "/data/old", &TimingConfig::default()),
+        cache.status(
+            &old,
+            "/data/old",
+            &TimingConfig::default(),
+            &rde_ingest::VoxelConfig::default()
+        ),
         CacheStatus::Stale
     );
 
@@ -183,14 +199,24 @@ fn status_transitions() {
     let layout = SessionKey::new("layout", &"e".repeat(64));
     commit_meta(&cache, &layout, &other_layout);
     assert_eq!(
-        cache.status(&layout, "/data/layout", &TimingConfig::default()),
+        cache.status(
+            &layout,
+            "/data/layout",
+            &TimingConfig::default(),
+            &rde_ingest::VoxelConfig::default()
+        ),
         CacheStatus::Stale
     );
 
     let failed = SessionKey::new("bad", &"f".repeat(64));
     cache.write_failed(&failed, "ingest_io", "boom").unwrap();
     assert_eq!(
-        cache.status(&failed, "/data/bad", &TimingConfig::default()),
+        cache.status(
+            &failed,
+            "/data/bad",
+            &TimingConfig::default(),
+            &rde_ingest::VoxelConfig::default()
+        ),
         CacheStatus::Failed {
             code: "ingest_io".to_string(),
             reason: "boom".to_string()
@@ -205,7 +231,12 @@ fn status_transitions() {
     )
     .unwrap();
     assert_eq!(
-        cache.status(&failed, "/data/bad", &TimingConfig::default()),
+        cache.status(
+            &failed,
+            "/data/bad",
+            &TimingConfig::default(),
+            &rde_ingest::VoxelConfig::default()
+        ),
         CacheStatus::Failed {
             code: "internal".to_string(),
             reason: "old".to_string()
@@ -215,13 +246,23 @@ fn status_transitions() {
     // A committed ingest replaces the failure of an earlier run.
     commit_meta(&cache, &failed, &meta("bad", INGEST_VERSION));
     assert_eq!(
-        cache.status(&failed, "/data/bad", &TimingConfig::default()),
+        cache.status(
+            &failed,
+            "/data/bad",
+            &TimingConfig::default(),
+            &rde_ingest::VoxelConfig::default()
+        ),
         CacheStatus::Ingested
     );
 
     cache.remove(&key).unwrap();
     assert_eq!(
-        cache.status(&key, "/data/name", &TimingConfig::default()),
+        cache.status(
+            &key,
+            "/data/name",
+            &TimingConfig::default(),
+            &rde_ingest::VoxelConfig::default()
+        ),
         CacheStatus::NotIngested
     );
     cache.remove(&key).unwrap();
@@ -235,11 +276,21 @@ fn status_source_changed_is_stale() {
     commit_meta(&cache, &ingested, &meta("name", INGEST_VERSION));
     let changed = SessionKey("name-bbbbbbbbbbbb".to_string());
     assert_eq!(
-        cache.status(&changed, "/data/name", &TimingConfig::default()),
+        cache.status(
+            &changed,
+            "/data/name",
+            &TimingConfig::default(),
+            &rde_ingest::VoxelConfig::default()
+        ),
         CacheStatus::Stale
     );
     assert_eq!(
-        cache.status(&ingested, "/data/name", &TimingConfig::default()),
+        cache.status(
+            &ingested,
+            "/data/name",
+            &TimingConfig::default(),
+            &rde_ingest::VoxelConfig::default()
+        ),
         CacheStatus::Ingested
     );
 
@@ -249,7 +300,12 @@ fn status_source_changed_is_stale() {
     commit_meta(&cache, &longer, &meta("name-more", INGEST_VERSION));
     let other = SessionKey("name-dddddddddddd".to_string());
     assert_eq!(
-        cache.status(&other, "/data/name", &TimingConfig::default()),
+        cache.status(
+            &other,
+            "/data/name",
+            &TimingConfig::default(),
+            &rde_ingest::VoxelConfig::default()
+        ),
         CacheStatus::Stale,
         "sibling aaaa"
     );
@@ -260,7 +316,12 @@ fn status_source_changed_is_stale() {
         &meta("lonely-more", INGEST_VERSION),
     );
     assert_eq!(
-        cache.status(&lonely, "/data/lonely", &TimingConfig::default()),
+        cache.status(
+            &lonely,
+            "/data/lonely",
+            &TimingConfig::default(),
+            &rde_ingest::VoxelConfig::default()
+        ),
         CacheStatus::NotIngested
     );
 }
@@ -279,11 +340,21 @@ fn status_sibling_of_another_source_is_not_stale() {
     );
     let top = SessionKey("name-bbbbbbbbbbbb".to_string());
     assert_eq!(
-        cache.status(&top, "/data/name", &TimingConfig::default()),
+        cache.status(
+            &top,
+            "/data/name",
+            &TimingConfig::default(),
+            &rde_ingest::VoxelConfig::default()
+        ),
         CacheStatus::NotIngested
     );
     assert_eq!(
-        cache.status(&top, "/data/sub/name", &TimingConfig::default()),
+        cache.status(
+            &top,
+            "/data/sub/name",
+            &TimingConfig::default(),
+            &rde_ingest::VoxelConfig::default()
+        ),
         CacheStatus::Stale
     );
 }
@@ -325,7 +396,12 @@ fn remove_superseded_deletes_older_caches_of_the_source() {
         b"{}"
     );
     assert_eq!(
-        cache.status(&new, "/data/name", &TimingConfig::default()),
+        cache.status(
+            &new,
+            "/data/name",
+            &TimingConfig::default(),
+            &rde_ingest::VoxelConfig::default()
+        ),
         CacheStatus::Ingested
     );
     assert_eq!(cache.remove_superseded(&new, "/data/name").unwrap(), 0);
@@ -515,7 +591,12 @@ fn staging_commit_is_atomic_and_cleanup_removes_leftovers() {
     assert!(!committed.dir.join("old_only.txt").exists());
     assert!(tmp_dirs(&cache).is_empty(), "{:?}", tmp_dirs(&cache));
     assert_eq!(
-        cache.status(&key, "/data/name", &TimingConfig::default()),
+        cache.status(
+            &key,
+            "/data/name",
+            &TimingConfig::default(),
+            &rde_ingest::VoxelConfig::default()
+        ),
         CacheStatus::Ingested
     );
 
@@ -525,7 +606,12 @@ fn staging_commit_is_atomic_and_cleanup_removes_leftovers() {
     drop(staging);
     assert!(!dir.exists());
     assert_eq!(
-        cache.status(&key, "/data/name", &TimingConfig::default()),
+        cache.status(
+            &key,
+            "/data/name",
+            &TimingConfig::default(),
+            &rde_ingest::VoxelConfig::default()
+        ),
         CacheStatus::Ingested
     );
 
@@ -583,7 +669,8 @@ fn cleanup_without_a_cache_dir_is_zero() {
         cache.status(
             &SessionKey("a-000000000000".to_string()),
             "/data/a",
-            &TimingConfig::default()
+            &TimingConfig::default(),
+            &rde_ingest::VoxelConfig::default()
         ),
         CacheStatus::NotIngested
     );
@@ -752,20 +839,38 @@ fn status_is_stale_when_the_timing_differs() {
     commit_meta(&cache, &key, &meta("name", INGEST_VERSION));
     let default = TimingConfig::default();
     assert_eq!(
-        cache.status(&key, "/data/name", &default),
+        cache.status(
+            &key,
+            "/data/name",
+            &default,
+            &rde_ingest::VoxelConfig::default()
+        ),
         CacheStatus::Ingested
     );
     let other = TimingConfig {
         periodic_hold_factor: 4.0,
         ..default
     };
-    assert_eq!(cache.status(&key, "/data/name", &other), CacheStatus::Stale);
+    assert_eq!(
+        cache.status(
+            &key,
+            "/data/name",
+            &other,
+            &rde_ingest::VoxelConfig::default()
+        ),
+        CacheStatus::Stale
+    );
     // a cache from before the field existed is stale too
     let mut old = meta("name", INGEST_VERSION);
     old.timing = None;
     commit_meta(&cache, &key, &old);
     assert_eq!(
-        cache.status(&key, "/data/name", &default),
+        cache.status(
+            &key,
+            "/data/name",
+            &default,
+            &rde_ingest::VoxelConfig::default()
+        ),
         CacheStatus::Stale
     );
 }
@@ -776,7 +881,14 @@ fn a_failed_ingest_over_a_stale_cache_is_failed() {
     let cache = CacheDir::new(tmp.path().to_path_buf());
     let key = SessionKey("name-0123456789ab".to_string());
     let timing = TimingConfig::default();
-    let status = || cache.status(&key, "/data/name", &timing);
+    let status = || {
+        cache.status(
+            &key,
+            "/data/name",
+            &timing,
+            &rde_ingest::VoxelConfig::default(),
+        )
+    };
     let failed = CacheStatus::Failed {
         code: "ingest_io".to_string(),
         reason: "disk full".to_string(),
@@ -788,7 +900,13 @@ fn a_failed_ingest_over_a_stale_cache_is_failed() {
     cache.write_failed(&key, "ingest_io", "disk full").unwrap();
     assert_eq!(status(), failed);
     assert_eq!(
-        cache.status_in(&cache.listing(), &key, "/data/name", &timing),
+        cache.status_in(
+            &cache.listing(),
+            &key,
+            "/data/name",
+            &timing,
+            &rde_ingest::VoxelConfig::default()
+        ),
         failed
     );
     assert!(cache.session(&key).meta_path().is_file());
@@ -819,16 +937,34 @@ fn status_in_a_listing_looks_for_siblings_only_in_it() {
     let timing = TimingConfig::default();
     // The listing was taken before the sibling existed: no sibling, so not ingested.
     assert_eq!(
-        cache.status_in(&before, &changed, "/data/name", &timing),
+        cache.status_in(
+            &before,
+            &changed,
+            "/data/name",
+            &timing,
+            &rde_ingest::VoxelConfig::default()
+        ),
         CacheStatus::NotIngested
     );
     assert_eq!(
-        cache.status_in(&after, &changed, "/data/name", &timing),
+        cache.status_in(
+            &after,
+            &changed,
+            "/data/name",
+            &timing,
+            &rde_ingest::VoxelConfig::default()
+        ),
         CacheStatus::Stale
     );
     // The cache of the key itself is read directly, whatever the listing holds.
     assert_eq!(
-        cache.status_in(&before, &ingested, "/data/name", &timing),
+        cache.status_in(
+            &before,
+            &ingested,
+            "/data/name",
+            &timing,
+            &rde_ingest::VoxelConfig::default()
+        ),
         CacheStatus::Ingested
     );
 }

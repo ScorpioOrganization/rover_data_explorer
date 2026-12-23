@@ -19,6 +19,7 @@ The converted data can be made again from the sessions at any time. The saved wo
     tables/<entry>__<field>.parquet   child table of a message array field
     events.parquet             state bands, counter steps, gaps, voxel breaks
     voxels/<entry>/updates.bin payloads of a voxel stream entry, as recorded
+    voxels/<entry>/...         keyframes, deltas and their index, see "Voxel cache"
     workspaces/                saved workspaces (written by the server)
   <key>.tmp-<pid>-<n>/         an ingest in progress, or an old cache being removed
   <key>.kept-<pid>-<n>/        an old cache kept because its workspaces could not move (see below)
@@ -85,6 +86,7 @@ ingest of older files that ends last does not remove it). A session of the same 
 | `ingested_at` | RFC 3339 UTC time the cache was complete, nanoseconds |
 | `start_ns`, `end_ns` | session bounds, as in `schema.json` |
 | `timing` | the `[timing]` settings the ingest used (`docs/configuration.md`); the CLI uses the defaults. A cache whose `timing` differs from the settings of the reader, or that has none, is `stale`, so the next ingest makes it match |
+| `voxels` | the `voxels.*` settings the voxel caches were built with (`docs/configuration.md`); the CLI uses the defaults. Only in a session with a voxel entry, and then a cache whose `voxels` differs from the settings of the reader is `stale`, as with `timing` |
 | `recorder` | what the session manifest says about the recorder (format v4): `revision` (git revision of the rover software, or `unknown`), `hostname`, `start_time_utc` (RFC 3339, milliseconds), `timezone`, `utc_offset_s`; left out without a readable manifest |
 
 All times in the cache are nanoseconds since the Unix epoch (UTC), as the recorder writes them.
@@ -164,12 +166,12 @@ pose = pd.read_parquet(f"{cache}/tables/robot_pose.parquet")
 | Column | Type | Meaning |
 |---|---|---|
 | `entry` | Utf8 | entry name |
-| `kind` | Utf8 | `state`, `counter`, `gap`, `voxel_break` |
-| `field` | Utf8, nullable | field reference of a `state` or `counter` row; null for `gap` and `voxel_break` |
+| `kind` | Utf8 | `state`, `counter`, `gap`, `voxel_break`, `voxel_validity`, `voxel_resolution` |
+| `field` | Utf8, nullable | field reference of a `state` or `counter` row; null for `gap` and the voxel kinds |
 | `t0_ns`, `t1_ns` | Int64 | start and end of the event (equal for a point event) |
 | `label` | Utf8 | see below |
-| `value` | Int64, nullable | the value of a `state` or `counter` row |
-| `element` | Utf8, nullable | the list element of a child table field, see "Events of list elements"; null for a main table field, `gap` and `voxel_break` |
+| `value` | Int64, nullable | the value of a `state` or `counter` row; 1 (valid) or 0 of a `voxel_validity` row |
+| `element` | Utf8, nullable | the list element of a child table field, see "Events of list elements"; null for a main table field, `gap` and the voxel kinds |
 
 Rows are sorted by `t0_ns`.
 
@@ -183,6 +185,11 @@ Rows are sorted by `t0_ns`.
   `label` is `silent`.
 - `voxel_break`: a break of a voxel stream's history at that record; `label` is
   `delta_before_full`, `sequence_gap` or `new_session` (see `voxel_history_break`).
+- `voxel_validity` (lane `voxel_validity:<entry>`): one row per stretch of the voxel history
+  ([Voxel cache](#voxel-cache)): `valid` with `value` 1, or why there is no map with `value` 0:
+  `no_initial_full`, `sequence_gap`, `new_session`, `resolution_mismatch`, `decode_error`.
+- `voxel_resolution` (lane `voxel_resolution:<entry>`): a point event at the start of every
+  segment (a valid stretch with one voxelizer session and resolution), `label` like `0.02 m`.
 
 ### Events of list elements
 
@@ -215,6 +222,49 @@ ordinary columns. `data_len` carries the role `voxel_stream` of the payload it s
 topic is a voxel stream when one of its `fields` has that role. The payload of row `k` is `updates.bin[data_offset[k] : data_offset[k] +
 data_len[k]]`.
 
+## Voxel cache
+
+At the end of reading a voxel entry the ingest replays its history (crate `rde-voxels`) and writes
+next to `updates.bin`:
+
+```text
+voxels/<entry>/
+  index.parquet            one row per keyframe and delta
+  keyframes/<t_ns>.bin.zst the whole map after every update up to t_ns: a FULL payload, zstd
+  deltas.bin               the applied DELTAs
+  validity.json            where the history can be trusted
+  lod/<level>/keyframes/   the same for the coarser levels of `voxels.lod_levels` above 0
+  lod/<level>/deltas.bin   (not written yet)
+```
+
+A keyframe is written at every FULL, after `voxels.keyframe_period_s`, and after
+`voxels.keyframe_changed_blocks` changed blocks. There is none where the map is not valid. The map
+at a valid time `t` is the latest keyframe not after `t` in the same valid stretch, with the deltas
+`(keyframe t_ns, t]` applied in order. Receive times that step back count as the latest time before
+them, so the times of the cache never decrease.
+
+`deltas.bin` is a run of records, little endian: `i64 t_ns`, `u32 n`, then `n` blocks of 16 bytes
+as in a DELTA payload ([data-formats.md](data-formats.md#voxel-stream)). A heartbeat has `n` 0.
+
+| Column of `index.parquet` | Type | Meaning |
+|---|---|---|
+| `lod` | UInt8 | level, 0 is the recorded resolution |
+| `t_ns` | Int64 | receive time of the update |
+| `sequence`, `session` | UInt64 | of the update |
+| `kind` | Utf8 | `keyframe` or `delta` |
+| `offset` | UInt64 | of the record in `deltas.bin`; 0 for a keyframe |
+| `len` | UInt64 | bytes of the record, or of the compressed keyframe file |
+| `blocks` | UInt32 | blocks of the record, or of the map |
+| `segment` | UInt32 | index into `segments` of `validity.json` |
+
+`validity.json` is `{"validity": [...], "segments": [...]}`. A stretch of `validity` is half open:
+`t0_ns`, `t1_ns`, `valid`, `reason` (null when valid, else as the `voxel_validity` labels),
+`session`, `resolution`. A segment has `t0_ns`, `t1_ns`, `session`, `resolution`. The history ends
+1 ns after its last update.
+
+When the cache cannot be built the session is complete without it and the entry has the warning
+`voxel_cache_failed`.
+
 ## report.json
 
 The `IngestReport`: `session_key`, `seconds` the ingest took, and per entry `entry`, `file` (the
@@ -241,6 +291,7 @@ per entry ones; the codes marked "session list only" are added by the sessions A
 | `unresolved_type` | the entry name | no message type fits, columns are inferred from the records; session list only, one per topic |
 | `clock_backwards` | | the receive time stepped back `count` times; rows keep the file order |
 | `voxel_history_break` | `delta_before_full`, `sequence_gap:<a>:<b>` or `new_session` | a DELTA before the first FULL of a session, a sequence step from `a` to `b` other than +1, a new voxelizer session |
+| `voxel_cache_failed` | the reason | the voxel cache of the entry (keyframes, deltas, index) could not be built; the tables and `updates.bin` are complete |
 | `archive_damaged` | the first file not kept, or `after <path>` of the last one kept | a `.tar.xz` is cut or damaged; every file completed before the damage is in the cache, the rest is not (nor the last file before damage that shows up between two files, when the copy holds wrong bytes). Its row in `report.json` has `records` 0 and an empty `format`. An archive without one complete file fails the ingest |
 
 A code carries at most 20 warnings with distinct details per entry (`MAX_WARNING_DETAILS`); the
@@ -292,3 +343,4 @@ constant and its row.
 | 3 | M3.2 | derived columns yaw, pitch, roll, speed ([derived-fields.md](derived-fields.md)); position roles of `geometry_msgs/Pose` and of the poses of `nav_msgs/Path`; units of `scorpio_interfaces/RouterboardLink` |
 | 4 | M3.25 | `events.parquet` has the column `element` and rows of list elements (`state` and `counter` fields of child tables); `position` and `element_key` of child tables in `schema.json`; role `state` only on bool, integer and enum fields, else the topic note `state_role_ignored` (`cache_version` 2) |
 | 5 | M4.9 | session manifest of format v4: `resolved_by` `manifest`, timing decided by the manifest for latched entries, notes `recorder_filter_period` and `manifest_type_differs`, `recorder` in `meta.json`, warning `manifest_unreadable`; the last record of a v4 entry is dropped when it lacks a leaf of its type |
+| 6 | M6.4 | voxel cache (`index.parquet`, `keyframes/`, `deltas.bin`, `validity.json`); events `voxel_validity` and `voxel_resolution`; `voxels` in `meta.json` |

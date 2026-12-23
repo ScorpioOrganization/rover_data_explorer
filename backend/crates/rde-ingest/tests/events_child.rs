@@ -425,6 +425,7 @@ fn the_restart_of_a_device_in_the_sample_session_is_one_event_of_that_device() {
             memory_budget_mib,
             threads,
             timing: TimingConfig::default(),
+            voxels: rde_ingest::VoxelConfig::default(),
             registry: Arc::new(Registry::load(&repo.join("schemas/msgs")).unwrap()),
             semantics: Arc::new(Semantics::load(&repo.join("schemas/semantics")).unwrap()),
         };

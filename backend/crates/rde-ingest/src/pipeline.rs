@@ -20,6 +20,7 @@ use rde_formats::{
 };
 use rde_model::{SessionSchema, SessionWarning, TopicInfo, TopicNote};
 use rde_schema::{Registry, ResolvedBy, Semantics, normalize_type_name};
+use rde_voxels::VoxelConfig;
 
 use crate::cache::{CACHE_VERSION, CacheDir, INGEST_VERSION, SessionCache, Staging};
 use crate::derive::append_derived;
@@ -28,10 +29,11 @@ use crate::error::IngestError;
 use crate::events::{EventRow, gap_rows, write_events};
 use crate::fingerprint::fingerprint;
 use crate::key::{EntryReport, IngestEvent, IngestReport, SessionKey};
-use crate::meta::{Meta, RecorderMeta, source_path_text};
+use crate::meta::{Meta, RecorderMeta, VoxelSettings, source_path_text};
 use crate::report::{add_warning, entry_warnings, unreadable_reason};
 use crate::stats::TimingConfig;
 use crate::timing::timing_note;
+use crate::voxel::cache_events;
 
 /// Work dirs of the entry jobs inside the staging dir; removed before the commit.
 const WORK_DIR: &str = ".work";
@@ -55,6 +57,8 @@ pub struct IngestOptions {
     /// Worker threads; 0 = all cores.
     pub threads: usize,
     pub timing: TimingConfig,
+    /// What the voxel cache of a voxel entry is built with (the `voxels.*` keys).
+    pub voxels: VoxelConfig,
     pub registry: Arc<Registry>,
     pub semantics: Arc<Semantics>,
 }
@@ -312,6 +316,7 @@ fn run(
         registry: &opts.registry,
         semantics: &opts.semantics,
         formats: &formats,
+        voxels: &opts.voxels,
         drain_bytes,
         progress: &progress,
     };
@@ -512,6 +517,7 @@ fn finalize(
     let mut topics = Vec::new();
     let mut reports = Vec::new();
     let mut events: Vec<EventRow> = Vec::new();
+    let mut has_voxels = false;
     for outcome in outcomes {
         let entry = outcome.info.entry_name.clone();
         let recorded = manifest
@@ -570,6 +576,14 @@ fn finalize(
                 add_warning(&mut warnings, "voxel_history_break", detail, 1);
             }
             events.extend(history.events);
+            has_voxels = true;
+        }
+        match outcome.voxel_cache {
+            Some(Ok(built)) => events.extend(cache_events(&entry, &built)),
+            Some(Err(e)) => {
+                add_warning(&mut warnings, "voxel_cache_failed", &e.to_string(), 1);
+            }
+            None => {}
         }
 
         append_derived(
@@ -674,6 +688,7 @@ fn finalize(
             start_ns,
             end_ns,
             timing: Some(opts.timing),
+            voxels: has_voxels.then(|| VoxelSettings::from(&opts.voxels)),
             recorder: manifest.as_ref().map(RecorderMeta::from),
         },
     )?;

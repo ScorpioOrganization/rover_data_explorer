@@ -5,10 +5,13 @@
 
 use std::borrow::Cow;
 use std::io::{self, Write};
+use std::path::Path;
 
 use rde_formats::{RawRecord, Value};
 use rde_schema::{Registry, Role, Semantics};
+use rde_voxels::{BuildReport, VoxelConfig, VoxelError, build, read_updates, voxel_dir};
 
+use crate::cache::SessionCache;
 use crate::events::{EventKind, EventRow};
 
 /// `kind` of a VoxelMapUpdate that replaces the whole map (`FULL=1` of the message).
@@ -31,6 +34,68 @@ pub(crate) fn voxel_field(
             semantics.entry_field(entry, Some(full_type), &f.name).role == Some(Role::VoxelStream)
         })
         .map(|f| f.name.clone())
+}
+
+/// Builds the voxel cache of `entry` from its table and `updates.bin` in `work`. A failure leaves
+/// `updates.bin` alone and nothing of the cache.
+pub(crate) fn build_cache(
+    work: &SessionCache,
+    entry: &str,
+    config: &VoxelConfig,
+) -> Result<BuildReport, VoxelError> {
+    let result = read_updates(&work.table_path(entry), &work.voxel_updates_path(entry))
+        .and_then(|updates| build(updates, &work.dir, entry, config));
+    if let Err(e) = &result {
+        tracing::warn!("cannot build the voxel cache of {entry}: {e}");
+        remove_partial(&voxel_dir(&work.dir, entry));
+    }
+    result
+}
+
+/// Removes everything in the voxel dir but `updates.bin`; what cannot be removed stays.
+fn remove_partial(dir: &Path) {
+    let Ok(items) = std::fs::read_dir(dir) else {
+        return;
+    };
+    for item in items.flatten() {
+        if item.file_name() == "updates.bin" {
+            continue;
+        }
+        let path = item.path();
+        let removed = if path.is_dir() {
+            std::fs::remove_dir_all(&path)
+        } else {
+            std::fs::remove_file(&path)
+        };
+        if let Err(e) = removed {
+            tracing::warn!("cannot remove {}: {e}", path.display());
+        }
+    }
+}
+
+/// The `voxel_validity` events (one per interval) and `voxel_resolution` events (one per segment
+/// start) of a built cache.
+pub(crate) fn cache_events(entry: &str, report: &BuildReport) -> Vec<EventRow> {
+    let row = |kind, t0_ns, t1_ns, label: String, value| EventRow {
+        entry: entry.to_string(),
+        kind,
+        field: None,
+        element: None,
+        t0_ns,
+        t1_ns,
+        label,
+        value,
+    };
+    let validity = report.validity.iter().map(|v| {
+        let label = v.reason.map_or("valid", |r| r.as_str()).to_string();
+        let value = Some(i64::from(v.valid));
+        row(EventKind::VoxelValidity, v.t0_ns, v.t1_ns, label, value)
+    });
+    let resolutions = report.segments.iter().map(|s| {
+        let label = format!("{} m", s.resolution);
+        row(EventKind::VoxelResolution, s.t0_ns, s.t0_ns, label, None)
+    });
+    validity.chain(resolutions).collect()
 }
 
 /// The bytes of a payload value as recorded: `Bytes`, a `NumList` of integers 0..=255, or an
@@ -275,6 +340,26 @@ mod tests {
         assert_eq!(sink.written(), 300 * MIB as u64);
         let out = flattener.finish();
         assert_eq!(out.tables[0].1.num_rows(), 300);
+    }
+
+    #[test]
+    fn a_failed_cache_leaves_only_updates_bin() {
+        let tmp = tempfile::tempdir().unwrap();
+        let work = SessionCache {
+            dir: tmp.path().to_path_buf(),
+        };
+        let updates = work.voxel_updates_path("v");
+        std::fs::create_dir_all(updates.with_file_name("keyframes")).unwrap();
+        std::fs::write(&updates, b"xyz").unwrap();
+        std::fs::write(updates.with_file_name("deltas.bin"), b"half").unwrap();
+        // There is no table of the entry, so the build fails.
+        let result = build_cache(&work, "v", &VoxelConfig::default());
+        assert!(matches!(result, Err(VoxelError::Table(_))), "{result:?}");
+        let left: Vec<_> = std::fs::read_dir(voxel_dir(tmp.path(), "v"))
+            .unwrap()
+            .map(|e| e.unwrap().file_name())
+            .collect();
+        assert_eq!(left, ["updates.bin"]);
     }
 
     #[test]

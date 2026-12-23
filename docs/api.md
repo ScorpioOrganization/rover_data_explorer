@@ -386,6 +386,7 @@ machine readable and never shown as it is (empty where the table says nothing).
 | `unresolved_type` | the entry name; one warning per topic, `count` 1 |
 | `clock_backwards` | |
 | `voxel_history_break` | `delta_before_full`, `sequence_gap:<a>:<b>` or `new_session` |
+| `voxel_cache_failed` | why the voxel cache (keyframes and index) could not be built; the rest of the session is complete |
 | `archive_damaged` | where a cut or damaged `.tar.xz` stops: the path of the first file not kept, or `after <path>` of the last one kept when a cut falls between files; the files before it are in the cache |
 
 A code carries at most 20 warnings with distinct details per entry; past that one more warning of

@@ -30,6 +30,7 @@ fn options(threads: usize) -> IngestOptions {
         memory_budget_mib: 512,
         threads,
         timing: TimingConfig::default(),
+        voxels: rde_ingest::VoxelConfig::default(),
         registry: Arc::new(Registry::load(&repo().join("schemas/msgs")).unwrap()),
         semantics: Arc::new(Semantics::load(&repo().join("schemas/semantics")).unwrap()),
     }
@@ -679,7 +680,12 @@ fn ingest_failure_leaves_no_partial_cache() {
     assert!(!cache.session(&key).dir.exists());
     // The failure record carries the code of the error and its text.
     assert_eq!(
-        cache.status(&key, "", &TimingConfig::default()),
+        cache.status(
+            &key,
+            "",
+            &TimingConfig::default(),
+            &rde_ingest::VoxelConfig::default()
+        ),
         rde_ingest::CacheStatus::Failed {
             code: error.code().to_string(),
             reason: error.to_string(),

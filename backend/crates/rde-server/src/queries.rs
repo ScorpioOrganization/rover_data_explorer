@@ -206,6 +206,8 @@ struct Inner {
     max_open: usize,
     /// The `timing.*` keys, for `CacheDir::status`.
     timing: rde_ingest::TimingConfig,
+    /// The `voxels.*` keys, for `CacheDir::status`.
+    voxels: rde_ingest::VoxelConfig,
 }
 
 /// The pools of the open sessions; clones share them.
@@ -240,6 +242,7 @@ impl SessionQueries {
                 pool_size: config.query_pool_size,
                 max_open: config.query_max_open_sessions,
                 timing: config.timing(),
+                voxels: config.voxel_config(),
             }),
         }
     }
@@ -267,7 +270,7 @@ impl SessionQueries {
     fn status_at(&self, key: &SessionKey, source_path: &str) -> CacheStatus {
         self.inner
             .cache
-            .status(key, source_path, &self.inner.timing)
+            .status(key, source_path, &self.inner.timing, &self.inner.voxels)
     }
 
     /// `Ok` for an ingested session, `409 stale` or `409 not_ingested` otherwise.

@@ -387,6 +387,7 @@ pub fn build_session_in(
         end_ns,
         // the default timing keys, which a server of the default configuration expects
         timing: Some(rde_ingest::TimingConfig::default()),
+        voxels: None,
         recorder: None,
     };
     std::fs::write(
@@ -650,6 +651,7 @@ pub fn open_fixture_with(case: &str, opts: QueryOptions) -> SessionQuery {
                     memory_budget_mib: 256,
                     threads: 2,
                     timing: TimingConfig::default(),
+                    voxels: rde_ingest::VoxelConfig::default(),
                     registry: Arc::new(
                         Registry::load(&repo().join("schemas/msgs")).expect("registry"),
                     ),

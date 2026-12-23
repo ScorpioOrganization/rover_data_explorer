@@ -54,6 +54,7 @@ fn run(path: &Path) -> Ingested {
         memory_budget_mib: 512,
         threads: 2,
         timing: cfg(),
+        voxels: rde_ingest::VoxelConfig::default(),
         registry: Arc::new(Registry::load(&repo().join("schemas/msgs")).unwrap()),
         semantics: Arc::new(Semantics::load(&repo().join("schemas/semantics")).unwrap()),
     };

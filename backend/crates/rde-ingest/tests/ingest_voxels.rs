@@ -10,11 +10,12 @@ use arrow::record_batch::RecordBatch;
 use parquet::arrow::arrow_reader::ParquetRecordBatchReaderBuilder;
 use rde_formats::DirSource;
 use rde_ingest::{
-    CacheDir, IngestEvent, IngestOptions, IngestReport, ProgressSink, SessionCache, SessionKey,
-    TimingConfig, ingest,
+    CacheDir, CacheStatus, IngestEvent, IngestOptions, IngestReport, ProgressSink, SessionCache,
+    SessionKey, TimingConfig, VoxelConfig, ingest,
 };
 use rde_model::SessionSchema;
 use rde_schema::{Registry, Semantics};
+use rde_voxels::{VoxelIndex, voxel_dir};
 use serde_json::Value as Json;
 use sha2::{Digest, Sha256};
 
@@ -30,6 +31,7 @@ fn options() -> IngestOptions {
         memory_budget_mib: 512,
         threads: 2,
         timing: TimingConfig::default(),
+        voxels: VoxelConfig::default(),
         registry: Arc::new(Registry::load(&repo().join("schemas/msgs")).unwrap()),
         semantics: Arc::new(Semantics::load(&repo().join("schemas/semantics")).unwrap()),
     }
@@ -291,4 +293,245 @@ fn ingest_voxels_payload_not_bytes_is_reported() {
         "{:?}",
         v.warnings
     );
+}
+
+/// Ingests the only session of the generated case `case` below `tmp`.
+fn run_case(case: &str, tmp: &Path) -> (CacheDir, SessionKey, String) {
+    let data = repo().join("fixtures/generated").join(case);
+    let session = std::fs::read_dir(data)
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .find(|p| p.is_dir())
+        .unwrap();
+    let source = DirSource::open(&session).unwrap();
+    let cache = CacheDir::new(tmp.join("cache"));
+    let report = ingest(&source, &cache, &options(), &NoProgress).unwrap();
+    let source_path = rde_ingest::source_path_text(&session);
+    (cache, report.session_key, source_path)
+}
+
+/// `(t0_ns, t1_ns, label, value)` of the events of `kind` of `entry`.
+fn events_of(
+    session: &SessionCache,
+    entry: &str,
+    kind: &str,
+) -> Vec<(i64, i64, String, Option<i64>)> {
+    let mut out = Vec::new();
+    for b in batches(&session.events_path()) {
+        let text = |name: &str| {
+            b.column_by_name(name)
+                .unwrap()
+                .as_any()
+                .downcast_ref::<StringArray>()
+                .unwrap()
+                .clone()
+        };
+        let int = |name: &str| {
+            b.column_by_name(name)
+                .unwrap()
+                .as_any()
+                .downcast_ref::<Int64Array>()
+                .unwrap()
+                .clone()
+        };
+        let (entries, kinds, fields, labels) =
+            (text("entry"), text("kind"), text("field"), text("label"));
+        let (t0, t1, value) = (int("t0_ns"), int("t1_ns"), int("value"));
+        for i in 0..b.num_rows() {
+            if entries.value(i) == entry && kinds.value(i) == kind {
+                assert!(fields.is_null(i));
+                out.push((
+                    t0.value(i),
+                    t1.value(i),
+                    labels.value(i).to_string(),
+                    value.is_valid(i).then(|| value.value(i)),
+                ));
+            }
+        }
+    }
+    out
+}
+
+#[test]
+fn ingest_writes_voxel_events() {
+    const VOXELS: &str = "r3v_voxels_recording";
+    let tmp = tempfile::tempdir().unwrap();
+    let (cache, key, _) = run_case("voxels_gap", tmp.path());
+    let session = cache.session(&key);
+    let t = i64s(&batches(&session.table_path(VOXELS)), "t_ns");
+    assert_eq!(t.len(), 12);
+    let end = t[11] + 1;
+
+    let interval = |t0: i64, t1: i64, label: &str| {
+        (t0, t1, label.to_string(), Some(i64::from(label == "valid")))
+    };
+    assert_eq!(
+        events_of(&session, VOXELS, "voxel_validity"),
+        [
+            interval(t[0], t[2], "valid"),
+            interval(t[2], t[5], "sequence_gap"),
+            interval(t[5], t[6], "valid"),
+            interval(t[6], t[8], "new_session"),
+            interval(t[8], t[10], "valid"),
+            interval(t[10], end, "valid"),
+        ]
+    );
+    let start = |at: i64, label: &str| (at, at, label.to_string(), None);
+    assert_eq!(
+        events_of(&session, VOXELS, "voxel_resolution"),
+        [
+            start(t[0], "0.02 m"),
+            start(t[5], "0.02 m"),
+            start(t[8], "0.02 m"),
+            start(t[10], "0.08 m"),
+        ]
+    );
+    let breaks: Vec<(i64, String)> = events_of(&session, VOXELS, "voxel_break")
+        .into_iter()
+        .map(|(t0, _, label, _)| (t0, label))
+        .collect();
+    assert_eq!(
+        breaks,
+        [
+            (t[3], "sequence_gap".to_string()),
+            (t[7], "new_session".to_string()),
+            (t[7], "delta_before_full".to_string()),
+        ]
+    );
+    let index = VoxelIndex::open(&voxel_dir(&session.dir, VOXELS)).unwrap();
+    assert!(index.keyframe_at(0, t[0]).is_some());
+    assert!(index.keyframe_at(0, t[3]).is_none());
+}
+
+#[test]
+fn ingest_voxel_cache_row_in_cache_doc() {
+    let text = std::fs::read_to_string(repo().join("docs/cache.md")).unwrap();
+    let table = text.split("### Ingest versions").nth(1).unwrap();
+    assert!(
+        table
+            .lines()
+            .any(|l| l.starts_with('|') && l.contains("| M6.4 |")),
+        "no row for M6.4"
+    );
+}
+
+#[test]
+fn other_voxel_settings_make_a_voxel_session_stale() {
+    let ingested_with = VoxelConfig {
+        lod_levels: vec![0.02, 0.08, 0.32],
+        ..VoxelConfig::default()
+    };
+    let other = VoxelConfig {
+        lod_levels: vec![0.02, 0.16],
+        ..VoxelConfig::default()
+    };
+    let timing = TimingConfig::default();
+    for (case, with_other) in [
+        ("voxels_basic", CacheStatus::Stale),
+        ("v3_basic", CacheStatus::Ingested),
+    ] {
+        let tmp = tempfile::tempdir().unwrap();
+        let (cache, key, source_path) = run_case(case, tmp.path());
+        let status = |voxels| cache.status(&key, &source_path, &timing, voxels);
+        assert_eq!(status(&ingested_with), CacheStatus::Ingested, "{case}");
+        assert_eq!(status(&other), with_other, "{case}");
+    }
+}
+
+/// `VmHWM` of this process in KiB.
+fn peak_kib() -> u64 {
+    std::fs::read_to_string("/proc/self/status")
+        .unwrap()
+        .lines()
+        .find_map(|l| l.strip_prefix("VmHWM:"))
+        .and_then(|v| v.trim().strip_suffix(" kB"))
+        .and_then(|v| v.parse().ok())
+        .unwrap()
+}
+
+/// A FULL of `groups` groups with 1152 random half words each, keys ascending: its own canonical
+/// form, about 4.5 KiB per group compressed.
+fn big_full(groups: i32) -> Vec<u8> {
+    let mut state = 0x9e37_79b9_u32;
+    let mut random = move || {
+        state ^= state << 13;
+        state ^= state >> 17;
+        state ^= state << 5;
+        state
+    };
+    let mut payload = Vec::with_capacity(groups as usize * 32_784);
+    for g in 0..groups {
+        for v in [g / 100, g % 100, 0, 0] {
+            payload.extend_from_slice(&v.to_le_bytes());
+        }
+        for word in 0..4096 {
+            let low = if word % 4 == 0 { random() | 1 } else { 0 };
+            let high = if word % 32 == 0 { random() | 1 } else { 0 };
+            payload.extend_from_slice(&low.to_le_bytes());
+            payload.extend_from_slice(&high.to_le_bytes());
+        }
+    }
+    payload
+}
+
+/// Writes a v3 session with one FULL record holding `data` (zstd) without building its text in
+/// memory.
+fn write_full_session(session: &Path, data: &[u8]) {
+    use std::io::Write;
+    std::fs::create_dir_all(session).unwrap();
+    let t0 = 1_795_942_800_000_000_000_i64;
+    let mut out = std::io::BufWriter::new(File::create(session.join("v.yaml")).unwrap());
+    write!(
+        out,
+        "data:\n  start_timestamp: {t0}\n  type: \"VoxelMapUpdate\"\n  messages:\n"
+    )
+    .unwrap();
+    write!(
+        out,
+        "  - timestamp: {}\n    message:\n      data: [",
+        t0 + 1
+    )
+    .unwrap();
+    for (i, byte) in data.iter().enumerate() {
+        let comma = if i == 0 { "" } else { ", " };
+        write!(out, "{comma}{byte}").unwrap();
+    }
+    write!(
+        out,
+        "]\n      compression: 1\n      header:\n        frame_id: \"map\"\n        stamp:\n          sec: 1\n          nanosec: 0\n      kind: 1\n      sequence: 0\n      session: 5\n      resolution: 0.020000\n"
+    )
+    .unwrap();
+    out.flush().unwrap();
+}
+
+#[test]
+#[ignore = "about 300 MiB of voxel data; run with -- --ignored"]
+fn big_full_record_keeps_ingest_within_budget() {
+    let tmp = tempfile::tempdir().unwrap();
+    let session = tmp.path().join("data").join(SESSION);
+    let want = {
+        let payload = big_full(9600);
+        let data = zstd::bulk::compress(&payload, 3).unwrap();
+        assert!(data.len() >= 40 << 20, "{} bytes compressed", data.len());
+        assert!(payload.len() >= 300 << 20);
+        write_full_session(&session, &data);
+        Sha256::digest(&payload)
+    };
+    let source = DirSource::open(&session).unwrap();
+    let cache = CacheDir::new(tmp.path().join("cache"));
+    let mut opts = options();
+    opts.memory_budget_mib = 2048;
+    // VmHWM starts again from the memory in use now.
+    std::fs::write("/proc/self/clear_refs", "5").unwrap();
+    let before = peak_kib();
+    let report = ingest(&source, &cache, &opts, &NoProgress).unwrap();
+    let growth_mib = (peak_kib() - before) / 1024;
+    println!("peak memory growth: {growth_mib} MiB");
+    assert!(growth_mib < 2048, "{growth_mib} MiB");
+
+    let dir = voxel_dir(&cache.session(&report.session_key).dir, "v");
+    let index = VoxelIndex::open(&dir).unwrap();
+    let keyframe = index.keyframe_at(0, index.validity()[0].t0_ns).unwrap();
+    let got = index.read_keyframe(&keyframe).unwrap();
+    assert_eq!(Sha256::digest(&got), want);
 }

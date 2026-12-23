@@ -343,7 +343,8 @@ no registry line and no change elsewhere.
   schema.json        entries, fields, units, enums, roles, stats
   tables/<entry>.parquet, tables/<entry>__<field>.parquet
   events.parquet
-  voxels/<entry>/index.parquet, keyframes/<t_ns>.bin.zst, deltas.bin, lod/<level>/...
+  voxels/<entry>/updates.bin, index.parquet, keyframes/<t_ns>.bin.zst, deltas.bin,
+                 validity.json, lod/<level>/...
   workspaces/<name>.json
 ```
 
