@@ -1,11 +1,11 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createQueryClient } from "../../data/queryClient";
 import i18n from "../../i18n";
 import type { SessionSummary } from "../../model/generated/SessionSummary";
 import { FakeSocket, sendIngestEvent } from "../../test/fakeSocket";
-import { mockFetch, type FetchCall } from "../../test/fetchMock";
+import { apiErrorResponse, mockFetch, type FetchCall } from "../../test/fetchMock";
 import { summary } from "../../test/fixtures/sessions";
 import { forgetWorkspace } from "../persistence/useWorkspacePersistence";
 import { useSessionStore } from "../stores/sessionStore";
@@ -24,6 +24,11 @@ const initialSession = useSessionStore.getState();
 beforeEach(() => {
   useSessionStore.setState(initialSession, true);
   FakeSocket.install();
+  document.querySelector(".rde-toasts")?.remove();
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 /** Mocks health and the session list; `lists` are answered in turn, the last one repeats. */
@@ -463,24 +468,323 @@ describe("SessionPicker", () => {
     expect(screen.queryByText(text)).toBeNull();
   });
 
+  /**
+   * A server whose ingest runs while the page's events socket is still connecting (seen in Firefox,
+   * where the first open can take 200 ms and more): the list asked after the POST says "ingesting
+   * 0 %", the job ends, and only then the socket opens. No event of the job arrives.
+   */
+  function serveIngestBeforeOpen() {
+    const s = summary({ key: "a-1", name: "drive_a", status: { type: "not_ingested" } });
+    const now = { status: s.status };
+    const { calls } = serve([], {
+      "GET /api/v1/sessions": () => Response.json([{ ...s, status: now.status }]),
+      "POST /api/v1/sessions/a-1/ingest": () => {
+        now.status = { type: "ingesting", progress: 0 };
+        return new Response(null, { status: 202 });
+      },
+    });
+    return { calls, now };
+  }
+
+  it("turns the row ingested when the ingest ended before the socket first opened", async () => {
+    const { now } = serveIngestBeforeOpen();
+    renderPicker();
+    const a = await row("drive_a");
+    fireEvent.click(within(a).getByRole("button", { name: t("sessions.action.ingest") }));
+    expect(await within(a).findByRole("progressbar")).toHaveAttribute("aria-valuenow", "0");
+    now.status = { type: "ingested" };
+    act(() => FakeSocket.last().open());
+    expect(await within(a).findByText(t("sessions.status.ingested"))).toBeInTheDocument();
+    expect(within(a).queryByRole("progressbar")).toBeNull();
+    expect(within(a).getByRole("button", { name: t("sessions.action.open") })).toBeEnabled();
+  });
+
+  it("Open opens the session when its ingest ended before the socket first opened", async () => {
+    const { now } = serveIngestBeforeOpen();
+    const { onOpen } = renderPicker();
+    const a = await row("drive_a");
+    fireEvent.click(within(a).getByRole("button", { name: t("sessions.action.open") }));
+    await within(a).findByRole("progressbar");
+    now.status = { type: "ingested" };
+    act(() => FakeSocket.last().open());
+    await waitFor(() => expect(onOpen).toHaveBeenCalledExactlyOnceWith("a-1"));
+  });
+
+  /** serveIngestBeforeOpen, with the answer to the POST kept back until `release`. */
+  function serveHeldPost() {
+    const s = summary({ key: "a-1", name: "drive_a", status: { type: "not_ingested" } });
+    const now = { status: s.status };
+    let release: (r: Response) => void = () => undefined;
+    const answer = new Promise<Response>((r) => (release = r));
+    const { calls } = serve([], {
+      "GET /api/v1/sessions": () => Response.json([{ ...s, status: now.status }]),
+      "POST /api/v1/sessions/a-1/ingest": () => answer as unknown as Response,
+    });
+    return { calls, now, release };
+  }
+
+  const settled = () => act(async () => new Promise((r) => setTimeout(r, 20)));
+
+  it("Open waits for the ingest when the socket opens before the POST is answered", async () => {
+    const { calls, now, release } = serveHeldPost();
+    const { onOpen } = renderPicker();
+    const a = await row("drive_a");
+    fireEvent.click(within(a).getByRole("button", { name: t("sessions.action.open") }));
+    await waitFor(() => expect(count(calls, "POST", "/api/v1/sessions/a-1/ingest")).toBe(1));
+    // a list asked now says "not ingested": that is not the end of the job
+    act(() => FakeSocket.last().open());
+    await settled();
+    now.status = { type: "ingesting", progress: 0 };
+    await act(async () => release(new Response(null, { status: 202 })));
+    await settled();
+    expect(onOpen).not.toHaveBeenCalled();
+    now.status = { type: "ingested" };
+    sendIngestEvent("a-1", { type: "finished", ok: true });
+    await waitFor(() => expect(onOpen).toHaveBeenCalledExactlyOnceWith("a-1"));
+  });
+
+  it("Open opens at once when the job ended before the socket opened and the POST was answered", async () => {
+    const { calls, now, release } = serveHeldPost();
+    const { onOpen } = renderPicker();
+    const a = await row("drive_a");
+    fireEvent.click(within(a).getByRole("button", { name: t("sessions.action.open") }));
+    await waitFor(() => expect(count(calls, "POST", "/api/v1/sessions/a-1/ingest")).toBe(1));
+    now.status = { type: "ingested" };
+    act(() => FakeSocket.last().open());
+    await settled();
+    await act(async () => release(new Response(null, { status: 202 })));
+    await waitFor(() => expect(onOpen).toHaveBeenCalledExactlyOnceWith("a-1"));
+  });
+
+  it("says nothing when the POST of Open fails after the picker was left", async () => {
+    const { calls, release } = serveHeldPost();
+    const client = createQueryClient();
+    const view = render(
+      <QueryClientProvider client={client}>
+        <SessionPicker onOpen={vi.fn()} />
+      </QueryClientProvider>,
+    );
+    const a = await row("drive_a");
+    fireEvent.click(within(a).getByRole("button", { name: t("sessions.action.open") }));
+    await waitFor(() => expect(count(calls, "POST", "/api/v1/sessions/a-1/ingest")).toBe(1));
+    view.unmount();
+    release(apiErrorResponse(500, "internal"));
+    await settled();
+    expect(screen.queryByTestId("toast")).toBeNull();
+  });
+
+  describe("asks for the list again", () => {
+    // setTimeout only, and moving with the clock: waitFor and react-query keep working
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], shouldAdvanceTime: true });
+    });
+    const pass = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
+
+    /** A server that ingests a-1 on POST; the list fails with 404 (never retried) while `down`. */
+    function serveFlaky() {
+      const s = summary({ key: "a-1", name: "drive_a", status: { type: "not_ingested" } });
+      const now = { status: s.status, down: false };
+      const { calls } = serve([], {
+        "GET /api/v1/sessions": () =>
+          now.down
+            ? apiErrorResponse(404, "not_found")
+            : Response.json([{ ...s, status: now.status }]),
+        "POST /api/v1/sessions/a-1/ingest": () => {
+          now.status = { type: "ingesting", progress: 0 };
+          return new Response(null, { status: 202 });
+        },
+      });
+      return { calls, now };
+    }
+    const click = async (action: string) => {
+      const a = await row("drive_a");
+      fireEvent.click(within(a).getByRole("button", { name: t(action) }));
+      await screen.findByRole("progressbar");
+    };
+
+    it("while a row is ingesting and the socket never opens", async () => {
+      const { now } = serveFlaky();
+      renderPicker();
+      await click("sessions.action.ingest");
+      now.status = { type: "ingested" };
+      await pass(5000);
+      expect(screen.getByText(t("sessions.status.ingested"))).toBeInTheDocument();
+      expect(screen.queryByRole("progressbar")).toBeNull();
+    });
+
+    it("not while nothing is ingesting", async () => {
+      const { calls } = serveFlaky();
+      renderPicker();
+      await row("drive_a");
+      await pass(20_000);
+      expect(count(calls, "GET", "/api/v1/sessions")).toBe(1);
+    });
+
+    it("not for ever for a job whose session is gone", async () => {
+      const { calls } = serveFlaky();
+      renderPicker();
+      await row("drive_a");
+      sendIngestEvent("gone-1", { type: "started", entries: 1 });
+      await pass(5000);
+      const asked = count(calls, "GET", "/api/v1/sessions");
+      expect(asked).toBeGreaterThan(1);
+      await pass(20_000);
+      expect(count(calls, "GET", "/api/v1/sessions")).toBe(asked);
+    });
+
+    it("after the reload of the open failed", async () => {
+      const { now } = serveFlaky();
+      renderPicker();
+      await row("drive_a");
+      // ingested by someone else before the open: the row on screen says "not ingested"
+      now.status = { type: "ingested" };
+      now.down = true;
+      act(() => FakeSocket.last().open());
+      await pass(100);
+      expect(screen.getByText(t("sessions.status.not_ingested"))).toBeInTheDocument();
+      now.down = false;
+      await pass(5000);
+      expect(screen.getByText(t("sessions.status.ingested"))).toBeInTheDocument();
+    });
+
+    it("after the list asked after the POST failed", async () => {
+      const { now } = serveFlaky();
+      renderPicker();
+      const a = await row("drive_a");
+      now.down = true;
+      fireEvent.click(within(a).getByRole("button", { name: t("sessions.action.ingest") }));
+      await pass(100);
+      now.down = false;
+      now.status = { type: "ingested" };
+      await pass(5000);
+      expect(screen.getByText(t("sessions.status.ingested"))).toBeInTheDocument();
+      expect(screen.queryByTestId("toast")).toBeNull();
+    });
+
+    it("after a reconnect whose reload failed, and ends the progress of the lost job", async () => {
+      const { now } = serveFlaky();
+      renderPicker();
+      await click("sessions.action.ingest");
+      act(() => FakeSocket.last().open());
+      await pass(100);
+      sendIngestEvent("a-1", { type: "progress", fraction: 0.5 });
+      act(() => FakeSocket.last().drop());
+      now.down = true;
+      now.status = { type: "ingested" };
+      await pass(1000);
+      act(() => FakeSocket.last().open());
+      await pass(100);
+      now.down = false;
+      await pass(5000);
+      expect(screen.getByText(t("sessions.status.ingested"))).toBeInTheDocument();
+      expect(useSessionStore.getState().ingest["a-1"]?.finished).toBe(true);
+    });
+
+    it("for Open, when the socket never opens", async () => {
+      const { now } = serveFlaky();
+      const { onOpen } = renderPicker();
+      await click("sessions.action.open");
+      now.status = { type: "ingested" };
+      await pass(5000);
+      expect(onOpen).toHaveBeenCalledExactlyOnceWith("a-1");
+    });
+
+    it("for Open, when the list fails after finished, without a toast", async () => {
+      const { now } = serveFlaky();
+      const { onOpen } = renderPicker();
+      await click("sessions.action.open");
+      now.status = { type: "ingested" };
+      now.down = true;
+      sendIngestEvent("a-1", { type: "finished", ok: true });
+      await pass(5000);
+      expect(onOpen).not.toHaveBeenCalled();
+      now.down = false;
+      await pass(5000);
+      expect(onOpen).toHaveBeenCalledExactlyOnceWith("a-1");
+      expect(screen.queryByTestId("toast")).toBeNull();
+    });
+
+    it("for Open, when the list fails right after the POST, without a toast", async () => {
+      const { now, calls, release } = serveHeldPost();
+      let down = false;
+      const real = globalThis.fetch;
+      vi.stubGlobal("fetch", async (input: string, init?: RequestInit) =>
+        down && input.endsWith("/sessions")
+          ? apiErrorResponse(404, "not_found")
+          : real(input, init),
+      );
+      const { onOpen } = renderPicker();
+      const a = await row("drive_a");
+      fireEvent.click(within(a).getByRole("button", { name: t("sessions.action.open") }));
+      await waitFor(() => expect(count(calls, "POST", "/api/v1/sessions/a-1/ingest")).toBe(1));
+      act(() => FakeSocket.last().open());
+      await pass(100);
+      now.status = { type: "ingested" };
+      down = true;
+      await act(async () => release(new Response(null, { status: 202 })));
+      await pass(100);
+      down = false;
+      await pass(5000);
+      expect(onOpen).toHaveBeenCalledExactlyOnceWith("a-1");
+      expect(screen.queryByTestId("toast")).toBeNull();
+    });
+
+    it("and keeps the error of the list on screen meanwhile", async () => {
+      const { now } = serveFlaky();
+      now.down = true;
+      renderPicker();
+      await pass(100);
+      const texts = new Set<string | null | undefined>();
+      for (let i = 0; i < 70; i++) {
+        texts.add(document.querySelector(".rde-session-message")?.textContent);
+        await pass(100);
+      }
+      expect(texts.size).toBe(1);
+      expect([...texts][0]).not.toBe(t("sessions.loading"));
+      now.down = false;
+      await pass(5000);
+      expect(screen.getByText("drive_a")).toBeInTheDocument();
+    });
+  });
+
+  it("shows the list when the reload of the first open fails while the list loads", async () => {
+    const held = new Promise<void>(() => undefined);
+    let n = 0;
+    serve([], {
+      "GET /api/v1/sessions": async () => {
+        n += 1;
+        if (n === 1) await held; // cancelled by the open
+        if (n === 2) return new Response(null, { status: 503 });
+        return Response.json([summary({ key: "a-1", name: "drive_a" })]);
+      },
+    } as unknown as Record<string, (c: FetchCall) => Response>);
+    renderPicker();
+    await waitFor(() => expect(n).toBe(1));
+    act(() => FakeSocket.last().open());
+    expect(await row("drive_a")).toBeInTheDocument();
+  });
+
   it("refreshes the list after the event socket reconnects", async () => {
     const ingesting = summary({
       key: "a-1",
       name: "drive_a",
       status: { type: "ingesting", progress: 0.2 },
     });
-    const { calls } = serve([[ingesting], [{ ...ingesting, status: { type: "ingested" } }]]);
+    const ingested = { ...ingesting, status: { type: "ingested" as const } };
+    // the first load, the first open, the reconnect
+    const { calls } = serve([[ingesting], [ingesting], [ingested]]);
     renderPicker();
     const a = await row("drive_a");
     act(() => FakeSocket.last().open());
+    await waitFor(() => expect(count(calls, "GET", "/api/v1/sessions")).toBe(2));
     sendIngestEvent("a-1", { type: "progress", fraction: 0.5 });
     expect(within(a).getByRole("progressbar")).toHaveAttribute("aria-valuenow", "50");
 
     // the finished event is lost while the socket is down
     dropAndRetry();
-    expect(count(calls, "GET", "/api/v1/sessions")).toBe(1);
+    expect(count(calls, "GET", "/api/v1/sessions")).toBe(2);
     act(() => FakeSocket.last().open());
-    await waitFor(() => expect(count(calls, "GET", "/api/v1/sessions")).toBe(2));
+    await waitFor(() => expect(count(calls, "GET", "/api/v1/sessions")).toBe(3));
     await waitFor(() =>
       expect(within(a).getByText(t("sessions.status.ingested"))).toBeInTheDocument(),
     );
@@ -493,7 +797,9 @@ describe("SessionPicker", () => {
       name: "drive_a",
       status: { type: "ingesting", progress: 0.2 },
     });
-    const { calls } = serve([[ingesting], [{ ...ingesting, status: { type: "ingested" } }]]);
+    const ingested = { ...ingesting, status: { type: "ingested" as const } };
+    // the first load, the first open, the reconnect
+    const { calls } = serve([[ingesting], [ingesting], [ingested]]);
     const client = createQueryClient();
     const screens = (picker: boolean) => (
       <QueryClientProvider client={client}>
@@ -504,6 +810,7 @@ describe("SessionPicker", () => {
     const view = render(screens(true));
     const a = await row("drive_a");
     act(() => FakeSocket.last().open());
+    await waitFor(() => expect(count(calls, "GET", "/api/v1/sessions")).toBe(2));
     sendIngestEvent("a-1", { type: "progress", fraction: 0.5 });
     expect(within(a).getByRole("progressbar")).toHaveAttribute("aria-valuenow", "50");
 
@@ -511,7 +818,7 @@ describe("SessionPicker", () => {
     view.rerender(screens(false));
     dropAndRetry();
     act(() => FakeSocket.last().open());
-    await waitFor(() => expect(count(calls, "GET", "/api/v1/sessions")).toBe(2));
+    await waitFor(() => expect(count(calls, "GET", "/api/v1/sessions")).toBe(3));
     await waitFor(() => expect(useSessionStore.getState().ingest["a-1"]?.finished).toBe(true));
 
     // back to the picker: the row is ingested with its actions, no frozen progress bar
@@ -538,7 +845,7 @@ describe("SessionPicker", () => {
     vi.stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit) => {
       const url = input instanceof Request ? input.url : String(input);
       n += url.endsWith("/api/v1/sessions") ? 1 : 0;
-      if (url.endsWith("/api/v1/sessions") && n === 2) {
+      if (url.endsWith("/api/v1/sessions") && n === 3) {
         return new Promise<Response>((done) => (answer = done));
       }
       return real(input, init);
@@ -546,10 +853,11 @@ describe("SessionPicker", () => {
     renderPicker();
     await row("drive_a");
     act(() => FakeSocket.last().open());
+    await waitFor(() => expect(n).toBe(2));
     sendIngestEvent("a-1", { type: "progress", fraction: 0.2 });
     dropAndRetry();
     act(() => FakeSocket.last().open());
-    await waitFor(() => expect(n).toBe(2));
+    await waitFor(() => expect(n).toBe(3));
     // a new ingest starts while the list of the reconnect is on its way
     sendIngestEvent("a-1", { type: "started", entries: 1 });
     await act(async () => {

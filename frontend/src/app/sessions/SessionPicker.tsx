@@ -2,7 +2,6 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { getHealth, removeFromCache, startIngest } from "../../data/api";
-import { subscribeIngest } from "../../data/events";
 import { hasSeenTour } from "../../help/firstRun";
 import { i18nKey } from "../../i18n/keys";
 import type { SessionSummary } from "../../model/generated/SessionSummary";
@@ -10,10 +9,11 @@ import { forgetWorkspace } from "../persistence/useWorkspacePersistence";
 import { useSessionStore } from "../stores/sessionStore";
 import { Button, Dialog, errorText, HelpPopover, TextInput, useToast } from "../ui";
 import { openSampleAndTour } from "../sample";
+import { ingestToEnd } from "./ingestToEnd";
 import { SessionRow } from "./SessionRow";
 import "./sessions.css";
 import { WelcomeCard } from "./WelcomeCard";
-import { refreshSessions, reloadSessions, useSessions } from "./useSessions";
+import { refreshSessions, useSessions } from "./useSessions";
 
 const START_COLUMN = i18nKey.t("sessions.column.start");
 const COLUMNS = [
@@ -44,16 +44,16 @@ export function SessionPicker(p: { onOpen(key: string): void }) {
   const [pending, setPending] = useState<ReadonlySet<string>>(new Set());
   const [removing, setRemoving] = useState<SessionSummary | null>(null);
 
-  // Latest onOpen, and the event subscriptions of "open after ingest" (ended on unmount).
+  // Latest onOpen, and the waits of "open after ingest" (ended on unmount).
   const onOpen = useRef(p.onOpen);
   useEffect(() => {
     onOpen.current = p.onOpen;
   });
-  const waits = useRef(new Map<string, () => void>());
+  const waits = useRef(new Map<string, AbortController>());
   useEffect(() => {
     const map = waits.current;
     return () => {
-      for (const unsub of map.values()) unsub();
+      for (const wait of map.values()) wait.abort();
       map.clear();
     };
   }, []);
@@ -70,49 +70,33 @@ export function SessionPicker(p: { onOpen(key: string): void }) {
     return next;
   };
 
-  const runIngest = async (key: string): Promise<boolean> => {
-    try {
-      await startIngest(key);
-      void refreshSessions(client);
-      return true;
-    } catch (e) {
-      toast.show(errorText(e), "error");
-      return false;
-    }
+  const postIngest = async (key: string) => {
+    await startIngest(key);
+    void refreshSessions(client);
   };
 
+  const runIngest = (key: string) =>
+    postIngest(key).catch((e: unknown) => toast.show(errorText(e), "error"));
+
   /**
-   * Ingests a session, then opens it when its one `finished` says ok and the list loaded
-   * after it (reloadSessions, not a fetch that was already running) shows the key ingested.
+   * Ingests a session, then opens it when the list at the end of the job shows the key ingested.
    * When the files changed meanwhile the new cache has another key: the picker stays and the list
    * shows the new row.
    */
   const ingestThenOpen = async (key: string) => {
     if (waits.current.has(key)) return;
+    const wait = new AbortController();
+    waits.current.set(key, wait);
     setPending((s) => setIn(s, key, true));
-    const done = () => {
-      waits.current.get(key)?.();
+    try {
+      const s = await ingestToEnd(key, wait.signal, () => postIngest(key));
+      if (s?.status.type === "ingested") onOpen.current(key);
+    } catch (e) {
+      if (!wait.signal.aborted) toast.show(errorText(e), "error");
+    } finally {
       waits.current.delete(key);
       setPending((s) => setIn(s, key, false));
-    };
-    // Subscribed before the POST, so no event of the job is missed.
-    const unsub = subscribeIngest(key, (e) => {
-      if (e.type !== "finished") return;
-      const ok = e.ok;
-      done();
-      if (!ok) return;
-      reloadSessions(client).then(
-        (list) => {
-          const now = list.find((s) => s.key === key);
-          if (now?.status.type === "ingested") onOpen.current(key);
-        },
-        () => {
-          // the list shows the error itself
-        },
-      );
-    });
-    waits.current.set(key, unsub);
-    if (!(await runIngest(key))) done();
+    }
   };
 
   const open = (s: SessionSummary) => {

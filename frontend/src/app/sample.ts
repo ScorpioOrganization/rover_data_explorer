@@ -1,10 +1,10 @@
 // The synthetic sample session (SessionSummary.is_sample) and the tour that runs in it.
 import { create } from "zustand";
 import { listSessions, startIngest } from "../data/api";
-import { subscribeIngest, subscribeReconnect } from "../data/events";
 import { useHelpStore } from "../help/store";
 import i18n from "../i18n";
 import type { SessionSummary } from "../model/generated/SessionSummary";
+import { ingestToEnd } from "./sessions/ingestToEnd";
 import { parseRoute, routeHash } from "./shell/route";
 import { errorText } from "./ui/errorText";
 import { showToast } from "./ui/Toast";
@@ -25,36 +25,9 @@ async function ingestedSample(
   signal: AbortSignal,
 ): Promise<SessionSummary | undefined> {
   if (sample.status.type === "ingested") return sample;
-  let finished = () => {};
-  const done = new Promise<void>((resolve) => (finished = resolve));
-  signal.addEventListener("abort", finished);
-  const ingesting = async () => (await findSample())?.status.type === "ingesting";
-  // subscribed before the request, so the end of the job is not missed
-  const stop = [
-    subscribeIngest(sample.key, (e) => {
-      if (e.type === "finished") finished();
-    }),
-    // the end may have come while the socket was down; on an error the next one asks again
-    subscribeReconnect(() => {
-      ingesting().then(
-        (still) => still || finished(),
-        () => {},
-      );
-    }),
-  ];
-  try {
-    if (sample.status.type !== "ingesting") {
-      await startIngest(sample.key);
-      await done;
-    } else if (await ingesting()) {
-      // a job that ran already had not ended before the subscription
-      await done;
-    }
-  } finally {
-    for (const f of stop) f();
-  }
-  if (signal.aborted) return undefined;
-  const now = await findSample();
+  const running = sample.status.type === "ingesting";
+  const start = running ? undefined : () => startIngest(sample.key);
+  const now = await ingestToEnd(sample.key, signal, start);
   if (now && now.status.type !== "ingested") {
     throw now.status.type === "failed" ? now.status : new Error(now.status.type);
   }

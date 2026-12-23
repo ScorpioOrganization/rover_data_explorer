@@ -1,11 +1,13 @@
 // The session list of the server, kept current by the events socket: refetched when an ingest
-// finishes and after the socket reconnects (events sent while it was down are lost).
+// finishes, when the socket opens (events sent before are lost), and every LIST_POLL_MS while an
+// ingest runs or the last load failed.
 import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { ApiError, listSessions } from "../../data/api";
-import { subscribeIngest, subscribeReconnect } from "../../data/events";
+import { subscribeIngest, subscribeOpen } from "../../data/events";
 import type { SessionSummary } from "../../model/generated/SessionSummary";
 import { useSessionStore, type IngestProgress } from "../stores/sessionStore";
+import { LIST_POLL_MS } from "./ingestToEnd";
 
 /** react-query key of the session list. */
 export const SESSIONS_QUERY_KEY = ["sessions"] as const;
@@ -19,10 +21,12 @@ export function refreshSessions(client: QueryClient): Promise<void> {
 const sharedReload = new WeakMap<QueryClient, Promise<SessionSummary[]>>();
 /** The newest reloadSessions request per client; only its answer goes into the query cache. */
 const latestReload = new WeakMap<QueryClient, Promise<SessionSummary[]>>();
+/** Clients whose newest reload failed: the list may be older than the event it was asked for. */
+const reloadFailed = new WeakSet<QueryClient>();
 
 /**
  * The list loaded by a request started now, for what must see the status after an event: the
- * `finished` of an ingest, a socket reconnect. A list fetch already running is cancelled, not
+ * `finished` of an ingest, the open of the socket. A list fetch already running is cancelled, not
  * reused: the server may have answered it before the event (an ingest committed meanwhile), and
  * its late answer would show the old status ("ingesting 99 %" with no actions after `finished`).
  * The new list goes into the query cache, unless a newer reload started meanwhile (two `finished`
@@ -33,11 +37,23 @@ const latestReload = new WeakMap<QueryClient, Promise<SessionSummary[]>>();
 export function reloadSessions(client: QueryClient): Promise<SessionSummary[]> {
   const shared = sharedReload.get(client);
   if (shared) return shared;
+  const cutsFetch = client.getQueryState(SESSIONS_QUERY_KEY)?.fetchStatus === "fetching";
   void client.cancelQueries({ queryKey: SESSIONS_QUERY_KEY, exact: true });
-  const request: Promise<SessionSummary[]> = listSessions().then((list) => {
-    if (latestReload.get(client) === request) client.setQueryData(SESSIONS_QUERY_KEY, list);
-    return list;
-  });
+  const request: Promise<SessionSummary[]> = listSessions().then(
+    (list) => {
+      if (latestReload.get(client) === request) {
+        reloadFailed.delete(client);
+        client.setQueryData(SESSIONS_QUERY_KEY, list);
+      }
+      return list;
+    },
+    (e: unknown) => {
+      if (latestReload.get(client) === request) reloadFailed.add(client);
+      // the fetch cancelled above is made again: a first one would leave the picker loading forever
+      if (cutsFetch) void refreshSessions(client);
+      throw e;
+    },
+  );
   latestReload.set(client, request);
   sharedReload.set(client, request);
   setTimeout(() => {
@@ -48,17 +64,43 @@ export function reloadSessions(client: QueryClient): Promise<SessionSummary[]> {
 
 /**
  * Ends the progress of ingests whose `finished` event was lost: a job the store still sees running
- * that the server no longer lists as ingesting. `before` is the progress when the list was asked
- * for: a job with an event since then is alive (or new), and the list may be older than it.
+ * that the server no longer lists as ingesting, or at all. `before` is the progress when the list
+ * was asked for: a job with an event since then is alive (or new), and the list may be older than
+ * it.
  */
 function settleLostIngests(list: SessionSummary[], before: Record<string, IngestProgress>): void {
   const store = useSessionStore.getState();
-  for (const s of list) {
-    const entry = store.ingest[s.key];
-    if (entry && entry === before[s.key] && !entry.finished && s.status.type !== "ingesting") {
-      store.onIngestEvent(s.key, { type: "finished", ok: s.status.type === "ingested" });
+  const status = new Map(list.map((s) => [s.key, s.status.type]));
+  for (const [key, entry] of Object.entries(store.ingest)) {
+    if (entry === before[key] && !entry.finished && status.get(key) !== "ingesting") {
+      store.onIngestEvent(key, { type: "finished", ok: status.get(key) === "ingested" });
     }
   }
+}
+
+/** Loads the list again and ends the progress of ingests whose `finished` event was lost. */
+async function reloadAndSettle(client: QueryClient): Promise<void> {
+  const before = useSessionStore.getState().ingest;
+  try {
+    settleLostIngests(await reloadSessions(client), before);
+  } catch {
+    // asked again by the poll of useIngestFeed
+  }
+}
+
+/**
+ * Whether the list must be asked again without an event: an ingest runs (the socket may not be
+ * open for its end), or the last load failed. Not while a fetch of the list runs, retries included.
+ */
+function needsPoll(client: QueryClient): boolean {
+  const state = client.getQueryState<SessionSummary[]>(SESSIONS_QUERY_KEY);
+  if (state && state.fetchStatus !== "idle") return false;
+  return (
+    reloadFailed.has(client) ||
+    state?.status === "error" ||
+    (state?.data ?? []).some((s) => s.status.type === "ingesting") ||
+    Object.values(useSessionStore.getState().ingest).some((p) => !p.finished)
+  );
 }
 
 function asApiError(e: unknown): ApiError | null {
@@ -68,8 +110,8 @@ function asApiError(e: unknown): ApiError | null {
 }
 
 /**
- * The session list; loaded again (reloadSessions) on every IngestEvent Finished, and after a
- * socket reconnect by useIngestFeed.
+ * The session list; loaded again (reloadSessions) on every IngestEvent Finished, and when the
+ * socket opens by useIngestFeed.
  */
 export function useSessions(): {
   sessions: SessionSummary[];
@@ -86,7 +128,7 @@ export function useSessions(): {
       subscribeIngest("*", (e) => {
         if (e.type === "finished") {
           reloadSessions(client).catch(() => {
-            // the list keeps its last state; the next refetch shows the error
+            // the list keeps its last state; the poll of useIngestFeed asks again
           });
         }
       }),
@@ -102,8 +144,9 @@ export function useSessions(): {
 
 /**
  * Feeds every ingest event of the socket into the session store; mounted once by the shell, so it
- * runs on the picker and the workspace alike. After a socket reconnect it loads the session list
- * again and ends the progress of ingests whose `finished` event was lost.
+ * runs on the picker and the workspace alike. Each time the socket opens, also the first time, it
+ * loads the session list again and ends the progress of ingests whose `finished` event was lost;
+ * so it does every LIST_POLL_MS while needsPoll.
  */
 export function useIngestFeed(): void {
   const client = useQueryClient();
@@ -111,17 +154,20 @@ export function useIngestFeed(): void {
     () => subscribeIngest("*", (e, key) => useSessionStore.getState().onIngestEvent(key, e)),
     [],
   );
-  useEffect(
-    () =>
-      subscribeReconnect(() => {
-        const before = useSessionStore.getState().ingest;
-        reloadSessions(client).then(
-          (list) => settleLostIngests(list, before),
-          () => {
-            // the picker shows the error of the list itself
-          },
-        );
-      }),
-    [client],
-  );
+  useEffect(() => subscribeOpen(() => void reloadAndSettle(client)), [client]);
+  useEffect(() => {
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout>;
+    const poll = () => {
+      timer = setTimeout(() => {
+        const asked = needsPoll(client) ? reloadAndSettle(client) : Promise.resolve();
+        void asked.then(() => stopped || poll());
+      }, LIST_POLL_MS);
+    };
+    poll();
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
+  }, [client]);
 }
