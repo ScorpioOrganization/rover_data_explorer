@@ -85,10 +85,15 @@ function Tooltip(p: {
   }
   const pose = probe.data && p.track ? nearestPose(p.track, ros, mapNs) : null;
 
+  const close = () => {
+    // the focus would be lost with the button
+    click.surface.focus();
+    p.onClose();
+  };
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.key !== "Escape") return;
     e.stopPropagation();
-    p.onClose();
+    close();
   };
 
   return (
@@ -108,7 +113,7 @@ function Tooltip(p: {
         type="button"
         className="rde-scene3d-pick-close"
         aria-label={t("scene3d.pick.close")}
-        onClick={p.onClose}
+        onClick={close}
       >
         <Icon name="close" />
       </button>

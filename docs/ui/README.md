@@ -200,13 +200,15 @@ those of the map in the worker (the finest level where two are drawn), not the d
 robot, path and markers are not picked. The server says when a voxel of the recorded size was first
 seen; for a voxel of a coarser level (outside the box around the robot) the tooltip says that this
 is only known at full detail. A press that moves more than 4 px turns the camera and is no click.
-The tooltip goes with a click beside the map, its close button, Esc, a move of the camera, a new
-size of the view and a new map, except while playing, when it stays and names the time it is of.
+With the view focused Enter picks in the middle of the picture. The tooltip goes with a click
+beside the map, its close button, Esc, a move of the camera, a new size of the view and every change
+of the drawn map (another time, level, box or colours), also while playing. Closing it gives the
+focus back to the view.
 When the server does not answer, only the position is shown.
 
 `align.base` names the voxel stream entry of the view; a new view takes the first one by name.
 The only shelf is Color, the field that colours the driven path. Export is PNG only. Drag turns
-the camera, the wheel zooms, a click shows the voxel there. With the view focused the arrow keys turn the camera and + and -
+the camera, the wheel zooms, a click shows the voxel there, and Enter the one in the middle. With the view focused the arrow keys turn the camera and + and -
 zoom; the arrows then do not step the timeline. Without WebGPU the view says why (plain http from another machine,
 no WebGPU in the browser, no adapter, no OffscreenCanvas) and offers Map 2D. When the GPU device
 is lost or the renderer fails, a button reloads the 3D view.

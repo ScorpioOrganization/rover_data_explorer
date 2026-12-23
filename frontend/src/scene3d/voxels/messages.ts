@@ -41,6 +41,8 @@ export interface PickedVoxel {
   atNs: bigint;
   /** The same as the page asked for it; null for the map at the end of the session. */
   mapNs: number | null;
+  /** The number of the drawn map, as in the status. */
+  map: number;
 }
 
 /** The answer to "pick"; hit is null when no voxel is there. */
@@ -59,6 +61,8 @@ export type VoxelStatus =
    */
   | {
       state: "shown";
+      /** The number of the drawn map: another one after every change of it. */
+      map: number;
       tNs: number | null;
       lod: number;
       crop: CropBox | null;
@@ -73,6 +77,6 @@ export type VoxelStatus =
   /**
    * code: of the API error, or "too_large" for a map no request gets, or "no_level" when a stretch
    * of another resolution may lack the coarse levels. mapNs: the time of the older map that is
-   * still drawn, null without one.
+   * still drawn, null without one; map: its number.
    */
-  | { state: "failed"; code: string; mapNs: number | null };
+  | { state: "failed"; code: string; mapNs: number | null; map?: number };

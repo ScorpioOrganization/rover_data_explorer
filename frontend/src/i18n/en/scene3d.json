@@ -3,7 +3,7 @@
     "label": "3D scene",
     "mark": "3D",
     "loading": "Loading the 3D view",
-    "canvas": "3D scene. Drag or use the arrow keys to turn the camera, scroll or press plus and minus to zoom.",
+    "canvas": "3D scene. Drag or use the arrow keys to turn the camera, scroll or press plus and minus to zoom. Click a voxel, or press Enter for the one in the middle, to see its details.",
     "refuse": {
       "color": "The driven path is coloured by a number or by Time"
     },

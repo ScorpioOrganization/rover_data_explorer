@@ -34,6 +34,8 @@ export interface Click {
   ndc: [number, number];
   x: number;
   y: number;
+  /** What was clicked; it takes the focus back when what the click opened is closed. */
+  surface: HTMLElement;
 }
 
 /**
@@ -134,8 +136,8 @@ function createClicks() {
 }
 
 /**
- * The canvas of the worker; drag or arrow keys turn the camera, the wheel or + and - zoom. A click
- * is given to the children.
+ * The canvas of the worker; drag or arrow keys turn the camera, the wheel or + and - zoom. A click,
+ * or Enter for the middle of the picture, is given to the children.
  */
 export function RenderPanel({ viewId, width, height, children }: PanelProps) {
   const { t } = useTranslation();
@@ -191,7 +193,12 @@ export function RenderPanel({ viewId, width, height, children }: PanelProps) {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const arrow = ARROWS[e.key];
     const factor = ZOOM_KEYS[e.key];
-    if (e.key === "Escape") {
+    if (e.key === "Enter") {
+      // without a pointer: the middle of the picture
+      const surface = e.currentTarget;
+      const { width, height } = surface.getBoundingClientRect();
+      tell({ ndc: [0, 0], x: width / 2, y: height / 2, surface });
+    } else if (e.key === "Escape") {
       if (!dismiss()) return;
     } else if (arrow) move(orbit(camera.current, ...arrow));
     else if (factor !== undefined) move(zoom(camera.current, factor));
@@ -225,7 +232,8 @@ export function RenderPanel({ viewId, width, height, children }: PanelProps) {
     if (Math.hypot(e.clientX - from.x, e.clientY - from.y) > DRAG_PX) return;
     const box = e.currentTarget.getBoundingClientRect();
     const [x, y] = [e.clientX - box.left, e.clientY - box.top];
-    tell({ ndc: [(2 * x) / box.width - 1, 1 - (2 * y) / box.height], x, y });
+    const ndc: [number, number] = [(2 * x) / box.width - 1, 1 - (2 * y) / box.height];
+    tell({ ndc, x, y, surface: e.currentTarget });
   };
 
   return (

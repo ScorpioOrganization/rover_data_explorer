@@ -37,6 +37,7 @@ const HIT: PickedVoxel = {
   resolution: 0.02,
   atNs: BigInt(T0) + 5_000_000_001n,
   mapNs: T0 + 5 * S,
+  map: 1,
 };
 
 const probe = (more: object = {}) =>
@@ -81,7 +82,8 @@ function setup(answer: (c: FetchCall) => Response = () => probe()) {
     click: (at: Partial<Click> | null = {}) => {
       let handled = false;
       act(() => {
-        handled = click(at && { ndc: [0.5, -0.5], x: 30, y: 40, ...at });
+        const surface = document.body;
+        handled = click(at && { ndc: [0.5, -0.5], x: 30, y: 40, surface, ...at });
       });
       return handled;
     },
@@ -92,8 +94,9 @@ function setup(answer: (c: FetchCall) => Response = () => probe()) {
 }
 
 const tooltip = () => screen.queryByTestId("scene3d-pick");
-const shown = (tNs: number, isCurrent = true): VoxelStatus => ({
+const shown = (tNs: number, map = HIT.map, isCurrent = true): VoxelStatus => ({
   state: "shown",
+  map,
   tNs,
   lod: 0,
   crop: null,
@@ -206,24 +209,51 @@ describe("tooltip", () => {
     expect(tooltip()).toBeNull();
   });
 
-  it("goes with the map it is about, unless the map is playing", async () => {
+  const openOne = async (w: ReturnType<typeof setup>) => {
+    w.click();
+    w.answer();
+    await screen.findByTestId("scene3d-pick");
+  };
+
+  it("goes with every other drawn map, also one of the same time", async () => {
     const w = setup();
-    const open = async () => {
-      w.click();
-      w.answer();
-      await screen.findByTestId("scene3d-pick");
-    };
-    await open();
-    w.tell(shown(HIT.mapNs!, false));
+    await openOne(w);
+    w.tell(shown(HIT.mapNs!, HIT.map, false));
     expect(tooltip()).not.toBeNull();
-    w.tell(shown(T0 + 9 * S));
+    w.tell(shown(HIT.mapNs!, HIT.map + 1));
     expect(tooltip()).toBeNull();
-    await open();
+    await openOne(w);
+    w.tell({ state: "failed", code: "network", mapNs: HIT.mapNs, map: HIT.map });
+    expect(tooltip()).not.toBeNull();
     w.tell({ state: "invalid", reason: "sequence_gap", t0Ns: T0, t1Ns: null });
     expect(tooltip()).toBeNull();
-    useTimeStore.setState({ playing: true });
-    await open();
-    w.tell(shown(T0 + 9 * S));
-    expect(tooltip()).not.toBeNull();
+  });
+
+  it("goes when the playing map moves on, and stays gone after a pause", async () => {
+    const w = setup();
+    await openOne(w);
+    act(() => useTimeStore.setState({ playing: true }));
+    w.tell(shown(T0 + 6 * S, HIT.map + 1));
+    act(() => useTimeStore.setState({ playing: false }));
+    expect(tooltip()).toBeNull();
+  });
+
+  it("gives the focus back to the scene when it is closed", async () => {
+    const surface = document.body.appendChild(document.createElement("div"));
+    surface.tabIndex = 0;
+    const w = setup();
+    const close = () => screen.getByRole("button", { name: "Close" });
+    for (const by of [
+      () => fireEvent.click(close()),
+      () => fireEvent.keyDown(close(), { key: "Escape" }),
+    ]) {
+      w.click({ surface });
+      w.answer();
+      await screen.findByTestId("scene3d-pick");
+      close().focus();
+      by();
+      expect(document.activeElement).toBe(surface);
+    }
+    surface.remove();
   });
 });

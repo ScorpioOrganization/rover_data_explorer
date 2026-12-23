@@ -173,7 +173,8 @@ describe("useRenderWorker", () => {
     };
     press([153, 77]);
     const near = (v: number) => expect.closeTo(v, 9) as number;
-    expect(clicks).toHaveBeenLastCalledWith({ ndc: [near(-0.47), near(0.46)], x: 53, y: 27 });
+    const ndc = [near(-0.47), near(0.46)];
+    expect(clicks).toHaveBeenLastCalledWith({ ndc, x: 53, y: 27, surface });
     // a click does not turn the camera
     expect(worker().of("camera")).toHaveLength(0);
     clicks.mockClear();
@@ -187,6 +188,23 @@ describe("useRenderWorker", () => {
     fireEvent.pointerMove(surface, { clientX: 190, clientY: 75, pointerId: 1 });
     fireEvent.pointerUp(surface, { clientX: 150, clientY: 75, pointerId: 1 });
     expect(clicks.mock.calls).toEqual([[null]]);
+  });
+
+  it("picks in the middle of the picture on Enter", () => {
+    const clicks = vi.fn(() => true);
+    render(
+      <RenderPanel viewId="v1" width={300} height={200}>
+        {(_scene, onClick) => <Listener onClick={onClick} listener={clicks} />}
+      </RenderPanel>,
+    );
+    const surface = screen.getByRole("application", { name: /Enter/ });
+    surface.getBoundingClientRect = () => new DOMRect(100, 50, 200, 100);
+    const page = vi.fn();
+    window.addEventListener("keydown", page);
+    fireEvent.keyDown(surface, { key: "Enter" });
+    expect(clicks).toHaveBeenLastCalledWith({ ndc: [0, 0], x: 100, y: 50, surface });
+    expect(page).not.toHaveBeenCalled();
+    window.removeEventListener("keydown", page);
   });
 
   it("dismisses what a click opened when the camera moves or Escape is pressed", () => {

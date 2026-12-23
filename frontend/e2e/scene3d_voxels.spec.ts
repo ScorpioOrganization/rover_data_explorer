@@ -352,5 +352,17 @@ test("a click on a voxel shows its details, a drag does not", async ({ page }) =
   await page.mouse.move(x! + 60, y!, { steps: 4 });
   await page.mouse.up();
   await expect(tooltip).toHaveCount(0);
+
+  // the keyboard picks in the middle, and closing gives the focus back
+  await surface.focus();
+  await page.keyboard.press("Enter");
+  await expect(tooltip).toContainText("First seen ");
+  await tooltip.getByRole("button", { name: "Close" }).click();
+  await expect(surface).toBeFocused();
+  // a map that plays on takes the tooltip of the older one with it, also after the pause
+  await page.keyboard.press("Enter");
+  await expect(tooltip).toBeVisible();
+  await play(page, 2000);
+  await expect(tooltip).toHaveCount(0);
   expect(errors).toEqual([]);
 });

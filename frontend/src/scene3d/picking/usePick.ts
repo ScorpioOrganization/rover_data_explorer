@@ -1,6 +1,5 @@
 // The picked voxel of a 3D view: a click asks the voxel module of the render worker what is there.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useTimeStore } from "../../app/stores/timeStore";
 import type { Click, OnClick } from "../host/SceneHost";
 import type { RenderWorker } from "../host/useRenderWorker";
 import {
@@ -16,12 +15,9 @@ export type PickScene = Pick<RenderWorker, "status" | "post" | "onModule">;
 /** A picked voxel and the click it is shown at. */
 export type Picked = PickedVoxel & { click: Click };
 
-/** Whether the voxel still belongs to what is drawn; a playing map moves on under the tooltip. */
-function isOfPicture(mapNs: number | null, status: VoxelStatus): boolean {
-  if (status.state === "failed") return status.mapNs === mapNs;
-  if (status.state !== "shown") return false;
-  return status.tNs === mapNs || useTimeStore.getState().playing;
-}
+/** Whether the drawn map is still the one with this number. */
+const isOfPicture = (map: number, status: VoxelStatus) =>
+  (status.state === "shown" || status.state === "failed") && status.map === map;
 
 export function usePick(scene: PickScene, onClick: OnClick) {
   const [picked, setPicked] = useState<Picked | null>(null);
@@ -65,7 +61,7 @@ export function usePick(scene: PickScene, onClick: OnClick) {
       onModule(VOXEL_MODULE, (payload) => {
         const sent = payload as VoxelStatus | VoxelPicked;
         if ("state" in sent) {
-          setPicked((now) => (now && isOfPicture(now.mapNs, sent) ? now : null));
+          setPicked((now) => (now && isOfPicture(now.map, sent) ? now : null));
         } else if (sent.id === asked.current?.id) {
           const { click } = asked.current;
           setPicked(sent.hit && { ...sent.hit, click });
