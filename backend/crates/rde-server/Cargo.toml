@@ -32,6 +32,8 @@ tokio.workspace = true
 # ReaderStream: the export file is streamed into the answer body (M2.7).
 tokio-util.workspace = true
 toml.workspace = true
+# Content-Encoding of the voxel bodies (M6.6).
+zstd.workspace = true
 tower-http.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
@@ -43,6 +45,8 @@ http-body-util.workspace = true
 rde-fixtures = { path = "../rde-fixtures" }
 # Hand made session caches of the API tests (rde_query::test_support).
 rde-query = { path = "../rde-query", features = ["test-support"] }
+# Hand made voxel histories of the voxel API tests.
+rde-voxels = { path = "../rde-voxels", features = ["testing"] }
 tokio-tungstenite.workspace = true
 tower.workspace = true
 

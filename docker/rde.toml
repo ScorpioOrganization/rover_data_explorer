@@ -108,3 +108,8 @@
 
 # Edge of a ground cell of the voxel coverage table, in meters. Above 0.
 # coverage_cell_m = 0.5
+
+# Most bytes of one answer of the voxel deltas endpoint; a longer range is cut and the client asks
+# for the rest. At least 1048576. Default 67108864 (64 MiB), 16777216 (16 MiB) in the "small"
+# profile.
+# max_delta_bytes = 67108864

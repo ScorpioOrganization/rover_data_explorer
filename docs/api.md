@@ -49,7 +49,7 @@ Every failing request answers with the status code of the failure and a JSON bod
 `code` is a stable identifier the UI translates (`errors.<code>`); `message` is an English
 sentence for logs and developers and is not shown to the user. A code that has machine readable
 facts adds an optional `details` object next to `message`, present only where the code defines it
-(today `workspace_conflict`).
+(today `workspace_conflict` and `voxels_invalid`).
 
 | code | status | when |
 |---|---|---|
@@ -72,7 +72,8 @@ facts adds an optional `details` object next to `message`, present only where th
 | `unknown_enum_label` | 400 | a condition names a label the enum field does not have |
 | `bad_value` | 400 | a condition value of the wrong type for its field |
 | `no_stamp` | 400 | `use_stamp` on a topic without header stamps |
-| `unsupported` | 400 | a view kind or feature of a later milestone (for example a `scene3d` query before M6) |
+| `unsupported` | 400 | a request for something that is not there: a `scene3d` query or export (the 3D view reads `/voxels` and `/scene` instead), or a voxel endpoint for an entry without a voxel stream or whose voxel cache was not built |
+| `voxels_invalid` | 409 | no voxel map at the asked time (see "Voxel endpoints"); `details` is `{"t0_ns", "t1_ns", "reason"}` |
 
 The codes from `unknown_entry` down, `invalid_request` and the query `internal` come from
 `rde_query::QueryError::code`. The UI shows `errors.<code>`; `message` is for logs only.
@@ -107,6 +108,10 @@ be saved.
 | `GET /sessions/{key}/workspaces/{name}` | | `200 Workspace`, `204` when none is saved | `session_not_found`, `not_ingested`, `stale`, `bad_workspace_name` |
 | `PUT /sessions/{key}/workspaces/{name}` | `Workspace` | `200 Workspace` (the saved one, with its new `revision`) | `session_not_found`, `not_ingested`, `stale`, `ingesting`, `workspace_conflict`, `bad_workspace_name`, `unsupported_version`, `invalid_request` |
 | `POST /sessions/{key}/templates/{id}/bind` | empty (a body is ignored) | `200 BindResult` | `session_not_found`, `not_ingested`, `stale`, `template_not_found`, `invalid_request` |
+| `GET /sessions/{key}/voxels/{entry}/info` | | `200 VoxelInfo` | see "Voxel endpoints" |
+| `GET /sessions/{key}/voxels/{entry}/state?t&lod[&crop&crop_mode][&seen_from&seen_to]` | | `200` FULL groups | see "Voxel endpoints" |
+| `GET /sessions/{key}/voxels/{entry}/deltas?t0&t1&lod` | | `200` delta records | see "Voxel endpoints" |
+| `GET /sessions/{key}/voxels/{entry}/probe?t&x&y&z` | | `200 VoxelProbe` | see "Voxel endpoints" |
 | `GET /templates` | | `200 [Workspace]` | `internal` |
 | `GET /events` | WebSocket upgrade | one text message per `EventMessage` | `bad_request` |
 
@@ -267,6 +272,44 @@ equally many the first in value order (numbers and enum codes by number, texts b
 The others are left out, not merged into one series. `rde.split_values_left_out` is their number,
 "0" when all are drawn and without a split. `rde.rows_in_window` and `rde.rows_after_conditions` count
 their rows too, and the export has them all.
+
+## Voxel endpoints
+
+All four are below `/sessions/{key}/voxels/{entry}`. Coordinates are meters in the r3v Y-up world:
+ROS `(x, y, z)` is r3v `(x, z, -y)`. Times are integers in ns. The byte layouts of FULL groups and
+delta blocks are those of [data-formats.md](data-formats.md), "Voxel stream".
+
+| Endpoint | Parameters | Answer |
+|---|---|---|
+| `GET .../info` | | JSON `VoxelInfo`: `levels` (voxel edge per level of detail, of the last segment), `voxels_per_level` and `extent` `{ min, max }` of the final map, `segments` and `validity` |
+| `GET .../state` | `t` (ns, or `final` for the final map), `lod` (0 is the recorded resolution), `crop` (`x0,y0,z0,x1,y1,z1`), `crop_mode` (`inside`, the default, or `outside`), `seen_from` and `seen_to` (only voxels first seen in these seconds of their segment, `from <= s < to`, both or neither, at most 65535, not with `t=final`) | the map as uncompressed FULL groups of 32784 bytes, with the headers `x-rde-t-ns`, `x-rde-session` and `x-rde-sequence` (the last update the map holds), `x-rde-resolution`, `x-rde-lod` and `x-rde-voxels` |
+| `GET .../deltas` | `t0`, `t1` (`t1 > t0`), `lod` | records `i64 t_ns, u32 n, n * 16 bytes` with `t0 < t_ns <= t1`. `n == 4294967295` has no blocks and means "history break at `t_ns`, fetch `/state` again". At most `voxels.max_delta_bytes`: then `x-rde-truncated: true` and the client continues from the time of the last record (records of one time are never split, so the first time of an answer can be longer than the limit) |
+| `GET .../probe` | `t`, `x`, `y`, `z` | JSON `VoxelProbe`: `present`, `first_seen_ns` (`null` when the voxel was not seen by `t`) and `resolution` |
+
+Errors: the session is checked as everywhere (`404 session_not_found`, `409 not_ingested`,
+`409 stale`), then the entry: `400 unknown_entry` when the session does not have it,
+`400 unsupported` when it has no voxel stream or its cache was not built (warning
+`voxel_cache_failed`). A missing or malformed parameter, a level the map does not have and a map too
+large for one answer are `400 invalid_request`.
+
+`state` and `probe` answer `409 voxels_invalid` for a time without a trusted map. `details.t0_ns`
+and `details.t1_ns` are a half open stretch that holds the time, `details.reason` is why:
+
+- the reason of the invalid interval (`no_initial_full`, `sequence_gap`, `new_session`,
+  `resolution_mismatch`, `decode_error`);
+- `no_initial_full` also for a time before the first voxel message (the stretch then starts at the
+  asked time and ends at the first FULL);
+- `no_data` for a time after the last voxel message, also when the session goes on: the stretch is
+  from 1 ns after that message to 1 ns after the asked time.
+
+The validity intervals are also the lanes `voxel_validity:<entry>` of `GET .../timeline-events`.
+
+The bodies of `state` and `deltas` are sent with `Content-Encoding: zstd` (level 1) when
+`Accept-Encoding` lists `zstd`, else as they are, always with `Vary: Accept-Encoding`. `fetch`
+decodes it. Browsers offer `zstd` over https and on localhost; over plain http from another machine
+the body goes uncompressed. All four answers have `Cache-Control: private, max-age=3600` and an
+`ETag` made of the session key, the ingest version and the request; `If-None-Match` with that tag
+is answered `304`.
 
 ## Export
 

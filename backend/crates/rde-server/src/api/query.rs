@@ -34,7 +34,7 @@ pub(super) fn parse_body<T: DeserializeOwned>(body: &Bytes) -> Result<T, ApiErro
 }
 
 /// The query parameters; missing or malformed ones are `400 invalid_request`.
-fn params<T>(query: Result<Query<T>, QueryRejection>) -> Result<T, ApiError> {
+pub(super) fn params<T>(query: Result<Query<T>, QueryRejection>) -> Result<T, ApiError> {
     query
         .map(|Query(p)| p)
         .map_err(|e| ApiError::invalid_request(e.body_text()))

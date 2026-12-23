@@ -236,14 +236,16 @@ short:
   cache.
 - Data: `query` (a `ViewSpec`, returns Arrow IPC), `conditions`, `records` and `record` (table and
   raw inspector), `availability` and `timeline-events` (timeline lanes), `export`.
-- Voxels: `info`, `state` (FULL bytes), `deltas`, `probe`; scene pose, joints and overlays.
+- Voxels: `info`, `state` (FULL bytes), `deltas`, `probe` under
+  `/sessions/{key}/voxels/{entry}` ([api.md](api.md), "Voxel endpoints"); the two binary bodies are
+  zstd compressed for a client that accepts it. Scene pose, joints and overlays.
 - Workspaces and templates: get and put per session, list and bind templates.
 
 Configuration (file `rde.toml` plus environment variables, every key commented; the full list is in
 `docs/configuration.md` and the Config table of interfaces.md): `data_dir`, `cache_dir`, `bind`
 (default `127.0.0.1:8080`), `max_parallel_ingests`, `ingest_memory_budget_mib`,
 `voxels.keyframe_period_s`, `voxels.keyframe_changed_blocks`, `voxels.lod_levels`,
-`voxels.coverage_cell_m`, `query.max_points_per_series`, `timing.periodic_hold_factor` (2.5),
+`voxels.coverage_cell_m`, `voxels.max_delta_bytes`, `query.max_points_per_series`, `timing.periodic_hold_factor` (2.5),
 `timing.on_change_cv` (1.0), `timing.outlier_factor` (10.0).
 
 ### rde-cli

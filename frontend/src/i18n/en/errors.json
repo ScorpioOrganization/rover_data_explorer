@@ -19,6 +19,7 @@
     "bad_value": "A value in this setting is not valid for the field.",
     "no_stamp": "This topic has no header stamp. Use the receive time instead.",
     "unsupported": "This combination of fields and settings is not supported yet.",
+    "voxels_invalid": "There is no voxel map for this time. The recording of the map has a break here.",
     "invalid_request": "The settings of this view are not complete or do not fit together.",
     "ingest_corrupt": "A file of this session is damaged or in an unknown format.",
     "ingest_io": "The session files could not be read, or the cache could not be written. Check the disk and try again.",

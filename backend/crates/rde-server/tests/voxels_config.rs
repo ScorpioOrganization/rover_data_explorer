@@ -82,3 +82,24 @@ fn voxel_config_validation() {
         );
     }
 }
+
+#[test]
+fn max_delta_bytes_has_a_default_per_profile_and_a_floor() {
+    assert_eq!(
+        Config::defaults(Profile::Default).voxels_max_delta_bytes,
+        64 * 1024 * 1024
+    );
+    assert_eq!(
+        Config::defaults(Profile::Small).voxels_max_delta_bytes,
+        16 * 1024 * 1024
+    );
+    let c = load(&[("RDE_VOXELS__MAX_DELTA_BYTES", "1048576")]).unwrap();
+    assert_eq!(c.voxels_max_delta_bytes, 1_048_576);
+    let c = load_toml("[voxels]\nmax_delta_bytes = 2000000\n", &[]).unwrap();
+    assert_eq!(c.voxels_max_delta_bytes, 2_000_000);
+    let err = load(&[("RDE_VOXELS__MAX_DELTA_BYTES", "1048575")]).unwrap_err();
+    assert!(
+        matches!(err, ConfigError::Invalid { ref key, .. } if key == "voxels.max_delta_bytes"),
+        "{err:?}"
+    );
+}

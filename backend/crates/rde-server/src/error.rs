@@ -89,6 +89,32 @@ impl ApiError {
         Self::new(StatusCode::INTERNAL_SERVER_ERROR, "internal", message)
     }
 
+    /// 409 `voxels_invalid`: there is no voxel map at the asked time; `details` is the stretch
+    /// `[t0_ns, t1_ns)` without one and why.
+    pub fn voxels_invalid(t0_ns: i64, t1_ns: i64, reason: &str) -> Self {
+        let mut e = Self::new(
+            StatusCode::CONFLICT,
+            "voxels_invalid",
+            format!("no valid voxel map at this time ({reason})"),
+        );
+        e.details = Some(serde_json::json!({ "t0_ns": t0_ns, "t1_ns": t1_ns, "reason": reason }));
+        e
+    }
+
+    /// 400 `unknown_entry`: the session has no entry of this name.
+    pub fn unknown_entry(entry: &str) -> Self {
+        Self::new(
+            StatusCode::BAD_REQUEST,
+            "unknown_entry",
+            format!("no entry {entry:?} in this session"),
+        )
+    }
+
+    /// 400 `unsupported`: the request asks for something this entry does not have.
+    pub fn unsupported(message: impl Into<String>) -> Self {
+        Self::new(StatusCode::BAD_REQUEST, "unsupported", message)
+    }
+
     /// 409 `ingesting`: an ingest of the session is queued or running.
     pub fn ingesting(key: &str) -> Self {
         Self::new(

@@ -92,6 +92,9 @@ pub struct Config {
     pub voxels_lod_levels: Vec<f64>,
     /// Ground cell of the voxel coverage table in meters (above 0).
     pub voxels_coverage_cell_m: f64,
+    /// Most bytes of one `/deltas` answer before it is cut (at least 1 MiB). A limit of the
+    /// server only, so not part of `voxel_config`.
+    pub voxels_max_delta_bytes: u64,
     /// Host names the Host allowlist accepts besides `localhost`, `127.0.0.1` and `[::1]`.
     pub allowed_hosts: Vec<String>,
 }
@@ -148,6 +151,7 @@ struct VoxelsLayer {
     keyframe_changed_blocks: Option<u64>,
     lod_levels: Option<Vec<f64>>,
     coverage_cell_m: Option<f64>,
+    max_delta_bytes: Option<u64>,
 }
 
 /// Environment variable of a dotted TOML key: `RDE_` + uppercase, `.` replaced by `__`.
@@ -239,6 +243,7 @@ impl Layer {
                 )?,
                 lod_levels: env_value(env, "voxels.lod_levels", parse_numbers)?,
                 coverage_cell_m: env_value(env, "voxels.coverage_cell_m", parse_number)?,
+                max_delta_bytes: env_value(env, "voxels.max_delta_bytes", parse_number)?,
             },
             allowed_hosts: env_value(env, "allowed_hosts", parse_list)?,
         })
@@ -282,6 +287,7 @@ impl Config {
         "voxels.keyframe_changed_blocks",
         "voxels.lod_levels",
         "voxels.coverage_cell_m",
+        "voxels.max_delta_bytes",
         "allowed_hosts",
     ];
 
@@ -316,6 +322,7 @@ impl Config {
             voxels_keyframe_changed_blocks: voxels.keyframe_changed_blocks,
             voxels_lod_levels: voxels.lod_levels,
             voxels_coverage_cell_m: voxels.coverage_cell_m,
+            voxels_max_delta_bytes: if small { 16 << 20 } else { 64 << 20 },
             allowed_hosts: Vec::new(),
         }
     }
@@ -418,6 +425,10 @@ impl Config {
             &mut self.voxels_coverage_cell_m,
             layer.voxels.coverage_cell_m,
         );
+        set(
+            &mut self.voxels_max_delta_bytes,
+            layer.voxels.max_delta_bytes,
+        );
         set(&mut self.allowed_hosts, layer.allowed_hosts);
     }
 
@@ -468,6 +479,12 @@ impl Config {
             return Err(invalid(
                 "voxels.coverage_cell_m",
                 "must be a number above 0",
+            ));
+        }
+        if self.voxels_max_delta_bytes < 1 << 20 {
+            return Err(invalid(
+                "voxels.max_delta_bytes",
+                "must be at least 1048576",
             ));
         }
         if self.ingest_memory_budget_mib < 64 {

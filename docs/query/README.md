@@ -12,7 +12,7 @@ at full resolution, for a time series in a layout of its own ([api.md](../api.md
 | `map2d`, `scatter` | points with path segments | [points.md](points.md) |
 | `map2d`, `scatter` with a bin on X or Y, `bar`, `histogram` | cells or bars | [bins.md](bins.md) |
 | `summary` | one row per field and statistic | [summary.md](summary.md) |
-| `scene3d` | not a query of this endpoint yet (M6), answers `unsupported` | |
+| `scene3d` | has no query, answers `unsupported`; the 3D view reads `/voxels` and `/scene` ([api.md](../api.md)) | |
 
 Conditions always decide on the receive time of a row (also the one
 on an [area of the map](conditions-area.md)). Derived fields such as the yaw of a pose are ordinary columns

@@ -6,6 +6,7 @@ mod query;
 mod sessions;
 mod templates;
 mod templates_bind;
+mod voxels;
 pub(crate) mod workspaces;
 
 use axum::Router;
@@ -25,7 +26,7 @@ where
         .map_err(|e| ApiError::internal(format!("request task failed: {e}")))?
 }
 
-/// The routes of the sessions, query, workspace and template API and the events WebSocket.
+/// The routes of the sessions, query, voxel, workspace and template API and the events WebSocket.
 pub fn routes() -> Router<AppState> {
     Router::new()
         .route("/api/v1/sessions", get(sessions::list))
@@ -58,6 +59,22 @@ pub fn routes() -> Router<AppState> {
         .route(
             "/api/v1/sessions/{key}/templates/{id}/bind",
             post(templates_bind::bind),
+        )
+        .route(
+            "/api/v1/sessions/{key}/voxels/{entry}/info",
+            get(voxels::info),
+        )
+        .route(
+            "/api/v1/sessions/{key}/voxels/{entry}/state",
+            get(voxels::state),
+        )
+        .route(
+            "/api/v1/sessions/{key}/voxels/{entry}/deltas",
+            get(voxels::deltas),
+        )
+        .route(
+            "/api/v1/sessions/{key}/voxels/{entry}/probe",
+            get(voxels::probe),
         )
         .route("/api/v1/templates", get(templates::list))
         .route("/api/v1/events", get(events::events))
