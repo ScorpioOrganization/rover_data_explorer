@@ -15,6 +15,7 @@ import {
   fetchScenePose,
   fetchVoxelDeltas,
   fetchVoxelInfo,
+  fetchVoxelProbe,
   fetchVoxelState,
   getAvailability,
   getHealth,
@@ -287,6 +288,18 @@ describe("api", () => {
     const info = { levels: [0.02], voxels_per_level: [7], segments: [], validity: [] };
     mockFetch({ [`GET ${base}/voxels/a%20b/info`]: () => Response.json(info) });
     expect(await fetchVoxelInfo(KEY, "a b")).toEqual(info);
+  });
+
+  it("fetchVoxelProbe asks about one point, the time to the ns", async () => {
+    const probe = { present: true, first_seen_ns: S0, resolution: 0.02 };
+    const { calls } = mockFetch({
+      [`GET ${base}/voxels/a%20b/probe`]: () => Response.json(probe),
+    });
+    const at = { t: 1764410400123456789n, point: [1.01, -0.5, 1e-7] as const };
+    expect(await fetchVoxelProbe(KEY, "a b", at)).toEqual(probe);
+    expect(calls[0]?.url).toBe(
+      `${base}/voxels/a%20b/probe?t=1764410400123456789&x=1.01&y=-0.5&z=1e-7`,
+    );
   });
 
   it("fetchVoxelState returns the bytes and the headers, the time to the ns", async () => {

@@ -41,6 +41,18 @@
       "mapOfEnd": "The picture shows the map of the end of the session.",
       "unsupported": "The voxel map of this session was not built, so the 3D view cannot show it. The session information says why; ingest the session again after the cause is removed."
     },
+    "pick": {
+      "close": "Close",
+      "position": "Position x {{x}}, y {{y}}, z {{z}} m (map frame)",
+      "loading": "Loading the details",
+      "firstSeen": "First seen {{time}}",
+      "firstSeenUnknown": "First seen: not known",
+      "firstSeenCoarse": "First seen: only known at full detail, which is drawn around the robot",
+      "resolution": "Voxel edge {{size}} m",
+      "pose": "Nearest robot pose at {{time}}, {{distance}} m away",
+      "mapOf": "Map of {{time}}",
+      "mapOfEnd": "Map of the end of the session"
+    },
     "noWebGpu": {
       "title": "The 3D view cannot run here",
       "openMap2d": "Open Map 2D",

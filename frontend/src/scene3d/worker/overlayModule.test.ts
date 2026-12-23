@@ -75,6 +75,7 @@ function setup(
     invalidate,
     send: (s) => statuses.push(s as OverlayStatus),
     report,
+    viewProj: () => [],
   });
   const send = (r: OverlayRequest) => module.handle(r);
   const sendSource = () =>

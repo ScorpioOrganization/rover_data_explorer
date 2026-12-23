@@ -185,6 +185,16 @@ describe("render worker", () => {
     expect(w.events.at(-1)).toEqual({ type: "frame", uploadedChunks: [0, 3] });
   });
 
+  it("gives a module the view projection of the camera for the canvas", async () => {
+    let api: RendererApi | null = null;
+    const make = (a: RendererApi) => ((api = a), { handle: () => {} });
+    const w = setup({ modules: { voxels: make } });
+    await w.start();
+    w.cameras[0]?.get_state.mockImplementation((aspect) => ({ view_proj: [[aspect]] }));
+    w.send({ type: "module", name: "voxels", payload: null });
+    expect(api!.viewProj()).toEqual([[1.6]]);
+  });
+
   it("reports what fails in a module after its handle returned", async () => {
     let api: RendererApi | null = null;
     const make = (a: RendererApi) => {

@@ -11,13 +11,22 @@ import {
   type VoxelStateRequest,
 } from "../../data/api";
 import type { VoxelInfo } from "../../model/generated/VoxelInfo";
+import { MAX_DISTANCE } from "../camera";
 import { SCENE3D_SETTINGS as SETTINGS } from "../config";
+import { pickVoxel } from "../picking/rayMarch";
+import { unprojectRay } from "../picking/unproject";
 import type { Vec3 } from "../protocol";
 import { needsRefetch } from "../voxels/cropFollow";
 import { timeBucketTints, timeBuckets } from "../voxels/colorModes";
 import { countVoxels, cropBlocks, parseDeltas } from "../voxels/deltas";
 import { cropAround, planLod, type CropBox, type LodPlan } from "../voxels/lod";
-import type { VoxelRequest, VoxelShow, VoxelStatus } from "../voxels/messages";
+import type {
+  PickedVoxel,
+  VoxelPicked,
+  VoxelRequest,
+  VoxelShow,
+  VoxelStatus,
+} from "../voxels/messages";
 import { CropOutline } from "./cropOutline";
 import { isTimeOf } from "./follow";
 import { Refused } from "./layers";
@@ -119,6 +128,10 @@ class VoxelMap {
   }
 
   handle(request: VoxelRequest): void {
+    if (request.type === "pick") {
+      this.pick(request.id, request.ndc).catch((e: unknown) => this.api.report(e));
+      return;
+    }
     if (request.type === "show") {
       const before = this.want;
       this.want = request;
@@ -143,6 +156,24 @@ class VoxelMap {
             gap: null,
           }
         : null;
+  }
+
+  /**
+   * Answers with the first voxel behind a point of the picture, in the drawn map and of its time,
+   * which may not be the asked one yet.
+   */
+  private async pick(id: number, ndc: [number, number]): Promise<void> {
+    const { drawn, source } = this;
+    const send = (hit: PickedVoxel | null) =>
+      this.api.send({ type: "picked", id, hit } satisfies VoxelPicked);
+    if (!drawn || !source) return send(null);
+    const { origin, dir } = unprojectRay(this.api.viewProj(), ndc);
+    const hit = pickVoxel(this.api.layers.grids(), origin, dir, 2 * MAX_DISTANCE);
+    if (!hit) return send(null);
+    const center = hit.voxel.map((v) => (v + 0.5) * hit.resolution) as Vec3;
+    const { at, tNs: mapNs } = drawn;
+    const atNs = at === "final" ? await this.endOf(source, new AbortController().signal) : at;
+    send({ center, resolution: hit.resolution, atNs, mapNs });
   }
 
   private stop(): void {

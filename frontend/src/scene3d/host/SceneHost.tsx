@@ -19,6 +19,7 @@ import { NothingDrawnError, useRegisterViewHandle } from "../../views/viewHandle
 import { DEFAULT_CAMERA, orbit, zoom, type OrbitState } from "../camera";
 import { exportPng } from "../export";
 import { Overlays } from "../overlays/Overlays";
+import { Picking } from "../picking/Tooltip";
 import type { ErrorCode } from "../protocol";
 import { RobotModel } from "../robot/RobotModel";
 import { VoxelLayers } from "../voxels/VoxelLayers";
@@ -28,14 +29,30 @@ import { useRenderWorker, type RenderWorker } from "./useRenderWorker";
 import "../../views/common/emptyState.css";
 import "./scene.css";
 
+/** A click on the picture: where it was, as ndc (-1 to 1, y up) and in CSS pixels. */
+export interface Click {
+  ndc: [number, number];
+  x: number;
+  y: number;
+}
+
+/**
+ * Sets the one listener of the clicks; returns the way to take it back. The listener gets null
+ * when what a click opened is to be dismissed (the camera moved, Escape) and says whether there
+ * was something.
+ */
+export type OnClick = (listener: (at: Click | null) => boolean) => () => void;
+
 interface PanelProps {
   viewId: string;
   width: number;
   height: number;
   /** The parts of the scene: they talk to their module in the worker and show their notes. */
-  children?: (scene: RenderWorker) => ReactNode;
+  children?: (scene: RenderWorker, onClick: OnClick) => ReactNode;
 }
 
+/** A press that moves farther than this, in CSS pixels, is a drag and no click. */
+const DRAG_PX = 4;
 /** Distance factor of a wheel step of 100 pixels. */
 const WHEEL_FACTOR = 1.15;
 /** An arrow key turns the camera like a drag of this many pixels. */
@@ -90,25 +107,44 @@ export function SceneHost(p: {
   if (!gpu.ok) return <NoWebGpu viewId={p.spec.id} reason={gpu.reason} />;
   return (
     <RenderPanel viewId={p.spec.id} width={p.width} height={p.height}>
-      {(scene) => (
+      {(scene, onClick) => (
         <>
           <VoxelLayers spec={p.spec} ctx={p.ctx} scene={scene} />
           <RobotModel spec={p.spec} ctx={p.ctx} scene={scene} />
           <Overlays spec={p.spec} ctx={p.ctx} scene={scene} />
+          <Picking spec={p.spec} ctx={p.ctx} scene={scene} onClick={onClick} />
         </>
       )}
     </RenderPanel>
   );
 }
 
-/** The canvas of the worker; drag or arrow keys turn the camera, the wheel or + and - zoom. */
+/** The one listener of the clicks on a picture. */
+function createClicks() {
+  let listener: ((at: Click | null) => boolean) | null = null;
+  const onClick: OnClick = (next) => {
+    listener = next;
+    return () => {
+      if (listener === next) listener = null;
+    };
+  };
+  const tell = (at: Click) => void listener?.(at);
+  const dismiss = () => listener?.(null) ?? false;
+  return { onClick, tell, dismiss };
+}
+
+/**
+ * The canvas of the worker; drag or arrow keys turn the camera, the wheel or + and - zoom. A click
+ * is given to the children.
+ */
 export function RenderPanel({ viewId, width, height, children }: PanelProps) {
   const { t } = useTranslation();
   const surface = useRef<HTMLDivElement>(null);
   const scene = useRenderWorker(surface, width, height);
   const { status, error, post, ready, reload } = scene;
   const camera = useRef<OrbitState>(DEFAULT_CAMERA);
-  const drag = useRef<{ x: number; y: number } | null>(null);
+  const drag = useRef<{ x: number; y: number; isDrag: boolean } | null>(null);
+  const [{ onClick, tell, dismiss }] = useState(createClicks);
 
   const handle = useMemo(
     () => ({
@@ -124,6 +160,7 @@ export function RenderPanel({ viewId, width, height, children }: PanelProps) {
 
   const move = (next: OrbitState) => {
     camera.current = next;
+    dismiss();
     post({ type: "camera", ...next });
   };
 
@@ -139,18 +176,24 @@ export function RenderPanel({ viewId, width, height, children }: PanelProps) {
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
       camera.current = zoom(camera.current, WHEEL_FACTOR ** (e.deltaY / 100));
+      dismiss();
       post({ type: "camera", ...camera.current });
     };
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => el.removeEventListener("wheel", onWheel);
-  }, [post]);
+  }, [post, dismiss]);
+
+  // a point of the old size is elsewhere in the new picture
+  useEffect(() => void dismiss(), [dismiss, width, height]);
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     // with these the keys are shortcuts of the browser (page zoom, history)
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const arrow = ARROWS[e.key];
     const factor = ZOOM_KEYS[e.key];
-    if (arrow) move(orbit(camera.current, ...arrow));
+    if (e.key === "Escape") {
+      if (!dismiss()) return;
+    } else if (arrow) move(orbit(camera.current, ...arrow));
     else if (factor !== undefined) move(zoom(camera.current, factor));
     else return;
     // the page does not scroll and the timeline does not step
@@ -163,14 +206,26 @@ export function RenderPanel({ viewId, width, height, children }: PanelProps) {
   };
   const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return;
-    drag.current = { x: e.clientX, y: e.clientY };
+    drag.current = { x: e.clientX, y: e.clientY, isDrag: false };
     e.currentTarget.setPointerCapture?.(e.pointerId);
   };
   const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
     const from = drag.current;
     if (!from) return;
-    drag.current = { x: e.clientX, y: e.clientY };
-    move(orbit(camera.current, e.clientX - from.x, e.clientY - from.y));
+    const [dx, dy] = [e.clientX - from.x, e.clientY - from.y];
+    // until then x and y stay where the press was
+    if (!from.isDrag && Math.hypot(dx, dy) <= DRAG_PX) return;
+    drag.current = { x: e.clientX, y: e.clientY, isDrag: true };
+    move(orbit(camera.current, dx, dy));
+  };
+  const onPointerUp = (e: PointerEvent<HTMLDivElement>) => {
+    const from = drag.current;
+    endDrag();
+    if (!from || from.isDrag) return;
+    if (Math.hypot(e.clientX - from.x, e.clientY - from.y) > DRAG_PX) return;
+    const box = e.currentTarget.getBoundingClientRect();
+    const [x, y] = [e.clientX - box.left, e.clientY - box.top];
+    tell({ ndc: [(2 * x) / box.width - 1, 1 - (2 * y) / box.height], x, y });
   };
 
   return (
@@ -186,7 +241,7 @@ export function RenderPanel({ viewId, width, height, children }: PanelProps) {
         hidden={status === "failed"}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
-        onPointerUp={endDrag}
+        onPointerUp={onPointerUp}
         onPointerCancel={endDrag}
       />
       {status === "loading" && (
@@ -201,7 +256,7 @@ export function RenderPanel({ viewId, width, height, children }: PanelProps) {
             <span>{t("scene3d.error.partial", { message: t(ERRORS[error]) })}</span>
           </div>
         )}
-        {children?.(scene)}
+        {children?.(scene, onClick)}
       </div>
       {status === "failed" && (
         <div className="rde-empty-state" role="alert" data-reason="error">

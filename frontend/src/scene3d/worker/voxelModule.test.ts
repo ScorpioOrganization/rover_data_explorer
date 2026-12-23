@@ -2,9 +2,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { VoxelInfo } from "../../model/generated/VoxelInfo";
 import { fakeR3v } from "../../test/fakeR3v";
 import { apiErrorResponse, mockFetch, type FetchCall } from "../../test/fetchMock";
-import { blocksOf, deltaBytes, type Block } from "../../test/voxelBytes";
+import { blocksOf, deltaBytes, fullBytes, type Block } from "../../test/voxelBytes";
 import { SCENE3D_SETTINGS } from "../config";
-import type { VoxelRequest, VoxelShow, VoxelStatus } from "../voxels/messages";
+import type { VoxelPicked, VoxelRequest, VoxelShow, VoxelStatus } from "../voxels/messages";
 import { VoxelLayers } from "./layers";
 import { voxelModule } from "./voxelModule";
 
@@ -45,11 +45,23 @@ const invalid = (reason: string, t0_ns: number, t1_ns: number) =>
     { status: 409 },
   );
 
+/**
+ * A view projection that keeps x and y and looks along -Z: ndc (x, y, 0) is (x, y, 5) and depth
+ * 0.5 is z = -5, so the voxels with x and y from -1 to 1 can be picked.
+ */
+const DOWN_Z = [
+  [1, 0, 0, 0],
+  [0, 1, 0, 0],
+  [0, 0, -1 / 20, 0],
+  [0, 0, 1 / 4, 1],
+];
+
 type Answer = (c: FetchCall) => Response | Promise<Response>;
 
 function setup(routes: { state?: Answer; deltas?: Answer } = {}, of = info()) {
   const fake = fakeR3v();
   const statuses: VoxelStatus[] = [];
+  const picks: VoxelPicked[] = [];
   const report = vi.fn();
   const invalidate = vi.fn();
   const layers = new VoxelLayers(fake.r3v, fake.renderer);
@@ -63,8 +75,13 @@ function setup(routes: { state?: Answer; deltas?: Answer } = {}, of = info()) {
     renderer: fake.renderer,
     layers,
     invalidate,
-    send: (s) => statuses.push(s as VoxelStatus),
+    send: (s) => {
+      const sent = s as VoxelStatus | VoxelPicked;
+      if ("state" in sent) statuses.push(sent);
+      else picks.push(sent);
+    },
     report,
+    viewProj: () => DOWN_Z,
   });
   const send = (r: VoxelRequest) => module.handle(r);
   send({ type: "source", sessionKey: "k", entry: "v", info: of });
@@ -86,6 +103,7 @@ function setup(routes: { state?: Answer; deltas?: Answer } = {}, of = info()) {
   return {
     ...fake,
     statuses,
+    picks,
     report,
     invalidate,
     calls,
@@ -1030,5 +1048,82 @@ describe("voxel module, time color mode", () => {
     w.show(6 * S + 2, time);
     await w.shown(6 * S + 2);
     expect(w.states()).toHaveLength(8);
+  });
+});
+
+describe("voxel module, picking", () => {
+  /** A map with the voxel at the origin, at full detail. */
+  const state = (c: FetchCall) => {
+    const answer = stateResponse(c);
+    return new Response(fullBytes([0, 0, 0, 1]).buffer as ArrayBuffer, { headers: answer.headers });
+  };
+  /** Through the middle of the voxels at x = y = 0. */
+  const AT: [number, number] = [0.01, 0.01];
+
+  async function pick(w: ReturnType<typeof setup>, ndc = AT) {
+    const before = w.picks.length;
+    w.send({ type: "pick", id: before + 1, ndc });
+    await vi.waitFor(() => expect(w.picks).toHaveLength(before + 1));
+    return w.picks.at(-1)!;
+  }
+
+  it("a delta changes what is hit", async () => {
+    const w = setup({
+      state,
+      deltas: () => new Response(deltaBytes([6_000_000_000n, [[0, 0, 10, 1]]])),
+    });
+    w.show(5 * S);
+    await w.shown(5 * S);
+    expect(await pick(w)).toEqual({
+      type: "picked",
+      id: 1,
+      hit: {
+        center: [0.01, 0.01, 0.01],
+        resolution: 0.02,
+        atNs: 5_000_000_000n,
+        mapNs: 5 * S,
+      },
+    });
+    w.show(6 * S, { playing: true });
+    await w.shown(6 * S);
+    const { hit } = await pick(w);
+    expect(hit).toMatchObject({ atNs: 6_000_000_000n, mapNs: 6 * S });
+    expect(hit?.center[2]).toBeCloseTo(0.21, 9);
+  });
+
+  it("gives no hit beside the map, without a map and after it was cleared", async () => {
+    const w = setup({ state });
+    expect((await pick(w)).hit).toBeNull();
+    w.show(5 * S);
+    await w.shown(5 * S);
+    expect((await pick(w, [0.5, 0.5])).hit).toBeNull();
+    w.send({ type: "hide" });
+    expect((await pick(w)).hit).toBeNull();
+  });
+
+  it("answers for the map that is drawn while the asked one is on its way", async () => {
+    let release = () => {};
+    const slow = new Promise<void>((r) => (release = r));
+    const w = setup({
+      state: async (c) => {
+        if (c.query.get("t") === String(9 * S)) await slow;
+        return state(c);
+      },
+    });
+    w.show(5 * S);
+    await w.shown(5 * S);
+    w.show(9 * S);
+    await vi.waitFor(() => expect(w.states()).toHaveLength(2));
+    expect((await pick(w)).hit).toMatchObject({ atNs: 5_000_000_000n, mapNs: 5 * S });
+    release();
+    await w.shown(9 * S);
+    expect((await pick(w)).hit).toMatchObject({ mapNs: 9 * S });
+  });
+
+  it("probes the final map at the time of its last update", async () => {
+    const w = setup({ state });
+    w.show(null);
+    await w.shown(null);
+    expect((await pick(w)).hit).toMatchObject({ atNs: BigInt(100 * S), mapNs: null });
   });
 });

@@ -16,7 +16,13 @@ import type { Vec3 } from "../protocol";
 import { AFTER_END_NS } from "../robot/pose";
 import { poseEntry } from "../robot/topics";
 import { positionAt } from "./cropFollow";
-import { VOXEL_MODULE, type ColorMode, type VoxelRequest, type VoxelStatus } from "./messages";
+import {
+  VOXEL_MODULE,
+  type ColorMode,
+  type VoxelPicked,
+  type VoxelRequest,
+  type VoxelStatus,
+} from "./messages";
 
 /** What the hook needs of the render worker. */
 export type VoxelScene = Pick<RenderWorker, "status" | "post" | "onModule" | "clearError">;
@@ -45,7 +51,7 @@ const middle = ({ min, max }: VoxelInfo["extent"]) =>
   min.map((low, axis) => (low + (max[axis] ?? low)) / 2) as Vec3;
 
 /** The track of the robot over the whole session; null without a pose topic or while it loads. */
-function useTrack(ctx: SchemaContext) {
+export function useTrack(ctx: SchemaContext) {
   const sessionKey = useSessionStore((s) => s.key);
   const entry = poseEntry(ctx);
   const query = useQuery({
@@ -90,7 +96,15 @@ export function useVoxelState(
   // without the poses the box would jump once they are here
   const isOn = scene.status === "ready" && !isWaiting;
 
-  useEffect(() => onModule(VOXEL_MODULE, (s) => setStatus(s as VoxelStatus)), [onModule]);
+  useEffect(
+    () =>
+      onModule(VOXEL_MODULE, (payload) => {
+        const sent = payload as VoxelStatus | VoxelPicked;
+        // the answers to a pick are not about the map (picking/usePick.ts)
+        if ("state" in sent) setStatus(sent);
+      }),
+    [onModule],
+  );
 
   useEffect(() => {
     if (!isOn || sessionKey === null || entry === null || !info) return;
