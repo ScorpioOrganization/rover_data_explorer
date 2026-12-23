@@ -53,6 +53,42 @@ export interface LineDescription {
   depth_test: boolean;
 }
 
+/** Plain objects of UrdfDescription (the robot model). */
+export interface UrdfMaterial {
+  name: string | null;
+  color: { rgba: number[] } | null;
+}
+
+export type UrdfGeometry =
+  | { type: "mesh"; filename: string; scale: Vec3 | null }
+  | { type: "box"; size: Vec3 }
+  | { type: "sphere"; radius: number }
+  | { type: "cylinder" | "capsule"; radius: number; length: number };
+
+export interface UrdfDescription {
+  links: {
+    name: string;
+    visuals: { geometry: UrdfGeometry; material: UrdfMaterial | null }[];
+  }[];
+  materials: UrdfMaterial[];
+  free(): void;
+}
+
+export interface RobotTransforms {
+  /** By link name, then visual index, relative to the root link, Z up. */
+  visuals: Record<string, Pose[]>;
+  free(): void;
+}
+
+export interface UrdfRobot {
+  /** Joint positions by joint name; joints left out are at 0, unknown names are ignored. */
+  feed_sensor_input(input: Record<string, number>): RobotTransforms;
+}
+
+export interface Mesh {
+  free(): void;
+}
+
 export interface Renderer {
   configure(configuration: { width: number; height: number; background_color?: Vec3 }): void;
   set_frame_transform(frame: string, transform: Pose): void;
@@ -67,6 +103,14 @@ export interface Renderer {
   clear_geometry_layer(layer: number): void;
   set_geometry_layer_color(layer: number, color: Vec3 | null): void;
   set_geometry_layer_visible(layer: number, visible: boolean): void;
+  /** Instances start visible at the identity; their ids are never used again. */
+  upload_asset(mesh: Mesh, instances: number): number[];
+  /** Removes the whole asset of the instance. */
+  remove_asset(id: number): void;
+  set_asset_transform(id: number, transform: Pose): void;
+  set_asset_visibility(id: number, visible: boolean): void;
+  /** Linear RGB, unlike the other colours of the renderer. */
+  set_asset_color(id: number, color: Vec3): void;
 }
 
 /** The glue module; `default` is wasm-bindgen's init. */
@@ -75,6 +119,13 @@ export interface R3vModule {
   WgpuRenderer: { create_for_canvas(canvas: OffscreenCanvas): Promise<Renderer> };
   CpuTesselator: new () => Tesselator;
   OrbitCamera: new (target: Vec3, distance: number, yawDeg: number, pitchDeg: number) => Camera;
+  UrdfDescription: { read_str(xml: string): UrdfDescription };
+  UrdfRobot: { from_description(description: UrdfDescription): UrdfRobot };
+  Mesh: {
+    read_stl_bytes(bytes: ArrayBuffer): Mesh;
+    /** A box, sphere, cylinder or capsule; not for a mesh file. */
+    from_geometry(geometry: UrdfGeometry): Mesh;
+  };
 }
 
 /** What a scene module gets. */

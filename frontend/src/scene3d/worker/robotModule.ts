@@ -1,0 +1,306 @@
+// The robot of the 3D scene: the visuals of public/robot/, posed at the last pose sample not after
+// the playhead, with the joints of that time. The page says which topics and which time
+// (../robot/messages.ts); this module fetches them. The pose and the joints of one time are drawn
+// together, and nothing of another time stays for longer than SCENE3D_SETTINGS.staleNoteDelayMs.
+import type { Table } from "apache-arrow";
+import { ApiError, fetchSceneJoints, fetchScenePose } from "../../data/api";
+import { SCENE3D_SETTINGS as SETTINGS } from "../config";
+import type { RobotRequest, RobotStatus } from "../robot/messages";
+import { poseAt } from "../robot/pose";
+import { poseInWorld } from "../robot/transform";
+import { meshUrl, URDF_URL, visualColor } from "../robot/urdf";
+import type { Mesh, Pose, RendererApi, SceneModule, UrdfGeometry, UrdfRobot } from "./rendererApi";
+
+const NS_PER_S = 1e9;
+const IDENTITY: Pose = { linear: [0, 0, 0], rotational: [0, 0, 0, 1] };
+
+type Source = Extract<RobotRequest, { type: "source" }>;
+type Show = Extract<RobotRequest, { type: "show" }>;
+
+/** The uploaded model. */
+interface Model {
+  robot: UrdfRobot;
+  parts: { id: number; link: string; visual: number }[];
+}
+
+/** What a source needs before anything is drawn. */
+interface Loaded {
+  source: Source;
+  /** Aborted when the source is left. */
+  left: AbortController;
+  track: Table | null;
+  trackRequest: Promise<Table> | null;
+}
+
+/** Thrown out of work whose request is out of date. */
+class Aborted extends Error {}
+
+/** The answer of `request`, unless the work was aborted meanwhile. */
+async function live<T>(signal: AbortSignal, request: Promise<T>): Promise<T> {
+  const answer = await request;
+  if (signal.aborted) throw new Aborted();
+  return answer;
+}
+
+async function get(url: string): Promise<Response> {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`${url}: ${response.status}`);
+  return response;
+}
+
+export function robotModule(api: RendererApi): SceneModule {
+  const robot = new Robot(api);
+  return { handle: (payload) => robot.handle(payload as RobotRequest) };
+}
+
+class Robot {
+  private loaded: Loaded | null = null;
+  private model: Promise<Model> | null = null;
+  /** The parts of the model once they are uploaded. */
+  private parts: Model["parts"] = [];
+  private want: Show | null = null;
+  /** The last request that was dealt with, and the last one that was begun. */
+  private settled: Show | null = null;
+  private begun: Show | null = null;
+  private work: AbortController | null = null;
+  /** The time of the robot in the picture, null while it is hidden. */
+  private drawnNs: number | null = null;
+  private staleTimer: ReturnType<typeof setTimeout> | undefined;
+  private told = "";
+
+  constructor(private readonly api: RendererApi) {}
+
+  handle(request: RobotRequest): void {
+    if (request.type === "show") {
+      this.want = request;
+      // known without a request: this time has no pose, so no robot stays for it
+      if (this.lacksPose(request)) this.hide();
+      if (this.work && this.begun && !goesOn(this.begun, request)) this.stop();
+      this.watch();
+      if (!this.work) this.start();
+      return;
+    }
+    this.stop();
+    this.hide();
+    this.loaded?.left.abort();
+    this.want = this.settled = this.begun = null;
+    this.told = "";
+    this.loaded =
+      request.type === "source"
+        ? { source: request, left: new AbortController(), track: null, trackRequest: null }
+        : null;
+  }
+
+  private lacksPose({ tNs }: Show): boolean {
+    const track = this.loaded?.track;
+    const hold = this.loaded?.source.holdNs ?? Infinity;
+    return tNs === null || (!!track && !poseAt(track, tNs, hold));
+  }
+
+  private stop(): void {
+    this.work?.abort();
+    this.work = null;
+  }
+
+  private start(): void {
+    const { loaded } = this;
+    if (!loaded) return;
+    const work = new AbortController();
+    this.work = work;
+    this.run(loaded, work.signal).then(
+      () => {},
+      (e: unknown) => {
+        if (work.signal.aborted) return;
+        this.work = null;
+        // the next "show" tries again
+        this.settled = this.begun;
+        this.hide();
+        if (e instanceof ApiError) {
+          this.tell({ state: "failed", code: e.code });
+        } else {
+          this.tell({ state: "failed", code: "robot_model" });
+          this.api.report(e);
+        }
+        if (this.want !== this.begun) this.start();
+      },
+    );
+  }
+
+  /** Works until the last request is dealt with: more can come while one is worked on. */
+  private async run(loaded: Loaded, signal: AbortSignal): Promise<void> {
+    while (this.want && this.want !== this.settled) {
+      const { want } = this;
+      this.begun = want;
+      await this.show(loaded, want, signal);
+      this.settled = want;
+    }
+    this.work = null;
+  }
+
+  private async show(loaded: Loaded, { tNs }: Show, signal: AbortSignal): Promise<void> {
+    if (tNs === null) {
+      this.hide();
+      this.tell({ state: "hidden", tNs });
+      return;
+    }
+    const { source } = loaded;
+    const model = await live(signal, this.modelOnce());
+    const track = loaded.track ?? (await live(signal, this.trackOf(loaded)));
+    const pose = poseAt(track, tNs, source.holdNs ?? Infinity);
+    if (!pose) {
+      this.hide();
+      this.tell({ state: "hidden", tNs });
+      return;
+    }
+    const { sessionKey, jointEntry } = source;
+    const joints =
+      jointEntry === null
+        ? null
+        : await live(signal, fetchSceneJoints(sessionKey, jointEntry, tNs, signal));
+    // a later request may have hidden the robot because its time has no pose
+    if (this.want && this.lacksPose(this.want)) return;
+    this.draw(model, pose, joints?.positions ?? {}, tNs);
+  }
+
+  private trackOf(loaded: Loaded): Promise<Table> {
+    const { sessionKey, poseEntry, window } = loaded.source;
+    loaded.trackRequest ??= fetchScenePose(
+      sessionKey,
+      { entry: poseEntry, window, maxPoints: SETTINGS.maxPathPoints },
+      loaded.left.signal,
+    ).then(
+      (track) => (loaded.track = track),
+      (e: unknown) => {
+        loaded.trackRequest = null;
+        throw e;
+      },
+    );
+    return loaded.trackRequest;
+  }
+
+  /** The model is the same for every source: it is loaded and uploaded once. */
+  private modelOnce(): Promise<Model> {
+    this.model ??= this.loadModel().catch((e: unknown) => {
+      this.model = null;
+      throw e;
+    });
+    return this.model;
+  }
+
+  private async loadModel(): Promise<Model> {
+    const { r3v, renderer } = this.api;
+    const description = r3v.UrdfDescription.read_str(await (await get(URDF_URL)).text());
+    try {
+      const visuals = description.links.flatMap((link) =>
+        link.visuals.map((v, visual) => ({ ...v, link: link.name, visual })),
+      );
+      const files = new Map<string, Promise<ArrayBuffer>>();
+      const bytesOf = (geometry: UrdfGeometry) => {
+        if (geometry.type !== "mesh") return null;
+        const url = meshUrl(geometry.filename);
+        let bytes = files.get(url);
+        if (!bytes) files.set(url, (bytes = get(url).then((r) => r.arrayBuffer())));
+        return bytes;
+      };
+      const bytes = await Promise.all(visuals.map((v) => bytesOf(v.geometry)));
+      const robot = r3v.UrdfRobot.from_description(description);
+      const { materials } = description;
+
+      // Nothing is awaited from here on: no frame shows a part of the model.
+      const parts: Model["parts"] = [];
+      try {
+        visuals.forEach(({ geometry, material, link, visual }, i) => {
+          const data = bytes[i];
+          const mesh: Mesh = data
+            ? r3v.Mesh.read_stl_bytes(data)
+            : r3v.Mesh.from_geometry(geometry);
+          try {
+            const [id] = renderer.upload_asset(mesh, 1);
+            if (id === undefined) throw new Error(`no instance of ${link}`);
+            parts.push({ id, link, visual });
+            renderer.set_asset_visibility(id, false);
+            renderer.set_asset_color(id, visualColor(material, materials));
+          } finally {
+            mesh.free();
+          }
+        });
+      } catch (e) {
+        parts.forEach(({ id }) => renderer.remove_asset(id));
+        throw e;
+      }
+      this.parts = parts;
+      return { robot, parts };
+    } finally {
+      description.free();
+    }
+  }
+
+  private draw(
+    { robot, parts }: Model,
+    pose: Pose,
+    positions: Record<string, number>,
+    tNs: number,
+  ): void {
+    const { renderer } = this.api;
+    const transforms = robot.feed_sensor_input(positions);
+    const { visuals } = transforms;
+    transforms.free();
+    const { linear: position } = poseInWorld(pose, IDENTITY);
+    for (const { id, link, visual } of parts) {
+      // a link that no joint connects to the root has no place
+      const local = visuals[link]?.[visual];
+      if (local) renderer.set_asset_transform(id, poseInWorld(pose, local));
+      renderer.set_asset_visibility(id, !!local);
+    }
+    this.drawnNs = tNs;
+    this.watch();
+    this.api.invalidate();
+    this.tell({ state: "shown", tNs, position });
+  }
+
+  private hide(): void {
+    this.drawnNs = null;
+    this.watch();
+    this.parts.forEach(({ id }) => this.api.renderer.set_asset_visibility(id, false));
+    this.api.invalidate();
+  }
+
+  /** Whether the picture has the robot of the asked time; while playing it may lag a moment. */
+  private isCurrent(): boolean {
+    const { drawnNs, want } = this;
+    if (drawnNs === null || !want || want.tNs === null) return false;
+    const behind = want.tNs - drawnNs;
+    return (
+      behind === 0 || (want.playing && behind > 0 && behind <= SETTINGS.playbackLagS * NS_PER_S)
+    );
+  }
+
+  /** Runs the timer that hides the robot of another time than the asked one. */
+  private watch(): void {
+    if (this.drawnNs === null || this.isCurrent()) {
+      clearTimeout(this.staleTimer);
+      this.staleTimer = undefined;
+    } else {
+      this.staleTimer ??= setTimeout(() => {
+        this.staleTimer = undefined;
+        this.hide();
+        this.tell({ state: "loading" });
+      }, SETTINGS.staleNoteDelayMs);
+    }
+  }
+
+  /** Tells the page what changed. */
+  private tell(status: RobotStatus): void {
+    const text = JSON.stringify(status);
+    if (text === this.told) return;
+    this.told = text;
+    this.api.send(status);
+  }
+}
+
+/** Whether work on `before` is on the way to `next` too: the same time, or playing forward. */
+function goesOn(before: Show, next: Show): boolean {
+  if (before.tNs === next.tNs) return true;
+  if (before.tNs === null || next.tNs === null) return false;
+  return (before.playing || next.playing) && next.tNs > before.tNs;
+}

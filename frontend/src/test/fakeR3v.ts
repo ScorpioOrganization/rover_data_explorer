@@ -1,9 +1,10 @@
 // A fake of the r3v-renderer glue (worker/rendererApi.ts) that records the calls.
 import { vi } from "vitest";
-import type { R3vModule } from "../scene3d/worker/rendererApi";
+import type { R3vModule, UrdfDescription } from "../scene3d/worker/rendererApi";
 
 export function fakeR3v() {
   let lines = 0;
+  let assets = 0;
   const renderer = {
     configure: vi.fn(),
     set_frame_transform: vi.fn(),
@@ -16,7 +17,20 @@ export function fakeR3v() {
     clear_geometry_layer: vi.fn(),
     set_geometry_layer_color: vi.fn(),
     set_geometry_layer_visible: vi.fn(),
+    upload_asset: vi.fn((): number[] => [assets++]),
+    remove_asset: vi.fn(),
+    set_asset_transform: vi.fn(),
+    set_asset_visibility: vi.fn(),
+    set_asset_color: vi.fn(),
   };
+  const meshes: { free: ReturnType<typeof vi.fn> }[] = [];
+  const mesh = () => {
+    const m = { free: vi.fn() };
+    meshes.push(m);
+    return m;
+  };
+  /** Robots whose visual i of a link lies at x = i on it, the link number n at z = n. */
+  const robots: { feed_sensor_input: ReturnType<typeof vi.fn> }[] = [];
   const tesselators: FakeTesselator[] = [];
   const cameras: FakeCamera[] = [];
   class FakeTesselator {
@@ -41,6 +55,21 @@ export function fakeR3v() {
     WgpuRenderer: { create_for_canvas: vi.fn(() => Promise.resolve(renderer)) },
     CpuTesselator: FakeTesselator,
     OrbitCamera: FakeCamera,
+    Mesh: { read_stl_bytes: vi.fn(mesh), from_geometry: vi.fn(mesh) },
+    UrdfDescription: { read_str: vi.fn() },
+    UrdfRobot: {
+      from_description: vi.fn((description: UrdfDescription) => {
+        const visuals = Object.fromEntries(
+          description.links.map((link, n) => [
+            link.name,
+            link.visuals.map((_, i) => ({ linear: [i, 0, n], rotational: [0, 0, 0, 1] })),
+          ]),
+        );
+        const robot = { feed_sensor_input: vi.fn(() => ({ visuals, free: vi.fn() })) };
+        robots.push(robot);
+        return robot;
+      }),
+    },
   } as unknown as R3vModule;
-  return { r3v, renderer, tesselators, cameras };
+  return { r3v, renderer, tesselators, cameras, meshes, robots };
 }

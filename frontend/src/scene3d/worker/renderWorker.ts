@@ -1,11 +1,12 @@
 // The render worker of the 3D view: it owns r3v-renderer (wasm) and the OffscreenCanvas. Messages
 // are in ../protocol.ts. createRenderWorker holds the logic, so tests run it without a worker.
 import { DEFAULT_CAMERA, MAX_DISTANCE } from "../camera";
+import { ROS_TO_WORLD } from "../robot/transform";
 import type { ErrorCode, Vec3, WorkerEvent, WorkerRequest } from "../protocol";
 import { watchDeviceLoss } from "./deviceLoss";
 import { Refused, VoxelLayers } from "./layers";
 import { modules as sceneModules } from "./modules";
-import type { Camera, Pose, R3vModule, Renderer, RendererApi, SceneModule } from "./rendererApi";
+import type { Camera, R3vModule, Renderer, RendererApi, SceneModule } from "./rendererApi";
 
 export interface WorkerDeps {
   post(event: WorkerEvent, transfer?: Transferable[]): void;
@@ -29,11 +30,6 @@ const AXES: { end: Vec3; color: Vec3 }[] = [
   { end: [0, 0, -1], color: [0.3, 0.75, 0.35] },
 ];
 const AXIS_WIDTH_PX = 3;
-/** ROS axes (Z up) in the renderer's Y-up world: (x, y, z) is (x, z, -y). */
-const ROS_TO_WORLD: Pose = {
-  linear: [0, 0, 0],
-  rotational: [-Math.SQRT1_2, 0, 0, Math.SQRT1_2],
-};
 const NEAR_M = 0.1;
 /** Frames in a row without a canvas texture after which the GPU device counts as lost. */
 const MAX_MISSED_FRAMES = 100;
