@@ -70,6 +70,11 @@ CLI (through `./dev`, working directory `backend/`):
 3. `./dev rde-fixtures generate --out ../fixtures/generated --case <case>`, a row in the
    generated README, and the new files in the commit.
 
+The voxel cases `voxels_basic`, `voxels_gap` and `voxels_no_initial_full` (M6.4) replay the
+stream of the entry `r3v_voxels_recording`; their sessions have the numbers 40, 41 and 42, because
+the e2e helpers find a session by its name and `voxels` has the name of the sample session. The
+payload encoders they share with `voxels` are in `src/voxel_payload.rs`.
+
 ### Long session
 
 `write_long_session` writes one session of `hours` hours into the data dir `root` and returns the

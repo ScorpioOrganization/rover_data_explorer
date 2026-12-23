@@ -36,6 +36,9 @@ mod v3_basic;
 mod values_v1;
 mod values_v3;
 mod voxels;
+mod voxels_basic;
+mod voxels_gap;
+mod voxels_no_initial_full;
 
 /// Defines `case_names()`, `extra_case_names()` and `build_case()` from two lists of case
 /// modules. The first list is the generated fixtures of `fixtures/generated/` (what `generate`
@@ -94,6 +97,9 @@ registry! {
         values_v1,
         values_v3,
         voxels,
+        voxels_basic,
+        voxels_gap,
+        voxels_no_initial_full,
     ],
     extra: [sample],
 }

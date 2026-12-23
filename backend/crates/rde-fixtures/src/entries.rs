@@ -776,13 +776,26 @@ pub fn voxel_update(
     compression: u64,
     data: &[u8],
 ) -> Val {
+    voxel_update_at(stamp_ns, session, sequence, kind, compression, 0.02, data)
+}
+
+/// [`voxel_update`] of a map with voxels of `resolution` meters.
+pub fn voxel_update_at(
+    stamp_ns: i64,
+    session: u64,
+    sequence: u64,
+    kind: u64,
+    compression: u64,
+    resolution: f64,
+    data: &[u8],
+) -> Val {
     msg([
         ("header", header_val(stamp_ns, "map")),
         ("session", uint(session)),
         ("sequence", uint(sequence)),
         ("kind", uint(kind)),
         ("compression", uint(compression)),
-        ("resolution", float(0.02)),
+        ("resolution", float(resolution)),
         (
             "data",
             Val::PrimArray(data.iter().map(|&b| uint(u64::from(b))).collect()),

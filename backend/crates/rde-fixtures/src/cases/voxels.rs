@@ -8,66 +8,12 @@ use crate::entries::{Clock, EntryPlan, Rnd, build_entry, session_zero, voxel_upd
 use crate::expected::{Case, Session};
 use crate::names::NameStyle;
 use crate::val::FormatVersion;
+use crate::voxel_payload::{DELTA, FULL, NONE, ZSTD, delta_payload, full_payload};
 use crate::zst::zstd_standalone_frame;
 
-/// `kind` values of the message.
-const DELTA: u64 = 0;
-const FULL: u64 = 1;
-/// `compression` values of the message.
-const NONE: u64 = 0;
-const ZSTD: u64 = 1;
 /// A random id per voxelizer start, below 2^53.
 const SESSION_A: u64 = 1_234_567_890_123_456;
 const SESSION_B: u64 = 7_654_321_098_765_432;
-
-/// One DELTA block: origin (x and y multiples of 4, z of 2) and the voxel mask.
-fn delta_payload(blocks: &[(i32, i32, i32, u32)]) -> Vec<u8> {
-    let mut out = Vec::with_capacity(blocks.len() * 16);
-    for &(x, y, z, mask) in blocks {
-        assert!(x % 4 == 0 && y % 4 == 0 && z % 2 == 0);
-        for v in [x, y, z] {
-            out.extend_from_slice(&v.to_le_bytes());
-        }
-        out.extend_from_slice(&mask.to_le_bytes());
-    }
-    out
-}
-
-/// Position of a 4x4x4 block inside a 64x64x64 group: Morton order, x in the lowest bit.
-fn morton(bx: usize, by: usize, bz: usize) -> usize {
-    (0..4).fold(0, |m, i| {
-        m | ((bx >> i) & 1) << (3 * i)
-            | ((by >> i) & 1) << (3 * i + 1)
-            | ((bz >> i) & 1) << (3 * i + 2)
-    })
-}
-
-/// FULL payload of the groups with the given keys (coordinates shifted right by 6): a floor one
-/// voxel thick in the lowest block layer and a few obstacles above it.
-fn full_payload(keys: &[(i32, i32, i32)], rnd: &mut Rnd) -> Vec<u8> {
-    let mut out = Vec::with_capacity(keys.len() * 32_784);
-    for &(x, y, z) in keys {
-        for v in [x, y, z] {
-            out.extend_from_slice(&v.to_le_bytes());
-        }
-        out.extend_from_slice(&0u32.to_le_bytes());
-        let mut words = vec![0u64; 4096];
-        // bits `lx | ly << 2 | lz << 4`: the plane lz = 0 is the low 16 bits
-        for bx in 0..16 {
-            for by in 0..16 {
-                words[morton(bx, by, 0)] = 0xFFFF;
-            }
-        }
-        for _ in 0..24 {
-            let (bx, by) = (rnd.range(0, 16) as usize, rnd.range(0, 16) as usize);
-            words[morton(bx, by, 1)] = 0x0001_0001_0001_0001 << rnd.range(0, 4);
-        }
-        for word in words {
-            out.extend_from_slice(&word.to_le_bytes());
-        }
-    }
-    out
-}
 
 /// One record to write: session id, sequence, kind, compression, payload (before compression).
 struct Step {

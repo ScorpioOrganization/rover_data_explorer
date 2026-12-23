@@ -15,6 +15,7 @@ pub mod session;
 pub mod tarxz;
 pub mod trim;
 pub mod val;
+mod voxel_payload;
 pub mod zst;
 
 pub use cases::{case_names, write_case};
