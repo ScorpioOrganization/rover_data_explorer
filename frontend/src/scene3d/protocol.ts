@@ -48,4 +48,6 @@ export type WorkerEvent =
    * a chunk that a delta uploads again counts again.
    */
   | { type: "frame"; uploadedChunks: [number, number] }
+  /** What a scene module tells the page (RendererApi.send). */
+  | { type: "module"; name: string; payload: unknown }
   | { type: "exported"; id: number; rgba: ArrayBuffer; width: number; height: number };

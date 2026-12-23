@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { fakeR3v } from "../../test/fakeR3v";
 import type { WorkerEvent, WorkerRequest } from "../protocol";
+import { Refused } from "./layers";
+import type { RendererApi } from "./rendererApi";
 import { createRenderWorker, type WorkerDeps } from "./renderWorker";
 
 function setup(extra: Partial<WorkerDeps> = {}) {
@@ -166,6 +168,56 @@ describe("render worker", () => {
     expect(handle.mock.calls).toEqual([[1], [2]]);
     w.send({ type: "module", name: "nope", payload: 0 });
     expect(w.events.at(-1)).toMatchObject({ code: "unknown_module", fatal: false });
+  });
+
+  it("gives a module the layers and passes its events on under its name", async () => {
+    const make = (api: RendererApi) => ({
+      handle: () => {
+        api.layers.replace(1, new ArrayBuffer(32), 0.1, null);
+        api.send({ hello: 1 });
+      },
+    });
+    const w = setup({ modules: { voxels: make } });
+    await w.start();
+    w.send({ type: "module", name: "voxels", payload: null });
+    expect(w.events).toContainEqual({ type: "module", name: "voxels", payload: { hello: 1 } });
+    w.draw();
+    expect(w.events.at(-1)).toEqual({ type: "frame", uploadedChunks: [0, 3] });
+  });
+
+  it("reports what fails in a module after its handle returned", async () => {
+    let api: RendererApi | null = null;
+    const make = (a: RendererApi) => {
+      api = a;
+      return { handle: () => {} };
+    };
+    const w = setup({ modules: { voxels: make } });
+    await w.start();
+    w.send({ type: "module", name: "voxels", payload: null });
+    const report = (e: unknown) => (api as RendererApi | null)?.report(e);
+    report(new Refused("layer_too_large", "too big"));
+    expect(w.events.at(-1)).toMatchObject({ code: "layer_too_large", fatal: false });
+    report(new Error("odd"));
+    expect(w.events.at(-1)).toMatchObject({ code: "request_failed", detail: "odd", fatal: false });
+    report(new WebAssembly.RuntimeError("unreachable"));
+    expect(w.events.at(-1)).toMatchObject({ code: "renderer_failed", fatal: true });
+  });
+
+  it("gives the memory of a dropped layer and of a delta that did not fit back", async () => {
+    const w = setup();
+    await w.start();
+    w.send(replace(0, 0.1));
+    w.send(replace(0, 0.2));
+    expect(w.tesselators[0]?.free).toHaveBeenCalledOnce();
+    expect(w.tesselators[1]?.free).not.toHaveBeenCalled();
+    const free = vi.fn();
+    w.tesselators[1]?.get_output_geometry_delta.mockReturnValueOnce({ length: 1, free });
+    w.renderer.update_geometry_layer.mockImplementationOnce(() => {
+      throw new RangeError("too large");
+    });
+    w.send(replace(0, 0.2));
+    expect(free).toHaveBeenCalledOnce();
+    expect(w.tesselators[1]?.free).toHaveBeenCalledOnce();
   });
 
   it("answers export.png with the pixels of a fresh frame", async () => {

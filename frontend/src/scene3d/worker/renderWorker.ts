@@ -3,8 +3,9 @@
 import { DEFAULT_CAMERA, MAX_DISTANCE } from "../camera";
 import type { ErrorCode, Vec3, WorkerEvent, WorkerRequest } from "../protocol";
 import { watchDeviceLoss } from "./deviceLoss";
+import { Refused, VoxelLayers } from "./layers";
 import { modules as sceneModules } from "./modules";
-import type { Camera, Pose, R3vModule, RendererApi, SceneModule, Tesselator } from "./rendererApi";
+import type { Camera, Pose, R3vModule, Renderer, RendererApi, SceneModule } from "./rendererApi";
 
 export interface WorkerDeps {
   post(event: WorkerEvent, transfer?: Transferable[]): void;
@@ -38,37 +39,22 @@ const NEAR_M = 0.1;
 const MAX_MISSED_FRAMES = 100;
 
 interface Scene {
-  api: RendererApi;
+  r3v: R3vModule;
+  renderer: Renderer;
+  layers: VoxelLayers;
   camera: Camera;
   canvas: OffscreenCanvas;
   width: number;
   height: number;
 }
 
-interface Layer {
-  tesselator: Tesselator;
-  voxelSize: number;
-  chunks: number;
-}
-
 const detail = (e: unknown) => (e instanceof Error ? e.message : String(e));
-
-/** An error the page has a text of its own for. */
-class Refused extends Error {
-  constructor(
-    readonly code: ErrorCode,
-    text: string,
-  ) {
-    super(text);
-  }
-}
 
 /** Returns the handler of the requests. */
 export function createRenderWorker(deps: WorkerDeps): (request: WorkerRequest) => void {
   let scene: Scene | null = null;
   /** Requests that arrived while the renderer starts. */
   const queue: WorkerRequest[] = [];
-  const layers = new Map<number, Layer>();
   const modules = new Map<string, SceneModule>();
   let scheduled = false;
   let failed = false;
@@ -87,6 +73,13 @@ export function createRenderWorker(deps: WorkerDeps): (request: WorkerRequest) =
     deps.post({ type: "error", code, detail: detail(e), fatal: false, ...of });
   };
 
+  /** An error of a request or of a module. */
+  const failedWork = (e: unknown) => {
+    // a trap leaves the wasm module unusable
+    if (e instanceof WebAssembly.RuntimeError) fail("renderer_failed", e);
+    else report(e instanceof Refused ? e.code : "request_failed", e);
+  };
+
   const invalidate = () => {
     if (scheduled || failed) return;
     scheduled = true;
@@ -94,8 +87,8 @@ export function createRenderWorker(deps: WorkerDeps): (request: WorkerRequest) =
   };
 
   /** Draws a frame now; false when the canvas had no texture. */
-  const present = ({ api, camera, width, height }: Scene) =>
-    api.renderer.present(camera.get_state(width / height));
+  const present = ({ renderer, camera, width, height }: Scene) =>
+    renderer.present(camera.get_state(width / height));
 
   function draw(): void {
     scheduled = false;
@@ -105,7 +98,7 @@ export function createRenderWorker(deps: WorkerDeps): (request: WorkerRequest) =
         missed = 0;
         deps.post({
           type: "frame",
-          uploadedChunks: [layers.get(0)?.chunks ?? 0, layers.get(1)?.chunks ?? 0],
+          uploadedChunks: [scene.layers.chunks(0), scene.layers.chunks(1)],
         });
       } else if (++missed < MAX_MISSED_FRAMES) {
         invalidate();
@@ -144,33 +137,25 @@ export function createRenderWorker(deps: WorkerDeps): (request: WorkerRequest) =
       NEAR_M,
       2 * MAX_DISTANCE,
     );
-    scene = { api: { r3v, renderer, invalidate }, camera, canvas, width, height };
+    const layers = new VoxelLayers(r3v, renderer);
+    scene = { r3v, renderer, layers, camera, canvas, width, height };
     deps.post({ type: "ready" });
     invalidate();
     queue.splice(0).forEach(handle);
   }
 
-  function clearLayer(s: Scene, id: number): void {
-    if (layers.delete(id)) s.api.renderer.clear_geometry_layer(id);
-  }
-
-  /** Uploads the changes of a layer; a layer that does not fit the GPU is dropped. */
-  function upload(s: Scene, id: number, layer: Layer): void {
-    const delta = layer.tesselator.get_output_geometry_delta(undefined);
-    if (!delta) return;
-    const chunks = delta.length;
-    try {
-      s.api.renderer.update_geometry_layer(id, delta);
-      layer.chunks += chunks;
-    } catch (e) {
-      // the tesselator counts these chunks as delivered, so the layer starts over
-      clearLayer(s, id);
-      throw e instanceof RangeError ? new Refused("layer_too_large", e.message) : e;
-    }
-  }
+  /** The interface a module of this name gets. */
+  const apiOf = ({ r3v, renderer, layers }: Scene, name: string): RendererApi => ({
+    r3v,
+    renderer,
+    layers,
+    invalidate,
+    send: (payload) => deps.post({ type: "module", name, payload }),
+    report: failedWork,
+  });
 
   function apply(s: Scene, request: WorkerRequest): void {
-    const { renderer, r3v } = s.api;
+    const { renderer, layers } = s;
     switch (request.type) {
       case "init":
         return;
@@ -187,40 +172,22 @@ export function createRenderWorker(deps: WorkerDeps): (request: WorkerRequest) =
         s.camera.look_at(request.target, request.distance, request.yawDeg, request.pitchDeg);
         break;
       case "layer.replace": {
-        const { layer: id, voxelSize } = request;
-        // chunks of another voxel size are not replaced by key, so the layer starts over
-        if (layers.get(id)?.voxelSize !== voxelSize) clearLayer(s, id);
-        let layer = layers.get(id);
-        if (!layer) {
-          const tesselator = new r3v.CpuTesselator();
-          tesselator.configure({ voxel_size: voxelSize });
-          layer = { tesselator, voxelSize, chunks: 0 };
-          layers.set(id, layer);
-        }
-        layer.chunks = 0;
-        layer.tesselator.replace_input_bytes(new Uint8Array(request.full));
-        renderer.set_geometry_layer_color(id, request.tint);
-        renderer.set_geometry_layer_visible(id, request.visible);
-        upload(s, id, layer);
+        const { layer, full, voxelSize, tint, visible } = request;
+        layers.replace(layer, full, voxelSize, tint, visible);
         break;
       }
-      case "layer.delta": {
-        // without a full map there is nothing a delta could apply to
-        const layer = layers.get(request.layer);
-        if (!layer) return;
-        layer.tesselator.update_input_bytes(new Uint8Array(request.blocks));
-        upload(s, request.layer, layer);
+      case "layer.delta":
+        layers.update(request.layer, new Uint8Array(request.blocks));
         break;
-      }
       case "layer.clear":
-        clearLayer(s, request.layer);
+        layers.clear(request.layer);
         break;
       case "module": {
         let module = modules.get(request.name);
         if (!module) {
           const make = deps.modules[request.name];
           if (!make) throw new Refused("unknown_module", request.name);
-          module = make(s.api);
+          module = make(apiOf(s, request.name));
           modules.set(request.name, module);
         }
         module.handle(request.payload);
@@ -254,10 +221,9 @@ export function createRenderWorker(deps: WorkerDeps): (request: WorkerRequest) =
       try {
         apply(scene, request);
       } catch (e) {
-        // a trap leaves the wasm module unusable
-        if (e instanceof WebAssembly.RuntimeError) fail("renderer_failed", e);
-        else if (request.type === "export.png") report("export_failed", e, request.id);
-        else report(e instanceof Refused ? e.code : "request_failed", e);
+        const isTrap = e instanceof WebAssembly.RuntimeError;
+        if (request.type === "export.png" && !isTrap) report("export_failed", e, request.id);
+        else failedWork(e);
       }
     }
   }
