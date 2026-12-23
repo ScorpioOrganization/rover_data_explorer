@@ -19,6 +19,7 @@ import { NothingDrawnError, useRegisterViewHandle } from "../../views/viewHandle
 import { DEFAULT_CAMERA, orbit, zoom, type OrbitState } from "../camera";
 import { exportPng } from "../export";
 import type { ErrorCode } from "../protocol";
+import { RobotModel } from "../robot/RobotModel";
 import { VoxelLayers } from "../voxels/VoxelLayers";
 import { detectWebGpu, type WebGpuStatus } from "../webgpu";
 import { NoWebGpu } from "./NoWebGpu";
@@ -88,7 +89,12 @@ export function SceneHost(p: {
   if (!gpu.ok) return <NoWebGpu viewId={p.spec.id} reason={gpu.reason} />;
   return (
     <RenderPanel viewId={p.spec.id} width={p.width} height={p.height}>
-      {(scene) => <VoxelLayers spec={p.spec} ctx={p.ctx} scene={scene} />}
+      {(scene) => (
+        <>
+          <VoxelLayers spec={p.spec} ctx={p.ctx} scene={scene} />
+          <RobotModel spec={p.spec} ctx={p.ctx} scene={scene} />
+        </>
+      )}
     </RenderPanel>
   );
 }

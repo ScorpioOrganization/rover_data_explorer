@@ -44,6 +44,11 @@ services:
         read_only: true
         bind: { create_host_path: false }
       - type: bind
+        source: ../fixtures/generated/rover_scene      # v0.3: the robot of the 3D view
+        target: /data/rover_scene
+        read_only: true
+        bind: { create_host_path: false }
+      - type: bind
         source: ../fixtures/sample
         target: /sample
         read_only: true

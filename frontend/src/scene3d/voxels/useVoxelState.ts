@@ -9,18 +9,17 @@ import { asApiError } from "../../data/useViewData";
 import type { ViewSpec } from "../../model/generated/ViewSpec";
 import type { VoxelInfo } from "../../model/generated/VoxelInfo";
 import type { SchemaContext } from "../../model/schemaContext";
-import { positionTopics } from "../../views/map2d/defaults";
 import { SCENE3D_SETTINGS } from "../config";
+import { followPlayhead } from "../host/followPlayhead";
 import type { RenderWorker } from "../host/useRenderWorker";
 import type { Vec3 } from "../protocol";
+import { AFTER_END_NS } from "../robot/pose";
+import { poseEntry } from "../robot/topics";
 import { positionAt } from "./cropFollow";
 import { VOXEL_MODULE, type ColorMode, type VoxelRequest, type VoxelStatus } from "./messages";
 
 /** What the hook needs of the render worker. */
 export type VoxelScene = Pick<RenderWorker, "status" | "post" | "onModule" | "clearError">;
-
-/** Added to the end of the session: the window of the poses is half open and times are doubles. */
-const AFTER_END_NS = 1024;
 
 interface VoxelStyle {
   colorMode: ColorMode;
@@ -48,8 +47,7 @@ const middle = ({ min, max }: VoxelInfo["extent"]) =>
 /** The track of the robot over the whole session; null without a pose topic or while it loads. */
 function useTrack(ctx: SchemaContext) {
   const sessionKey = useSessionStore((s) => s.key);
-  // a goal is a position too, but not one of the robot
-  const entry = positionTopics(ctx).find((e) => !e.includes("goal"));
+  const entry = poseEntry(ctx);
   const query = useQuery({
     queryKey: ["scene-pose", sessionKey, entry, null],
     queryFn: ({ signal }) =>
@@ -106,11 +104,7 @@ export function useVoxelState(
 
   useEffect(() => {
     if (!isOn || sessionKey === null || entry === null || !info) return;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    let sentAt = 0;
-    const send = () => {
-      timer = undefined;
-      sentAt = performance.now();
+    return followPlayhead(() => {
       const { playheadNs, playing } = useTimeStore.getState();
       const tNs = isFinal ? null : playheadNs;
       const payload: VoxelRequest = {
@@ -122,25 +116,7 @@ export function useVoxelState(
         cropEdgeM,
       };
       post({ type: "module", name: VOXEL_MODULE, payload });
-    };
-    send();
-    const stop = useTimeStore.subscribe((now, before) => {
-      if (now.playheadNs === before.playheadNs && now.playing === before.playing) return;
-      if (now.playing) {
-        // a step that waits already takes the playhead of its time
-        if (timer !== undefined && before.playing) return;
-        clearTimeout(timer);
-        const wait = SCENE3D_SETTINGS.playbackStepMs - (performance.now() - sentAt);
-        timer = setTimeout(send, Math.max(0, wait));
-      } else {
-        clearTimeout(timer);
-        timer = setTimeout(send, SCENE3D_SETTINGS.scrubDebounceMs);
-      }
     });
-    return () => {
-      stop();
-      clearTimeout(timer);
-    };
   }, [post, isOn, sessionKey, entry, info, track, colorMode, isFinal, cropEdgeM]);
 
   const failure = useMemo(() => asApiError(error), [error]);

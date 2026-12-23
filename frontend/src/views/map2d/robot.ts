@@ -1,6 +1,7 @@
 // Where the robot is at the playhead.
 import type { Table } from "apache-arrow";
 import { pointColumns } from "../common2d";
+import { isHeld } from "./hold";
 import { rowAt } from "./pathSeries";
 
 export interface RobotPose {
@@ -22,6 +23,6 @@ export function robotAt(t: Table, playheadNs: number, holdNs: number): RobotPose
   const [x, y, time] = [c.x[i], c.y[i], c.t[i]];
   if (typeof x !== "number" || typeof y !== "number" || typeof time !== "number") return null;
   const continues = i + 1 < t.numRows && c.segment[i + 1] === c.segment[i];
-  if (!continues && playheadNs - time > holdNs) return null;
+  if (!isHeld(time, playheadNs, holdNs, continues)) return null;
   return { x, y, yaw: c.color[i] ?? null };
 }
