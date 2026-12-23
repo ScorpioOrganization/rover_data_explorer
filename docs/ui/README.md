@@ -163,6 +163,33 @@ Layout and builder decisions: [0010](../decisions/0010-docking-layout-shelves-bu
 | Scatter, bar, histogram | any fields including Time; binning and aggregation; split by field: the 15 values with the most samples and one group Other for the rest; the legend of a scatter hides and shows split values and the view keeps the choice, the legend of bars only names them |
 | 3D scene | voxel map at playhead or final, coarse level for the whole area and full detail in a crop box, colour by height or time first seen, robot, path, markers, click a voxel for details, play along the timeline. Needs WebGPU; otherwise explains why and offers Map 2D |
 
+#### 3D scene settings
+
+Fixed settings of the scene (`frontend/src/scene3d/config.ts`):
+
+| Setting | Value | Meaning |
+|---|---|---|
+| `coarseBudgetVoxels` | 3 000 000 | most voxels of the coarse map of the whole area |
+| `detailBudgetVoxels` | 8 000 000 | most voxels of the full detail crop box; the box shrinks to keep to it |
+| `cropEdgeM` | 12 | edge of the crop box in metres that a new view starts with |
+| `cropRefetchMargin` | 0.25 | part of the edge the robot moves from the box centre before the box is fetched again |
+| `maxPathPoints` | 20 000 | most points of the driven path; a longer path is thinned |
+
+Settings a view keeps (`style` of a `scene3d` ViewSpec):
+
+| Key | Values (new view) | Meaning |
+|---|---|---|
+| `colorMode` | `height` (default), `time` | voxel colour by height or by the time first seen |
+| `mapTime` | `playhead` (default), `final` | the map at the playhead or at the end of the session |
+| `showRobot`, `showPath`, `showMarkers` | `true` | what is drawn over the map |
+| `cropEdgeM` | 12 | edge of the full detail crop box in metres |
+
+`align.base` names the voxel stream entry of the view; a new view takes the first one by name.
+The only shelf is Color, the field that colours the driven path. Export is PNG only. Drag turns
+the camera, the wheel zooms. Without WebGPU the view says why (plain http from another machine,
+no WebGPU in the browser, no adapter, no OffscreenCanvas) and offers Map 2D. When the GPU device
+is lost or the renderer fails, a button reloads the 3D view.
+
 Linked behaviour: hover in one time view shows the crosshair in all; the playhead is shared; the
 window is shared unless a view pins its own.
 

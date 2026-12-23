@@ -24,6 +24,10 @@
       "title": "Time series",
       "body": "Values over time. Each series is drawn at its own topic's times, so nothing is paired or invented. Hover to see the last sample of every series, drag inside the chart to zoom the time window, double click to reset."
     },
+    "view_scene3d": {
+      "title": "3D scene",
+      "body": "The voxel map of the rover in three dimensions. Drag to turn the camera and scroll to zoom. It needs WebGPU, which a browser offers only over https or on localhost; where it cannot run, the view says why and offers Map 2D. Export gives a PNG of the picture."
+    },
     "view_table": {
       "title": "Table",
       "body": "The messages of one topic, one row per message. Sort by a column, filter a column with a value or a test such as <-80, and click a row to see the whole message as recorded."

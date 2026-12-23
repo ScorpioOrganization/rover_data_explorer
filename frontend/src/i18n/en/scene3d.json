@@ -1,0 +1,24 @@
+{
+  "scene3d": {
+    "label": "3D scene",
+    "mark": "3D",
+    "loading": "Loading the 3D view",
+    "canvas": "3D scene. Drag to turn the camera, scroll to zoom.",
+    "refuse": {
+      "color": "The driven path is coloured by a number or by Time"
+    },
+    "error": {
+      "title": "The 3D view stopped",
+      "reload": "Reload the 3D view",
+      "partial": "A part of the scene could not be drawn: {{message}}"
+    },
+    "noWebGpu": {
+      "title": "The 3D view cannot run here",
+      "openMap2d": "Open Map 2D",
+      "insecureContext": "Browsers offer WebGPU only over https or on localhost. Open the app on the machine it runs on, or run ssh -L 8080:localhost:8080 <host> and open http://localhost:8080, or serve the app over https.",
+      "noNavigatorGpu": "This browser has no WebGPU. Use a current Chrome, Edge, Firefox or Safari, and check that WebGPU is not turned off.",
+      "noAdapter": "The browser found no graphics adapter for WebGPU. Turn on hardware acceleration in its settings, or update the graphics driver.",
+      "noOffscreenCanvas": "This browser cannot draw from a background worker (OffscreenCanvas). Update the browser."
+    }
+  }
+}
