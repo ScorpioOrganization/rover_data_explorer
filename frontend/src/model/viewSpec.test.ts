@@ -14,6 +14,7 @@ import {
   removeFieldFromSpec,
   specEntries,
   specFieldRefs,
+  normalizeAlign,
 } from "./viewSpec";
 
 function enc(field: string): Encoding {
@@ -215,5 +216,20 @@ describe("emptyViewSpec on a page that is not a secure context", () => {
     const real = globalThis.crypto;
     vi.stubGlobal("crypto", { getRandomValues: real.getRandomValues.bind(real) });
     expect(emptyViewSpec().id).toMatch(/^[0-9a-f-]{36}$/);
+  });
+});
+
+describe("normalizeAlign", () => {
+  it("a scene3d view keeps align.base through load and edit", () => {
+    const scene: ViewSpec = {
+      ...spec({}),
+      kind: "scene3d",
+      align: { base: "voxel_map", method: "nearest", tolerance_s: null },
+    };
+    // load (keepViewValid) and every edit (keepAlignValid) both go through normalizeAlign
+    expect(normalizeAlign(scene, testSchema).align?.base).toBe("voxel_map");
+    const coloured = addFieldToSpec(scene, "robot_pose.pose.position.speed", "color");
+    expect(normalizeAlign(coloured, testSchema).align?.base).toBe("voxel_map");
+    expect(normalizeAlign(coloured, null).align?.base).toBe("voxel_map");
   });
 });

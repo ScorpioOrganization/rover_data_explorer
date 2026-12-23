@@ -106,11 +106,12 @@ export function defaultBaseEntry(
  * The spec with an align that still fits its fields: null when the encodings use one topic or
  * none (nothing pairs, and a base of another topic would re-time the fields silently); a base
  * whose topic has no field left becomes the default base (defaultBaseEntry; without a schema
- * every topic counts 0), method and tolerance are kept.
+ * every topic counts 0), method and tolerance are kept. A scene3d view keeps its align as it is:
+ * there align.base names the voxel entry, which no encoding names.
  */
 export function normalizeAlign(spec: ViewSpec, schema: SessionSchema | null): ViewSpec {
   const align = spec.align;
-  if (align === null) return spec;
+  if (align === null || spec.kind === "scene3d") return spec;
   const entries = encodingEntries(spec);
   if (entries.length <= 1) return { ...spec, align: null };
   if (entries.includes(align.base)) return spec;
