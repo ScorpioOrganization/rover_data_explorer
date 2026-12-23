@@ -416,6 +416,24 @@ describe("topic notes", () => {
   });
 });
 
+describe("derived topics", () => {
+  it("a table derived from the voxel map is not a topic of unknown type", () => {
+    const note = { code: "derived_from_voxel_map", params: { entry: "voxels" } };
+    openSession(withNotes("vesc1_current", [note], { full_type: null, short_type: null }));
+    render(<DataTree />);
+    expect(row(/vesc1_current/)).toHaveTextContent(i18n.t("datatree.derived"));
+    expect(row(/vesc1_current/)).not.toHaveTextContent(i18n.t("datatree.unknownType"));
+    const button = screen.getByRole("button", {
+      name: i18n.t("datatree.notes.open", { entry: "vesc1_current" }),
+    });
+    expect(button).not.toHaveAttribute("data-warn");
+    fireEvent.click(button);
+    const dialog = screen.getByRole("dialog");
+    expect(dialog).toHaveTextContent(i18n.t("topics.note.derived_from_voxel_map", note.params));
+    expect(dialog).not.toHaveTextContent(i18n.t("datatree.notes.unknownType"));
+  });
+});
+
 describe("DataTree keyboard and search (M3.31)", () => {
   it("ArrowDown moves focus to the next tree row and Tab leaves the tree", () => {
     render(<DataTree />);

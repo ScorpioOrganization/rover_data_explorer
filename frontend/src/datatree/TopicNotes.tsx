@@ -8,11 +8,24 @@ import type { TopicNote } from "../model/generated/TopicNote";
 
 // Notes that only describe the timing or the clock resolution of every topic; any other note, or
 // a topic without a message type, is something to look at.
-const PLAIN_CODES = new Set(["timing_periodic", "timing_on_change", "receive_time_resolution"]);
+const PLAIN_CODES = new Set([
+  "timing_periodic",
+  "timing_on_change",
+  "receive_time_resolution",
+  "derived_from_voxel_map",
+]);
+
+/** True for a table RDE computed itself (the coverage of a voxel map): it has no message type. */
+export function isDerivedTopic(topic: TopicInfo): boolean {
+  return topic.notes.some((n) => n.code === "derived_from_voxel_map");
+}
 
 /** True when the topic has a note other than timing and resolution, or its type is unknown. */
 export function needsAttention(topic: TopicInfo): boolean {
-  return topic.full_type === null || topic.notes.some((n) => !PLAIN_CODES.has(n.code));
+  return (
+    (topic.full_type === null && !isDerivedTopic(topic)) ||
+    topic.notes.some((n) => !PLAIN_CODES.has(n.code))
+  );
 }
 
 // Literal keys, so the catalog test finds them.
@@ -100,7 +113,9 @@ export function TopicNotes(p: {
             {t("datatree.notes.title", { entry: p.topic.entry })}
           </h3>
           <ul className="rde-notes-list">
-            {p.topic.full_type === null && <li>{t("datatree.notes.unknownType")}</li>}
+            {p.topic.full_type === null && !isDerivedTopic(p.topic) && (
+              <li>{t("datatree.notes.unknownType")}</li>
+            )}
             {p.topic.notes.map((n, i) => (
               <li key={`${n.code}#${i}`}>{noteText(t, n)}</li>
             ))}

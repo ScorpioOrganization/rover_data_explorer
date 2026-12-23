@@ -24,6 +24,7 @@ pub(crate) const INDEX_FILE: &str = "index.parquet";
 pub(crate) const VALIDITY_FILE: &str = "validity.json";
 pub(crate) const KEYFRAMES_DIR: &str = "keyframes";
 pub(crate) const DELTAS_FILE: &str = "deltas.bin";
+pub(crate) const LOD_DIR: &str = "lod";
 /// `i64 t_ns, u32 n` in front of the blocks of a record of `deltas.bin`.
 pub(crate) const DELTA_HEADER_BYTES: usize = 12;
 
@@ -35,11 +36,11 @@ pub(crate) fn cache_error(path: &Path, e: impl std::fmt::Display) -> VoxelError 
 }
 
 /// The keyframes of `lod` are here (levels above 0 below `lod/<level>/`).
-fn level_dir(dir: &Path, lod: u8) -> PathBuf {
+pub(crate) fn level_dir(dir: &Path, lod: u8) -> PathBuf {
     if lod == 0 {
         dir.to_path_buf()
     } else {
-        dir.join("lod").join(lod.to_string())
+        dir.join(LOD_DIR).join(lod.to_string())
     }
 }
 
@@ -83,23 +84,30 @@ pub(crate) enum Row {
     Delta(DeltaRef),
 }
 
-#[derive(Debug, Serialize, Deserialize)]
-struct Validity {
-    validity: Vec<ValidityInterval>,
-    segments: Vec<Segment>,
+/// The final map of an entry, the one [`crate::VoxelReader::info`] tells about.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub(crate) struct FinalMap {
+    pub voxels_per_level: Vec<u64>,
+    /// Meters in the r3v world.
+    pub min: [f64; 3],
+    pub max: [f64; 3],
 }
 
-pub(crate) fn write_validity(
-    dir: &Path,
-    validity: &[ValidityInterval],
-    segments: &[Segment],
-) -> Result<(), VoxelError> {
+/// `validity.json`.
+#[derive(Debug, Default, Serialize, Deserialize)]
+pub(crate) struct Validity {
+    pub validity: Vec<ValidityInterval>,
+    pub segments: Vec<Segment>,
+    /// `voxels.lod_levels` the cache was built with.
+    pub lod_levels: Vec<f64>,
+    /// Times of the FULLs that replaced the map inside a segment.
+    pub replaced_ns: Vec<i64>,
+    pub final_map: FinalMap,
+}
+
+pub(crate) fn write_validity(dir: &Path, file: &Validity) -> Result<(), VoxelError> {
     let path = dir.join(VALIDITY_FILE);
-    let file = Validity {
-        validity: validity.to_vec(),
-        segments: segments.to_vec(),
-    };
-    let bytes = serde_json::to_vec_pretty(&file).map_err(|e| cache_error(&path, e))?;
+    let bytes = serde_json::to_vec_pretty(file).map_err(|e| cache_error(&path, e))?;
     std::fs::write(&path, bytes).map_err(|e| cache_error(&path, e))
 }
 
@@ -275,6 +283,31 @@ impl VoxelIndex {
         let after = |t: i64| self.deltas.partition_point(|d| (d.lod, d.t_ns) <= (lod, t));
         let (start, end) = (after(t0_ns), after(t1_ns));
         self.deltas[start..end.max(start)].to_vec()
+    }
+
+    pub(crate) fn lod_levels(&self) -> &[f64] {
+        &self.validity.lod_levels
+    }
+
+    pub(crate) fn replaced_ns(&self) -> &[i64] {
+        &self.validity.replaced_ns
+    }
+
+    pub(crate) fn final_map(&self) -> &FinalMap {
+        &self.validity.final_map
+    }
+
+    /// The latest keyframe of `lod` of `segment` not after `t_ns`.
+    pub(crate) fn segment_keyframe(&self, lod: u8, segment: u32, t_ns: i64) -> Option<KeyframeRef> {
+        let end = self
+            .keyframes
+            .partition_point(|k| (k.lod, k.t_ns) <= (lod, t_ns));
+        self.keyframes[..end]
+            .iter()
+            .rev()
+            .take_while(|k| k.lod == lod)
+            .find(|k| k.segment == segment)
+            .cloned()
     }
 
     #[cfg(test)]

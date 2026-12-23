@@ -29,6 +29,7 @@ export const WARNING_CODES = [
   "clock_backwards",
   "voxel_history_break",
   "voxel_cache_failed",
+  "voxel_level_left_out",
   "archive_damaged",
 ] as const;
 

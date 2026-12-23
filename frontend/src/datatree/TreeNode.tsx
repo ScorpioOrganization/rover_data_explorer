@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Icon } from "../app/ui";
 import { isEmptyTopic, topicRateLabel, type TreeNodeData } from "./buildTree";
 import { setFieldDrag } from "./drag";
-import { TopicNotes } from "./TopicNotes";
+import { TopicNotes, isDerivedTopic } from "./TopicNotes";
 
 export interface TreeNodeProps {
   node: TreeNodeData;
@@ -102,7 +102,8 @@ function TreeNodeView(p: TreeNodeProps) {
           </span>
           <span className="rde-tree-badges">
             <span className="rde-tree-type">
-              {node.topic.short_type ?? t("datatree.unknownType")}
+              {node.topic.short_type ??
+                (isDerivedTopic(node.topic) ? t("datatree.derived") : t("datatree.unknownType"))}
             </span>
             <span className="rde-tree-meta">
               {t("datatree.records", { count: node.topic.count })}

@@ -151,6 +151,15 @@ impl BlockStore {
     /// different afterwards, each once, in payload order. The stored blocks plus the payload
     /// blocks may be at most [`MAX_STORE_BLOCKS`].
     pub fn apply_delta(&mut self, payload: &[u8]) -> Result<Vec<BlockKey>, VoxelError> {
+        let changed = self.apply_delta_replacing(payload)?;
+        Ok(changed.into_iter().map(|(key, _)| key).collect())
+    }
+
+    /// [`BlockStore::apply_delta`], also giving the mask each changed block had before.
+    pub(crate) fn apply_delta_replacing(
+        &mut self,
+        payload: &[u8],
+    ) -> Result<Vec<(BlockKey, u32)>, VoxelError> {
         check_length(payload, WIRE_BLOCK_BYTES)?;
         check_blocks(self.blocks.len() + payload.len() / WIRE_BLOCK_BYTES)?;
         let blocks = || {
@@ -187,13 +196,17 @@ impl BlockStore {
         Ok(before
             .into_iter()
             .filter(|&(key, old)| self.get(key) != old)
-            .map(|(key, _)| key)
             .collect())
     }
 
     /// Replaces the whole map with a FULL payload; an empty one clears it. A bad payload changes
     /// nothing.
     pub fn replace_full(&mut self, payload: &[u8]) -> Result<(), VoxelError> {
+        self.replace_full_returning(payload).map(drop)
+    }
+
+    /// [`BlockStore::replace_full`], giving back the map it replaced.
+    pub(crate) fn replace_full_returning(&mut self, payload: &[u8]) -> Result<Self, VoxelError> {
         check_length(payload, WIRE_GROUP_BYTES)?;
         let groups = || payload.as_chunks::<WIRE_GROUP_BYTES>().0.iter();
         let mut origins = Vec::with_capacity(payload.len() / WIRE_GROUP_BYTES);
@@ -240,13 +253,22 @@ impl BlockStore {
                 }
             }
         }
-        self.blocks = blocks;
-        Ok(())
+        let blocks = std::mem::replace(&mut self.blocks, blocks);
+        Ok(Self { blocks })
     }
 
     /// The mask of the block at `key`, 0 when it is empty.
     pub fn get(&self, key: BlockKey) -> u32 {
         self.blocks.get(&key).copied().unwrap_or(0)
+    }
+
+    /// Stores `mask` at `key`, which must be a block origin; 0 clears it.
+    pub(crate) fn set(&mut self, key: BlockKey, mask: u32) {
+        if mask == 0 {
+            self.blocks.remove(&key);
+        } else {
+            self.blocks.insert(key, mask);
+        }
     }
 
     pub fn len_blocks(&self) -> usize {

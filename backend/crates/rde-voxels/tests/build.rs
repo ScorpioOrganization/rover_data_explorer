@@ -130,7 +130,8 @@ fn keyframe_at_returns_the_latest_not_after_t() {
     assert_eq!(at(30 * S), Some(30));
     // The history ends with its last message.
     assert_eq!(at(31 * S), None);
-    assert_eq!(index.keyframe_at(1, 10 * S), None);
+    // There is no level 3.
+    assert_eq!(index.keyframe_at(3, 10 * S), None);
 }
 
 #[test]
@@ -149,7 +150,7 @@ fn deltas_between_is_half_open() {
     assert_eq!(between(5 * S, 2 * S), [] as [i64; 0]);
     assert_eq!(between(2 * S - 1, 2 * S), [2]);
     assert_eq!(between(9 * S, 100 * S), [10]);
-    assert!(index.deltas_between(1, 0, 10 * S).is_empty());
+    assert!(index.deltas_between(3, 0, 10 * S).is_empty());
 }
 
 struct Random(u64);
