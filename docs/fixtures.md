@@ -76,7 +76,9 @@ the e2e helpers find a session by its name and `voxels` has the name of the samp
 payload encoders they share with `voxels` are in `src/voxel_payload.rs`.
 
 `rover_scene` (M6.7, session number 43) holds the data of the 3D scene: three poses of
-`robot_pose`, one `joint_states` message, one goal and one planned path.
+`robot_pose`, one `joint_states` message, one goal and one planned path. The e2e stack serves it
+(`docker/compose.e2e.yml`) for `frontend/e2e/scene3d_robot.spec.ts`; it has no voxel stream, so the
+spec turns a saved view into a 3D view.
 
 ### Long session
 

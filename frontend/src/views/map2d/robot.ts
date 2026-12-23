@@ -1,6 +1,7 @@
 // Where the robot is at the playhead.
 import type { Table } from "apache-arrow";
 import { pointColumns } from "../common2d";
+import { isHeld } from "./hold";
 import { rowAt } from "./pathSeries";
 
 export interface RobotPose {
@@ -8,20 +9,6 @@ export interface RobotPose {
   y: number;
   /** Heading in rad, counterclockwise from the x axis; null when the topic has none. */
   yaw: number | null;
-}
-
-/**
- * Whether the pose sample of `timeNs` still says where the robot is at `playheadNs`. `continues`:
- * the next sample belongs to the same segment, so the topic was not silent between them. The 3D
- * view follows the same rule.
- */
-export function isHeld(
-  timeNs: number,
-  playheadNs: number,
-  holdNs: number,
-  continues: boolean,
-): boolean {
-  return continues || playheadNs - timeNs <= holdNs;
 }
 
 /**

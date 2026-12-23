@@ -30,6 +30,7 @@ make_core() {
   </link>
 </robot>
 URDF
+  # shellcheck disable=SC2016
   printf '#!/usr/bin/env bash\ncat "$STUB_URDF"\n' >"$d/bin/docker"
   chmod +x "$d/bin/docker"
   git -C "$d" add -A

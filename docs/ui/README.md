@@ -216,6 +216,16 @@ session was not built (the session information says why). While the map of the p
 way the older one stays; a note then says of what time the picture is. In the `time` mode this is
 also so between two fetches while playing.
 
+**Robot.** With `showRobot` the model of the rover description package is drawn with its
+base_footprint at the last robot pose at or before the playhead, with the joints of the last
+`joint_states` message at or before it; a joint the message does not name is at 0. As on Map 2D there
+is no robot without a playhead, and it is hidden when the pose topic was silent for longer than its
+hold. Pose and joints of one time are drawn together; when they take longer than
+`staleNoteDelayMs`, the robot of the older time is hidden until they are here. A note says when the
+robot cannot be fetched. The pose topic is the first one with a position that is no goal
+(`robot_pose` first). The renderer lights the robot from above, so faces turned away from that
+light are nearly black on the dark background.
+
 Linked behaviour: hover in one time view shows the crosshair in all; the playhead is shared; the
 window is shared unless a view pins its own.
 

@@ -323,8 +323,17 @@ no registry line and no change elsewhere.
   visibility), the r3v-renderer feature of M5.3. Two `replace_input_bytes` calls on one
   tesselator would overwrite each other, because the renderer keys chunks by index only. Playback
   applies deltas.
-- Robot: URDF and meshes of the `description` package (synced into the image by a script), joints
-  from `joint_states`, pose from `robot_pose`.
+- Robot: the URDF and the visual meshes of the rover description package are committed under
+  `frontend/public/robot/`, served at `/robot/`. `tools/sync_description.sh <path to core>` makes
+  them: xacro in Docker (needs the network when the image lacks xacro), collision geometry removed,
+  mesh names relative to the URDF, and `VERSION` with the core revision and the sha256 of every
+  file (`--check` compares them without Docker). The robot module of the render worker
+  (`scene3d/worker/robotModule.ts`) uploads one asset per visual and places them with
+  `UrdfRobot.feed_sensor_input`: base_footprint at the pose of `robot_pose`
+  (`GET .../scene/pose`, fetched once), joints by name from `joint_states`
+  (`GET .../scene/joints`, per step of the playhead), ROS `(x, y, z)` to the renderer's
+  `(x, z, -y)`. The hold of the pose topic is that of Map 2D (`views/map2d/hold.ts`). URDF colours
+  are sRGB and are converted to the linear RGB of `set_asset_color`.
 - Paths and the outline of the crop box: line strips (M5.4) with a colour per vertex. Goals:
   instanced meshes until the batched markers of M5.6.
 - Picking: CPU ray march through the voxel blocks the worker already holds (no renderer support

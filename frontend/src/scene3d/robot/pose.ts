@@ -1,6 +1,6 @@
 // Where the robot is at the playhead, from the track of GET .../scene/pose.
 import type { Table } from "apache-arrow";
-import { isHeld } from "../../views/map2d/robot";
+import { isHeld } from "../../views/map2d/hold";
 import { numCol } from "../../views/common2d/arrow";
 import type { Pose } from "../worker/rendererApi";
 
