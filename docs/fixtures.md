@@ -133,6 +133,10 @@ The spec of the voxel map in the 3D view (`frontend/e2e/scene3d_voxels.spec.ts`)
 the first FULL comes 1 s after the session start, then one DELTA per second, and the last record,
 22 s in, is a FULL.
 
+The spec of the voxel lane and of the incomplete map (`frontend/e2e/scene3d_gap.spec.ts`) uses
+`voxels_gap` ([`cases/voxels_gap.rs`](../backend/crates/rde-fixtures/src/cases/voxels_gap.rs)):
+a sequence gap, a new voxelizer session and a change of the voxel edge.
+
 ## The sample session
 
 `fixtures/sample/` holds the sample of the tutorial: one archive,

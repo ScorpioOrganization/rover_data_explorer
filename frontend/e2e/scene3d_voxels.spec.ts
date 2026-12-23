@@ -181,7 +181,7 @@ test("scrubbing over the first FULL changes the picture", async ({ page }) => {
   await open3d(page);
   await seek(page, 0.4);
   await expect(voxels(page)).toHaveAttribute("data-state", "invalid");
-  await expect(voxels(page)).toContainText("No voxel map at this time");
+  await expect(voxels(page)).toContainText("Voxel map incomplete here");
   await exportAs(page, "before");
   await seek(page, 10);
   await shownAfter(page, null);
