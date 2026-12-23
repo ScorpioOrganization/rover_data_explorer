@@ -30,7 +30,7 @@ pub const CACHE_VERSION: u32 = 2;
 
 /// Raised by one by every task that changes what the cache content means (see the "Ingest
 /// versions" table of `docs/cache.md`). A session ingested with another version is stale.
-pub const INGEST_VERSION: u32 = 6;
+pub const INGEST_VERSION: u32 = 7;
 
 const SESSIONS: &str = "sessions";
 /// Lock files of the commits, one per key, next to `sessions/`.

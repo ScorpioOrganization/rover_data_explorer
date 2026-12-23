@@ -267,6 +267,25 @@ world) of the map at the end of the last segment. A stretch of `validity` is hal
 `session`, `resolution`. A segment has `t0_ns`, `t1_ns`, `session`, `resolution`. The history ends
 1 ns after its last update.
 
+When the cache cannot be built the session is complete without it and the entry has the warning
+`voxel_cache_failed`. `POST /sessions/{key}/ingest` ([api.md](api.md)) ingests the session again
+and builds it.
+
+The build holds the map, its coarser levels, the first seen times of the voxels that changed and
+one update in memory, whatever `ingest_memory_budget_mib` says. What that takes depends on how the
+map came to be:
+
+- One large FULL (no voxel changes afterwards, so no first seen times): 300 MiB of payload (9600
+  groups, 11 million blocks) adds about 890 MiB during the ingest.
+- A map grown by DELTAs, where every block has first seen times: the build alone adds about 140 to
+  190 MiB per million blocks of 4x4x2 voxels (measured in a debug build at 2 and 4 million blocks,
+  `rde-voxels/tests/memory.rs`; the spread comes from hash tables that grow by doubling).
+
+So a map grown by DELTAs is supported up to about 5 million blocks within the 1024 MiB of the
+`small` profile and about 20 million within 4096 MiB (extrapolated from the sizes above, and
+without the memory of the rest of the ingest). Larger maps need more than that budget. Backlog: a
+more compact in-memory form of the first seen times.
+
 ### Levels of detail
 
 The edge of level 0 is the resolution a segment was recorded at; the first of `lod_levels` stands
@@ -292,15 +311,6 @@ A voxel that is removed later keeps its time.
 The ingest also writes `tables/<entry>_coverage.parquet` from the map at the end of the last
 segment, and lists it in `schema.json` as a topic of its own ([data-formats.md](data-formats.md#coverage-table)).
 It is left out when the session has a recorded entry of that name, or the voxel cache failed.
-
-When the cache cannot be built the session is complete without it and the entry has the warning
-`voxel_cache_failed`. `POST /sessions/{key}/ingest` ([api.md](api.md)) ingests the session again
-and builds it.
-
-The build holds the map, its coarser levels, the first seen times of the voxels that changed and
-one update in memory, whatever `ingest_memory_budget_mib` says. A FULL
-of 300 MiB (9600 groups, 11 million blocks) adds about 800 MiB during the ingest, within the
-1024 MiB of the `small` profile; much larger maps need more than that budget.
 
 ## report.json
 
@@ -383,3 +393,4 @@ constant and its row.
 | 4 | M3.25 | `events.parquet` has the column `element` and rows of list elements (`state` and `counter` fields of child tables); `position` and `element_key` of child tables in `schema.json`; role `state` only on bool, integer and enum fields, else the topic note `state_role_ignored` (`cache_version` 2) |
 | 5 | M4.9 | session manifest of format v4: `resolved_by` `manifest`, timing decided by the manifest for latched entries, notes `recorder_filter_period` and `manifest_type_differs`, `recorder` in `meta.json`, warning `manifest_unreadable`; the last record of a v4 entry is dropped when it lacks a leaf of its type |
 | 6 | M6.4 | voxel cache (`index.parquet`, `keyframes/`, `deltas.bin`, `validity.json`); events `voxel_validity` and `voxel_resolution`; `voxels` in `meta.json` |
+| 7 | M6.5 | voxel cache: levels of detail (`lod/`), `first_seen.bin.zst`, `lod_levels`, `replaced_ns` and `final_map` in `validity.json`; the coverage table as the topic `<entry>_coverage` |

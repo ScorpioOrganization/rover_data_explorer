@@ -188,9 +188,10 @@ most 1 GiB; above that the update or the answer is refused.
   ([cache.md](cache.md#voxel-cache)). A cache that cannot be built is a warning of the entry, not
   a failed ingest.
 
-- Levels of detail: `Downsampler` makes the coarser maps of `voxels.lod_levels` from the changes
-  of the fine one (the rule of r3v-voxelizer: a coarse voxel is set when one of its fine voxels
-  is); ingest stores their keyframes and deltas, so a state of any level is read the same way.
+- Levels of detail: at ingest one `Level` per coarser level of `voxels.lod_levels` follows the
+  changes of the replayed map (the rule of r3v-voxelizer: a coarse voxel is set when one of its
+  fine voxels is); their keyframes and deltas are stored, so a state of any level is read the same
+  way. `Downsampler` is a `Level` with its own fine map, for a caller that has payloads only.
 - First seen: per voxel, the second of its segment it was first set in.
 - Coverage: `coverage_table` turns the final map into one row per ground cell of
   `coverage_cell_m` ([data-formats.md](data-formats.md#coverage-table)).
