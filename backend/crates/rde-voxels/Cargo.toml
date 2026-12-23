@@ -5,5 +5,21 @@ edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 
+[features]
+# `testing::HistoryBuilder`, voxel histories for the tests of this and other crates.
+testing = []
+
+# rde-voxels does not depend on rde-ingest: the caller passes the two paths of the cache (M1.10).
+[dependencies]
+arrow.workspace = true
+parquet.workspace = true
+thiserror.workspace = true
+zstd.workspace = true
+
+# The crate's own tests use `testing`.
+[dev-dependencies]
+rde-voxels = { path = ".", features = ["testing"] }
+tempfile.workspace = true
+
 [lints]
 workspace = true

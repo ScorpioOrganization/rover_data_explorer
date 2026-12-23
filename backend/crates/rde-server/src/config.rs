@@ -84,6 +84,14 @@ pub struct Config {
     pub timing_periodic_hold_factor: f64,
     pub timing_on_change_cv: f64,
     pub timing_outlier_factor: f64,
+    /// Seconds between voxel keyframes inside a valid segment, at most (above 0).
+    pub voxels_keyframe_period_s: f64,
+    /// Changed blocks after which a voxel keyframe is written (at least 1).
+    pub voxels_keyframe_changed_blocks: u64,
+    /// Voxel edge lengths of the levels of detail in meters, ascending; the first is the native one.
+    pub voxels_lod_levels: Vec<f64>,
+    /// Ground cell of the voxel coverage table in meters (above 0).
+    pub voxels_coverage_cell_m: f64,
     /// Host names the Host allowlist accepts besides `localhost`, `127.0.0.1` and `[::1]`.
     pub allowed_hosts: Vec<String>,
 }
@@ -107,6 +115,8 @@ struct Layer {
     query: QueryLayer,
     #[serde(default)]
     timing: TimingLayer,
+    #[serde(default)]
+    voxels: VoxelsLayer,
     allowed_hosts: Option<Vec<String>>,
 }
 
@@ -129,6 +139,15 @@ struct TimingLayer {
     periodic_hold_factor: Option<f64>,
     on_change_cv: Option<f64>,
     outlier_factor: Option<f64>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct VoxelsLayer {
+    keyframe_period_s: Option<f64>,
+    keyframe_changed_blocks: Option<u64>,
+    lod_levels: Option<Vec<f64>>,
+    coverage_cell_m: Option<f64>,
 }
 
 /// Environment variable of a dotted TOML key: `RDE_` + uppercase, `.` replaced by `__`.
@@ -170,6 +189,11 @@ fn parse_list(raw: &str) -> Result<Vec<String>, String> {
     Ok(raw.split(',').map(str::to_owned).collect())
 }
 
+/// A comma separated list of numbers; an empty value is the empty list.
+fn parse_numbers(raw: &str) -> Result<Vec<f64>, String> {
+    parse_list(raw)?.iter().map(|v| parse_number(v)).collect()
+}
+
 impl Layer {
     fn from_env(env: &dyn Fn(&str) -> Option<String>) -> Result<Self, ConfigError> {
         let path = |raw: &str| Ok(PathBuf::from(raw));
@@ -205,6 +229,16 @@ impl Layer {
                 periodic_hold_factor: env_value(env, "timing.periodic_hold_factor", parse_number)?,
                 on_change_cv: env_value(env, "timing.on_change_cv", parse_number)?,
                 outlier_factor: env_value(env, "timing.outlier_factor", parse_number)?,
+            },
+            voxels: VoxelsLayer {
+                keyframe_period_s: env_value(env, "voxels.keyframe_period_s", parse_number)?,
+                keyframe_changed_blocks: env_value(
+                    env,
+                    "voxels.keyframe_changed_blocks",
+                    parse_number,
+                )?,
+                lod_levels: env_value(env, "voxels.lod_levels", parse_numbers)?,
+                coverage_cell_m: env_value(env, "voxels.coverage_cell_m", parse_number)?,
             },
             allowed_hosts: env_value(env, "allowed_hosts", parse_list)?,
         })
@@ -244,12 +278,17 @@ impl Config {
         "timing.periodic_hold_factor",
         "timing.on_change_cv",
         "timing.outlier_factor",
+        "voxels.keyframe_period_s",
+        "voxels.keyframe_changed_blocks",
+        "voxels.lod_levels",
+        "voxels.coverage_cell_m",
         "allowed_hosts",
     ];
 
     /// The values of a profile, before the file and the environment are applied.
     pub fn defaults(profile: Profile) -> Self {
         let small = profile == Profile::Small;
+        let voxels = rde_voxels::VoxelConfig::default();
         Self {
             profile,
             data_dir: PathBuf::from("/data"),
@@ -273,6 +312,10 @@ impl Config {
             timing_periodic_hold_factor: 2.5,
             timing_on_change_cv: 1.0,
             timing_outlier_factor: 10.0,
+            voxels_keyframe_period_s: voxels.keyframe_period_s,
+            voxels_keyframe_changed_blocks: voxels.keyframe_changed_blocks,
+            voxels_lod_levels: voxels.lod_levels,
+            voxels_coverage_cell_m: voxels.coverage_cell_m,
             allowed_hosts: Vec::new(),
         }
     }
@@ -362,6 +405,19 @@ impl Config {
         );
         set(&mut self.timing_on_change_cv, layer.timing.on_change_cv);
         set(&mut self.timing_outlier_factor, layer.timing.outlier_factor);
+        set(
+            &mut self.voxels_keyframe_period_s,
+            layer.voxels.keyframe_period_s,
+        );
+        set(
+            &mut self.voxels_keyframe_changed_blocks,
+            layer.voxels.keyframe_changed_blocks,
+        );
+        set(&mut self.voxels_lod_levels, layer.voxels.lod_levels);
+        set(
+            &mut self.voxels_coverage_cell_m,
+            layer.voxels.coverage_cell_m,
+        );
         set(&mut self.allowed_hosts, layer.allowed_hosts);
     }
 
@@ -385,6 +441,34 @@ impl Config {
         }
         if !finite_above(self.timing_outlier_factor, 1.0) {
             return Err(invalid("timing.outlier_factor", "must be a number above 1"));
+        }
+        if !finite_above(self.voxels_keyframe_period_s, 0.0) {
+            return Err(invalid(
+                "voxels.keyframe_period_s",
+                "must be a number above 0",
+            ));
+        }
+        if self.voxels_keyframe_changed_blocks < 1 {
+            return Err(invalid(
+                "voxels.keyframe_changed_blocks",
+                "must be at least 1",
+            ));
+        }
+        let levels = &self.voxels_lod_levels;
+        if levels.is_empty()
+            || !levels.iter().all(|&l| finite_above(l, 0.0))
+            || !levels.windows(2).all(|w| w[0] < w[1])
+        {
+            return Err(invalid(
+                "voxels.lod_levels",
+                "must be a non empty list of ascending numbers above 0",
+            ));
+        }
+        if !finite_above(self.voxels_coverage_cell_m, 0.0) {
+            return Err(invalid(
+                "voxels.coverage_cell_m",
+                "must be a number above 0",
+            ));
         }
         if self.ingest_memory_budget_mib < 64 {
             return Err(invalid("ingest_memory_budget_mib", "must be at least 64"));
@@ -419,6 +503,16 @@ impl Config {
             }
         }
         Ok(())
+    }
+
+    /// The `voxels.*` keys as rde-voxels takes them.
+    pub fn voxel_config(&self) -> rde_voxels::VoxelConfig {
+        rde_voxels::VoxelConfig {
+            keyframe_period_s: self.voxels_keyframe_period_s,
+            keyframe_changed_blocks: self.voxels_keyframe_changed_blocks,
+            lod_levels: self.voxels_lod_levels.clone(),
+            coverage_cell_m: self.voxels_coverage_cell_m,
+        }
     }
 
     /// The `timing.*` keys as the ingest takes them; also what `CacheDir::status` compares with

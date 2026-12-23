@@ -93,3 +93,18 @@
 # Intervals longer than this many times the median are left out when the coefficient of variation
 # is computed (pauses and gaps do not make a steady topic irregular). Above 1.
 # outlier_factor = 10.0
+
+# [voxels]
+# A keyframe of the voxel map is written at least this often inside a stretch of valid history,
+# in seconds. Above 0.
+# keyframe_period_s = 120.0
+
+# A keyframe is also written after this many changed blocks since the last one. At least 1.
+# keyframe_changed_blocks = 300000
+
+# Voxel edge lengths of the levels of detail in meters, ascending; the first one is the
+# resolution the map is recorded at.
+# lod_levels = [0.02, 0.08, 0.32]
+
+# Edge of a ground cell of the voxel coverage table, in meters. Above 0.
+# coverage_cell_m = 0.5

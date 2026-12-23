@@ -26,6 +26,8 @@ tracing-subscriber.workspace = true
 assert_cmd.workspace = true
 predicates.workspace = true
 rde-server = { path = "../rde-server" }
+# Voxel histories for the tests (testing::HistoryBuilder).
+rde-voxels = { path = "../rde-voxels", features = ["testing"] }
 tempfile.workspace = true
 
 [lints]
