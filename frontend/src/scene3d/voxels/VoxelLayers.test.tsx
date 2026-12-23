@@ -211,14 +211,6 @@ describe("voxel notes", () => {
     expect(screen.getByTestId("scene3d-voxels")).toHaveAttribute("data-state", "shown");
   });
 
-  it("tells a break of the recording and the time after its end apart", async () => {
-    const w = await started();
-    w.tell({ state: "invalid", reason: "sequence_gap", t0Ns: T0, t1Ns: T0 + S });
-    expect(screen.getByRole("status")).toHaveTextContent("The recording of the map has a break");
-    w.tell({ state: "invalid", reason: "no_data", t0Ns: T0, t1Ns: null });
-    expect(screen.getByRole("status")).toHaveTextContent("after the last voxel message");
-  });
-
   it("has clear texts for a map that is too large and for an entry without a voxel cache", async () => {
     const w = await started();
     w.tell({ state: "failed", code: "no_level", mapNs: null });

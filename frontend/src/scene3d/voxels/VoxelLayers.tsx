@@ -9,6 +9,7 @@ import type { ViewSpec } from "../../model/generated/ViewSpec";
 import type { SchemaContext } from "../../model/schemaContext";
 import { formatTime } from "../../model/time";
 import { SCENE3D_SETTINGS } from "../config";
+import { IncompleteBanner, useIncomplete } from "../host/IncompleteBanner";
 import { useVoxelState, type VoxelScene } from "./useVoxelState";
 
 /** Whether `is` has been true for `ms`. */
@@ -28,7 +29,8 @@ function useLasting(is: boolean, ms: number): boolean {
 export function VoxelLayers(p: { spec: ViewSpec; ctx: SchemaContext; scene: VoxelScene }) {
   const { t } = useTranslation();
   const { clearError } = p.scene;
-  const { status, error } = useVoxelState(p.spec, p.ctx, p.scene);
+  const { status, error, isFinal } = useVoxelState(p.spec, p.ctx, p.scene);
+  const incomplete = useIncomplete(p.spec.align?.base ?? null, isFinal, status);
 
   const isWhole = status?.state === "shown" && !status.isPartial;
   useEffect(() => {
@@ -48,10 +50,10 @@ export function VoxelLayers(p: { spec: ViewSpec; ctx: SchemaContext; scene: Voxe
   let note: string | null = null;
   if (error) {
     note = error.code === "unsupported" ? t("scene3d.voxels.unsupported") : errorText(error);
+  } else if (incomplete) {
+    // the banner says all there is to say
   } else if (status?.state === "loading") {
     note = t("scene3d.voxels.loading");
-  } else if (status?.state === "invalid") {
-    note = status.reason === "no_data" ? t("scene3d.voxels.no_data") : t("scene3d.voxels.invalid");
   } else if (status?.state === "failed") {
     if (status.code === "too_large") note = t("scene3d.voxels.too_large");
     else if (status.code === "no_level") note = t("scene3d.voxels.no_level");
@@ -79,6 +81,7 @@ export function VoxelLayers(p: { spec: ViewSpec; ctx: SchemaContext; scene: Voxe
           <span>{note}</span>
         </div>
       )}
+      {!error && incomplete && <IncompleteBanner {...incomplete} />}
     </div>
   );
 }

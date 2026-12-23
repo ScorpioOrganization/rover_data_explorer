@@ -52,13 +52,14 @@ export function WorkspaceScreen(p: { sessionKey: string; onNavigate(r: Route): v
   }, [key]);
 
   // Results are cached for good (staleTime Infinity) and a re-ingest of unchanged files keeps the
-  // key: when this session's ingest finishes, its views and conditions load again.
+  // key: when this session's ingest finishes, its views, conditions and voxel info load again.
   useEffect(
     () =>
       subscribeIngest(key, (e) => {
         if (e.type !== "finished") return;
         void client.invalidateQueries({ queryKey: ["view", key] });
         void client.invalidateQueries({ queryKey: ["conditions", key] });
+        void client.invalidateQueries({ queryKey: ["voxel-info", key] });
       }),
     [client, key],
   );

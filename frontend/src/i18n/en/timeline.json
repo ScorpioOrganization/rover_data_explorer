@@ -19,6 +19,12 @@
       "autonomy": "Autonomy state",
       "markers": "Errors and warnings",
       "conditions": "Conditions"
+    },
+    "voxels": {
+      "lane": "Voxel map",
+      "valid": "Voxel map recorded",
+      "invalid": "No voxel map: {{reason}}",
+      "resolution": "Voxel edge changes to {{edge}}"
     }
   }
 }

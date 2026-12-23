@@ -7,9 +7,10 @@ import { defineConfig, devices } from "@playwright/test";
 const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? "http://rde-app:8080";
 
 // Specs that need WebGPU run in the project chromium-webgpu. The other browsers skip them, except
-// scene3d_shell.spec.ts, which checks the view without WebGPU too.
+// scene3d_shell.spec.ts, which checks the view without WebGPU too, and scene3d_gap.spec.ts, whose
+// timeline lane needs no WebGPU.
 const WEBGPU_SPECS = /(r3v_wasm|scene3d_.*)\.spec\.ts$/;
-const NO_WEBGPU_IGNORE = /(r3v_wasm|scene3d_(?!shell\.).*)\.spec\.ts$/;
+const NO_WEBGPU_IGNORE = /(r3v_wasm|scene3d_(?!shell\.|gap\.).*)\.spec\.ts$/;
 
 export default defineConfig({
   testDir: "e2e",

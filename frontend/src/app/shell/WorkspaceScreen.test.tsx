@@ -101,6 +101,7 @@ describe("WorkspaceScreen", () => {
     client.setQueryData(["view", KEY, "spec"], 1);
     client.setQueryData(["conditions", KEY, "c"], 1);
     client.setQueryData(["view", "other-key", "spec"], 1);
+    client.setQueryData(["voxel-info", KEY, "vox"], 1);
     renderScreen(client);
     await waitFor(() => expect(useTimeStore.getState().session).not.toBeNull());
     const invalid = (key: unknown[]) => client.getQueryState(key)?.isInvalidated;
@@ -111,6 +112,7 @@ describe("WorkspaceScreen", () => {
     sendIngestEvent(KEY, { type: "finished", ok: true });
     await waitFor(() => expect(invalid(["view", KEY, "spec"])).toBe(true));
     expect(invalid(["conditions", KEY, "c"])).toBe(true);
+    expect(invalid(["voxel-info", KEY, "vox"])).toBe(true);
     expect(invalid(["view", "other-key", "spec"])).toBe(false);
   });
 

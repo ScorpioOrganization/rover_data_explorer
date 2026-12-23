@@ -223,12 +223,23 @@ map is shown. While playing, only the changes of the map are fetched. In the `ti
 is one stretch of the recording (dark is old, yellow is new) and there is no box; while playing it
 is fetched again every `timeModeRefreshMs`.
 
-Notes over the picture say when there is no map: it still loads, the recording has a break at this
-time, the time is after the last voxel message, the map is too large even at the coarsest level, the
-recording had another resolution then and may lack the coarser levels, or the voxel map of the
-session was not built (the session information says why). While the map of the playhead is on its
+Notes over the picture say when there is no map: it still loads, the map is too large even at the
+coarsest level, the recording had another resolution then and may lack the coarser levels, or the
+voxel map of the session was not built (the session information says why). While the map of the playhead is on its
 way the older one stays; a note then says of what time the picture is. In the `time` mode this is
 also so between two fetches while playing.
+
+**Incomplete map.** Where the recording has no complete voxel map (before the first whole map,
+after messages went missing, after the voxel mapper was restarted, after the last voxel message)
+no voxels are drawn, never a part of a map; robot, path and markers stay. A banner says "Voxel map
+incomplete here" with the reason, and a button moves the playhead to the nearest time with a map.
+A session without any such time says so instead. With `mapTime` `final` the playhead does not
+count and there is no button.
+
+The timeline has a lane "Voxel map" for a session with voxels, one row per voxel stream: time with
+a map is a solid bar, time without one is hatched (also a short stretch stays visible) and its
+tooltip names the reason, the rows are named when there is more than one, and a tick marks
+a change of the voxel edge. Before the first and after the last voxel message the lane is empty.
 
 **Robot.** With `showRobot` the model of the rover description package is drawn with its
 base_footprint at the last robot pose at or before the playhead, with the joints of the last

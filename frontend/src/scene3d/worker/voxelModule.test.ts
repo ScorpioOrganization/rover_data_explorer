@@ -1192,3 +1192,73 @@ describe("voxel module, picking", () => {
     expect(mapOf(w)).not.toBe(hit?.map);
   });
 });
+
+describe("scene incomplete handling", () => {
+  const span = (from: number, to: number, reason: string | null = null) => ({
+    t0_ns: from * S,
+    t1_ns: to * S,
+    valid: reason === null,
+    reason,
+  });
+  const gappy = info(SMALL, {
+    validity: [span(1, 18), span(18, 30, "sequence_gap"), span(30, 101)],
+  });
+
+  // the server of this test answers every time: the intervals of the info alone clear the map
+  it("clears the voxel layers when the playhead enters an invalid interval", async () => {
+    const w = setup({}, gappy);
+    w.show(5 * S);
+    await w.shown(5 * S);
+    w.show(20 * S);
+    await vi.waitFor(() =>
+      expect(w.statuses.at(-1)).toEqual({
+        state: "invalid",
+        reason: "sequence_gap",
+        t0Ns: 18 * S,
+        t1Ns: 30 * S,
+      }),
+    );
+    expect(w.renderer.clear_geometry_layer).toHaveBeenLastCalledWith(0);
+    expect(w.states()).toHaveLength(1);
+  });
+
+  it("fetches state again when the playhead leaves it", async () => {
+    const w = setup({}, gappy);
+    w.show(20 * S, { playing: true });
+    await vi.waitFor(() => expect(w.statuses.at(-1)).toMatchObject({ state: "invalid" }));
+    expect(w.states()).toHaveLength(0);
+    w.show(30 * S, { playing: true });
+    await w.shown(30 * S);
+    expect(w.states().map((c) => c.query.get("t"))).toEqual([String(30 * S)]);
+    expect(w.uploads()).toEqual([0]);
+  });
+
+  it("knows the time before the first voxel message without a request", async () => {
+    const w = setup({}, gappy);
+    w.show(S / 2);
+    await vi.waitFor(() =>
+      expect(w.statuses.at(-1)).toMatchObject({ state: "invalid", reason: "no_initial_full" }),
+    );
+    expect(w.calls).toHaveLength(0);
+  });
+
+  it("clears at once when the playhead plays into a gap while deltas are on their way", async () => {
+    let answer: (r: Response) => void = () => {};
+    const held = new Promise<Response>((resolve) => (answer = resolve));
+    const w = setup({ deltas: () => held }, gappy);
+    w.show(5 * S);
+    await w.shown(5 * S);
+    w.show(10 * S, { playing: true });
+    await vi.waitFor(() => expect(w.deltas().length).toBeGreaterThan(0));
+    w.show(20 * S, { playing: true });
+    await vi.waitFor(() =>
+      expect(w.statuses.at(-1)).toMatchObject({ state: "invalid", reason: "sequence_gap" }),
+    );
+    expect(w.renderer.clear_geometry_layer).toHaveBeenLastCalledWith(0);
+    // the late answer of the stopped work changes nothing
+    answer(new Response(deltaBytes([9_000_000_000n, [[0, 0, 0, 1]]])));
+    await pause();
+    expect(w.statuses.at(-1)).toMatchObject({ state: "invalid" });
+    for (const t of w.tesselators) expect(t.update_input_bytes).not.toHaveBeenCalled();
+  });
+});
