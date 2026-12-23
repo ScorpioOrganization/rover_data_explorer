@@ -39,6 +39,11 @@ services:
         read_only: true
         bind: { create_host_path: false }
       - type: bind
+        source: ../fixtures/generated/voxels_basic     # v0.3: the voxel map of the 3D view
+        target: /data/voxels_basic
+        read_only: true
+        bind: { create_host_path: false }
+      - type: bind
         source: ../fixtures/sample
         target: /sample
         read_only: true
