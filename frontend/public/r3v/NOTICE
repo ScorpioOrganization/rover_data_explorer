@@ -1,0 +1,10 @@
+r3v-renderer, https://github.com/igorosky/r3v-renderer: MIT, see LICENSE.
+
+It contains the turbo colormap (src/turbo_colormap.rs), Apache-2.0, see LICENSE-APACHE:
+    Turbo colormap lookup table.
+    Copyright 2019 Google LLC. SPDX-License-Identifier: Apache-2.0
+    Author: Anton Mikhailov
+    Source: https://gist.github.com/mikhailov-work/ee72ba4191942acecc03fe6da94fc73f
+
+The Rust standard library is linked in: MIT OR Apache-2.0, The Rust Project Developers.
+The licenses of the linked crates are in THIRD_PARTY_LICENSES.

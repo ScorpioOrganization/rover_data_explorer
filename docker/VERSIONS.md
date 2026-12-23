@@ -64,6 +64,19 @@ are the day the pin was chosen (newest stable release at that time).
 | @tanstack/react-virtual (virtual rows of the table view; with `@tanstack/virtual-core` 3.19.17) | 3.14.32 | `frontend/package.json`, `frontend/pnpm-lock.yaml` | npm integrity `sha512-ptjGbGvyEm8zhdO8gdqLIz7QsS6cbWy5TRd6mhmir+U64Ka8NHa1qb6s6DSe97y/2eaU7WOxTA64DiooomXDbw==` | 2026-12-09 |
 | @playwright/test (end to end tests, `frontend/e2e/`; with `playwright` and `playwright-core` 1.65.2; no install scripts, the browsers come from the Playwright image) | 1.65.2 (same version as the Playwright image, table "CI") | `frontend/package.json`, `frontend/pnpm-lock.yaml` | npm integrity `sha512-YCNiTHPXCL7V3SOXfjAW27WcmwhqtInvsSbz8by1nRKZ7n6/GGgZfXtEx2ALLs+yUpiMptPFCT9V4HskTVw8Tg==` | 2026-12-09 |
 
+## r3v-renderer wasm build
+
+Committed under `frontend/public/r3v/`, built by `tools/build_r3v_renderer.sh`. The Rust image and
+`wasm-pack` are those of web_app's script of the same name, known to build this crate. `wasm-pack`
+downloads `wasm-bindgen` (the version of the crate's `Cargo.lock`) and `wasm-opt` itself.
+
+| Component | Version | Where pinned | Checksum or digest | Date |
+|---|---|---|---|---|
+| r3v-renderer (`R3V_RENDERER_COMMIT`, MIT and Apache-2.0) | `fa4bbdfb89542aa70eabf8866e2a7eea3bcb9591` (branch `a feature branch`, pull request 19, not merged at this date) | `frontend/public/r3v/VERSION` | commit id | 2026-12-23 |
+| Rust image of the wasm build | `rust:1.98.1-slim` | `tools/build_r3v_renderer.sh` (`RUST_IMAGE`) | `sha256:4cd829461bd5c4d511c32e269da9cb8929223b666519d8004e35fc8d1d771ab7` (multi arch index) | 2026-12-23 |
+| wasm-pack | 0.15.0 | `tools/build_r3v_renderer.sh` (`WASM_PACK_VERSION`, `WASM_PACK_SHA256_X86_64`, `WASM_PACK_SHA256_AARCH64`) | sha256 of the musl release archives: x86_64 `c09f971ecaed9a2efc80fdcea7a00ef6b53c7fadc8c57d1f61b53a6aa66b668a`, aarch64 `e17ef0806381c3a0acb9c9ddad643a49facaa5a2ecf657a421d4d8f3357a24b7` | 2026-12-23 |
+| cargo-about (writes `THIRD_PARTY_LICENSES`) | 0.9.3 | `tools/build_r3v_renderer.sh` (`CARGO_ABOUT_VERSION`, `CARGO_ABOUT_SHA256_X86_64`, `CARGO_ABOUT_SHA256_AARCH64`), configured by `tools/r3v_about.toml` | sha256 of the musl release archives: x86_64 `3ad1e94ea1e63d69d1961f4fb15ccbbe9575d906111f96d2cb4dce6df48f71b4`, aarch64 `eb4d9ff6ebd2518152a8308729431a04b3836e71d2bd5ead7aea69f91a71162e` | 2026-12-23 |
+
 ## Release image
 
 | Component | Version | Where pinned | Checksum or digest | Date |

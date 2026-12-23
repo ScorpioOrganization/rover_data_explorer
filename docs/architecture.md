@@ -304,6 +304,16 @@ no registry line and no change elsewhere.
 - The r3v-renderer wasm build is committed under `frontend/public/r3v/` with a `VERSION` file
   (commit, toolchain, sha256), produced by a Docker build script like web_app's
   `tools/build_r3v_renderer.sh`; `./run.sh` never compiles it.
+- Target and loading: wasm-pack's `web` target. `/r3v/r3v_renderer.js` is an ES module; a module
+  worker imports it and calls its default export (`init`), which fetches the wasm next to it. The
+  import must use the full URL (`new URL("/r3v/r3v_renderer.js", self.location.origin).href`, with
+  `/* @vite-ignore */`): for a root path the Vite dev server appends `?import` and refuses a file
+  of `public/`.
+- To rebuild: `tools/build_r3v_renderer.sh --ref <commit>` (or the path of a checkout), in Docker,
+  needs the network. `tools/build_r3v_renderer.sh --verify` checks the committed files against
+  `VERSION` without Docker and requires the license notices that ship with the build (`LICENSE`,
+  `LICENSE-APACHE`, `NOTICE`, `THIRD_PARTY_LICENSES`). The pinned toolchain is in
+  `docker/VERSIONS.md`.
 - A Web Worker owns r3v-renderer (wasm) on an `OffscreenCanvas`, like web_app's Rover
   Visualization Lite (`web_app/widgets/roverVisualizationLite/roverVisualizationLiteWorker.js`).
 - Voxels: a coarse LOD for the whole area plus full 0.02 m inside a crop box, both fetched as FULL

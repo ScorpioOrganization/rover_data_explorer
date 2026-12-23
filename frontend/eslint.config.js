@@ -15,6 +15,8 @@ export default tseslint.config(
       "playwright-report",
       "tests/lint/fixtures",
       "src/model/generated",
+      // Built by tools/build_r3v_renderer.sh.
+      "public/r3v",
     ],
   },
   js.configs.recommended,

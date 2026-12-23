@@ -243,6 +243,11 @@ accessibility tree (`error-context.md`) and a trace in `frontend/test-results/` 
 log of the app is printed. The server, the browsers (`timezoneId`) and both containers run in UTC
 with the locale `en-US`, so times in the UI are the same on every machine.
 
+The specs that need WebGPU (`r3v_wasm.spec.ts`, `scene3d_*.spec.ts`) run in a third project,
+`chromium-webgpu`: the full headless Chromium with the software adapter SwiftShader and the flags
+commented in `frontend/playwright.config.ts`. `chromium` and `firefox` ignore them, except
+`scene3d_shell.spec.ts`.
+
 ```bash
 ./docker/e2e.sh                                  # every spec, both browsers
 ./docker/e2e.sh e2e/v01-debug-drive.spec.ts      # one file
