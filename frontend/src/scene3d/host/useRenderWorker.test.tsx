@@ -1,5 +1,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { DEFAULT_CAMERA } from "../camera";
+import type { WorkerRequest } from "../protocol";
 import { FakeWorker, installFakeWorker } from "../../test/fakeWorker";
 import { RenderPanel } from "./SceneHost";
 
@@ -53,8 +55,8 @@ describe("useRenderWorker", () => {
 
   it("shows the fatal error panel with a reload button", () => {
     render(panel(300, 200));
-    act(() => worker().emit({ type: "error", message: "unreachable", fatal: true }));
-    expect(screen.getByRole("alert")).toHaveTextContent("unreachable");
+    act(() => worker().emit({ type: "error", code: "device_lost", fatal: true }));
+    expect(screen.getByRole("alert")).toHaveTextContent("The graphics device was lost");
     expect(worker().terminated).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: /reload/i }));
     expect(screen.queryByRole("alert")).toBeNull();
@@ -65,16 +67,19 @@ describe("useRenderWorker", () => {
   it("an error of the worker itself is fatal too", () => {
     render(panel(300, 200));
     act(() => void worker().dispatchEvent(new ErrorEvent("error", { message: "boom" })));
-    expect(screen.getByRole("alert")).toHaveTextContent("boom");
+    expect(screen.getByRole("alert")).toHaveTextContent("The 3D worker failed");
+    expect(screen.getByRole("alert")).not.toHaveTextContent("boom");
   });
 
   it("shows a non fatal error beside the picture", () => {
     render(panel(300, 200));
     act(() => {
       worker().emit({ type: "ready" });
-      worker().emit({ type: "error", message: "layer too large", fatal: false });
+      worker().emit({ type: "error", code: "layer_too_large", fatal: false });
     });
-    expect(screen.getByRole("status")).toHaveTextContent("layer too large");
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "A map layer does not fit into the graphics memory",
+    );
     expect(worker().terminated).toBe(false);
   });
 
@@ -82,6 +87,34 @@ describe("useRenderWorker", () => {
     const view = render(panel(300, 200));
     view.unmount();
     expect(worker().terminated).toBe(true);
+  });
+
+  it("turns and zooms the camera with the keyboard, keeping the keys from the timeline", () => {
+    render(panel(300, 200));
+    const surface = screen.getByRole("application", { name: /arrow keys/i });
+    expect(surface).toHaveAttribute("tabindex", "0");
+    const page = vi.fn();
+    window.addEventListener("keydown", page);
+    const camera = (key: string) => {
+      fireEvent.keyDown(surface, { key });
+      return worker().of("camera").at(-1)?.message as Extract<WorkerRequest, { type: "camera" }>;
+    };
+    expect(camera("ArrowLeft").yawDeg).toBeGreaterThan(DEFAULT_CAMERA.yawDeg);
+    expect(camera("ArrowRight").yawDeg).toBeCloseTo(DEFAULT_CAMERA.yawDeg);
+    expect(camera("ArrowDown").pitchDeg).toBeGreaterThan(DEFAULT_CAMERA.pitchDeg);
+    expect(camera("ArrowUp").pitchDeg).toBeCloseTo(DEFAULT_CAMERA.pitchDeg);
+    expect(camera("+").distance).toBeLessThan(DEFAULT_CAMERA.distance);
+    expect(camera("-").distance).toBeCloseTo(DEFAULT_CAMERA.distance);
+    expect(camera("=").distance).toBeLessThan(DEFAULT_CAMERA.distance);
+    expect(page).not.toHaveBeenCalled();
+    // other keys and browser shortcuts (zoom of the page) stay with the page
+    const sent = worker().of("camera").length;
+    fireEvent.keyDown(surface, { key: " " });
+    fireEvent.keyDown(surface, { key: "-", ctrlKey: true });
+    fireEvent.keyDown(surface, { key: "ArrowLeft", altKey: true });
+    expect(page).toHaveBeenCalledTimes(3);
+    expect(worker().of("camera")).toHaveLength(sent);
+    window.removeEventListener("keydown", page);
   });
 
   it("turns the camera on drag and zooms on the wheel", () => {

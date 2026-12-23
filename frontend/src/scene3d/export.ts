@@ -4,8 +4,8 @@ import type { WorkerEvent, WorkerRequest } from "./protocol";
 /** The parts of the Worker the export uses. */
 export interface ExportPort {
   postMessage(message: WorkerRequest): void;
-  addEventListener(type: "message", listener: (e: Event) => void): void;
-  removeEventListener(type: "message", listener: (e: Event) => void): void;
+  addEventListener(type: "message" | "error", listener: (e: Event) => void): void;
+  removeEventListener(type: "message" | "error", listener: (e: Event) => void): void;
 }
 
 type Encode = (rgba: ArrayBuffer, width: number, height: number) => Promise<Blob>;
@@ -36,22 +36,26 @@ export function exportPng(worker: ExportPort, encode: Encode = encodePng): Promi
     const done = () => {
       clearTimeout(timer);
       worker.removeEventListener("message", onMessage);
+      worker.removeEventListener("error", onError);
     };
+    const fail = (why: string) => {
+      done();
+      reject(new Error(why));
+    };
+    const onError = () => fail("worker_failed");
     const onMessage = (e: Event) => {
       const { data } = e as MessageEvent<WorkerEvent>;
       if (data.type === "exported" && data.id === id) {
         done();
         encode(data.rgba, data.width, data.height).then(resolve, reject);
-      } else if (data.type === "error") {
-        done();
-        reject(new Error(data.message));
+      } else if (data.type === "error" && (data.fatal || data.id === id)) {
+        // another error (a layer, a module) says nothing about the picture
+        fail(data.code);
       }
     };
-    const timer = setTimeout(() => {
-      done();
-      reject(new Error("the render worker did not answer the export"));
-    }, TIMEOUT_MS);
+    const timer = setTimeout(() => fail("the render worker did not answer the export"), TIMEOUT_MS);
     worker.addEventListener("message", onMessage);
+    worker.addEventListener("error", onError);
     worker.postMessage({ type: "export.png", id });
   });
 }

@@ -1,11 +1,11 @@
 // Starts the render worker on a canvas of its own inside `container` and keeps its size.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
-import type { WorkerEvent, WorkerRequest } from "../protocol";
+import type { ErrorCode, WorkerEvent, WorkerRequest } from "../protocol";
 
 export interface RenderWorker {
   status: "loading" | "ready" | "failed";
-  /** The text of the last error of the worker, null without one. */
-  error: string | null;
+  /** The code of the last error of the worker, null without one. */
+  error: ErrorCode | null;
   post(request: WorkerRequest): void;
   /** The running worker once it is ready, else null. */
   ready(): Worker | null;
@@ -25,7 +25,7 @@ export function useRenderWorker(
 ): RenderWorker {
   const [generation, setGeneration] = useState(0);
   const [status, setStatus] = useState<RenderWorker["status"]>("loading");
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<ErrorCode | null>(null);
   const worker = useRef<Worker | null>(null);
   const isReady = useRef(false);
   const size = { width: devicePixels(width), height: devicePixels(height) };
@@ -45,10 +45,10 @@ export function useRenderWorker(
       type: "module",
     });
     worker.current = w;
-    const fail = (text: string) => {
+    const fail = (code: ErrorCode) => {
       isReady.current = false;
       w.terminate();
-      setError(text);
+      setError(code);
       setStatus("failed");
     };
     w.addEventListener("message", ({ data }: MessageEvent<WorkerEvent>) => {
@@ -56,11 +56,16 @@ export function useRenderWorker(
         isReady.current = true;
         setStatus("ready");
       } else if (data.type === "error") {
-        if (data.fatal) fail(data.message);
-        else setError(data.message);
+        if (data.detail !== undefined) console.warn(`3D view: ${data.code}: ${data.detail}`);
+        if (data.fatal) fail(data.code);
+        // a failed export says so where it was asked for
+        else if (data.id === undefined) setError(data.code);
       }
     });
-    w.addEventListener("error", (e) => fail(e.message));
+    w.addEventListener("error", (e) => {
+      console.warn(`3D view: ${e.message}`);
+      fail("worker_failed");
+    });
     const offscreen = canvas.transferControlToOffscreen();
     sent.current = wanted.current;
     const url = (file: string) => new URL(`/r3v/${file}`, window.location.origin).href;

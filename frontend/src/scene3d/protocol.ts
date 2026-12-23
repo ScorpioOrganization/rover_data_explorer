@@ -28,9 +28,24 @@ export type WorkerRequest =
   | { type: "module"; name: string; payload: unknown }
   | { type: "export.png"; id: number };
 
+/** What went wrong in the worker; the page has a text for each (scene3d.error.code.*). */
+export type ErrorCode =
+  | "init_failed"
+  | "device_lost"
+  | "renderer_failed"
+  | "worker_failed"
+  | "layer_too_large"
+  | "unknown_module"
+  | "request_failed"
+  | "export_failed";
+
 export type WorkerEvent =
   | { type: "ready" }
-  | { type: "error"; message: string; fatal: boolean }
-  /** drawnChunks: chunks uploaded to layers 0 (coarse) and 1 (detail) since their last replace. */
-  | { type: "frame"; drawnChunks: [number, number] }
+  /** detail: the text of the exception, for the console only; id: of the export that failed. */
+  | { type: "error"; code: ErrorCode; fatal: boolean; detail?: string; id?: number }
+  /**
+   * uploadedChunks: chunks uploaded to layers 0 (coarse) and 1 (detail) since their last replace;
+   * a chunk that a delta uploads again counts again.
+   */
+  | { type: "frame"; uploadedChunks: [number, number] }
   | { type: "exported"; id: number; rgba: ArrayBuffer; width: number; height: number };

@@ -20,10 +20,34 @@ describe("png export", () => {
     expect(encode).toHaveBeenCalledExactlyOnceWith(rgba, 3, 2);
   });
 
-  it("rejects when the worker reports an error", async () => {
+  const request = (worker: FakeWorker) => worker.of("export.png")[0]?.message as { id: number };
+
+  it("rejects on the error of its own request", async () => {
     const worker = new FakeWorker();
     const blob = exportPng(worker);
-    worker.emit({ type: "error", message: "no frame", fatal: false });
-    await expect(blob).rejects.toThrow("no frame");
+    const { id } = request(worker);
+    worker.emit({ type: "error", code: "export_failed", fatal: false, id });
+    await expect(blob).rejects.toThrow("export_failed");
+  });
+
+  it("goes on after another error", async () => {
+    const worker = new FakeWorker();
+    const blob = exportPng(worker, () => Promise.resolve(new Blob(["ok"])));
+    const { id } = request(worker);
+    worker.emit({ type: "error", code: "layer_too_large", fatal: false });
+    worker.emit({ type: "error", code: "export_failed", fatal: false, id: id + 1 });
+    worker.emit({ type: "exported", id, rgba: new ArrayBuffer(4), width: 1, height: 1 });
+    expect(await (await blob).text()).toBe("ok");
+  });
+
+  it("rejects on a fatal error and on an error of the worker", async () => {
+    const fatal = new FakeWorker();
+    const first = exportPng(fatal);
+    fatal.emit({ type: "error", code: "device_lost", fatal: true });
+    await expect(first).rejects.toThrow("device_lost");
+    const broken = new FakeWorker();
+    const second = exportPng(broken);
+    broken.dispatchEvent(new Event("error"));
+    await expect(second).rejects.toThrow("worker_failed");
   });
 });

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import "../../app/plugins";
 import { useSessionStore } from "../../app/stores/sessionStore";
 import { HELP_TOPIC_IDS } from "../../help/topics";
@@ -9,6 +9,9 @@ import { TEST_SCHEMA } from "../common2d/testSchema";
 import { makeSchemaContext } from "../../model/schemaContext";
 import { getViewType, markOf } from "../registry";
 import { voxelEntry } from "./index";
+
+const initialSession = useSessionStore.getState();
+beforeEach(() => useSessionStore.setState(initialSession, true));
 
 const plain = makeSchemaContext(TEST_SCHEMA);
 // the second entry sorts first
@@ -85,6 +88,5 @@ describe("3d mark", () => {
     expect(to.align?.base).toBe("voxels_a");
     useSessionStore.setState({ key: "k", schema: voxelSchema("v"), ctx: voxelCtx("v") });
     expect(markOf(to)).toBe("3d");
-    vi.restoreAllMocks();
   });
 });

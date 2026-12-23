@@ -1,7 +1,8 @@
 // The render worker of the 3D view: it owns r3v-renderer (wasm) and the OffscreenCanvas. Messages
 // are in ../protocol.ts. createRenderWorker holds the logic, so tests run it without a worker.
 import { DEFAULT_CAMERA, MAX_DISTANCE } from "../camera";
-import type { Vec3, WorkerEvent, WorkerRequest } from "../protocol";
+import type { ErrorCode, Vec3, WorkerEvent, WorkerRequest } from "../protocol";
+import { watchDeviceLoss } from "./deviceLoss";
 import { modules as sceneModules } from "./modules";
 import type { Camera, Pose, R3vModule, RendererApi, SceneModule, Tesselator } from "./rendererApi";
 
@@ -12,6 +13,8 @@ export interface WorkerDeps {
   /** RGBA pixels of what was just presented; takes the picture before it returns. */
   readFrame(canvas: OffscreenCanvas, width: number, height: number): Promise<Uint8ClampedArray>;
   modules: Record<string, (api: RendererApi) => SceneModule>;
+  /** Calls `onLost` when a device asked for from now on is lost. */
+  watchDeviceLoss(onLost: () => void): void;
 }
 
 /** Background of the scene, sRGB. */
@@ -48,7 +51,17 @@ interface Layer {
   chunks: number;
 }
 
-const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
+const detail = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+/** An error the page has a text of its own for. */
+class Refused extends Error {
+  constructor(
+    readonly code: ErrorCode,
+    text: string,
+  ) {
+    super(text);
+  }
+}
 
 /** Returns the handler of the requests. */
 export function createRenderWorker(deps: WorkerDeps): (request: WorkerRequest) => void {
@@ -61,9 +74,17 @@ export function createRenderWorker(deps: WorkerDeps): (request: WorkerRequest) =
   let failed = false;
   let missed = 0;
 
-  const fail = (e: unknown) => {
+  /** The scene stops; only the first cause is reported. */
+  const fail = (code: ErrorCode, e?: unknown) => {
+    if (failed) return;
     failed = true;
-    deps.post({ type: "error", message: message(e), fatal: true });
+    const text = e === undefined ? {} : { detail: detail(e) };
+    deps.post({ type: "error", code, ...text, fatal: true });
+  };
+
+  const report = (code: ErrorCode, e: unknown, id?: number) => {
+    const of = id === undefined ? {} : { id };
+    deps.post({ type: "error", code, detail: detail(e), fatal: false, ...of });
   };
 
   const invalidate = () => {
@@ -84,21 +105,22 @@ export function createRenderWorker(deps: WorkerDeps): (request: WorkerRequest) =
         missed = 0;
         deps.post({
           type: "frame",
-          drawnChunks: [layers.get(0)?.chunks ?? 0, layers.get(1)?.chunks ?? 0],
+          uploadedChunks: [layers.get(0)?.chunks ?? 0, layers.get(1)?.chunks ?? 0],
         });
       } else if (++missed < MAX_MISSED_FRAMES) {
         invalidate();
       } else {
-        fail(new Error("the GPU device was lost"));
+        fail("device_lost");
       }
     } catch (e) {
-      fail(e);
+      fail("renderer_failed", e);
     }
   }
 
   async function init(request: Extract<WorkerRequest, { type: "init" }>): Promise<void> {
     const { canvas, width, height } = request;
     const r3v = await deps.load(request.glueUrl, request.wasmUrl);
+    deps.watchDeviceLoss(() => fail("device_lost"));
     const renderer = await r3v.WgpuRenderer.create_for_canvas(canvas);
     renderer.configure({ width, height, background_color: BACKGROUND });
     renderer.set_frame_transform("map", ROS_TO_WORLD);
@@ -143,7 +165,7 @@ export function createRenderWorker(deps: WorkerDeps): (request: WorkerRequest) =
     } catch (e) {
       // the tesselator counts these chunks as delivered, so the layer starts over
       clearLayer(s, id);
-      throw e;
+      throw e instanceof RangeError ? new Refused("layer_too_large", e.message) : e;
     }
   }
 
@@ -197,7 +219,7 @@ export function createRenderWorker(deps: WorkerDeps): (request: WorkerRequest) =
         let module = modules.get(request.name);
         if (!module) {
           const make = deps.modules[request.name];
-          if (!make) throw new Error(`unknown scene module ${request.name}`);
+          if (!make) throw new Refused("unknown_module", request.name);
           module = make(s.api);
           modules.set(request.name, module);
         }
@@ -205,7 +227,8 @@ export function createRenderWorker(deps: WorkerDeps): (request: WorkerRequest) =
         break;
       }
       case "export.png": {
-        // the canvas keeps its picture only until the frame is shown, so draw and read at once
+        // The canvas keeps its picture only until the frame is shown: nothing may be awaited
+        // between present and the convertToBlob call in readFrame.
         if (!present(s)) throw new Error("no frame to export");
         const { width, height } = s;
         deps.readFrame(s.canvas, width, height).then(
@@ -213,7 +236,7 @@ export function createRenderWorker(deps: WorkerDeps): (request: WorkerRequest) =
             const rgba = pixels.buffer as ArrayBuffer;
             deps.post({ type: "exported", id: request.id, rgba, width, height }, [rgba]);
           },
-          (e) => deps.post({ type: "error", message: message(e), fatal: false }),
+          (e) => report("export_failed", e, request.id),
         );
         return;
       }
@@ -224,7 +247,7 @@ export function createRenderWorker(deps: WorkerDeps): (request: WorkerRequest) =
   function handle(request: WorkerRequest): void {
     if (failed) return;
     if (request.type === "init") {
-      init(request).catch(fail);
+      init(request).catch((e) => fail("init_failed", e));
     } else if (!scene) {
       queue.push(request);
     } else {
@@ -232,8 +255,9 @@ export function createRenderWorker(deps: WorkerDeps): (request: WorkerRequest) =
         apply(scene, request);
       } catch (e) {
         // a trap leaves the wasm module unusable
-        if (e instanceof WebAssembly.RuntimeError) fail(e);
-        else deps.post({ type: "error", message: message(e), fatal: false });
+        if (e instanceof WebAssembly.RuntimeError) fail("renderer_failed", e);
+        else if (request.type === "export.png") report("export_failed", e, request.id);
+        else report(e instanceof Refused ? e.code : "request_failed", e);
       }
     }
   }
@@ -241,7 +265,8 @@ export function createRenderWorker(deps: WorkerDeps): (request: WorkerRequest) =
 }
 
 // convertToBlob and not drawImage: drawImage of a WebGPU canvas gives an empty picture in headless
-// Chromium.
+// Chromium. convertToBlob takes the picture when it is called, so it stays the first statement,
+// with no await before it.
 async function readFrame(
   canvas: OffscreenCanvas,
   width: number,
@@ -273,6 +298,7 @@ if (WorkerScope && self instanceof WorkerScope) {
     },
     readFrame,
     modules: sceneModules,
+    watchDeviceLoss,
   });
   self.addEventListener("message", (event) => handle((event as MessageEvent<WorkerRequest>).data));
 }

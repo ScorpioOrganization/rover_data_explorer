@@ -13,6 +13,11 @@
   cursor: grab;
 }
 
+.rde-scene3d-surface:focus-visible {
+  outline: 2px solid var(--rde-accent);
+  outline-offset: -2px;
+}
+
 .rde-scene3d-surface[hidden] {
   display: none;
 }

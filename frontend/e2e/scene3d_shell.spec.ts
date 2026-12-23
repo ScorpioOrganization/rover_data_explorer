@@ -83,3 +83,44 @@ test("scene3d draws a frame on an adapter", async ({ page }) => {
   await expect(scene).toHaveAttribute("data-status", "ready");
   expect(errors).toEqual([]);
 });
+
+test("scene3d reports a lost device on an idle scene and reloads", async ({ page, context }) => {
+  // keeps the devices the worker asks for, so the test can destroy one
+  await context.route("**/r3v/r3v_renderer.js", async (route) => {
+    const response = await route.fetch();
+    const keep = `
+      const request = GPUAdapter.prototype.requestDevice;
+      GPUAdapter.prototype.requestDevice = async function (...args) {
+        const device = await request.apply(this, args);
+        (self.testDevices ??= []).push(device);
+        return device;
+      };
+    `;
+    await route.fulfill({
+      response,
+      body: `if (self.GPUAdapter) {${keep}}\n${await response.text()}`,
+    });
+  });
+  await page.goto("/");
+  const adapter = await page.evaluate(async () =>
+    navigator.gpu ? (await navigator.gpu.requestAdapter()) !== null : false,
+  );
+  if (!adapter) console.log("skipped: no WebGPU adapter");
+  test.skip(!adapter, "no WebGPU adapter");
+
+  await open3d(page);
+  const scene = page.locator(".rde-scene3d");
+  await expect(scene).toHaveAttribute("data-status", "ready", { timeout: 30_000 });
+  const [worker] = page.workers().filter((w) => w.url().includes("renderWorker"));
+  if (!worker) throw new Error("no render worker");
+  const destroyed = await worker.evaluate(() => {
+    const devices = (self as unknown as { testDevices?: GPUDevice[] }).testDevices ?? [];
+    devices.forEach((d) => d.destroy());
+    return devices.length;
+  });
+  expect(destroyed).toBeGreaterThan(0);
+
+  await expect(scene.getByRole("alert")).toContainText("The graphics device was lost");
+  await page.getByRole("button", { name: "Reload the 3D view" }).click();
+  await expect(scene).toHaveAttribute("data-status", "ready", { timeout: 30_000 });
+});

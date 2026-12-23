@@ -186,7 +186,8 @@ Settings a view keeps (`style` of a `scene3d` ViewSpec):
 
 `align.base` names the voxel stream entry of the view; a new view takes the first one by name.
 The only shelf is Color, the field that colours the driven path. Export is PNG only. Drag turns
-the camera, the wheel zooms. Without WebGPU the view says why (plain http from another machine,
+the camera, the wheel zooms. With the view focused the arrow keys turn the camera and + and -
+zoom; the arrows then do not step the timeline. Without WebGPU the view says why (plain http from another machine,
 no WebGPU in the browser, no adapter, no OffscreenCanvas) and offers Map 2D. When the GPU device
 is lost or the renderer fails, a button reloads the 3D view.
 

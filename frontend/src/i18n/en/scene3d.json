@@ -3,14 +3,24 @@
     "label": "3D scene",
     "mark": "3D",
     "loading": "Loading the 3D view",
-    "canvas": "3D scene. Drag to turn the camera, scroll to zoom.",
+    "canvas": "3D scene. Drag or use the arrow keys to turn the camera, scroll or press plus and minus to zoom.",
     "refuse": {
       "color": "The driven path is coloured by a number or by Time"
     },
     "error": {
       "title": "The 3D view stopped",
       "reload": "Reload the 3D view",
-      "partial": "A part of the scene could not be drawn: {{message}}"
+      "partial": "A part of the scene could not be drawn: {{message}}",
+      "code": {
+        "init_failed": "The 3D renderer could not start",
+        "device_lost": "The graphics device was lost",
+        "renderer_failed": "The 3D renderer failed",
+        "worker_failed": "The 3D worker failed",
+        "layer_too_large": "A map layer does not fit into the graphics memory",
+        "unknown_module": "A part of the scene is missing in this version of the app",
+        "request_failed": "A change of the scene could not be applied",
+        "export_failed": "The picture could not be exported"
+      }
     },
     "noWebGpu": {
       "title": "The 3D view cannot run here",
