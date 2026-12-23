@@ -46,7 +46,12 @@ async fn scene_endpoints_return_the_documented_shapes() {
         .iter()
         .map(|f| f.name().clone())
         .collect();
-    assert_eq!(names, ["t_ns", "x", "y", "z", "qx", "qy", "qz", "qw", "c"]);
+    assert_eq!(
+        names,
+        [
+            "t_ns", "x", "y", "z", "qx", "qy", "qz", "qw", "c", "segment"
+        ]
+    );
     let floats = |name: &str| -> Vec<f64> {
         let column = batch.column_by_name(name).unwrap();
         column.as_primitive::<Float64Type>().values().to_vec()
@@ -119,4 +124,17 @@ async fn scene_endpoints_return_the_documented_shapes() {
         let (got, body) = get(&app, &path).await;
         assert_eq!((got, code(&body)), (status, expected), "{path}");
     }
+}
+
+#[tokio::test]
+async fn overlays_of_a_session_without_them_are_empty_lists() {
+    let (_cache, _state, app) = app(&case("m3_v1_no_pose"));
+    let key = only_key(&app).await;
+    ingest(&app, &key).await;
+    let (_, schema) = get(&app, &format!("/api/v1/sessions/{key}/schema")).await;
+    let t = schema["end_ns"].as_i64().unwrap();
+    let path = format!("/api/v1/sessions/{key}/scene/overlays?t={t}&pose_entry=robot_pose");
+    let (status, overlays) = get(&app, &path).await;
+    assert_eq!(status, StatusCode::OK, "{overlays}");
+    assert_eq!(overlays, json!({ "goals": [], "paths": [] }));
 }

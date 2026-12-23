@@ -240,7 +240,7 @@ fn silences(
 
 /// Keeps every `k`-th row of each segment, from its first one, and its last row: a thinned line
 /// still starts and ends where the full one does.
-fn thin(kept: &mut Vec<(usize, u32)>, k: usize) {
+pub(crate) fn thin(kept: &mut Vec<(usize, u32)>, k: usize) {
     let mut out = Vec::with_capacity(kept.len() / k + 1);
     let mut in_segment = 0;
     for (j, &(row, segment)) in kept.iter().enumerate() {

@@ -1,10 +1,11 @@
 //! Scene data of the 3D view (M6.7): the pose track, joints, paths and overlays.
 
 use rde_model::{FieldRef, Interval, SessionSchema};
-use rde_query::SessionQuery;
 use rde_query::test_support::{
-    Col, TestCache, at, build_session, col_f64, col_i64, open_fixture, periodic, start_ns, win,
+    Col, TestCache, at, build_session, col_f64, col_i64, col_u32, open_fixture, periodic, start_ns,
+    win,
 };
+use rde_query::{QueryOptions, SessionQuery};
 use rde_schema::Role;
 
 /// A pose topic whose columns are named like no real message, at `times_s` seconds.
@@ -73,7 +74,12 @@ fn pose_track_columns_come_from_roles() {
         .iter()
         .map(|f| f.name().clone())
         .collect();
-    assert_eq!(names, ["t_ns", "x", "y", "z", "qx", "qy", "qz", "qw", "c"]);
+    assert_eq!(
+        names,
+        [
+            "t_ns", "x", "y", "z", "qx", "qy", "qz", "qw", "c", "segment"
+        ]
+    );
     assert_eq!(col_i64(&b, "t_ns"), [Some(at(1.0)), Some(at(2.0))]);
     assert_eq!(col_f64(&b, "x"), [Some(1.0), Some(2.0)]);
     assert_eq!(col_f64(&b, "y"), [Some(2.0); 2]);
@@ -227,4 +233,46 @@ fn overlays_follow_the_rule_of_map2d() {
         .overlays_at("robot_pose", start_ns(&q) + 5_000_000_000)
         .unwrap();
     assert!(o.goals.is_empty() && o.paths.is_empty());
+}
+
+#[test]
+fn pose_track_max_points_has_a_ceiling() {
+    let times: Vec<f64> = (0..100).map(f64::from).collect();
+    let cache = build_session(100.0, vec![odd_pose(&times)], Vec::new());
+    set_roles(&cache, &ODD_ROLES);
+    let opts = QueryOptions {
+        max_points_2d: 10,
+        ..QueryOptions::default()
+    };
+    let q = SessionQuery::open_with(&cache.cache, opts).unwrap();
+
+    let b = q.pose_track("robot_pose", all(), u32::MAX, None).unwrap();
+    assert_eq!(b.num_rows(), 10);
+    let b = q.pose_track("robot_pose", all(), 5, None).unwrap();
+    assert_eq!(b.num_rows(), 5);
+}
+
+#[test]
+fn pose_track_segments_break_at_silences_and_survive_thinning() {
+    // The hold of the topic is 2.5 s: silent from 4 s to 10 s. The pose at 13 s has no x.
+    let times = [1.0, 2.0, 3.0, 4.0, 10.0, 11.0, 12.0, 13.0, 14.0, 15.0];
+    let mut pose = odd_pose(&times);
+    pose.cols[0].1 = Col::F64(times.iter().map(|&s| (s != 13.0).then_some(s)).collect());
+    let cache = build_session(20.0, vec![pose], Vec::new());
+    set_roles(&cache, &ODD_ROLES);
+    let q = SessionQuery::open(&cache.cache).unwrap();
+    let track = |max_points| {
+        let b = q.pose_track("robot_pose", all(), max_points, None).unwrap();
+        let t: Vec<i64> = col_i64(&b, "t_ns").into_iter().flatten().collect();
+        let segment: Vec<u32> = col_u32(&b, "segment").into_iter().flatten().collect();
+        (t, segment)
+    };
+
+    let (t, segment) = track(100);
+    assert_eq!(t.len(), 9);
+    assert_eq!(segment, [0, 0, 0, 0, 1, 1, 1, 2, 2]);
+    // Every segment keeps its first and last pose, also over max_points.
+    let (t, segment) = track(2);
+    assert_eq!(t, [1.0, 4.0, 10.0, 12.0, 14.0, 15.0].map(at));
+    assert_eq!(segment, [0, 0, 1, 1, 2, 2]);
 }

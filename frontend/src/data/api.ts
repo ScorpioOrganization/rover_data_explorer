@@ -194,7 +194,8 @@ export function getTimelineEvents(
 
 /**
  * GET /sessions/{key}/scene/pose: the robot poses of the window in the ROS map frame (t_ns, x, y,
- * z, qx, qy, qz, qw and c, the value of the color field).
+ * z, qx, qy, qz, qw, c, the value of the color field, and segment, which counts up where the
+ * track breaks).
  */
 export function fetchScenePose(
   key: string,

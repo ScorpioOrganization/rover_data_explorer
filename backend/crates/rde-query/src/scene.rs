@@ -6,7 +6,7 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use arrow::array::{Array, AsArray, Float64Array, Int64Array};
+use arrow::array::{Array, AsArray, Float64Array, Int64Array, UInt32Array};
 use arrow::datatypes::{DataType, Field, Float64Type, Schema};
 use arrow::record_batch::RecordBatch;
 use rde_model::{
@@ -17,10 +17,10 @@ use rde_schema::Role;
 
 use crate::align::aligned_frame;
 use crate::fields::{ResolvedField, resolve};
-use crate::points::{check_number, column, int64, numbers};
+use crate::points::{check_number, column, int64, numbers, thin};
 use crate::result::{query_batch, topic};
 use crate::session::{Ctx, ident, is_second_level};
-use crate::{QueryError, SessionQuery};
+use crate::{QueryError, SessionQuery, hold};
 
 /// One pose of the robot.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -172,19 +172,28 @@ fn latest_pose(
     Ok(position.samples(&batch)?.into_iter().flatten().next())
 }
 
-/// Keeps the first and last of `samples` and every k-th one in between, at most `max` in all.
-fn thin(samples: Vec<usize>, max: usize) -> Vec<usize> {
-    if samples.len() <= max {
-        return samples;
+/// The rows of `samples` that have a pose, each with its segment: a new one where the track must
+/// break, as in the points of Map 2D, so that the hold rule still works on a thinned track. It
+/// breaks where the topic was silent for longer than its hold and where a row has no x or y.
+fn segments(samples: &[Option<PoseSample>], hold_ns: Option<i64>) -> Vec<(usize, u32)> {
+    let mut out: Vec<(usize, u32)> = Vec::new();
+    let mut segment = 0;
+    let mut dropped = false;
+    for (row, sample) in samples.iter().enumerate() {
+        let Some(sample) = sample else {
+            dropped = true;
+            continue;
+        };
+        if let Some(previous) = out.last().and_then(|&(i, _)| samples[i]) {
+            let gap = sample.t_ns.saturating_sub(previous.t_ns);
+            if dropped || hold_ns.is_some_and(|hold| gap > hold) {
+                segment += 1;
+            }
+        }
+        dropped = false;
+        out.push((row, segment));
     }
-    let k = samples.len().div_ceil(max - 1);
-    let last = samples.len() - 1;
-    samples
-        .into_iter()
-        .enumerate()
-        .filter(|&(i, _)| i % k == 0 || i == last)
-        .map(|(_, row)| row)
-        .collect()
+    out
 }
 
 fn pose_track(
@@ -201,6 +210,7 @@ fn pose_track(
     }
     let topic = topic(ctx, entry)?;
     let position = pose_position(topic)?;
+    let max = usize::try_from(max_points.min(ctx.opts.max_points_2d.max(2))).unwrap_or(usize::MAX);
     let mut fields: Vec<ResolvedField> = position
         .columns()
         .iter()
@@ -224,13 +234,13 @@ fn pose_track(
         Some(_) => numbers(&rows, &color_column)?,
         None => vec![None; rows.num_rows()],
     };
-    let kept = thin(
-        (0..samples.len())
-            .filter(|&i| samples[i].is_some())
-            .collect(),
-        usize::try_from(max_points).unwrap_or(usize::MAX),
-    );
-    let picked: Vec<PoseSample> = kept.iter().filter_map(|&i| samples[i]).collect();
+    let mut kept = segments(&samples, hold::hold_ns(&topic.timing));
+    if kept.len() > max {
+        // With one segment this gives at most `max` rows.
+        let k = kept.len().div_ceil(max - 1);
+        thin(&mut kept, k);
+    }
+    let picked: Vec<PoseSample> = kept.iter().filter_map(|&(i, _)| samples[i]).collect();
     let float = |value: fn(&PoseSample) -> f64| {
         Arc::new(Float64Array::from_iter_values(picked.iter().map(value)))
     };
@@ -240,6 +250,7 @@ fn pose_track(
             .map(|name| Field::new(name, DataType::Float64, false)),
     );
     schema.push(Field::new("c", DataType::Float64, true));
+    schema.push(Field::new("segment", DataType::UInt32, false));
     Ok(RecordBatch::try_new(
         Arc::new(Schema::new(schema)),
         vec![
@@ -251,7 +262,12 @@ fn pose_track(
             float(|p| p.qy),
             float(|p| p.qz),
             float(|p| p.qw),
-            Arc::new(kept.iter().map(|&i| colors[i]).collect::<Float64Array>()),
+            Arc::new(
+                kept.iter()
+                    .map(|&(i, _)| colors[i])
+                    .collect::<Float64Array>(),
+            ),
+            Arc::new(UInt32Array::from_iter_values(kept.iter().map(|&(_, s)| s))),
         ],
     )?)
 }
@@ -410,9 +426,12 @@ fn overlays_at(ctx: &Ctx, pose_entry: &str, t_ns: i64) -> Result<SceneOverlays, 
 }
 
 impl SessionQuery {
-    /// The poses of `entry` in the window, at most `max_points` (the first, the last and every
-    /// k-th between): `t_ns`, `x`, `y`, `z`, `qx`, `qy`, `qz`, `qw` and `c`, the value of
-    /// `color` at the pose (the previous sample within its hold), null without one.
+    /// The poses of `entry` in the window: `t_ns`, `x`, `y`, `z`, `qx`, `qy`, `qz`, `qw`, `c`
+    /// and `segment`. `c` is the value of `color` at the pose (the previous sample within its
+    /// hold), null without one. `segment` counts up where the track breaks (a silence longer than
+    /// the hold of the topic, or a sample without x or y). Over `max_points` (at most
+    /// `max_points_2d` of the options) every k-th pose and the first and last of each segment
+    /// stay, so a track with breaks can have more rows than that.
     pub fn pose_track(
         &self,
         entry: &str,
