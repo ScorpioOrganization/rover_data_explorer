@@ -3,8 +3,8 @@
 // and the picture need the 3D view and are skipped, with the reason printed, without a WebGPU
 // adapter.
 import { readFile } from "node:fs/promises";
-import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
-import { newView, resetSessionNamed, sessionRowNamed } from "./helpers";
+import { expect, test, type Locator, type Page } from "@playwright/test";
+import { ingestAndOpen, newView, resetSessionNamed } from "./helpers";
 
 const NAME = "00000000000000000041_2026-11-29_10_00_00";
 
@@ -12,28 +12,6 @@ test.beforeEach(async ({ page, request }) => {
   await page.goto("/");
   await resetSessionNamed(request, NAME);
 });
-
-/**
- * Ingests through the API and opens the session. Not with the button of the picker: in Firefox its
- * row can stay at "Ingesting 0 %" after an ingest as short as this one.
- */
-async function ingestAndOpen(page: Page, request: APIRequestContext): Promise<void> {
-  const session = async () => {
-    const list = (await (await request.get("/api/v1/sessions")).json()) as {
-      key: string;
-      name: string;
-      status: { type: string };
-    }[];
-    return list.find((s) => s.name === NAME);
-  };
-  const key = (await session())?.key;
-  if (!key) throw new Error(`no session ${NAME}`);
-  await request.post(`/api/v1/sessions/${encodeURIComponent(key)}/ingest`);
-  await expect.poll(async () => (await session())?.status.type).toBe("ingested");
-  await page.goto("/");
-  await sessionRowNamed(page, NAME).getByRole("button", { name: "Open", exact: true }).click();
-  await expect(page.getByTestId("empty-hint")).toContainText("No views yet");
-}
 
 /** The blocks of the voxel lane: true for time with a map, false for a hatched one. */
 const spans = (page: Page, isValid: boolean) =>
@@ -47,8 +25,8 @@ async function seekTo(page: Page, block: Locator): Promise<void> {
   await page.mouse.click(box.x + box.width / 2, brush.y + brush.height / 2);
 }
 
-test("the voxel lane hatches the breaks of the history", async ({ page, request }) => {
-  await ingestAndOpen(page, request);
+test("the voxel lane hatches the breaks of the history", async ({ page }) => {
+  await ingestAndOpen(page, NAME);
   await expect(spans(page, false)).toHaveCount(2);
   // the new voxel edge starts an interval of its own
   await expect(spans(page, true)).toHaveCount(4);
@@ -59,14 +37,14 @@ test("the voxel lane hatches the breaks of the history", async ({ page, request 
   await expect(page.getByTestId("voxel-resolution")).toHaveCount(1);
 });
 
-test("the 3D view says that the map is incomplete and draws none", async ({ page, request }) => {
+test("the 3D view says that the map is incomplete and draws none", async ({ page }) => {
   const adapter = await page.evaluate(async () =>
     navigator.gpu ? (await navigator.gpu.requestAdapter()) !== null : false,
   );
   if (!adapter) console.log("skipped: no WebGPU adapter");
   test.skip(!adapter, "no WebGPU adapter");
 
-  await ingestAndOpen(page, request);
+  await ingestAndOpen(page, NAME);
   await newView(page);
   await page.getByRole("combobox", { name: "Mark" }).selectOption("3d");
   await expect(page.locator(".rde-scene3d")).toHaveAttribute("data-status", "ready", {
