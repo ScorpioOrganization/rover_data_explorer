@@ -6,7 +6,7 @@ use std::sync::Arc;
 use rde_ingest::CacheDir;
 use rde_model::EventMessage;
 use rde_schema::{Registry, Semantics};
-use tokio::sync::{broadcast, watch};
+use tokio::sync::{Semaphore, broadcast, watch};
 
 use crate::config::Config;
 use crate::error::ApiError;
@@ -32,6 +32,8 @@ pub struct AppState {
     pub queue: IngestQueue,
     /// The query connections of the open sessions.
     pub queries: SessionQueries,
+    /// One permit per voxel cache read that may run at a time (`query.pool_size`).
+    pub voxel_permits: Arc<Semaphore>,
     /// What `GET /sessions` read from the ingested caches, by key and `meta.json` time.
     pub facts: FactsCache,
     /// Every ingest event, for the events WebSockets.
@@ -110,6 +112,7 @@ impl AppState {
         Ok(Self {
             queue: IngestQueue::new(config.max_parallel_ingests),
             queries: SessionQueries::new(&config, cache.clone(), sessions.clone()),
+            voxel_permits: Arc::new(Semaphore::new(config.query_pool_size.max(1))),
             facts: FactsCache::default(),
             config: Arc::new(config),
             cache,

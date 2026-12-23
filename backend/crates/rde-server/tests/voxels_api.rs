@@ -185,7 +185,7 @@ async fn state_returns_full_bytes_with_headers() {
         ("x-rde-lod", "0"),
         ("x-rde-voxels", voxels.as_str()),
         ("vary", "Accept-Encoding"),
-        ("cache-control", "private, max-age=3600"),
+        ("cache-control", "private, no-cache"),
     ] {
         assert_eq!(answer.header(name), Some(value), "{name}");
     }
@@ -195,6 +195,8 @@ async fn state_returns_full_bytes_with_headers() {
     let again = s.fetch(&path, &[("if-none-match", &etag)]).await;
     assert_eq!(again.status, StatusCode::NOT_MODIFIED);
     assert!(again.body.is_empty());
+    assert_eq!(again.header("vary"), Some("Accept-Encoding"));
+    assert_eq!(again.header("cache-control"), Some("private, no-cache"));
     let other = s.ok(&format!("state?t={t}&lod=1")).await;
     assert_ne!(other.header("etag"), Some(etag.as_str()));
     assert_eq!(other.header("x-rde-resolution"), Some("0.08"));
@@ -513,7 +515,7 @@ async fn validity_is_in_timeline_events() {
 async fn info_describes_the_whole_entry() {
     let s = Served::new("voxels_gap").await;
     let got = s.ok("info").await;
-    assert_eq!(got.header("cache-control"), Some("private, max-age=3600"));
+    assert_eq!(got.header("cache-control"), Some("private, no-cache"));
     assert!(got.header("etag").is_some());
     let got = got.json();
     let want = s.reader().info();
@@ -548,4 +550,96 @@ async fn info_describes_the_whole_entry() {
         (status, code(&json)),
         (StatusCode::NOT_FOUND, "session_not_found")
     );
+}
+
+/// A second server over the cache of `s`, with a changed config.
+fn restarted(s: &Served, case_name: &str, change: impl FnOnce(&mut Config)) -> Router {
+    let mut config = config(&case(case_name), s._cache.path());
+    change(&mut config);
+    rde_server::router(AppState::new(config).unwrap())
+}
+
+async fn answer_of(app: &Router, path: &str, if_none_match: &str) -> Answer {
+    let request = Request::builder()
+        .uri(path)
+        .header("if-none-match", if_none_match)
+        .body(Body::empty())
+        .unwrap();
+    let response = app.clone().oneshot(request).await.unwrap();
+    Answer {
+        status: response.status(),
+        headers: response.headers().clone(),
+        body: bytes_of(response).await,
+    }
+}
+
+#[tokio::test]
+async fn etag_follows_the_ingest_and_the_delta_limit() {
+    let s = Served::new("voxels_basic").await;
+    let state = s.path(&format!("state?t={}&lod=1", s.t(5)));
+    let deltas = s.path(&format!("deltas?t0={}&t1={}&lod=0", s.t(1), s.t(5)));
+    let old = s.fetch(&state, &[]).await;
+    let old_tag = old.header("etag").unwrap().to_owned();
+    let delta_tag = s.fetch(&deltas, &[]).await;
+    let delta_tag = delta_tag.header("etag").unwrap().to_owned();
+
+    // The delta limit changes what `/deltas` answers, not the cache.
+    let app = restarted(&s, "voxels_basic", |c| c.voxels_max_delta_bytes = 1 << 20);
+    let answer = answer_of(&app, &deltas, &delta_tag).await;
+    assert_eq!(answer.status, StatusCode::OK);
+    assert_ne!(answer.header("etag"), Some(delta_tag.as_str()));
+    let answer = answer_of(&app, &state, &old_tag).await;
+    assert_eq!(answer.status, StatusCode::NOT_MODIFIED);
+
+    // Ingested again with other levels: the old answer is not confirmed.
+    let app = restarted(&s, "voxels_basic", |c| {
+        c.voxels_lod_levels = vec![0.02, 0.04]
+    });
+    ingest(&app, &s.key).await;
+    let answer = answer_of(&app, &state, &old_tag).await;
+    assert_eq!(answer.status, StatusCode::OK);
+    assert_ne!(answer.header("etag"), Some(old_tag.as_str()));
+    assert_eq!(answer.header("x-rde-resolution"), Some("0.04"));
+}
+
+#[tokio::test]
+async fn voxel_reads_wait_for_a_permit() {
+    let s = Served::with("voxels_basic", |c| c.query_pool_size = 2).await;
+    assert_eq!(s.state.voxel_permits.available_permits(), 2);
+    let held = s
+        .state
+        .voxel_permits
+        .clone()
+        .acquire_many_owned(2)
+        .await
+        .unwrap();
+    let path = s.path(&format!("state?t={}&lod=0", s.t(5)));
+    let request = s.fetch(&path, &[]);
+    tokio::pin!(request);
+    let early = tokio::time::timeout(std::time::Duration::from_millis(300), &mut request).await;
+    assert!(early.is_err(), "answered without a permit");
+    drop(held);
+    assert_eq!(request.await.status, StatusCode::OK);
+    assert_eq!(s.state.voxel_permits.available_permits(), 2);
+}
+
+#[tokio::test]
+async fn a_valid_stretch_without_a_keyframe_is_a_server_error() {
+    let s = Served::new("voxels_basic").await;
+    // A damaged cache: the stretch begins after the only keyframe before t.
+    let cache = s
+        .state
+        .cache
+        .session(&rde_ingest::SessionKey(s.key.clone()));
+    let file = rde_voxels::voxel_dir(&cache.dir, ENTRY).join("validity.json");
+    let mut validity: Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+    validity["validity"][0]["t0_ns"] = json!(s.t(2));
+    std::fs::write(&file, serde_json::to_vec(&validity).unwrap()).unwrap();
+    for rest in [
+        format!("state?t={}&lod=0", s.t(5)),
+        format!("probe?t={}&x=0&y=0&z=0", s.t(5)),
+    ] {
+        let (status, json) = s.refused(&rest).await;
+        assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR, "{rest}: {json}");
+    }
 }

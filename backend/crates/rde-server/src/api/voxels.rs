@@ -3,17 +3,18 @@
 //! delta records) are zstd compressed when the client accepts it.
 
 use std::hash::{DefaultHasher, Hash, Hasher};
-use std::path::PathBuf;
+use std::sync::Arc;
 
 use axum::Json;
 use axum::extract::rejection::{PathRejection, QueryRejection};
 use axum::extract::{self, Query, State};
 use axum::http::{HeaderMap, HeaderName, HeaderValue, StatusCode, Uri, header};
 use axum::response::{IntoResponse, Response};
-use rde_ingest::{INGEST_VERSION, SessionKey};
+use rde_ingest::{INGEST_VERSION, SessionCache, SessionKey};
 use rde_model::{VoxelExtent, VoxelInfo, VoxelProbe, VoxelSegment, VoxelValidity};
 use rde_voxels::{CropBox, CropMode, StateAt, StateError, StateQuery, VoxelError, VoxelReader};
 use serde::Deserialize;
+use tokio::sync::Semaphore;
 
 use super::blocking;
 use super::query::params;
@@ -23,19 +24,69 @@ use crate::principal::Principal;
 use crate::state::AppState;
 
 const OCTET_STREAM: &str = "application/octet-stream";
-/// An answer changes only when the session or the ingest does, and then the key or the ETag does.
-const CACHE_CONTROL: &str = "private, max-age=3600";
+/// The browser keeps an answer and asks with its `ETag` before each use: a new ingest changes
+/// what the same request answers.
+const CACHE_CONTROL: &str = "private, no-cache";
 /// zstd level of the bodies: they are compressed per request.
 const BODY_LEVEL: i32 = 1;
 
 type EntryPath = Result<extract::Path<(String, String)>, PathRejection>;
+
+/// Runs `work` off the async workers once a permit is free. The permit goes with the work, so it
+/// is held until the work ends, also when the client is gone by then.
+async fn with_permit<T: Send + 'static>(
+    permits: Arc<Semaphore>,
+    work: impl FnOnce() -> Result<T, ApiError> + Send + 'static,
+) -> Result<T, ApiError> {
+    // The semaphore is never closed, so this does not fail.
+    let permit = permits
+        .acquire_owned()
+        .await
+        .map_err(|e| ApiError::internal(format!("no voxel permit: {e}")))?;
+    blocking(move || {
+        let result = work();
+        drop(permit);
+        result
+    })
+    .await
+}
+
+/// `work` on the voxel cache of `entry`. Blocking. A session cache that is gone (removed, or
+/// being replaced by a commit) since the request was checked is `409 not_ingested`.
+fn open_and_read<T>(
+    cache: &SessionCache,
+    key: &str,
+    entry: &str,
+    work: impl FnOnce(&VoxelReader) -> Result<T, ApiError>,
+) -> Result<T, ApiError> {
+    let result = match VoxelReader::open(&cache.dir, entry) {
+        Ok(reader) => work(&reader),
+        Err(e) => {
+            // The ingest keeps the payloads of a cache it could not build.
+            let dir = rde_voxels::voxel_dir(&cache.dir, entry);
+            Err(if dir.is_dir() && !dir.join("validity.json").exists() {
+                ApiError::unsupported(format!("the voxel cache of {entry:?} was not built"))
+            } else {
+                ApiError::internal(e.to_string())
+            })
+        }
+    };
+    result.map_err(|e| {
+        if cache.meta_path().is_file() {
+            e
+        } else {
+            ApiError::not_ingested(key)
+        }
+    })
+}
 
 /// The voxel entry of a request, checked.
 struct VoxelEntry {
     state: AppState,
     key: SessionKey,
     entry: String,
-    session_dir: PathBuf,
+    /// `meta.json` as it was when the request was checked: the identity of the ingest.
+    meta: Vec<u8>,
 }
 
 impl VoxelEntry {
@@ -49,44 +100,46 @@ impl VoxelEntry {
             return Err(ApiError::unknown_entry(&entry));
         }
         let cache = state.cache.session(&key);
-        if !cache.voxel_updates_path(&entry).is_file() {
-            return Err(ApiError::unsupported(format!(
-                "{entry:?} has no voxel stream"
-            )));
-        }
+        let (name, k) = (entry.clone(), key.clone());
+        let meta = blocking(move || {
+            let gone = || ApiError::not_ingested(&k.0);
+            if !cache.voxel_updates_path(&name).is_file() {
+                return Err(if cache.meta_path().is_file() {
+                    ApiError::unsupported(format!("{name:?} has no voxel stream"))
+                } else {
+                    gone()
+                });
+            }
+            std::fs::read(cache.meta_path()).map_err(|_| gone())
+        })
+        .await?;
         Ok(Self {
-            session_dir: cache.dir,
             state,
             key,
             entry,
+            meta,
         })
     }
 
-    /// Runs `work` on the voxel cache of the entry off the async workers.
+    /// Runs `work` on the voxel cache of the entry, at most `query.pool_size` at a time over all
+    /// requests.
     async fn read<T: Send + 'static>(
         &self,
         work: impl FnOnce(&VoxelReader) -> Result<T, ApiError> + Send + 'static,
     ) -> Result<T, ApiError> {
-        let (session_dir, entry) = (self.session_dir.clone(), self.entry.clone());
-        blocking(move || {
-            let reader = VoxelReader::open(&session_dir, &entry).map_err(|e| {
-                // The ingest keeps the payloads of a cache it could not build.
-                let dir = rde_voxels::voxel_dir(&session_dir, &entry);
-                if dir.is_dir() && !dir.join("validity.json").exists() {
-                    ApiError::unsupported(format!("the voxel cache of {entry:?} was not built"))
-                } else {
-                    ApiError::internal(e.to_string())
-                }
-            })?;
-            work(&reader)
+        let cache = self.state.cache.session(&self.key);
+        let (key, entry) = (self.key.0.clone(), self.entry.clone());
+        with_permit(Arc::clone(&self.state.voxel_permits), move || {
+            open_and_read(&cache, &key, &entry, work)
         })
         .await
     }
 
-    /// `ETag` of the answer to `uri`, from the session, the ingest version and the request.
-    fn etag(&self, uri: &Uri, zstd: bool) -> String {
+    /// `ETag` of the answer to `uri`: the ingest (its version and `meta.json`), the request, the
+    /// coding and the server limit the answer depends on (0 for none).
+    fn etag(&self, uri: &Uri, zstd: bool, limit: u64) -> String {
         let mut hasher = DefaultHasher::new();
-        (&self.key.0, uri.path(), uri.query(), zstd).hash(&mut hasher);
+        (&self.meta, uri.path(), uri.query(), zstd, limit).hash(&mut hasher);
         format!("\"{INGEST_VERSION}-{:016x}\"", hasher.finish())
     }
 }
@@ -106,12 +159,27 @@ fn header_value(value: &str) -> Result<HeaderValue, ApiError> {
     HeaderValue::from_str(value).map_err(|e| ApiError::internal(format!("header {value:?}: {e}")))
 }
 
-/// The `304` for a client that holds the answer of `tag` already.
-fn not_modified(request: &HeaderMap, tag: &str) -> Option<Result<Response, ApiError>> {
+/// The `304` for a client that holds the answer of `tag` already; `varies` as the `200` does.
+fn not_modified(
+    request: &HeaderMap,
+    tag: &str,
+    varies: bool,
+) -> Option<Result<Response, ApiError>> {
     let held = request.get(header::IF_NONE_MATCH)?.to_str().ok()?;
-    held.split(',')
-        .any(|t| t.trim() == tag)
-        .then(|| cached(StatusCode::NOT_MODIFIED.into_response(), tag))
+    if !held.split(',').any(|t| t.trim() == tag) {
+        return None;
+    }
+    let mut response = StatusCode::NOT_MODIFIED.into_response();
+    if varies {
+        vary(&mut response);
+    }
+    Some(cached(response, tag))
+}
+
+fn vary(response: &mut Response) {
+    response
+        .headers_mut()
+        .insert(header::VARY, HeaderValue::from_static("Accept-Encoding"));
 }
 
 /// Whether `Accept-Encoding` lists `zstd` (and not with `q=0`).
@@ -144,10 +212,10 @@ fn binary(body: Vec<u8>, zstd: bool, tag: &str) -> Result<Response, ApiError> {
     let mut response = body.into_response();
     let headers = response.headers_mut();
     headers.insert(header::CONTENT_TYPE, HeaderValue::from_static(OCTET_STREAM));
-    headers.insert(header::VARY, HeaderValue::from_static("Accept-Encoding"));
     if zstd {
         headers.insert(header::CONTENT_ENCODING, HeaderValue::from_static("zstd"));
     }
+    vary(&mut response);
     cached(response, tag)
 }
 
@@ -172,6 +240,14 @@ fn state_error(reader: &VoxelReader, t_ns: i64, e: StateError) -> ApiError {
         }
         StateError::NoData => {
             let validity = reader.validity();
+            // The reader says `NoData` for this too, but the history is fine here: the cache
+            // is not.
+            if validity
+                .iter()
+                .any(|v| v.valid && v.t0_ns <= t_ns && t_ns < v.t1_ns)
+            {
+                return ApiError::internal(format!("no keyframe for the valid time {t_ns}"));
+            }
             match validity.last() {
                 Some(last) if t_ns >= last.t1_ns => {
                     ApiError::voxels_invalid(last.t1_ns, t_ns.saturating_add(1), "no_data")
@@ -199,8 +275,8 @@ pub async fn info(
     headers: HeaderMap,
 ) -> Result<Response, ApiError> {
     let voxels = VoxelEntry::check(state, path).await?;
-    let tag = voxels.etag(&uri, false);
-    if let Some(response) = not_modified(&headers, &tag) {
+    let tag = voxels.etag(&uri, false, 0);
+    if let Some(response) = not_modified(&headers, &tag, false) {
         return response;
     }
     let info = voxels
@@ -319,8 +395,8 @@ pub async fn state(
 
     let voxels = VoxelEntry::check(state, path).await?;
     let zstd = accepts_zstd(&headers);
-    let tag = voxels.etag(&uri, zstd);
-    if let Some(response) = not_modified(&headers, &tag) {
+    let tag = voxels.etag(&uri, zstd, 0);
+    if let Some(response) = not_modified(&headers, &tag, true) {
         return response;
     }
     let (map, body) = voxels
@@ -386,8 +462,8 @@ pub async fn deltas(
     }
     let voxels = VoxelEntry::check(state, path).await?;
     let zstd = accepts_zstd(&headers);
-    let tag = voxels.etag(&uri, zstd);
-    if let Some(response) = not_modified(&headers, &tag) {
+    let tag = voxels.etag(&uri, zstd, voxels.state.config.voxels_max_delta_bytes);
+    if let Some(response) = not_modified(&headers, &tag, true) {
         return response;
     }
     let max_bytes =
@@ -433,8 +509,8 @@ pub async fn probe(
         return Err(invalid_parameter("x, y and z are finite numbers"));
     }
     let voxels = VoxelEntry::check(state, path).await?;
-    let tag = voxels.etag(&uri, false);
-    if let Some(response) = not_modified(&headers, &tag) {
+    let tag = voxels.etag(&uri, false, 0);
+    if let Some(response) = not_modified(&headers, &tag, false) {
         return response;
     }
     let probe = voxels
@@ -450,4 +526,54 @@ pub async fn probe(
         })
         .await?;
     cached(Json(probe).into_response(), &tag)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+    use std::sync::mpsc;
+    use std::time::Duration;
+
+    use tokio::sync::Semaphore;
+
+    use super::*;
+
+    #[test]
+    fn a_cache_removed_after_the_check_is_not_ingested() {
+        let dir = tempfile::tempdir().unwrap();
+        let cache = SessionCache {
+            dir: dir.path().join("gone"),
+        };
+        let e = open_and_read(&cache, "k", "v", |_| Ok(())).unwrap_err();
+        assert_eq!(e.code, "not_ingested");
+
+        // There, but its voxel cache was never built.
+        let cache = SessionCache {
+            dir: dir.path().to_path_buf(),
+        };
+        std::fs::write(cache.meta_path(), b"{}").unwrap();
+        std::fs::create_dir_all(rde_voxels::voxel_dir(&cache.dir, "v")).unwrap();
+        let e = open_and_read(&cache, "k", "v", |_| Ok(())).unwrap_err();
+        assert_eq!(e.code, "unsupported");
+    }
+
+    #[tokio::test]
+    async fn the_permit_is_held_until_the_work_ends() {
+        let permits = Arc::new(Semaphore::new(1));
+        let (release, wait) = mpsc::channel::<()>();
+        let (started, start) = tokio::sync::oneshot::channel();
+        let request = tokio::spawn(with_permit(Arc::clone(&permits), move || {
+            started.send(()).unwrap();
+            wait.recv().unwrap();
+            Ok(())
+        }));
+        start.await.unwrap();
+        // The client goes away; the blocking work goes on.
+        request.abort();
+        assert!(request.await.unwrap_err().is_cancelled());
+        assert_eq!(permits.available_permits(), 0);
+        release.send(()).unwrap();
+        let again = tokio::time::timeout(Duration::from_secs(5), permits.acquire()).await;
+        assert!(again.is_ok(), "the permit never came back");
+    }
 }

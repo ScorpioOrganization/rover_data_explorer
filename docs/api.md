@@ -307,9 +307,14 @@ The validity intervals are also the lanes `voxel_validity:<entry>` of `GET .../t
 The bodies of `state` and `deltas` are sent with `Content-Encoding: zstd` (level 1) when
 `Accept-Encoding` lists `zstd`, else as they are, always with `Vary: Accept-Encoding`. `fetch`
 decodes it. Browsers offer `zstd` over https and on localhost; over plain http from another machine
-the body goes uncompressed. All four answers have `Cache-Control: private, max-age=3600` and an
-`ETag` made of the session key, the ingest version and the request; `If-None-Match` with that tag
-is answered `304`.
+the body goes uncompressed. All four answers have `Cache-Control: private, no-cache` (kept by the
+browser, but checked before each use) and an `ETag` made of the ingest (its version and
+`meta.json`), the request, the coding and for `deltas` also `voxels.max_delta_bytes`;
+`If-None-Match` with that tag is answered `304`. So a new ingest or a changed limit is seen at
+once.
+
+At most `query.pool_size` voxel requests (4, 2 in the `small` profile; over all sessions) read a
+voxel cache at the same time; the others wait.
 
 ## Export
 
