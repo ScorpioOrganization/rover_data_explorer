@@ -45,7 +45,7 @@ export function fakeR3v() {
   }
   class FakeCamera {
     look_at = vi.fn();
-    get_state = vi.fn((aspect: number) => ({ aspect }));
+    get_state = vi.fn((aspect: number): object => ({ aspect }));
     with_clip_planes = () => this;
     constructor() {
       cameras.push(this);

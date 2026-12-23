@@ -192,9 +192,23 @@ Settings a view keeps (`style` of a `scene3d` ViewSpec):
 | `showRobot`, `showPath`, `showMarkers` | `true` | what is drawn over the map |
 | `cropEdgeM` | 12 | edge of the full detail crop box in metres |
 
+**Picking.** A click on a voxel opens a tooltip with the position of its centre in the ROS map
+frame, when it was first seen, its edge, the pose of the robot that came closest to it up to the
+time of the map (time and distance) and the time of the map. The voxel is one of the drawn map, so
+all of this is of its time, also while the map of the playhead is still on its way. The voxels are
+those of the map in the worker (the finest level where two are drawn), not the drawn surface; the
+robot, path and markers are not picked. The server says when a voxel of the recorded size was first
+seen; for a voxel of a coarser level (outside the box around the robot) the tooltip says that this
+is only known at full detail. A press that moves more than 4 px turns the camera and is no click.
+With the view focused Enter picks in the middle of the picture. The tooltip goes with a click
+beside the map, its close button, Esc, a move of the camera, a new size of the view and every change
+of the drawn map (another time, level, box or colours), also while playing. Closing it gives the
+focus back to the view.
+When the server does not answer, only the position is shown.
+
 `align.base` names the voxel stream entry of the view; a new view takes the first one by name.
 The only shelf is Color, the field that colours the driven path. Export is PNG only. Drag turns
-the camera, the wheel zooms. With the view focused the arrow keys turn the camera and + and -
+the camera, the wheel zooms, a click shows the voxel there, and Enter the one in the middle. With the view focused the arrow keys turn the camera and + and -
 zoom; the arrows then do not step the timeline. Without WebGPU the view says why (plain http from another machine,
 no WebGPU in the browser, no adapter, no OffscreenCanvas) and offers Map 2D. When the GPU device
 is lost or the renderer fails, a button reloads the 3D view.

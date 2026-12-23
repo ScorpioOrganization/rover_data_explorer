@@ -26,8 +26,31 @@ export type VoxelRequest =
   /** The voxel stream the next "show" is about; what was drawn is cleared. */
   | { type: "source"; sessionKey: string; entry: string; info: VoxelInfo }
   | VoxelShow
+  /** Asks for the voxel at a point of the picture, ndc from -1 to 1, y up; answered "picked". */
+  | { type: "pick"; id: number; ndc: [number, number] }
   /** No voxels any more. */
   | { type: "hide" };
+
+/** A voxel of the drawn map. */
+export interface PickedVoxel {
+  /** Its centre in the renderer's world, meters. */
+  center: Vec3;
+  /** Voxel edge in meters, of the level that is drawn there. */
+  resolution: number;
+  /** The exact time of the drawn map, for /probe. */
+  atNs: bigint;
+  /** The same as the page asked for it; null for the map at the end of the session. */
+  mapNs: number | null;
+  /** The number of the drawn map, as in the status. */
+  map: number;
+}
+
+/** The answer to "pick"; hit is null when no voxel is there. */
+export interface VoxelPicked {
+  type: "picked";
+  id: number;
+  hit: PickedVoxel | null;
+}
 
 export type VoxelStatus =
   | { state: "loading" }
@@ -38,6 +61,8 @@ export type VoxelStatus =
    */
   | {
       state: "shown";
+      /** The number of the drawn map: another one after every change of it. */
+      map: number;
       tNs: number | null;
       lod: number;
       crop: CropBox | null;
@@ -52,6 +77,6 @@ export type VoxelStatus =
   /**
    * code: of the API error, or "too_large" for a map no request gets, or "no_level" when a stretch
    * of another resolution may lack the coarse levels. mapNs: the time of the older map that is
-   * still drawn, null without one.
+   * still drawn, null without one; map: its number.
    */
-  | { state: "failed"; code: string; mapNs: number | null };
+  | { state: "failed"; code: string; mapNs: number | null; map?: number };

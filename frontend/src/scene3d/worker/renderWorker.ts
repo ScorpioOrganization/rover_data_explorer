@@ -141,11 +141,12 @@ export function createRenderWorker(deps: WorkerDeps): (request: WorkerRequest) =
   }
 
   /** The interface a module of this name gets. */
-  const apiOf = ({ r3v, renderer, layers }: Scene, name: string): RendererApi => ({
-    r3v,
-    renderer,
-    layers,
+  const apiOf = (s: Scene, name: string): RendererApi => ({
+    r3v: s.r3v,
+    renderer: s.renderer,
+    layers: s.layers,
     invalidate,
+    viewProj: () => s.camera.get_state(s.width / s.height).view_proj,
     send: (payload) => deps.post({ type: "module", name, payload }),
     report: failedWork,
   });

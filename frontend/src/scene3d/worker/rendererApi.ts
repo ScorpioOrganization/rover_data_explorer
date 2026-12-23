@@ -21,8 +21,11 @@ export interface Tesselator {
   free(): void;
 }
 
-/** Opaque: what get_state gives and present takes. */
-export type CameraState = object;
+/** What get_state gives and present takes. */
+export interface CameraState {
+  /** 4 x 4 by columns, with a depth of 0 to 1. */
+  readonly view_proj: ArrayLike<number>[];
+}
 
 export interface Camera {
   look_at(target: Vec3, distance: number, yawDeg: number, pitchDeg: number): void;
@@ -136,6 +139,8 @@ export interface RendererApi {
   layers: VoxelLayers;
   /** Draws a frame soon; call it after a change made outside of handle(). */
   invalidate(): void;
+  /** The view projection of the picture, by columns (CameraState.view_proj). */
+  viewProj(): ArrayLike<number>[];
   /** Sends the page a { type: "module" } event of this module. */
   send(payload: unknown): void;
   /**

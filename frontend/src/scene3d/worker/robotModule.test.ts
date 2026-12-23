@@ -75,6 +75,7 @@ function setup(
     invalidate,
     send: (s) => statuses.push(s as RobotStatus),
     report,
+    viewProj: () => [],
   });
   const send = (r: RobotRequest) => module.handle(r);
   const source = () =>

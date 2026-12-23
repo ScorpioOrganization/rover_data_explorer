@@ -16,6 +16,7 @@ import type { SceneOverlays } from "../model/generated/SceneOverlays";
 import type { SessionSchema } from "../model/generated/SessionSchema";
 import type { SessionSummary } from "../model/generated/SessionSummary";
 import type { VoxelInfo } from "../model/generated/VoxelInfo";
+import type { VoxelProbe } from "../model/generated/VoxelProbe";
 import type { Workspace } from "../model/generated/Workspace";
 
 const BASE = "/api/v1";
@@ -315,6 +316,22 @@ export async function fetchVoxelDeltas(
     bytes: await response.arrayBuffer(),
     truncated: response.headers.get("x-rde-truncated") === "true",
   };
+}
+
+/**
+ * GET /sessions/{key}/voxels/{entry}/probe: the voxel of the recorded size at a point, in meters
+ * of the renderer's Y-up world, at a time in ns.
+ */
+export function fetchVoxelProbe(
+  key: string,
+  entry: string,
+  r: { t: bigint; point: readonly [number, number, number] },
+  signal?: AbortSignal,
+): Promise<VoxelProbe> {
+  const [x, y, z] = r.point.map(String) as [string, string, string];
+  // as texts: numbers are rounded
+  const q = query({ t: String(r.t), x, y, z });
+  return json<VoxelProbe>(`${voxels(key, entry)}/probe${q}`, { signal });
 }
 
 /** The file name of a Content-Disposition header (filename* first, then filename). */

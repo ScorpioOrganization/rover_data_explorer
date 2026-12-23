@@ -1,4 +1,5 @@
 // The voxel layers of the scene: each geometry layer of the renderer has a tesselator of its own.
+import { VoxelGrid } from "../picking/VoxelGrid";
 import type { ErrorCode, Vec3 } from "../protocol";
 import type { R3vModule, Renderer, Tesselator } from "./rendererApi";
 
@@ -16,6 +17,9 @@ interface Layer {
   tesselator: Tesselator;
   voxelSize: number;
   chunks: number;
+  /** The voxels of the map, on the CPU for picking; null before the first one. */
+  grid: VoxelGrid | null;
+  visible: boolean;
 }
 
 export class VoxelLayers {
@@ -37,10 +41,12 @@ export class VoxelLayers {
     if (!layer) {
       const tesselator = new this.r3v.CpuTesselator();
       tesselator.configure({ voxel_size: voxelSize });
-      layer = { tesselator, voxelSize, chunks: 0 };
+      layer = { tesselator, voxelSize, chunks: 0, grid: null, visible };
       this.layers.set(id, layer);
     }
     layer.chunks = 0;
+    layer.visible = visible;
+    layer.grid = new VoxelGrid(full, voxelSize);
     layer.tesselator.replace_input_bytes(new Uint8Array(full));
     this.renderer.set_geometry_layer_color(id, tint);
     this.renderer.set_geometry_layer_visible(id, visible);
@@ -55,6 +61,7 @@ export class VoxelLayers {
     const layer = this.layers.get(id);
     if (!layer) return;
     layer.tesselator.update_input_bytes(blocks);
+    layer.grid?.apply(blocks);
     this.upload(id, layer);
   }
 
@@ -64,6 +71,11 @@ export class VoxelLayers {
     this.layers.delete(id);
     layer.tesselator.free();
     this.renderer.clear_geometry_layer(id);
+  }
+
+  /** The voxels of the layers that are seen. */
+  grids(): VoxelGrid[] {
+    return [...this.layers.values()].flatMap((l) => (l.visible && l.grid ? [l.grid] : []));
   }
 
   /** Chunks uploaded to layer `id` since its last replace. */

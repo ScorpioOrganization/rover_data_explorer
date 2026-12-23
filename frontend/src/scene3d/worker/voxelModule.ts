@@ -11,13 +11,22 @@ import {
   type VoxelStateRequest,
 } from "../../data/api";
 import type { VoxelInfo } from "../../model/generated/VoxelInfo";
+import { MAX_DISTANCE } from "../camera";
 import { SCENE3D_SETTINGS as SETTINGS } from "../config";
+import { pickVoxel } from "../picking/rayMarch";
+import { unprojectRay } from "../picking/unproject";
 import type { Vec3 } from "../protocol";
 import { needsRefetch } from "../voxels/cropFollow";
 import { timeBucketTints, timeBuckets } from "../voxels/colorModes";
 import { countVoxels, cropBlocks, parseDeltas } from "../voxels/deltas";
 import { cropAround, planLod, type CropBox, type LodPlan } from "../voxels/lod";
-import type { VoxelRequest, VoxelShow, VoxelStatus } from "../voxels/messages";
+import type {
+  PickedVoxel,
+  VoxelPicked,
+  VoxelRequest,
+  VoxelShow,
+  VoxelStatus,
+} from "../voxels/messages";
 import { CropOutline } from "./cropOutline";
 import { isTimeOf } from "./follow";
 import { Refused } from "./layers";
@@ -66,6 +75,8 @@ interface Drawn {
   at: bigint | "final";
   /** The same as the page asked for it. */
   tNs: number | null;
+  /** The last update of the map, for "final" the time it is probed at. */
+  lastNs: bigint;
   /** Null for the time mode, which has no crop box and takes no deltas. */
   followed: Followed[] | null;
   crop: CropBox | null;
@@ -107,6 +118,8 @@ class VoxelMap {
   /** The last request that was begun. */
   private begun: VoxelShow | null = null;
   private drawn: Drawn | null = null;
+  /** Counts the maps: every change of what the layers show makes another one. */
+  private map = 0;
   private work: AbortController | null = null;
   /** How often the asked edge was halved, while the robot stays in the inner part of `box`. */
   private shrunk: { askedM: number; times: number; box: CropBox } | null = null;
@@ -119,6 +132,10 @@ class VoxelMap {
   }
 
   handle(request: VoxelRequest): void {
+    if (request.type === "pick") {
+      this.pick(request.id, request.ndc);
+      return;
+    }
     if (request.type === "show") {
       const before = this.want;
       this.want = request;
@@ -145,6 +162,24 @@ class VoxelMap {
         : null;
   }
 
+  /**
+   * Answers with the first voxel behind a point of the picture, in the drawn map and of its time,
+   * which may not be the asked one yet. Nothing is awaited, so the map cannot change meanwhile.
+   */
+  private pick(id: number, ndc: [number, number]): void {
+    const send = (hit: PickedVoxel | null) =>
+      this.api.send({ type: "picked", id, hit } satisfies VoxelPicked);
+    const { drawn, map } = this;
+    if (!drawn) return send(null);
+    const { origin, dir } = unprojectRay(this.api.viewProj(), ndc);
+    const hit = pickVoxel(this.api.layers.grids(), origin, dir, 2 * MAX_DISTANCE);
+    if (!hit) return send(null);
+    const center = hit.voxel.map((v) => (v + 0.5) * hit.resolution) as Vec3;
+    const { at, lastNs, tNs: mapNs } = drawn;
+    const atNs = at === "final" ? lastNs : at;
+    send({ center, resolution: hit.resolution, atNs, mapNs, map });
+  }
+
   private stop(): void {
     this.work?.abort();
     this.work = null;
@@ -163,7 +198,13 @@ class VoxelMap {
         work.abort();
         this.work = this.settled = null;
         if (e instanceof ApiError) {
-          this.tell({ state: "failed", code: e.code, mapNs: this.drawn?.tNs ?? null });
+          const { drawn, map } = this;
+          this.tell({
+            state: "failed",
+            code: e.code,
+            mapNs: drawn?.tNs ?? null,
+            ...(drawn && { map }),
+          });
           if (this.want !== this.begun) this.start();
         } else {
           this.api.report(e);
@@ -242,10 +283,7 @@ class VoxelMap {
     if (source.end === null) {
       const lod = Math.max(0, source.info.levels.length - 1);
       const { tNs } = await live(signal, this.state(source, { t: "final", lod }, signal));
-      const t1 = source.info.segments.at(-1)?.t1_ns ?? Infinity;
-      // before a break the map counts as broken from its last update on
-      const broken = !source.info.validity.at(-1)?.valid && Number(tNs) >= t1;
-      source.end = broken ? tNs - 1n : tNs;
+      source.end = lastTrusted(source.info, tNs);
     }
     return source.end;
   }
@@ -327,6 +365,7 @@ class VoxelMap {
       throw e;
     }
     drawn.at = at;
+    this.map++;
     this.api.invalidate();
     return true;
   }
@@ -422,11 +461,12 @@ class VoxelMap {
         crop,
         budgets: { coarse: SETTINGS.coarseBudgetVoxels, detail: SETTINGS.detailBudgetVoxels },
       });
-      const problem = await this.draw(source, plan, at, signal, (followed) => {
+      const problem = await this.draw(source, plan, at, signal, (followed, tNs) => {
         this.drawn = {
           show: want,
           at,
           tNs: want.tNs,
+          lastNs: lastTrusted(source.info, tNs),
           followed,
           crop: plan.detail?.crop ?? null,
           box: plan.detail?.crop ?? this.shrunk?.box ?? null,
@@ -481,7 +521,7 @@ class VoxelMap {
     { coarse, detail }: LodPlan,
     at: bigint | "final",
     signal: AbortSignal,
-    done: (followed: Followed[]) => void,
+    done: (followed: Followed[], lastNs: bigint) => void,
   ): Promise<"coarse" | "refused" | "detail" | null> {
     const both = new AbortController();
     const stop = () => both.abort();
@@ -505,7 +545,7 @@ class VoxelMap {
 
       // From here to the end nothing is awaited: no frame shows one layer without the other.
       const { layers } = this.api;
-      this.drawn = null;
+      this.dropDrawn();
       this.clearBuckets(0);
       try {
         layers.replace(COARSE, all.full, all.resolution, null);
@@ -527,7 +567,7 @@ class VoxelMap {
         layers.clear(DETAIL);
       }
       this.outline.draw(detail?.crop ?? null);
-      done([
+      const followed: Followed[] = [
         {
           id: COARSE,
           lod: coarse.lod,
@@ -553,7 +593,8 @@ class VoxelMap {
               },
             ]
           : []),
-      ]);
+      ];
+      done(followed, all.tNs);
       return null;
     } finally {
       signal.removeEventListener("abort", stop);
@@ -615,7 +656,7 @@ class VoxelMap {
       if (states.includes(null)) return this.noLevel(source, at, true);
 
       // nothing is awaited from here on, as in draw()
-      this.drawn = null;
+      this.dropDrawn();
       layers.clear(COARSE);
       layers.clear(DETAIL);
       this.outline.draw(null);
@@ -634,6 +675,7 @@ class VoxelMap {
         show: want,
         at,
         tNs: want.tNs,
+        lastNs: at,
         followed: null,
         crop: null,
         box: null,
@@ -651,8 +693,13 @@ class VoxelMap {
     for (let i = from; i < SETTINGS.timeBuckets; i++) this.api.layers.clear(FIRST_BUCKET + i);
   }
 
-  private clear(): void {
+  private dropDrawn(): void {
     this.drawn = null;
+    this.map++;
+  }
+
+  private clear(): void {
+    this.dropDrawn();
     this.api.layers.clear(COARSE);
     this.api.layers.clear(DETAIL);
     this.clearBuckets(0);
@@ -678,7 +725,7 @@ class VoxelMap {
     if (!this.drawn || !this.want) return;
     const { tNs, lod, crop, isPartial } = this.drawn;
     const isCurrent = isTimeOf(tNs, this.want);
-    this.tell({ state: "shown", tNs, lod, crop, isPartial, isCurrent });
+    this.tell({ state: "shown", map: this.map, tNs, lod, crop, isPartial, isCurrent });
   }
 
   /** Tells the page what changed. */
@@ -689,6 +736,13 @@ class VoxelMap {
     this.toldState = status.state;
     this.api.send(status);
   }
+}
+
+/** The last time a map with this last update can be trusted: before a break, just before it. */
+function lastTrusted({ segments, validity }: VoxelInfo, tNs: bigint): bigint {
+  // before a break the map counts as broken from its last update on
+  const t1 = segments.at(-1)?.t1_ns ?? Infinity;
+  return !validity.at(-1)?.valid && Number(tNs) >= t1 ? tNs - 1n : tNs;
 }
 
 /** Whether the robot left the inner part of the box. */

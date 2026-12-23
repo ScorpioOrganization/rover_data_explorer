@@ -307,3 +307,62 @@ test("time first seen colours the same voxels by their age", async ({ page, requ
   expect(new Set(time).size).toBeGreaterThan(20);
   expect(errors).toEqual([]);
 });
+
+test("a click on a voxel shows its details, a drag does not", async ({ page }) => {
+  const errors = collectErrors(page);
+  await open3d(page);
+  await seek(page, 10);
+  await shownAfter(page, "final");
+  const surface = page.getByTestId("scene3d-surface");
+  const box = await surface.boundingBox();
+  if (!box) throw new Error("the scene is not shown");
+  const tooltip = page.getByTestId("scene3d-pick");
+
+  // the map is small: the middle of the picture and the points around it are tried
+  const offsets = [0, -0.05, 0.05, -0.1, 0.1, -0.2, 0.2];
+  const points = offsets.flatMap((dx) =>
+    offsets.map((dy) => [box.x + box.width * (0.5 + dx), box.y + box.height * (0.5 + dy)]),
+  );
+  let found: number[] | undefined;
+  for (const [x, y] of points) {
+    await page.mouse.click(x!, y!);
+    const isOpen = await tooltip.waitFor({ timeout: 500 }).then(
+      () => true,
+      () => false,
+    );
+    if (isOpen) {
+      found = [x!, y!];
+      break;
+    }
+  }
+  expect(found).toBeDefined();
+  await expect(tooltip).toContainText(/Position x -?\d+\.\d\d, y -?\d+\.\d\d, z -?\d+\.\d\d m/);
+  await expect(tooltip).toContainText("First seen ");
+  await expect(tooltip).toContainText("Voxel edge 0.02 m");
+  await expect(tooltip).toContainText("Map of ");
+  await test.info().attach("tooltip.png", {
+    body: await page.screenshot(),
+    contentType: "image/png",
+  });
+
+  // the drag turns the camera and takes the tooltip with it
+  const [x, y] = found!;
+  await page.mouse.move(x!, y!);
+  await page.mouse.down();
+  await page.mouse.move(x! + 60, y!, { steps: 4 });
+  await page.mouse.up();
+  await expect(tooltip).toHaveCount(0);
+
+  // the keyboard picks in the middle, and closing gives the focus back
+  await surface.focus();
+  await page.keyboard.press("Enter");
+  await expect(tooltip).toContainText("First seen ");
+  await tooltip.getByRole("button", { name: "Close" }).click();
+  await expect(surface).toBeFocused();
+  // a map that plays on takes the tooltip of the older one with it, also after the pause
+  await page.keyboard.press("Enter");
+  await expect(tooltip).toBeVisible();
+  await play(page, 2000);
+  await expect(tooltip).toHaveCount(0);
+  expect(errors).toEqual([]);
+});

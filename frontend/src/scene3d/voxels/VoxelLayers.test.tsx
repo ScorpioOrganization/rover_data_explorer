@@ -194,6 +194,7 @@ describe("voxel layers of the page", () => {
 describe("voxel notes", () => {
   const shown: VoxelStatus = {
     state: "shown",
+    map: 1,
     tNs: T0,
     lod: 0,
     crop: null,
