@@ -66,7 +66,9 @@ function show(rows: Row[]) {
   render(withQueryClient(<Timeline />));
 }
 
-const blocks = () => screen.findAllByTestId(/^voxel-span-/);
+/** The blocks in the order of their time. */
+const blocks = async () =>
+  (await screen.findAllByTestId(/^voxel-span-/)).sort((a, b) => box(a)[0]! - box(b)[0]!);
 const box = (el: Element) => [Number(el.getAttribute("x")), Number(el.getAttribute("width"))];
 
 describe("VoxelValidityLane", () => {
@@ -109,6 +111,28 @@ describe("VoxelValidityLane", () => {
       "Voxel edge changes to 0.08 m",
     ]);
     expect(Number(marks[0]!.getAttribute("x1"))).toBe(600);
+  });
+
+  it("keeps a gap shorter than a pixel visible, on top of the valid time", async () => {
+    show([
+      validity(0, 100, "valid"),
+      validity(100, 100.1, "sequence_gap"),
+      validity(100.1, 600, "valid"),
+    ]);
+    const drawn = await screen.findAllByTestId(/^voxel-span-/);
+    // the last one is drawn over the others
+    expect(drawn.map((s) => s.getAttribute("data-valid"))).toEqual(["true", "true", "false"]);
+    expect(box(drawn[2]!)[1]).toBeGreaterThanOrEqual(3);
+  });
+
+  it("names a row for each voxel stream when there are more than one", async () => {
+    const other: Row = ["voxel_validity:vox_b", at(0), at(600), "valid"];
+    show([...ROWS, other]);
+    await blocks();
+    expect(screen.getAllByTestId("timeline-row-name").map((e) => e.textContent)).toEqual([
+      "vox",
+      "vox_b",
+    ]);
   });
 
   it("draws nothing for a session without voxels", async () => {

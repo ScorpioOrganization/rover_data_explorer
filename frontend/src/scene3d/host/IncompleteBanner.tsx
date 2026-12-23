@@ -1,6 +1,7 @@
 // The banner of a 3D view where the session has no voxel map: why, and the way to the nearest time
 // with one. The stretches without a map are those of the voxel lane of the timeline; a 409 of the
 // render worker says it when they do not (yet).
+import { useLayoutEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { useTimeStore } from "../../app/stores/timeStore";
 import { Button } from "../../app/ui/Button";
@@ -40,11 +41,35 @@ export function useIncomplete(
   let reason = t === null ? undefined : gapAt(spans, t)?.reason;
   // a 409 of another stretch is out of date: the map of this time is on its way
   if (reason === undefined && status?.state === "invalid") {
-    const isHere = t === null || (t >= status.t0Ns && t < (status.t1Ns ?? Infinity));
+    // the end counts too: a stretch of 1 ns, as after the last voxel message, is empty as numbers
+    const isHere = t === null || (t >= status.t0Ns && t <= (status.t1Ns ?? Infinity));
     if (isHere) reason = status.reason;
   }
   if (reason === undefined) return null;
   return { reason, jumpNs: t === null ? null : nearestValidTime(spans, t) };
+}
+
+/**
+ * The button of the banner. It goes away with the gap, after its own click or while playing: the
+ * focus it had then moves to the picture, not to the page.
+ */
+function JumpButton({ toNs }: { toNs: number }) {
+  const { t } = useTranslation();
+  const ref = useRef<HTMLButtonElement>(null);
+  // a layout effect: it is cleaned up while the button is still in the page and has the focus
+  useLayoutEffect(() => {
+    const button = ref.current;
+    return () => {
+      if (button === null || document.activeElement !== button) return;
+      const scene = button.closest(".rde-scene3d");
+      scene?.querySelector<HTMLElement>(".rde-scene3d-surface")?.focus();
+    };
+  }, []);
+  return (
+    <Button ref={ref} onClick={() => useTimeStore.getState().setPlayhead(toNs)}>
+      {t("scene3d.incomplete.jump")}
+    </Button>
+  );
 }
 
 export function IncompleteBanner({ reason, jumpNs }: Incomplete) {
@@ -58,14 +83,8 @@ export function IncompleteBanner({ reason, jumpNs }: Incomplete) {
       role="status"
     >
       <Icon name="warning" />
-      <span>
-        <strong>{t("scene3d.incomplete.title")}</strong>: {why}
-      </span>
-      {jumpNs !== null && (
-        <Button onClick={() => useTimeStore.getState().setPlayhead(jumpNs)}>
-          {t("scene3d.incomplete.jump")}
-        </Button>
-      )}
+      <span>{t("scene3d.incomplete.title", { why })}</span>
+      {jumpNs !== null && <JumpButton toNs={jumpNs} />}
     </div>
   );
 }

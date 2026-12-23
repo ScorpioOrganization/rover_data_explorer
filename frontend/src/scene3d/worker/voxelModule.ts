@@ -142,7 +142,10 @@ class VoxelMap {
       this.want = request;
       // what is drawn may be the map of another time until this one is here
       if (this.toldState === "shown") this.tellShown();
-      if (this.work && before && !goesOn(before, request)) this.stop();
+      // a time without a map does not wait for what is on its way
+      const validity = this.source?.info.validity ?? [];
+      const isGap = request.tNs !== null && gapAt(validity, request.tNs) !== null;
+      if (this.work && before && (isGap || !goesOn(before, request))) this.stop();
       if (!this.work) this.start();
       return;
     }

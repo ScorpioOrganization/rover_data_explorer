@@ -1241,4 +1241,24 @@ describe("scene incomplete handling", () => {
     );
     expect(w.calls).toHaveLength(0);
   });
+
+  it("clears at once when the playhead plays into a gap while deltas are on their way", async () => {
+    let answer: (r: Response) => void = () => {};
+    const held = new Promise<Response>((resolve) => (answer = resolve));
+    const w = setup({ deltas: () => held }, gappy);
+    w.show(5 * S);
+    await w.shown(5 * S);
+    w.show(10 * S, { playing: true });
+    await vi.waitFor(() => expect(w.deltas().length).toBeGreaterThan(0));
+    w.show(20 * S, { playing: true });
+    await vi.waitFor(() =>
+      expect(w.statuses.at(-1)).toMatchObject({ state: "invalid", reason: "sequence_gap" }),
+    );
+    expect(w.renderer.clear_geometry_layer).toHaveBeenLastCalledWith(0);
+    // the late answer of the stopped work changes nothing
+    answer(new Response(deltaBytes([9_000_000_000n, [[0, 0, 0, 1]]])));
+    await pause();
+    expect(w.statuses.at(-1)).toMatchObject({ state: "invalid" });
+    for (const t of w.tesselators) expect(t.update_input_bytes).not.toHaveBeenCalled();
+  });
 });

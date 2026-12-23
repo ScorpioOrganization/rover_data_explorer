@@ -60,7 +60,7 @@
       "noOffscreenCanvas": "This browser cannot draw from a background worker (OffscreenCanvas). Update the browser."
     },
     "incomplete": {
-      "title": "Voxel map incomplete here",
+      "title": "Voxel map incomplete here: {{why}}",
       "noHistory": "This session has no time with a complete voxel map.",
       "jump": "Go to the nearest time with a map",
       "reason": {

@@ -237,7 +237,8 @@ A session without any such time says so instead. With `mapTime` `final` the play
 count and there is no button.
 
 The timeline has a lane "Voxel map" for a session with voxels, one row per voxel stream: time with
-a map is a solid bar, time without one is hatched and its tooltip names the reason, and a tick marks
+a map is a solid bar, time without one is hatched (also a short stretch stays visible) and its
+tooltip names the reason, the rows are named when there is more than one, and a tick marks
 a change of the voxel edge. Before the first and after the last voxel message the lane is empty.
 
 **Robot.** With `showRobot` the model of the rover description package is drawn with its

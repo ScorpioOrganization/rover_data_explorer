@@ -66,7 +66,14 @@ async function setup(spans: Span[] = SPANS, style: Record<string, unknown> = {})
     },
     clearError: () => {},
   };
-  render(withQueryClient(<VoxelLayers spec={spec} ctx={ctx} scene={scene} />));
+  render(
+    withQueryClient(
+      <div className="rde-scene3d">
+        <div className="rde-scene3d-surface" tabIndex={0} />
+        <VoxelLayers spec={spec} ctx={ctx} scene={scene} />
+      </div>,
+    ),
+  );
   await settle();
   await settle();
 }
@@ -157,6 +164,38 @@ describe("scene incomplete handling", () => {
     // also for the final map, which has no playhead
     act(() => useTimeStore.getState().init({ t0_ns: T0, t1_ns: ctx.endNs }));
     expect(banner()).not.toBeNull();
+  });
+
+  // the server's stretch [t, t + 1) is empty as numbers
+  it("shows the banner for a 409 stretch as short as the step of a number", async () => {
+    await setup([]);
+    tell({ state: "invalid", reason: "no_data", t0Ns: at(5), t1Ns: at(5) });
+    expect(banner()).toHaveTextContent("after the last voxel message");
+    tell({ state: "invalid", reason: "no_data", t0Ns: at(4), t1Ns: at(5) });
+    expect(banner()).not.toBeNull();
+  });
+
+  it("says title and reason as one translated sentence", async () => {
+    await setup();
+    seek(15);
+    expect(banner()?.textContent).toContain(
+      "Voxel map incomplete here: messages of the voxel map are missing",
+    );
+  });
+
+  it("gives the focus to the scene when the jump button goes away", async () => {
+    await setup();
+    seek(12);
+    const button = screen.getByRole("button", { name: "Go to the nearest time with a map" });
+    button.focus();
+    fireEvent.click(button);
+    expect(banner()).toBeNull();
+    expect(document.activeElement).toHaveClass("rde-scene3d-surface");
+    // also when the playhead plays out of the gap
+    seek(12);
+    screen.getByRole("button", { name: "Go to the nearest time with a map" }).focus();
+    seek(25);
+    expect(document.activeElement).toHaveClass("rde-scene3d-surface");
   });
 
   it("does not mind the playhead for the final map", async () => {

@@ -3,11 +3,13 @@
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
 import { REASON_KEYS } from "../../scene3d/voxels/validity";
-import { useTimelineEvents } from "../events";
+import { useTimelineEvents, type TimelineEvent } from "../events";
 import type { LaneProps } from "../lanes";
 
-/** Height of the row of one voxel stream in px. */
-export const VOXEL_ROW_PX = 10;
+/** Height of the row of one voxel stream in px, that of a row name. */
+export const VOXEL_ROW_PX = 12;
+/** Least width of a block without a map in px: a short gap must not get lost. */
+const MIN_GAP_PX = 3;
 /** Distance of the hatch lines in px. */
 const HATCH_PX = 5;
 /** Prefix of the validity lanes of GET timeline-events. */
@@ -18,6 +20,12 @@ export function voxelEntries(lanes: Iterable<string>): string[] {
   return [...lanes]
     .filter((lane) => lane.startsWith(VALIDITY_PREFIX))
     .map((lane) => lane.slice(VALIDITY_PREFIX.length));
+}
+
+/** The blocks with their place in time, those with a map first: a gap is drawn over them. */
+function validFirst(events: TimelineEvent[]): [TimelineEvent, number][] {
+  const numbered = events.map((e, i): [TimelineEvent, number] => [e, i]);
+  return numbered.sort(([a], [b]) => Number(b.label === "valid") - Number(a.label === "valid"));
 }
 
 export function VoxelValidityLane(p: LaneProps) {
@@ -46,7 +54,7 @@ export function VoxelValidityLane(p: LaneProps) {
         const resolutions = lanes?.get(`voxel_resolution:${entry}`) ?? [];
         return (
           <g key={entry} transform={`translate(0, ${row * VOXEL_ROW_PX})`}>
-            {lanes?.get(`${VALIDITY_PREFIX}${entry}`)?.map((e, i) => {
+            {validFirst(lanes?.get(`${VALIDITY_PREFIX}${entry}`) ?? []).map(([e, i]) => {
               const x = p.scale.x(e.t0);
               const isValid = e.label === "valid";
               return (
@@ -58,7 +66,7 @@ export function VoxelValidityLane(p: LaneProps) {
                   fill={isValid ? undefined : `url(#${hatch})`}
                   x={x}
                   y={1}
-                  width={Math.max(1, p.scale.x(e.t1) - x)}
+                  width={Math.max(isValid ? 1 : MIN_GAP_PX, p.scale.x(e.t1) - x)}
                   height={VOXEL_ROW_PX - 2}
                 >
                   <title>
