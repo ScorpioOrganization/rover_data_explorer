@@ -24,5 +24,14 @@ check "voxelizer without license" 1 "r3v-voxelizer has no license" $'r3v-rendere
 check "both licensed" 0 "" $'r3v-renderer: MIT AND Apache-2.0\nr3v-voxelizer: MIT'
 check "line missing" 1 "r3v-voxelizer has no license" 'r3v-renderer: MIT'
 
+out=$("$here/check_r3v_licenses.sh" "$tmp/absent" 2>&1)
+code=$?
+if [[ $code == 1 && $out == *"cannot read"* && $out != *"no license"* ]]; then
+  passed=$((passed + 1))
+else
+  echo "FAIL missing file: exit $code, output: $out"
+  failed=1
+fi
+
 [[ $failed == 0 ]] && echo "$passed checks passed"
 exit $failed
