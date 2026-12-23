@@ -15,6 +15,7 @@ import type { SceneJoints } from "../model/generated/SceneJoints";
 import type { SceneOverlays } from "../model/generated/SceneOverlays";
 import type { SessionSchema } from "../model/generated/SessionSchema";
 import type { SessionSummary } from "../model/generated/SessionSummary";
+import type { VoxelInfo } from "../model/generated/VoxelInfo";
 import type { Workspace } from "../model/generated/Workspace";
 
 const BASE = "/api/v1";
@@ -231,6 +232,89 @@ export function fetchSceneOverlays(
 ): Promise<SceneOverlays> {
   const q = query({ t, pose_entry: poseEntry });
   return json<SceneOverlays>(`${session(key)}/scene/overlays${q}`, { signal });
+}
+
+const voxels = (key: string, entry: string) =>
+  `${session(key)}/voxels/${encodeURIComponent(entry)}`;
+
+/** GET /sessions/{key}/voxels/{entry}/info: levels of detail, extent and valid times of the map. */
+export function fetchVoxelInfo(
+  key: string,
+  entry: string,
+  signal?: AbortSignal,
+): Promise<VoxelInfo> {
+  return json<VoxelInfo>(`${voxels(key, entry)}/info`, { signal });
+}
+
+export interface VoxelStateRequest {
+  /** ns; a bigint, because the voxel endpoints tell times apart that are one double. */
+  t: bigint | "final";
+  lod: number;
+  /** Meters in the renderer's Y-up world. */
+  crop?: VoxelInfo["extent"];
+  /** "inside" when left out. */
+  cropMode?: "inside" | "outside";
+  /** Only voxels first seen in these seconds of their segment, from <= s < to; not with "final". */
+  seen?: { from: number; to: number };
+}
+
+export interface VoxelState {
+  /** FULL groups (docs/data-formats.md "Voxel stream"). */
+  full: ArrayBuffer;
+  /** The last update the map holds. */
+  tNs: bigint;
+  session: number;
+  sequence: number;
+  /** Voxel edge in meters. */
+  resolution: number;
+  lod: number;
+  voxels: number;
+}
+
+/** GET /sessions/{key}/voxels/{entry}/state: the map at a time. */
+export async function fetchVoxelState(
+  key: string,
+  entry: string,
+  r: VoxelStateRequest,
+  signal?: AbortSignal,
+): Promise<VoxelState> {
+  const q = query({
+    t: String(r.t),
+    lod: r.lod,
+    // as text: numbers are rounded
+    ...(r.crop && { crop: [...r.crop.min, ...r.crop.max].join(",") }),
+    ...(r.crop && r.cropMode && { crop_mode: r.cropMode }),
+    ...(r.seen && { seen_from: r.seen.from, seen_to: r.seen.to }),
+  });
+  const response = await call(`${voxels(key, entry)}/state${q}`, { signal });
+  const header = (name: string) => response.headers.get(`x-rde-${name}`) ?? "0";
+  return {
+    full: await response.arrayBuffer(),
+    tNs: BigInt(header("t-ns")),
+    session: Number(header("session")),
+    sequence: Number(header("sequence")),
+    resolution: Number(header("resolution")),
+    lod: Number(header("lod")),
+    voxels: Number(header("voxels")),
+  };
+}
+
+/**
+ * GET /sessions/{key}/voxels/{entry}/deltas: the changes with t0 < t <= t1. When `truncated`, the
+ * rest is asked for from the time of the last record.
+ */
+export async function fetchVoxelDeltas(
+  key: string,
+  entry: string,
+  r: { t0: bigint; t1: bigint; lod: number },
+  signal?: AbortSignal,
+): Promise<{ bytes: ArrayBuffer; truncated: boolean }> {
+  const q = query({ t0: String(r.t0), t1: String(r.t1), lod: r.lod });
+  const response = await call(`${voxels(key, entry)}/deltas${q}`, { signal });
+  return {
+    bytes: await response.arrayBuffer(),
+    truncated: response.headers.get("x-rde-truncated") === "true",
+  };
 }
 
 /** The file name of a Content-Disposition header (filename* first, then filename). */

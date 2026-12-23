@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { QueryRequest } from "../model/generated/QueryRequest";
+import type { VoxelInfo } from "../model/generated/VoxelInfo";
 import type { Workspace } from "../model/generated/Workspace";
 import { emptyViewSpec } from "../model/viewSpec";
 import { arrowResponse, arrowTable, f64, i64, utf8 } from "../test/arrow";
@@ -12,6 +13,9 @@ import {
   fetchSceneJoints,
   fetchSceneOverlays,
   fetchScenePose,
+  fetchVoxelDeltas,
+  fetchVoxelInfo,
+  fetchVoxelState,
   getAvailability,
   getHealth,
   getRecord,
@@ -277,6 +281,74 @@ describe("api", () => {
       t: String(at(3)),
       pose_entry: "robot_pose",
     });
+  });
+
+  it("fetchVoxelInfo asks for the levels of the entry", async () => {
+    const info = { levels: [0.02], voxels_per_level: [7], segments: [], validity: [] };
+    mockFetch({ [`GET ${base}/voxels/a%20b/info`]: () => Response.json(info) });
+    expect(await fetchVoxelInfo(KEY, "a b")).toEqual(info);
+  });
+
+  it("fetchVoxelState returns the bytes and the headers, the time to the ns", async () => {
+    const { calls } = mockFetch({
+      [`GET ${base}/voxels/vox/state`]: () =>
+        new Response(new Uint8Array([1, 2, 3]), {
+          headers: {
+            "x-rde-t-ns": "1764410400123456789",
+            "x-rde-session": "2345678901234567",
+            "x-rde-sequence": "12",
+            "x-rde-resolution": "0.08",
+            "x-rde-lod": "1",
+            "x-rde-voxels": "42",
+          },
+        }),
+    });
+    const state = await fetchVoxelState(KEY, "vox", { t: 1764410400123456789n, lod: 1 });
+    expect(new Uint8Array(state.full)).toEqual(new Uint8Array([1, 2, 3]));
+    expect(state).toMatchObject({
+      tNs: 1764410400123456789n,
+      session: 2345678901234567,
+      sequence: 12,
+      resolution: 0.08,
+      lod: 1,
+      voxels: 42,
+    });
+    expect(calls[0]?.url).toBe(`${base}/voxels/vox/state?t=1764410400123456789&lod=1`);
+  });
+
+  it("fetchVoxelState sends the crop box unrounded and the first seen range", async () => {
+    const { calls } = mockFetch({
+      [`GET ${base}/voxels/vox/state`]: () => new Response(new Uint8Array()),
+    });
+    const crop: VoxelInfo["extent"] = { min: [-0.5, 0, 1.25], max: [0.5, 1, 2.25] };
+    await fetchVoxelState(KEY, "vox", { t: "final", lod: 0, crop, cropMode: "outside" });
+    await fetchVoxelState(KEY, "vox", { t: 5n, lod: 2, seen: { from: 10, to: 20 } });
+    expect(Object.fromEntries(calls[0]!.query)).toEqual({
+      t: "final",
+      lod: "0",
+      crop: "-0.5,0,1.25,0.5,1,2.25",
+      crop_mode: "outside",
+    });
+    expect(Object.fromEntries(calls[1]!.query)).toEqual({
+      t: "5",
+      lod: "2",
+      seen_from: "10",
+      seen_to: "20",
+    });
+  });
+
+  it("fetchVoxelDeltas says when the answer was cut", async () => {
+    const { calls } = mockFetch({
+      [`GET ${base}/voxels/vox/deltas`]: (c) =>
+        new Response(new Uint8Array([9]), {
+          headers: c.query.get("t0") === "1" ? { "x-rde-truncated": "true" } : {},
+        }),
+    });
+    const cut = await fetchVoxelDeltas(KEY, "vox", { t0: 1n, t1: 9n, lod: 1 });
+    expect(new Uint8Array(cut.bytes)).toEqual(new Uint8Array([9]));
+    expect(cut.truncated).toBe(true);
+    expect((await fetchVoxelDeltas(KEY, "vox", { t0: 2n, t1: 9n, lod: 1 })).truncated).toBe(false);
+    expect(calls[0]?.url).toBe(`${base}/voxels/vox/deltas?t0=1&t1=9&lod=1`);
   });
 
   it("encodes the session key in the path", async () => {
