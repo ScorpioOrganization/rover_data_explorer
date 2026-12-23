@@ -75,6 +75,7 @@ downloads `wasm-bindgen` (the version of the crate's `Cargo.lock`) and `wasm-opt
 | r3v-renderer (`R3V_RENDERER_COMMIT`, MIT and Apache-2.0) | `fa4bbdfb89542aa70eabf8866e2a7eea3bcb9591` (branch `a feature branch`, pull request 19, not merged at this date) | `frontend/public/r3v/VERSION` | commit id | 2026-12-23 |
 | Rust image of the wasm build | `rust:1.98.1-slim` | `tools/build_r3v_renderer.sh` (`RUST_IMAGE`) | `sha256:4cd829461bd5c4d511c32e269da9cb8929223b666519d8004e35fc8d1d771ab7` (multi arch index) | 2026-12-23 |
 | wasm-pack | 0.15.0 | `tools/build_r3v_renderer.sh` (`WASM_PACK_VERSION`, `WASM_PACK_SHA256_X86_64`, `WASM_PACK_SHA256_AARCH64`) | sha256 of the musl release archives: x86_64 `c09f971ecaed9a2efc80fdcea7a00ef6b53c7fadc8c57d1f61b53a6aa66b668a`, aarch64 `e17ef0806381c3a0acb9c9ddad643a49facaa5a2ecf657a421d4d8f3357a24b7` | 2026-12-23 |
+| cargo-about (writes `THIRD_PARTY_LICENSES`) | 0.9.3 | `tools/build_r3v_renderer.sh` (`CARGO_ABOUT_VERSION`, `CARGO_ABOUT_SHA256_X86_64`, `CARGO_ABOUT_SHA256_AARCH64`), configured by `tools/r3v_about.toml` | sha256 of the musl release archives: x86_64 `3ad1e94ea1e63d69d1961f4fb15ccbbe9575d906111f96d2cb4dce6df48f71b4`, aarch64 `eb4d9ff6ebd2518152a8308729431a04b3836e71d2bd5ead7aea69f91a71162e` | 2026-12-23 |
 
 ## Release image
 

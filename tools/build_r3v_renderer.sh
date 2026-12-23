@@ -8,8 +8,9 @@
 #
 #   --ref <commit>  clone github.com/igorosky/r3v-renderer at this commit inside the build container
 #   <path>          build this checkout; it is mounted read only and never changed
-#   --verify        recompute the hashes of the committed files and compare them with VERSION
-#                   (no Docker); exit 1 on a mismatch. After a source it runs after the build.
+#   --verify        recompute the hashes of the committed files, compare them with VERSION and
+#                   check that the license notices are there (no Docker); exit 1 otherwise. After
+#                   a source it runs after the build.
 #
 # A build runs in Docker with the pinned toolchain below (docker/VERSIONS.md) and needs the
 # network. The cargo registry and the target directory live in the throwaway container, so a build
@@ -17,11 +18,16 @@
 #
 # The output is wasm-pack's `web` build: r3v_renderer.js is an ES module with `init` as its default
 # export. VERSION records the r3v-renderer commit, the toolchain and the sha256 of the files.
+#
+# The license notices next to them: LICENSE and LICENSE-APACHE of the source, NOTICE (turbo
+# colormap) and THIRD_PARTY_LICENSES (cargo-about over Cargo.lock, tools/r3v_about.toml). All
+# outputs are written to a temporary directory and copied once the whole build succeeded.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 OUT_DIR="$ROOT/frontend/public/r3v"
 FILES=(r3v_renderer.js r3v_renderer_bg.wasm)
+NOTICES=(LICENSE LICENSE-APACHE NOTICE THIRD_PARTY_LICENSES)
 
 REPOSITORY=https://github.com/igorosky/r3v-renderer
 # Multi arch index digest of rust:1.98.1-slim.
@@ -30,6 +36,10 @@ WASM_PACK_VERSION=0.15.0
 # sha256 of wasm-pack-v<version>-<arch>-unknown-linux-musl.tar.gz of the GitHub release.
 WASM_PACK_SHA256_X86_64=c09f971ecaed9a2efc80fdcea7a00ef6b53c7fadc8c57d1f61b53a6aa66b668a
 WASM_PACK_SHA256_AARCH64=e17ef0806381c3a0acb9c9ddad643a49facaa5a2ecf657a421d4d8f3357a24b7
+CARGO_ABOUT_VERSION=0.9.3
+# sha256 of cargo-about-<version>-<arch>-unknown-linux-musl.tar.gz of the GitHub release.
+CARGO_ABOUT_SHA256_X86_64=3ad1e94ea1e63d69d1961f4fb15ccbbe9575d906111f96d2cb4dce6df48f71b4
+CARGO_ABOUT_SHA256_AARCH64=eb4d9ff6ebd2518152a8308729431a04b3836e71d2bd5ead7aea69f91a71162e
 
 usage() {
     echo "usage: $0 [--ref <commit> | <path to a r3v-renderer checkout>] [--verify]" >&2
@@ -53,10 +63,16 @@ if [ -z "$ref$path" ] && [ "$verify" -eq 0 ]; then usage; fi
 verify_files() {
     local file want got status=0
     for file in "${FILES[@]}"; do
-        want="$(awk -v f="$file" '$2 == f { print $1 }' "$OUT_DIR/VERSION")"
+        want="$(awk -v f="$file" '$2 == f { print $1 }' "$OUT_DIR/VERSION" 2>/dev/null)" || want=""
         got="$(sha256sum "$OUT_DIR/$file" 2>/dev/null | cut -d' ' -f1)" || got=""
         if [ -z "$want" ] || [ "$got" != "$want" ]; then
             echo "$file: sha256 mismatch" >&2
+            status=1
+        fi
+    done
+    for file in "${NOTICES[@]}"; do
+        if [ ! -s "$OUT_DIR/$file" ]; then
+            echo "$file: missing" >&2
             status=1
         fi
     done
@@ -80,12 +96,19 @@ build() {
         source_args=(-v "$crate:/src:ro")
     fi
 
-    mkdir -p "$OUT_DIR"
+    # Not local: the EXIT trap runs outside this function.
+    staging="$(mktemp -d)"
+    trap 'rm -rf "$staging"' EXIT
     # The script in single quotes runs in the container.
     # shellcheck disable=SC2016
     docker run --rm \
         "${source_args[@]+"${source_args[@]}"}" \
-        -v "$OUT_DIR":/out \
+        -v "$staging":/out \
+        -v "$ROOT/tools/r3v_about.toml":/about.toml:ro \
+        -v "$ROOT/tools/r3v_about.hbs":/about.hbs:ro \
+        -e CARGO_ABOUT_VERSION="$CARGO_ABOUT_VERSION" \
+        -e CARGO_ABOUT_SHA256_X86_64="$CARGO_ABOUT_SHA256_X86_64" \
+        -e CARGO_ABOUT_SHA256_AARCH64="$CARGO_ABOUT_SHA256_AARCH64" \
         -e REF="$ref" -e COMMIT="$commit" -e REPOSITORY="$REPOSITORY" \
         -e WASM_PACK_VERSION="$WASM_PACK_VERSION" \
         -e WASM_PACK_SHA256_X86_64="$WASM_PACK_SHA256_X86_64" \
@@ -102,6 +125,12 @@ build() {
             "https://github.com/wasm-bindgen/wasm-pack/releases/download/v${WASM_PACK_VERSION}/${pack}.tar.gz"
         echo "${!sha}  /tmp/wasm-pack.tar.gz" | sha256sum -c -
         tar -xzf /tmp/wasm-pack.tar.gz --strip-components=1 -C /usr/local/bin "${pack}/wasm-pack"
+        sha="CARGO_ABOUT_SHA256_${arch^^}"
+        about="cargo-about-${CARGO_ABOUT_VERSION}-${arch}-unknown-linux-musl"
+        curl -sSfL -o /tmp/cargo-about.tar.gz \
+            "https://github.com/EmbarkStudios/cargo-about/releases/download/${CARGO_ABOUT_VERSION}/${about}.tar.gz"
+        echo "${!sha}  /tmp/cargo-about.tar.gz" | sha256sum -c -
+        tar -xzf /tmp/cargo-about.tar.gz --strip-components=1 -C /usr/local/bin "${about}/cargo-about"
         mkdir /build
         if [ -n "$REF" ]; then
             git -C /build init -q
@@ -117,6 +146,18 @@ build() {
             --out-name r3v_renderer --out-dir /tmp/pkg /build \
             -- --locked --no-default-features --features js
         cp /tmp/pkg/r3v_renderer.js /tmp/pkg/r3v_renderer_bg.wasm /out/
+        cp /build/LICENSE /build/LICENSE-APACHE /out/
+        cargo about generate --locked --fail --no-default-features --features js \
+            -c /about.toml -m /build/Cargo.toml -o /out/THIRD_PARTY_LICENSES /about.hbs
+        {
+            echo "r3v-renderer, https://github.com/igorosky/r3v-renderer: MIT, see LICENSE."
+            echo
+            echo "It contains the turbo colormap (src/turbo_colormap.rs), Apache-2.0, see LICENSE-APACHE:"
+            sed -n "/^\/\//!q;s|^// \{0,1\}|    |p" /build/src/turbo_colormap.rs
+            echo
+            echo "The Rust standard library is linked in: MIT OR Apache-2.0, The Rust Project Developers."
+            echo "The licenses of the linked crates are in THIRD_PARTY_LICENSES."
+        } >/out/NOTICE
         {
             echo "r3v-renderer ${COMMIT}"
             echo "rustc: $(rustc --version), wasm-pack ${WASM_PACK_VERSION}"
@@ -124,8 +165,11 @@ build() {
             sha256sum r3v_renderer.js r3v_renderer_bg.wasm
         } >/tmp/VERSION
         cp /tmp/VERSION /out/VERSION
-        chown "${HOST_UID}:${HOST_GID}" /out/r3v_renderer.js /out/r3v_renderer_bg.wasm /out/VERSION
+        chown "${HOST_UID}:${HOST_GID}" /out/*
     '
+    mkdir -p "$OUT_DIR"
+    local file
+    for file in "${FILES[@]}" "${NOTICES[@]}" VERSION; do cp "$staging/$file" "$OUT_DIR/$file"; done
     echo "built into $OUT_DIR:"
     ls -l "$OUT_DIR"
 }

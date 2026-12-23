@@ -311,7 +311,9 @@ no registry line and no change elsewhere.
   of `public/`.
 - To rebuild: `tools/build_r3v_renderer.sh --ref <commit>` (or the path of a checkout), in Docker,
   needs the network. `tools/build_r3v_renderer.sh --verify` checks the committed files against
-  `VERSION` without Docker. The pinned toolchain is in `docker/VERSIONS.md`.
+  `VERSION` without Docker and requires the license notices that ship with the build (`LICENSE`,
+  `LICENSE-APACHE`, `NOTICE`, `THIRD_PARTY_LICENSES`). The pinned toolchain is in
+  `docker/VERSIONS.md`.
 - A Web Worker owns r3v-renderer (wasm) on an `OffscreenCanvas`, like web_app's Rover
   Visualization Lite (`web_app/widgets/roverVisualizationLite/roverVisualizationLiteWorker.js`).
 - Voxels: a coarse LOD for the whole area plus full 0.02 m inside a crop box, both fetched as FULL
