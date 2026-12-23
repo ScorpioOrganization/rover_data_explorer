@@ -11,6 +11,8 @@ import type { IngestReport } from "../model/generated/IngestReport";
 import type { Interval } from "../model/generated/Interval";
 import type { QueryRequest } from "../model/generated/QueryRequest";
 import type { RecordTree } from "../model/generated/RecordTree";
+import type { SceneJoints } from "../model/generated/SceneJoints";
+import type { SceneOverlays } from "../model/generated/SceneOverlays";
 import type { SessionSchema } from "../model/generated/SessionSchema";
 import type { SessionSummary } from "../model/generated/SessionSummary";
 import type { Workspace } from "../model/generated/Workspace";
@@ -188,6 +190,47 @@ export function getTimelineEvents(
 ): Promise<Table> {
   const q = query({ t0: window.t0_ns, t1: window.t1_ns });
   return arrow(`${session(key)}/timeline-events${q}`, { signal });
+}
+
+/**
+ * GET /sessions/{key}/scene/pose: the robot poses of the window in the ROS map frame (t_ns, x, y,
+ * z, qx, qy, qz, qw, c, the value of the color field, and segment, which counts up where the
+ * track breaks).
+ */
+export function fetchScenePose(
+  key: string,
+  p: { entry: string; window: Interval; maxPoints: number; color?: string },
+  signal?: AbortSignal,
+): Promise<Table> {
+  const q = query({
+    entry: p.entry,
+    t0: p.window.t0_ns,
+    t1: p.window.t1_ns,
+    max_points: p.maxPoints,
+    ...(p.color === undefined ? {} : { color: p.color }),
+  });
+  return arrow(`${session(key)}/scene/pose${q}`, { signal });
+}
+
+/** GET /sessions/{key}/scene/joints: the joints at t; null before the first message. */
+export function fetchSceneJoints(
+  key: string,
+  entry: string,
+  t: number,
+  signal?: AbortSignal,
+): Promise<SceneJoints | null> {
+  return json<SceneJoints | null>(`${session(key)}/scene/joints${query({ entry, t })}`, { signal });
+}
+
+/** GET /sessions/{key}/scene/overlays: the goals and planned paths at t. */
+export function fetchSceneOverlays(
+  key: string,
+  t: number,
+  poseEntry: string,
+  signal?: AbortSignal,
+): Promise<SceneOverlays> {
+  const q = query({ t, pose_entry: poseEntry });
+  return json<SceneOverlays>(`${session(key)}/scene/overlays${q}`, { signal });
 }
 
 /** The file name of a Content-Disposition header (filename* first, then filename). */

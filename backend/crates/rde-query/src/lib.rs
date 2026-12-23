@@ -20,6 +20,7 @@ mod points;
 mod records;
 mod result;
 mod run;
+mod scene;
 mod session;
 mod summary;
 mod table;
@@ -30,6 +31,7 @@ mod timeseries;
 
 pub use export::export_file_name;
 pub use rde_model::ExportFormat;
+pub use scene::{JointsAt, PathPoints, PoseSample};
 pub use session::{QueryOptions, SessionQuery};
 
 /// Errors of a query. [`QueryError::code`] is the API error code (`errors.<code>` in the UI).

@@ -154,7 +154,7 @@ The build reuses the unchanged parts, so it is short. The cache and your saved w
 | `ingest_threads` | `RDE_INGEST_THREADS` | `0` | `2` | Threads used by one conversion; 0 means all cores. |
 | `query.max_points_per_series` | `RDE_QUERY__MAX_POINTS_PER_SERIES` | `5000` | `2000` | Most points one series returns for a plot; more are downsampled. |
 | `query.max_table_rows` | `RDE_QUERY__MAX_TABLE_ROWS` | `100000` | `20000` | Most rows a table view receives (and most markers of one Events marker lane); more are cut and the view says "truncated". At least 1. |
-| `query.max_points_2d` | `RDE_QUERY__MAX_POINTS_2D` | `20000` | `5000` | Most points of one Map 2D or Scatter layer sent to the browser; more are thinned out. At least 1. |
+| `query.max_points_2d` | `RDE_QUERY__MAX_POINTS_2D` | `20000` | `5000` | Most points of one Map 2D or Scatter layer, or of the pose track of the 3D scene, sent to the browser; more are thinned out. At least 1. |
 | `query.max_bins` | `RDE_QUERY__MAX_BINS` | `20000` | `5000` | Most cells of a heatmap or bars of a histogram in one result; when there would be more, the bins are made wider until they fit. At least 1. |
 | `query.duckdb_threads` | `RDE_QUERY__DUCKDB_THREADS` | `0` | `2` | Threads of the query engine (DuckDB) per open session; 0 means the number of cores, at most 4. |
 | `query.duckdb_memory_limit_mib` | `RDE_QUERY__DUCKDB_MEMORY_LIMIT_MIB` | `2048` | `768` | Memory limit of the query engine per open session, in MiB; above it the engine spills to `<cache_dir>/tmp/duckdb`. At least 64. |
@@ -191,7 +191,7 @@ file; keys set in the file or the environment override the profile's values.
 | `ingest_threads` | 0 | 2 | Threads used by one conversion; 0 means all cores. |
 | `query.max_points_per_series` | 5000 | 2000 | Most points one series returns for a plot; more are downsampled. |
 | `query.max_table_rows` | 100000 | 20000 | Most rows a table view receives. |
-| `query.max_points_2d` | 20000 | 5000 | Most points of one Map 2D or Scatter layer. |
+| `query.max_points_2d` | 20000 | 5000 | Most points of one Map 2D or Scatter layer and of the 3D pose track. |
 | `query.max_bins` | 20000 | 5000 | Most cells or bars of one binned result; the bins grow to fit. |
 | `query.duckdb_threads` | 0 | 2 | Query engine threads per open session; 0 means the number of cores, at most 4. |
 | `query.duckdb_memory_limit_mib` | 2048 | 768 | Query engine memory limit per open session, in MiB. |

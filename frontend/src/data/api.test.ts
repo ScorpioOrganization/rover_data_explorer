@@ -9,6 +9,9 @@ import {
   ApiError,
   evaluateConditions,
   exportView,
+  fetchSceneJoints,
+  fetchSceneOverlays,
+  fetchScenePose,
   getAvailability,
   getHealth,
   getRecord,
@@ -236,6 +239,44 @@ describe("api", () => {
       `POST ${base}/conditions`,
     ]);
     expect(calls[5]?.body).toEqual(conds);
+  });
+
+  it("fetchScenePose sends the window, the limit and the color field", async () => {
+    const table = arrowTable({ t_ns: i64([S0]), x: f64([1]) }, {});
+    const { calls } = mockFetch({ [`GET ${base}/scene/pose`]: () => arrowResponse(table) });
+    const p = { entry: "robot_pose", window, maxPoints: 500 };
+    expect((await fetchScenePose(KEY, p)).numRows).toBe(1);
+    await fetchScenePose(KEY, { ...p, color: "a.b c" });
+    expect(Object.fromEntries(calls[0]!.query)).toEqual({
+      entry: "robot_pose",
+      t0: String(window.t0_ns),
+      t1: String(window.t1_ns),
+      max_points: "500",
+    });
+    expect(calls[1]?.query.get("color")).toBe("a.b c");
+  });
+
+  it("fetchSceneJoints returns the joints, or null before the first message", async () => {
+    const joints = { t_ns: S0, positions: { shoulder: 0.5 } };
+    const { calls } = mockFetch({
+      [`GET ${base}/scene/joints`]: (c) =>
+        Response.json(c.query.get("entry") === "joint_states" ? joints : null),
+    });
+    expect(await fetchSceneJoints(KEY, "joint_states", at(3))).toEqual(joints);
+    expect(await fetchSceneJoints(KEY, "other", at(3))).toBeNull();
+    expect(calls[0]?.query.get("t")).toBe(String(at(3)));
+  });
+
+  it("fetchSceneOverlays asks for the goals and paths at a time", async () => {
+    const overlays = { goals: [], paths: [] };
+    const { calls } = mockFetch({
+      [`GET ${base}/scene/overlays`]: () => Response.json(overlays),
+    });
+    expect(await fetchSceneOverlays(KEY, at(3), "robot_pose")).toEqual(overlays);
+    expect(Object.fromEntries(calls[0]!.query)).toEqual({
+      t: String(at(3)),
+      pose_entry: "robot_pose",
+    });
   });
 
   it("encodes the session key in the path", async () => {
