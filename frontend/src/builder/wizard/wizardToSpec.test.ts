@@ -1,3 +1,5 @@
+import { render, screen } from "@testing-library/react";
+import { createElement } from "react";
 import { describe, expect, it } from "vitest";
 import "../../app/plugins";
 import { useSessionStore } from "../../app/stores/sessionStore";
@@ -5,10 +7,12 @@ import i18n from "../../i18n";
 import type { SchemaContext } from "../../model/schemaContext";
 import { makeSchemaContext } from "../../model/schemaContext";
 import { testCtx } from "../../test/viewTypes";
+import { voxelCtx } from "../../test/voxels";
 import { TEST_SCHEMA } from "../../views/common2d/testSchema";
 import { positionTopics } from "../../views/map2d/defaults";
 import { getViewType, markOf } from "../../views/registry";
-import { describeAnswers, fieldChoices, type WizardAnswers } from "./answers";
+import { describeAnswers, fieldChoices, fieldsReady, type WizardAnswers } from "./answers";
+import { GoalStep } from "./steps/GoalStep";
 import { wizardToSpec } from "./wizardToSpec";
 
 const ctx = makeSchemaContext(TEST_SCHEMA);
@@ -117,10 +121,6 @@ describe("wizardToSpec", () => {
     ]);
   });
 
-  it("map3d throws", () => {
-    expect(() => wizardToSpec({ goal: "map3d", fields: [] }, ctx)).toThrow();
-  });
-
   it("every goal gives a view its type accepts and reads back as the mark that was meant", () => {
     const cases: [WizardAnswers, string][] = [
       [{ goal: "over_time", fields: [PING] }, "line"],
@@ -202,9 +202,31 @@ describe("fieldChoices", () => {
   it("table offers topics", () => {
     expect(fieldChoices("table", ctx)).toEqual(TEST_SCHEMA.topics.map((t) => t.entry));
   });
+});
 
-  it("map3d offers nothing", () => {
-    expect(fieldChoices("map3d", ctx)).toEqual([]);
+describe("wizard map3d", () => {
+  const voxels = voxelCtx("voxels_b", "voxels_a");
+  const answers: WizardAnswers = { goal: "map3d", fields: [] };
+
+  it("map3d makes a scene3d view", () => {
+    const spec = wizardToSpec(answers, voxels);
+    expect(spec.kind).toBe("scene3d");
+    expect(spec.align?.base).toBe("voxels_a");
+    expect(spec.style).toMatchObject({ colorMode: "height", mapTime: "playhead" });
+    expect(fieldsReady(answers)).toBe(true);
+    expect(describeAnswers(answers, voxels, i18n.t)).toBe("3D view of the voxel map of voxels_a");
+  });
+
+  it("map3d is disabled without voxel data", () => {
+    const show = (c: SchemaContext) =>
+      render(createElement(GoalStep, { goal: null, ctx: c, onPick: () => {} }));
+    const without = show(ctx);
+    const card = screen.getByRole("button", { name: /3D map/ });
+    expect(card).toBeDisabled();
+    expect(card).toHaveTextContent("This session has no voxel map data");
+    without.unmount();
+    show(voxels);
+    expect(screen.getByRole("button", { name: /3D map/ })).toBeEnabled();
   });
 });
 

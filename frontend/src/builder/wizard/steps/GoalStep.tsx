@@ -3,6 +3,7 @@ import { Icon, type IconName } from "../../../app/ui/icons";
 import { i18nKey } from "../../../i18n/keys";
 import type { SchemaContext } from "../../../model/schemaContext";
 import { positionTopics } from "../../../views/map2d/defaults";
+import { voxelEntries } from "../../../views/scene3d/mark3d";
 import { fieldChoices, type WizardGoal } from "../answers";
 
 /** The goals in the order of docs/ui/README.md "New view". */
@@ -35,7 +36,7 @@ const GOALS: { id: WizardGoal; icon: IconName; label: string; hint: string }[] =
     id: "map3d",
     icon: "cube",
     label: i18nKey.t("wizard.goal.map3d"),
-    hint: i18nKey.t("wizard.goal.map3d_disabled"),
+    hint: i18nKey.t("wizard.goal.map3d_hint"),
   },
   {
     id: "table",
@@ -53,7 +54,9 @@ const GOALS: { id: WizardGoal; icon: IconName; label: string; hint: string }[] =
 
 /** The i18n key of why the session has no view for a goal; null when it has. */
 function refusal(goal: WizardGoal, ctx: SchemaContext): string | null {
-  if (goal === "map3d") return i18nKey.t("wizard.goal.map3d_disabled");
+  if (goal === "map3d") {
+    return voxelEntries(ctx).length > 0 ? null : i18nKey.t("wizard.goal.no_voxels");
+  }
   if (goal === "over_position" && positionTopics(ctx).length === 0) {
     return i18nKey.t("wizard.goal.no_position");
   }

@@ -8,6 +8,7 @@ import { addFieldToSpec, emptyViewSpec, type ShelfId } from "../../model/viewSpe
 import { isNumeric } from "../../views/common2d";
 import { positionOf, positionTopics } from "../../views/map2d/defaults";
 import { heatmapMark, pathMark } from "../../views/marks2d";
+import { scene3dDefaults } from "../../views/scene3d/mark3d";
 import { addToShelf, keepAlignValid, shelfDef } from "../shelfLogic";
 import { DEFAULT_AGGREGATE, DEFAULT_CELL_M, tableFields, type WizardAnswers } from "./answers";
 
@@ -76,11 +77,11 @@ function unaligned(a: WizardAnswers, ctx: SchemaContext): ViewSpec {
     case "events":
       return build("events", onY(a.fields));
     case "map3d":
-      throw new Error("the 3D map arrives in version 0.3");
+      return scene3dDefaults(ctx);
   }
 }
 
-/** The view of the answers, with a new id and no title. Throws for "map3d" (version 0.3). */
+/** The view of the answers, with a new id and no title. */
 export function wizardToSpec(a: WizardAnswers, ctx: SchemaContext): ViewSpec {
   return keepAlignValid(unaligned(a, ctx), ctx);
 }
