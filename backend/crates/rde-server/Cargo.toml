@@ -20,6 +20,8 @@ rde-model = { path = "../rde-model" }
 # The query connections of the sessions (M2.7).
 rde-query = { path = "../rde-query" }
 rde-schema = { path = "../rde-schema" }
+# VoxelConfig of the `voxels.*` keys.
+rde-voxels = { path = "../rde-voxels" }
 serde.workspace = true
 serde_json.workspace = true
 # Saved workspaces are written to a temp file and renamed; exports are written to an unnamed temp

@@ -120,13 +120,13 @@ add `-v <folder>:/cache` to keep it, or `--tmpfs /cache` for a throwaway one.
 of it is a comment with the default and a description; remove the `#` to change a value. The path
 comes from `RDE_CONFIG` (default `/etc/rde/rde.toml`): a missing default file is fine (the defaults
 apply), a missing file named by `RDE_CONFIG` is an error. Keys in a section are written in the file
-under `[query]` or `[timing]` (the section line is commented out too).
+under `[query]`, `[timing]` or `[voxels]` (the section line is commented out too).
 
 ### Changing a key
 
 The file is part of the image, so a change needs a new image:
 
-1. Edit `docker/rde.toml`: remove the `#` of the key, and of its `[query]` or `[timing]` line.
+1. Edit `docker/rde.toml`: remove the `#` of the key, and of its `[query]`, `[timing]` or `[voxels]` line.
 2. Remove the old image and start again, with the variables you always use (`RDE_DATA_DIR`, ...).
    The start script does not notice an edit that is not committed, but it builds a missing image:
 
@@ -164,7 +164,14 @@ The build reuses the unchanged parts, so it is short. The cache and your saved w
 | `timing.periodic_hold_factor` | `RDE_TIMING__PERIODIC_HOLD_FACTOR` | `2.5` | same | A periodic topic holds its last value for this many times its median interval. Above 1. |
 | `timing.on_change_cv` | `RDE_TIMING__ON_CHANGE_CV` | `1.0` | same | A topic whose coefficient of variation of the intervals is above this is "on change". Above 0. |
 | `timing.outlier_factor` | `RDE_TIMING__OUTLIER_FACTOR` | `10.0` | same | Intervals longer than this many times the median are left out of that coefficient of variation. Above 1. Changing a `timing.*` value makes every cache stale: click Ingest once per session to open it again (saved workspaces are kept); `rde ingest` always uses the default values. |
+| `voxels.keyframe_period_s` | `RDE_VOXELS__KEYFRAME_PERIOD_S` | `120.0` | same | Longest time between keyframes of the voxel map inside a stretch of valid history, in seconds. Above 0. |
+| `voxels.keyframe_changed_blocks` | `RDE_VOXELS__KEYFRAME_CHANGED_BLOCKS` | `300000` | same | A keyframe is also written after this many changed voxel blocks since the last one. At least 1. |
+| `voxels.lod_levels` | `RDE_VOXELS__LOD_LEVELS` | `[0.02, 0.08, 0.32]` | same | Voxel edge lengths of the levels of detail, in meters, ascending; the first one is the resolution the map is recorded at. At least one, all above 0. |
+| `voxels.coverage_cell_m` | `RDE_VOXELS__COVERAGE_CELL_M` | `0.5` | same | Edge of a ground cell of the voxel coverage table, in meters. Above 0. |
 | `allowed_hosts` | `RDE_ALLOWED_HOSTS` | `[]` | same | Extra host names the Host header check accepts, besides `localhost`, `127.0.0.1` and `[::1]`, which are always accepted (protection against DNS rebinding). Host names or IP addresses only: no port, scheme, `/` or whitespace. An IPv6 address goes in brackets, as in the Host header (`[fd00::5]`); a bare one is refused. |
+
+A key that holds a list takes it comma separated in the environment, for example
+`RDE_VOXELS__LOD_LEVELS=0.02,0.08,0.32`.
 
 `allowed_hosts` is a list in the file (`allowed_hosts = ["app", "rde.lan"]`); in the environment it
 is comma separated (`RDE_ALLOWED_HOSTS=app,rde.lan`), an empty value is the empty list and an item

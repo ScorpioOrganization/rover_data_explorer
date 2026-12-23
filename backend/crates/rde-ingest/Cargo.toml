@@ -27,6 +27,8 @@ zstd.workspace = true
 
 [dev-dependencies]
 rde-fixtures = { path = "../rde-fixtures" }
+# Voxel histories for the tests (testing::HistoryBuilder).
+rde-voxels = { path = "../rde-voxels", features = ["testing"] }
 tar.workspace = true
 tempfile.workspace = true
 xz2.workspace = true

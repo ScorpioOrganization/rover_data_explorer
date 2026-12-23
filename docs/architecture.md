@@ -167,18 +167,29 @@ Source -> StreamDecoder -> RecordFormat -> flatten (rde-model + rde-schema) -> A
 
 ### rde-voxels
 
-- Decodes `VoxelMapUpdate` records (zstd per message) and replays them into an occupancy store keyed
-  by 4x4x2 blocks.
-- Writes a keyframe (FULL group format, zstd) every `keyframe_period_s` (start value 120 s) or
-  every `keyframe_changed_blocks` (300000) changes, plus the deltas in between with a time index.
-- Builds LOD levels by downsampling (a coarse voxel is set when one of its fine voxels is):
-  0.02 m (full), 0.08 m, 0.32 m. Coverage for blind spots uses cells of `coverage_cell_m` (0.5 m).
-  The start values are `VoxelConfig` in interfaces.md (rde-voxels) and are tuned by M6.3.
-- Tracks validity: history is valid from a FULL on; a sequence gap or new voxelizer session marks
-  an invalid interval until the next FULL. The UI shows invalid intervals on the timeline and does
-  not draw a map there.
-- Answers: map state at time t (LOD, optional crop box) as FULL bytes; deltas between t0 and t1 (for
-  playback); final map; per voxel "time first seen" (for colouring by time).
+Reads the voxel table of the ingest (`tables/<entry>.parquet` plus the payloads in
+`voxels/<entry>/updates.bin`), decodes the `VoxelMapUpdate` payloads (zstd per message, at most
+1 GiB decoded) and replays them.
+
+- The store keeps one 32 bit occupancy mask per 4x4x2 block and no empty block. It takes DELTA
+  blocks and FULL groups and writes FULL groups, optionally cut to a crop box in meters (voxels
+  whose center is inside it, or the others).
+- Validity: the history is valid from a FULL on, and a DELTA is never applied to a map that is
+  not valid. A sequence gap, a new voxelizer session, a DELTA with another resolution or an
+  undecodable payload make it invalid from the last applied message until the next FULL. A FULL
+  with a new resolution starts a new segment. The UI shows invalid intervals on the timeline and
+  does not draw a map there.
+- Settings are `VoxelConfig`, the `voxels.*` keys of [configuration.md](configuration.md); the
+  start values are tuned by M6.3.
+
+The next M6 tasks add to the crate:
+
+- A keyframe (FULL group format, zstd) every `keyframe_period_s` or every
+  `keyframe_changed_blocks` changes, plus the deltas in between with a time index.
+- LOD levels by downsampling (a coarse voxel is set when one of its fine voxels is), and coverage
+  for blind spots with cells of `coverage_cell_m`.
+- Answers: map state at time t (LOD, optional crop box) as FULL bytes; deltas between t0 and t1
+  (for playback); final map; per voxel "time first seen" (for colouring by time).
 
 ### rde-query
 

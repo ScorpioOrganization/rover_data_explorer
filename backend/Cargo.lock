@@ -1630,6 +1630,7 @@ dependencies = [
  "rde-model",
  "rde-schema",
  "rde-server",
+ "rde-voxels",
  "serde",
  "serde_json",
  "tempfile",
@@ -1689,6 +1690,7 @@ dependencies = [
  "rde-formats",
  "rde-model",
  "rde-schema",
+ "rde-voxels",
  "serde",
  "serde_json",
  "sha2",
@@ -1762,6 +1764,7 @@ dependencies = [
  "rde-model",
  "rde-query",
  "rde-schema",
+ "rde-voxels",
  "serde",
  "serde_json",
  "tempfile",
@@ -1779,6 +1782,14 @@ dependencies = [
 [[package]]
 name = "rde-voxels"
 version = "0.2.0"
+dependencies = [
+ "arrow",
+ "parquet",
+ "rde-voxels",
+ "tempfile",
+ "thiserror",
+ "zstd",
+]
 
 [[package]]
 name = "regex"
