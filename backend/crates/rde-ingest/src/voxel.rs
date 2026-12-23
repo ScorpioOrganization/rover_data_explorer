@@ -4,15 +4,24 @@
 //! update history are reported (`voxel_history_break`, `voxel_break` events).
 
 use std::borrow::Cow;
+use std::fs::File;
 use std::io::{self, Write};
 use std::path::Path;
 
+use arrow::array::{Array, AsArray};
+use arrow::compute::{cast, max, min};
+use arrow::datatypes::{DataType, Float64Type, Int64Type};
+use arrow::record_batch::RecordBatch;
+use parquet::arrow::ArrowWriter;
 use rde_formats::{RawRecord, Value};
-use rde_schema::{Registry, Role, Semantics};
+use rde_model::{ColumnType, FieldInfo, TimingClass, TopicInfo, TopicNote, TopicTiming};
+use rde_schema::{Registry, ResolvedBy, Role, Semantics};
 use rde_voxels::{BuildReport, VoxelConfig, VoxelError, build, read_updates, voxel_dir};
 
 use crate::cache::SessionCache;
+use crate::error::IngestError;
 use crate::events::{EventKind, EventRow};
+use crate::parquet_out::writer_properties;
 
 /// `kind` of a VoxelMapUpdate that replaces the whole map (`FULL=1` of the message).
 const KIND_FULL: u64 = 1;
@@ -71,6 +80,91 @@ fn remove_partial(dir: &Path) {
             tracing::warn!("cannot remove {}: {e}", path.display());
         }
     }
+}
+
+/// The entry of the coverage table of the voxel entry `entry`.
+pub(crate) fn coverage_entry(entry: &str) -> String {
+    format!("{entry}_coverage")
+}
+
+/// Writes the coverage table of `entry` ([`rde_voxels::coverage_table`]) into `work` and gives
+/// its topic: derived from the final voxel map, with no message type and no roles.
+pub(crate) fn write_coverage(
+    work: &SessionCache,
+    entry: &str,
+    table: &RecordBatch,
+    end_ns: i64,
+) -> Result<TopicInfo, IngestError> {
+    let parquet = |e: parquet::errors::ParquetError| IngestError::Internal(e.to_string());
+    let name = coverage_entry(entry);
+    let path = work.table_path(&name);
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir)?;
+    }
+    let file = File::create(&path)?;
+    let mut writer =
+        ArrowWriter::try_new(file, table.schema(), Some(writer_properties())).map_err(parquet)?;
+    writer.write(table).map_err(parquet)?;
+    writer.close().map_err(parquet)?;
+
+    let mut fields = Vec::new();
+    for (column, ty, unit) in [
+        ("x", ColumnType::Float, Some("m")),
+        ("y", ColumnType::Float, Some("m")),
+        ("occupied_voxels", ColumnType::UInt, None),
+        ("z_min", ColumnType::Float, Some("m")),
+        ("z_max", ColumnType::Float, Some("m")),
+    ] {
+        let values = table
+            .column_by_name(column)
+            .ok_or_else(|| IngestError::Internal(format!("coverage column {column}")))?;
+        let floats =
+            cast(values, &DataType::Float64).map_err(|e| IngestError::Internal(e.to_string()))?;
+        let floats = floats.as_primitive::<Float64Type>();
+        fields.push(FieldInfo {
+            field: format!("{name}.{column}"),
+            column: column.to_string(),
+            ty,
+            unit: unit.map(str::to_string),
+            label: None,
+            enum_labels: None,
+            role: None,
+            derived: false,
+            min: min(floats),
+            max: max(floats),
+            null_count: values.null_count() as u64,
+        });
+    }
+    let t_ns = table
+        .column_by_name("t_ns")
+        .ok_or_else(|| IngestError::Internal("coverage column t_ns".into()))?
+        .as_primitive::<Int64Type>();
+    let first_ns = min(t_ns);
+    Ok(TopicInfo {
+        entry: name,
+        full_type: None,
+        short_type: None,
+        // No record was resolved: `Unresolved` would list the table as a topic of unknown type.
+        resolved_by: ResolvedBy::FieldSet,
+        format: String::new(),
+        count: table.num_rows() as u64,
+        rate_hz: None,
+        first_ns,
+        last_ns: max(t_ns),
+        has_stamp: false,
+        // A cell stays covered.
+        timing: TopicTiming {
+            class: TimingClass::OnChange,
+            hold_s: first_ns.map_or(0.0, |first| (end_ns - first).max(0) as f64 / 1e9),
+            decided_by: "data".to_string(),
+        },
+        fields,
+        children: Vec::new(),
+        notes: vec![TopicNote {
+            code: "derived_from_voxel_map".to_string(),
+            params: serde_json::json!({ "entry": entry }),
+        }],
+    })
 }
 
 /// The `voxel_validity` events (one per interval) and `voxel_resolution` events (one per segment

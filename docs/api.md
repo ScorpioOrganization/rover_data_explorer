@@ -387,6 +387,7 @@ machine readable and never shown as it is (empty where the table says nothing).
 | `clock_backwards` | |
 | `voxel_history_break` | `delta_before_full`, `sequence_gap:<a>:<b>` or `new_session` |
 | `voxel_cache_failed` | why the voxel cache (keyframes and index) could not be built; the ingest succeeded and the rest of the session is complete. To rebuild it, remove the cause and ingest the session again (`POST /sessions/{key}/ingest`, saved workspaces are kept) |
+| `voxel_level_left_out` | the edge in meters of a level of `voxels.lod_levels` the voxel map does not have, being no multiple of its recorded resolution |
 | `archive_damaged` | where a cut or damaged `.tar.xz` stops: the path of the first file not kept, or `after <path>` of the last one kept when a cut falls between files; the files before it are in the cache |
 
 A code carries at most 20 warnings with distinct details per entry; past that one more warning of

@@ -8,6 +8,7 @@
 //! written last before the staging dir is committed. The manifest is read when it is met, which in
 //! an archive is after some entries: it never changes how the records of an entry are read.
 
+use std::collections::HashSet;
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -33,7 +34,7 @@ use crate::meta::{Meta, RecorderMeta, VoxelSettings, source_path_text};
 use crate::report::{add_warning, entry_warnings, unreadable_reason};
 use crate::stats::TimingConfig;
 use crate::timing::timing_note;
-use crate::voxel::cache_events;
+use crate::voxel::{cache_events, coverage_entry, write_coverage};
 
 /// Work dirs of the entry jobs inside the staging dir; removed before the commit.
 const WORK_DIR: &str = ".work";
@@ -518,6 +519,7 @@ fn finalize(
     let mut reports = Vec::new();
     let mut events: Vec<EventRow> = Vec::new();
     let mut has_voxels = false;
+    let entries: HashSet<String> = outcomes.iter().map(|o| o.info.entry_name.clone()).collect();
     for outcome in outcomes {
         let entry = outcome.info.entry_name.clone();
         let recorded = manifest
@@ -578,8 +580,23 @@ fn finalize(
             events.extend(history.events);
             has_voxels = true;
         }
+        let mut derived = None;
         match outcome.voxel_cache {
-            Some(Ok(built)) => events.extend(cache_events(&entry, &built)),
+            Some(Ok(built)) => {
+                events.extend(cache_events(&entry, &built));
+                for edge in &built.levels_left_out {
+                    add_warning(&mut warnings, "voxel_level_left_out", &edge.to_string(), 1);
+                }
+                // A recorded entry of that name keeps its table.
+                if !entries.contains(&coverage_entry(&entry)) {
+                    derived = Some(write_coverage(
+                        &outcome.work,
+                        &entry,
+                        &built.coverage,
+                        end_ns,
+                    )?);
+                }
+            }
             Some(Err(e)) => {
                 add_warning(&mut warnings, "voxel_cache_failed", &e.to_string(), 1);
             }
@@ -596,6 +613,7 @@ fn finalize(
         }
         move_tree(&outcome.work.dir, &staging.cache.dir)?;
         topics.push(topic);
+        topics.extend(derived);
         reports.push(EntryReport {
             entry,
             file: outcome.info.path.clone(),
@@ -604,6 +622,8 @@ fn finalize(
             warnings,
         });
     }
+    // Sorted by entry name, the coverage tables too.
+    topics.sort_by(|a, b| a.entry.cmp(&b.entry));
     // A manifest that cannot be used is a warning of the session, in a report row of its own: the
     // name is reserved, so no topic has it.
     if let Some(error) = manifest_error {

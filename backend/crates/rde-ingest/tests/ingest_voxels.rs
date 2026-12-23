@@ -538,3 +538,70 @@ fn big_full_record_keeps_ingest_within_budget() {
         assert_eq!(Sha256::digest(&got), want);
     }
 }
+
+#[test]
+fn coverage_topic_is_registered_in_the_schema() {
+    let tmp = tempfile::tempdir().unwrap();
+    let (cache, key, _) = run_case("voxels_basic", tmp.path());
+    let session = cache.session(&key);
+    let schema: SessionSchema =
+        serde_json::from_str(&std::fs::read_to_string(session.schema_path()).unwrap()).unwrap();
+    let source = schema
+        .topics
+        .iter()
+        .find(|t| t.fields.iter().any(|f| f.column == "data_len"))
+        .unwrap();
+    let entry = format!("{}_coverage", source.entry);
+    let topic = schema.topics.iter().find(|t| t.entry == entry).unwrap();
+    let table = batches(&session.table_path(&entry));
+    let rows: usize = table.iter().map(RecordBatch::num_rows).sum();
+    assert!(rows > 0);
+    assert_eq!(topic.count, rows as u64);
+    assert_eq!(topic.full_type, None);
+    let columns: Vec<&str> = topic.fields.iter().map(|f| f.column.as_str()).collect();
+    assert_eq!(columns, ["x", "y", "occupied_voxels", "z_min", "z_max"]);
+    assert!(topic.fields.iter().all(|f| f.role.is_none()));
+    assert!(
+        topic
+            .fields
+            .iter()
+            .all(|f| f.min <= f.max && f.min.is_some())
+    );
+    assert_eq!(
+        topic
+            .notes
+            .iter()
+            .map(|n| n.code.as_str())
+            .collect::<Vec<_>>(),
+        ["derived_from_voxel_map"]
+    );
+    let t_ns = i64s(&table, "t_ns");
+    assert_eq!(topic.first_ns, t_ns.iter().min().copied());
+    assert_eq!(topic.last_ns, t_ns.iter().max().copied());
+    let names: Vec<&str> = schema.topics.iter().map(|t| t.entry.as_str()).collect();
+    assert!(names.is_sorted(), "{names:?}");
+}
+
+#[test]
+fn a_level_left_out_is_a_warning_of_the_entry() {
+    let tmp = tempfile::tempdir().unwrap();
+    let data = repo().join("fixtures/generated/voxels").join(SESSION);
+    let source = DirSource::open(&data).unwrap();
+    let cache = CacheDir::new(tmp.path().join("cache"));
+    let opts = IngestOptions {
+        voxels: VoxelConfig {
+            lod_levels: vec![0.02, 0.05],
+            ..VoxelConfig::default()
+        },
+        ..options()
+    };
+    let report = ingest(&source, &cache, &opts, &NoProgress).unwrap();
+    let entry = report.entries.iter().find(|e| e.entry == ENTRY).unwrap();
+    let left: Vec<&str> = entry
+        .warnings
+        .iter()
+        .filter(|w| w.code == "voxel_level_left_out")
+        .map(|w| w.detail.as_str())
+        .collect();
+    assert_eq!(left, ["0.05"]);
+}

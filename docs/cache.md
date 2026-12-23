@@ -233,8 +233,9 @@ voxels/<entry>/
   keyframes/<t_ns>.bin.zst the whole map after every update up to t_ns: a FULL payload, zstd
   deltas.bin               the applied DELTAs
   validity.json            where the history can be trusted
-  lod/<level>/keyframes/   the same for the coarser levels of `voxels.lod_levels` above 0
-  lod/<level>/deltas.bin   (not written yet)
+  lod/<level>/keyframes/   the same for the coarser levels of detail
+  lod/<level>/deltas.bin
+  first_seen.bin.zst       when each voxel was first set
 ```
 
 A keyframe is written at every FULL, after `voxels.keyframe_period_s`, and after
@@ -248,7 +249,7 @@ as in a DELTA payload ([data-formats.md](data-formats.md#voxel-stream)). A heart
 
 | Column of `index.parquet` | Type | Meaning |
 |---|---|---|
-| `lod` | UInt8 | level, 0 is the recorded resolution |
+| `lod` | UInt8 | level of detail, 0 is the recorded resolution (see "Levels of detail") |
 | `t_ns` | Int64 | receive time of the update |
 | `sequence`, `session` | UInt64 | of the update |
 | `kind` | Utf8 | `keyframe` or `delta` |
@@ -257,16 +258,47 @@ as in a DELTA payload ([data-formats.md](data-formats.md#voxel-stream)). A heart
 | `blocks` | UInt32 | blocks of the record, or of the map |
 | `segment` | UInt32 | index into `segments` of `validity.json` |
 
-`validity.json` is `{"validity": [...], "segments": [...]}`. A stretch of `validity` is half open:
+`validity.json` is `{"validity": [...], "segments": [...], "lod_levels": [...], "replaced_ns":
+[...], "final_map": {...}}`: `lod_levels` is `voxels.lod_levels` of the ingest, `replaced_ns` the
+times of the FULLs that replaced the map inside a segment (no run of deltas leads over them), and
+`final_map` the voxels per level (`voxels_per_level`) and the box (`min`, `max`, meters in the r3v
+world) of the map at the end of the last segment. A stretch of `validity` is half open:
 `t0_ns`, `t1_ns`, `valid`, `reason` (null when valid, else as the `voxel_validity` labels),
 `session`, `resolution`. A segment has `t0_ns`, `t1_ns`, `session`, `resolution`. The history ends
 1 ns after its last update.
+
+### Levels of detail
+
+The edge of level 0 is the resolution a segment was recorded at; the first of `lod_levels` stands
+for it. Every further entry is one more level: a coarse voxel is set when at least one of its
+recorded voxels is (the rule of r3v-voxelizer). A level finer than the recorded resolution
+collapses to it and is read from level 0, so nothing is stored for it. A level that is no multiple
+of the resolution is left out of that segment (warning `voxel_level_left_out`), and the levels
+after it move up by one. A coarse level has a keyframe at the times of level 0 and a delta record
+only for an update that changed it; its rows of `index.parquet` have its `lod`.
+
+### First seen
+
+A voxel that never changed within its segment is not stored: one that is in the map and not in
+the file was there from the start of the segment. `first_seen.bin.zst` has one section per
+segment, in order, little endian: `u32` segment, `i64`
+start of the segment in ns, `u64` number of blocks, then per block `i32 x, y, z`, `u32` mask of the
+voxels recorded and 32 times `u16`: the whole seconds from the start of the segment to the first
+time the voxel of that bit was set (65535 and later read as 65535, 0 for a bit not in the mask).
+A voxel that is removed later keeps its time.
+
+### Coverage table
+
+The ingest also writes `tables/<entry>_coverage.parquet` from the map at the end of the last
+segment, and lists it in `schema.json` as a topic of its own ([data-formats.md](data-formats.md#coverage-table)).
+It is left out when the session has a recorded entry of that name, or the voxel cache failed.
 
 When the cache cannot be built the session is complete without it and the entry has the warning
 `voxel_cache_failed`. `POST /sessions/{key}/ingest` ([api.md](api.md)) ingests the session again
 and builds it.
 
-The build holds the map and one update in memory, whatever `ingest_memory_budget_mib` says. A FULL
+The build holds the map, its coarser levels, the first seen times of the voxels that changed and
+one update in memory, whatever `ingest_memory_budget_mib` says. A FULL
 of 300 MiB (9600 groups, 11 million blocks) adds about 800 MiB during the ingest, within the
 1024 MiB of the `small` profile; much larger maps need more than that budget.
 
@@ -297,6 +329,7 @@ per entry ones; the codes marked "session list only" are added by the sessions A
 | `clock_backwards` | | the receive time stepped back `count` times; rows keep the file order |
 | `voxel_history_break` | `delta_before_full`, `sequence_gap:<a>:<b>` or `new_session` | a DELTA before the first FULL of a session, a sequence step from `a` to `b` other than +1, a new voxelizer session |
 | `voxel_cache_failed` | the reason | the voxel cache of the entry (keyframes, deltas, index) could not be built; the tables and `updates.bin` are complete |
+| `voxel_level_left_out` | `0.08` | a level of `voxels.lod_levels` (meters) is no multiple of the resolution of a segment, so that segment does not have it |
 | `archive_damaged` | the first file not kept, or `after <path>` of the last one kept | a `.tar.xz` is cut or damaged; every file completed before the damage is in the cache, the rest is not (nor the last file before damage that shows up between two files, when the copy holds wrong bytes). Its row in `report.json` has `records` 0 and an empty `format`. An archive without one complete file fails the ingest |
 
 A code carries at most 20 warnings with distinct details per entry (`MAX_WARNING_DETAILS`); the
@@ -309,6 +342,7 @@ Notes are `{ "code", "params" }` in `topics[].notes`; the UI translates `topics.
 
 | Code | Params | Meaning |
 |---|---|---|
+| `derived_from_voxel_map` | `entry` | the topic is a table RDE computed from the final voxel map of `entry`, see "Voxel cache" |
 | `receive_time_resolution` | `resolution_ms` | receive times are sampled at this resolution (every topic) |
 | `type_by_field_set` | `full_type` | the type was found by the set of fields |
 | `type_inferred` | | no type fits; columns come from the first records |

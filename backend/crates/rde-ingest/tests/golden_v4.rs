@@ -138,7 +138,13 @@ fn golden_v4_manifest_matches_the_recorder() {
             assert!(session_dir().join(&file).is_file(), "{file}");
         }
     }
-    assert_eq!(GOLDEN.manifest.entries.len(), GOLDEN.schema.topics.len());
+    // Every entry is a topic; the other topics are the tables derived from the voxel maps.
+    let derived = |t: &&TopicInfo| t.notes.iter().any(|n| n.code == "derived_from_voxel_map");
+    let recorded = GOLDEN.schema.topics.iter().filter(|t| !derived(t)).count();
+    assert_eq!(GOLDEN.manifest.entries.len(), recorded);
+    let coverage = GOLDEN.schema.topics.iter().filter(derived).count();
+    assert_eq!(GOLDEN.schema.topics.len(), recorded + coverage);
+    assert!(coverage > 0);
 }
 
 #[test]
