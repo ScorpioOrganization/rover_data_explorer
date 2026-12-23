@@ -50,6 +50,11 @@ Example: `RDE_DATA_DIR=/mnt/rover RDE_PORT=9000 ./run.sh`.
 | [Decisions](docs/decisions/README.md) | one record per decision |
 | [Contributing](CONTRIBUTING.md) | workflow, conventions, how to add a format or a view |
 
+## Licenses of bundled parts
+
+r3v-renderer is MIT (its turbo colormap is Apache-2.0) and r3v-voxelizer is MIT, recorded in
+[docker/R3V_LICENSES](docker/R3V_LICENSES).
+
 ## Related repositories
 
 - core (`the rover software repository`): rover_data_manager in `monitoring/`, message definitions in
