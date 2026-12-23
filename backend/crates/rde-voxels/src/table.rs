@@ -130,8 +130,10 @@ impl Iterator for Updates {
 /// Streams the updates of a voxel entry in file order. The paths are
 /// `SessionCache::table_path(<entry>)` and `SessionCache::voxel_updates_path(<entry>)`.
 ///
-/// A row that cannot be read is an `Err` and the rows after it still come. A caller that leaves
-/// it out of the replay gets a sequence gap at the next message, so the map is not drawn wrong.
+/// A row that cannot be read is an `Err` and the rows after it still come; a batch that cannot
+/// be read is one `Err` and ends the iteration. Leaving an `Err` out of the replay is not safe:
+/// a skipped row shows as a sequence gap only when another message follows, and after a batch
+/// error none does. Call `Replay::skip_bad_update` for every `Err`.
 pub fn read_updates(
     table: &Path,
     updates_bin: &Path,

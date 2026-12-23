@@ -138,7 +138,7 @@ impl Replay {
             }
         });
         if let Some(reason) = broken {
-            self.invalidate(update, reason, observer);
+            self.invalidate(update.session, update.resolution, reason, observer);
         }
         match update.kind {
             UpdateKind::Full => self.full(update, observer),
@@ -146,7 +146,19 @@ impl Replay {
         }
     }
 
-    /// Ends the history at `end_ns`.
+    /// Tells the replay that a message could not be read at all (an `Err` row of
+    /// `read_updates`): the history is broken from the last applied message on, as for an
+    /// undecodable payload, and it is counted in `bad_updates`.
+    pub fn skip_bad_update(&mut self, observer: &mut dyn ReplayObserver) {
+        self.summary.bad_updates += 1;
+        if let Some(open) = &self.open {
+            let (session, resolution) = (open.session, open.resolution);
+            self.invalidate(session, resolution, InvalidReason::DecodeError, observer);
+        }
+    }
+
+    /// Ends the history at `end_ns`. Intervals are half open, so a FULL exactly at `end_ns` gets
+    /// no valid interval: `end_ns` must be after the last message.
     pub fn finish(mut self, end_ns: i64) -> ReplaySummary {
         self.close(end_ns);
         self.summary
@@ -162,7 +174,12 @@ impl Replay {
         });
         let Ok(payload) = payload else {
             self.summary.bad_updates += 1;
-            self.invalidate(update, InvalidReason::DecodeError, observer);
+            self.invalidate(
+                update.session,
+                update.resolution,
+                InvalidReason::DecodeError,
+                observer,
+            );
             return;
         };
         let same_segment = self.open.as_ref().is_some_and(|o| {
@@ -194,7 +211,12 @@ impl Replay {
             return;
         };
         if open.resolution != update.resolution {
-            self.invalidate(update, InvalidReason::ResolutionMismatch, observer);
+            self.invalidate(
+                update.session,
+                update.resolution,
+                InvalidReason::ResolutionMismatch,
+                observer,
+            );
             return;
         }
         let applied = decode_payload(update).and_then(|payload| {
@@ -208,7 +230,12 @@ impl Replay {
             }
             Err(_) => {
                 self.summary.bad_updates += 1;
-                self.invalidate(update, InvalidReason::DecodeError, observer);
+                self.invalidate(
+                    update.session,
+                    update.resolution,
+                    InvalidReason::DecodeError,
+                    observer,
+                );
             }
         }
     }
@@ -217,7 +244,8 @@ impl Replay {
     /// is invalid already keeps its first reason.
     fn invalidate(
         &mut self,
-        update: &VoxelUpdate,
+        session: u64,
+        resolution: f64,
         reason: InvalidReason,
         observer: &mut dyn ReplayObserver,
     ) {
@@ -228,8 +256,8 @@ impl Replay {
         self.open = Some(Open {
             t0_ns: t_ns,
             reason: Some(reason),
-            session: update.session,
-            resolution: update.resolution,
+            session,
+            resolution,
         });
         observer.invalidated(t_ns, reason);
     }
@@ -287,6 +315,30 @@ mod tests {
                 (30, 40, None)
             ]
         );
+    }
+
+    #[test]
+    fn a_skipped_bad_update_breaks_from_the_last_applied_message() {
+        let mut h = HistoryBuilder::new();
+        h.full(0, 0, &[]).heartbeat(10, 1);
+        let mut replay = Replay::new();
+        for update in h.build() {
+            replay.push(&update, &mut Nothing);
+        }
+        replay.skip_bad_update(&mut Nothing);
+        assert!(!replay.is_valid());
+        let summary = replay.finish(40);
+        assert_eq!(summary.bad_updates, 1);
+        let got: Vec<(i64, i64, Option<InvalidReason>)> = summary
+            .validity
+            .iter()
+            .map(|v| (v.t0_ns, v.t1_ns, v.reason))
+            .collect();
+        assert_eq!(
+            got,
+            [(0, 10, None), (10, 40, Some(InvalidReason::DecodeError))]
+        );
+        assert_eq!(summary.segments[0].t1_ns, 10);
     }
 
     struct Nothing;

@@ -13,6 +13,6 @@ pub use replay::{InvalidReason, Replay, ReplayObserver, ReplaySummary, Segment, 
 pub use store::{BlockStore, CropBox, CropMode};
 pub use table::read_updates;
 pub use wire::{
-    BlockKey, MAX_PAYLOAD_BYTES, UpdateKind, VoxelError, VoxelUpdate, WIRE_BLOCK_BYTES,
-    WIRE_GROUP_BYTES, decode_payload,
+    BlockKey, MAX_PAYLOAD_BYTES, MAX_STORE_BLOCKS, UpdateKind, VoxelError, VoxelUpdate,
+    WIRE_BLOCK_BYTES, WIRE_GROUP_BYTES, decode_payload,
 };

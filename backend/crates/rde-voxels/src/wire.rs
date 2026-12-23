@@ -8,6 +8,9 @@ pub const WIRE_BLOCK_BYTES: usize = 16;
 pub const WIRE_GROUP_BYTES: usize = 32_784;
 /// Larger decoded payloads are rejected, as r3v_ros does.
 pub const MAX_PAYLOAD_BYTES: usize = 1 << 30;
+/// Most blocks a map holds (about 1 GiB of memory). A payload limit alone does not bound it: a
+/// full 1 GiB FULL is 268 million blocks.
+pub const MAX_STORE_BLOCKS: usize = 1 << 25;
 
 /// Origin of a 4x4x2 block in voxels of the r3v Y-up world (x and y multiples of 4, z of 2).
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
@@ -52,7 +55,8 @@ pub enum VoxelError {
     BadLength { len: usize, unit: usize },
     #[error("unknown compression {0}")]
     UnknownCompression(u8),
-    #[error("decoded payload of {0} bytes is too big")]
+    /// Above [`MAX_PAYLOAD_BYTES`] (the number is bytes) or [`MAX_STORE_BLOCKS`] (blocks).
+    #[error("voxel data too big: {0}")]
     TooBig(u64),
     #[error("cannot decompress payload: {0}")]
     Decompress(String),

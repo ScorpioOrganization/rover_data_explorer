@@ -169,7 +169,8 @@ Source -> StreamDecoder -> RecordFormat -> flatten (rde-model + rde-schema) -> A
 
 Reads the voxel table of the ingest (`tables/<entry>.parquet` plus the payloads in
 `voxels/<entry>/updates.bin`), decodes the `VoxelMapUpdate` payloads (zstd per message, at most
-1 GiB decoded) and replays them.
+1 GiB decoded) and replays them. A map holds at most 2^25 blocks and FULL bytes written from it at
+most 1 GiB; above that the update or the answer is refused.
 
 - The store keeps one 32 bit occupancy mask per 4x4x2 block and no empty block. It takes DELTA
   blocks and FULL groups and writes FULL groups, optionally cut to a crop box in meters (voxels

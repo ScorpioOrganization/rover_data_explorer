@@ -6,7 +6,9 @@
 
 use std::collections::{BTreeMap, HashMap};
 
-use crate::wire::{BlockKey, VoxelError, WIRE_BLOCK_BYTES, WIRE_GROUP_BYTES};
+use crate::wire::{
+    BlockKey, MAX_PAYLOAD_BYTES, MAX_STORE_BLOCKS, VoxelError, WIRE_BLOCK_BYTES, WIRE_GROUP_BYTES,
+};
 
 /// Voxels along one edge of a FULL group.
 const GROUP_EDGE: i32 = 64;
@@ -35,6 +37,14 @@ pub struct BlockStore {
 
 fn i32_at(bytes: &[u8], at: usize) -> i32 {
     i32::from_le_bytes(bytes[at..at + 4].try_into().expect("4 bytes"))
+}
+
+fn check_blocks(count: usize) -> Result<(), VoxelError> {
+    if count > MAX_STORE_BLOCKS {
+        Err(VoxelError::TooBig(count as u64))
+    } else {
+        Ok(())
+    }
 }
 
 fn check_length(payload: &[u8], unit: usize) -> Result<(), VoxelError> {
@@ -98,9 +108,11 @@ impl BlockStore {
 
     /// Applies a DELTA payload: each block replaces the stored mask, mask 0 clears it. The whole
     /// payload is checked first, so a bad one changes nothing. Returns the keys whose mask is
-    /// different afterwards, each once, in payload order.
+    /// different afterwards, each once, in payload order. The stored blocks plus the payload
+    /// blocks may be at most [`MAX_STORE_BLOCKS`].
     pub fn apply_delta(&mut self, payload: &[u8]) -> Result<Vec<BlockKey>, VoxelError> {
         check_length(payload, WIRE_BLOCK_BYTES)?;
+        check_blocks(self.blocks.len() + payload.len() / WIRE_BLOCK_BYTES)?;
         let blocks = || {
             payload.as_chunks::<WIRE_BLOCK_BYTES>().0.iter().map(|b| {
                 let key = BlockKey {
@@ -162,6 +174,7 @@ impl BlockStore {
             .flat_map(|g| g[GROUP_KEY_BYTES..].as_chunks::<4>().0)
             .filter(|half| **half != [0; 4])
             .count();
+        check_blocks(halves)?;
         let mut blocks = HashMap::with_capacity(halves);
         for (group, [x, y, z]) in groups().zip(origins) {
             for (page, word) in group[GROUP_KEY_BYTES..]
@@ -213,8 +226,13 @@ impl BlockStore {
     }
 
     /// The map as uncompressed FULL groups in ascending key order, cut to `crop` when given.
-    /// `resolution` places the voxels for the crop.
-    pub fn to_full_bytes(&self, resolution: f64, crop: Option<(CropBox, CropMode)>) -> Vec<u8> {
+    /// `resolution` places the voxels for the crop. Output above [`MAX_PAYLOAD_BYTES`] is
+    /// [`VoxelError::TooBig`].
+    pub fn to_full_bytes(
+        &self,
+        resolution: f64,
+        crop: Option<(CropBox, CropMode)>,
+    ) -> Result<Vec<u8>, VoxelError> {
         let kept = |key: BlockKey, mask: u32| match &crop {
             None => mask,
             Some((area, mode)) => {
@@ -232,7 +250,11 @@ impl BlockStore {
                 groups.insert(group_of(key), 0);
             }
         }
-        let mut out = vec![0; groups.len() * WIRE_GROUP_BYTES];
+        let bytes = groups.len() * WIRE_GROUP_BYTES;
+        if bytes > MAX_PAYLOAD_BYTES {
+            return Err(VoxelError::TooBig(bytes as u64));
+        }
+        let mut out = vec![0; bytes];
         for (index, (group, offset)) in groups.iter_mut().enumerate() {
             *offset = index * WIRE_GROUP_BYTES;
             for (axis, value) in group.iter().enumerate() {
@@ -250,6 +272,6 @@ impl BlockStore {
             let at = groups[&group_of(key)] + GROUP_KEY_BYTES + 8 * page_of(key) + 4 * half;
             out[at..at + 4].copy_from_slice(&mask.to_le_bytes());
         }
-        out
+        Ok(out)
     }
 }

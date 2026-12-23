@@ -2,7 +2,8 @@
 
 use rde_voxels::testing::{blocks_of, delta_payload, full_payload};
 use rde_voxels::{
-    BlockKey, BlockStore, CropBox, CropMode, UpdateKind, VoxelError, VoxelUpdate, decode_payload,
+    BlockKey, BlockStore, CropBox, CropMode, MAX_PAYLOAD_BYTES, MAX_STORE_BLOCKS, UpdateKind,
+    VoxelError, VoxelUpdate, WIRE_GROUP_BYTES, decode_payload,
 };
 
 fn key(x: i32, y: i32, z: i32) -> BlockKey {
@@ -95,7 +96,7 @@ fn to_full_bytes_round_trips() {
     let mut store = BlockStore::new();
     store.replace_full(&payload).unwrap();
     assert_eq!(store.len_blocks(), 6);
-    assert_eq!(store.to_full_bytes(0.02, None), payload);
+    assert_eq!(store.to_full_bytes(0.02, None).unwrap(), payload);
 }
 
 #[test]
@@ -104,7 +105,7 @@ fn empty_full_clears_the_map() {
     store.apply_delta(&delta_payload(&[(0, 0, 0, 1)])).unwrap();
     store.replace_full(&[]).unwrap();
     assert_eq!(store.len_blocks(), 0);
-    assert!(store.to_full_bytes(0.02, None).is_empty());
+    assert!(store.to_full_bytes(0.02, None).unwrap().is_empty());
 }
 
 #[test]
@@ -122,9 +123,9 @@ fn crop_inside_and_outside_partition_the_map() {
         min: [-1.0, 0.0, 0.0],
         max: [1.0, 3.0, 0.6],
     };
-    let voxels = |bytes: Vec<u8>| {
+    let voxels = |bytes: Result<Vec<u8>, VoxelError>| {
         let mut part = BlockStore::new();
-        part.replace_full(&bytes).unwrap();
+        part.replace_full(&bytes.unwrap()).unwrap();
         blocks_of(part.blocks())
     };
     let inside = voxels(store.to_full_bytes(0.5, Some((crop.clone(), CropMode::Inside))));
@@ -168,4 +169,47 @@ fn payload_limits() {
     );
     let err = BlockStore::new().apply_delta(&[0; 17]).unwrap_err();
     assert_eq!(err, VoxelError::BadLength { len: 17, unit: 16 });
+}
+
+#[test]
+fn delta_over_the_block_limit_is_rejected_and_nothing_applied() {
+    let mut store = BlockStore::new();
+    store.apply_delta(&delta_payload(&[(0, 0, 0, 1)])).unwrap();
+    // One block too many with the one stored; all zeros, so a mask 0 for (0, 0, 0).
+    let payload = vec![0; 16 * MAX_STORE_BLOCKS];
+    assert_eq!(
+        store.apply_delta(&payload),
+        Err(VoxelError::TooBig(MAX_STORE_BLOCKS as u64 + 1))
+    );
+    assert_eq!(store.get(key(0, 0, 0)), 1);
+}
+
+#[test]
+fn full_over_the_block_limit_is_rejected_and_the_map_kept() {
+    let mut store = BlockStore::new();
+    store.apply_delta(&delta_payload(&[(0, 0, 0, 1)])).unwrap();
+    // 8192 blocks per group, so one group more than the limit holds.
+    let groups = MAX_STORE_BLOCKS / 8192 + 1;
+    let mut payload = vec![0xFF; groups * WIRE_GROUP_BYTES];
+    for group in payload.chunks_mut(WIRE_GROUP_BYTES) {
+        group[..16].fill(0);
+    }
+    assert_eq!(
+        store.replace_full(&payload),
+        Err(VoxelError::TooBig(groups as u64 * 8192))
+    );
+    assert_eq!(store.len_blocks(), 1);
+}
+
+#[test]
+fn full_bytes_over_the_payload_limit_are_an_error() {
+    let groups = MAX_PAYLOAD_BYTES / WIRE_GROUP_BYTES + 1;
+    // One block in each of that many groups.
+    let blocks: Vec<_> = (0..groups as i32).map(|g| (64 * g, 0, 0, 1)).collect();
+    let mut store = BlockStore::new();
+    store.apply_delta(&delta_payload(&blocks)).unwrap();
+    assert_eq!(
+        store.to_full_bytes(0.02, None),
+        Err(VoxelError::TooBig((groups * WIRE_GROUP_BYTES) as u64))
+    );
 }
