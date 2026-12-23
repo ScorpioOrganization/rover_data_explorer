@@ -631,6 +631,32 @@ describe("voxel module", () => {
     );
   });
 
+  it.each([
+    ["the coarse map", 0, "height"],
+    ["the crop box", 1, "height"],
+    ["a bucket of the time mode", 2, "time"],
+  ] as const)(
+    "says that it loads while %s that did not fit is fetched again",
+    async (_, refused, colorMode) => {
+      let isRefused = false;
+      const w = setup(
+        { state: (c) => (isRefused ? new Promise<Response>(() => {}) : stateResponse(c)) },
+        info(BIG),
+      );
+      w.show(5 * S, { colorMode });
+      await w.shown(5 * S);
+      w.renderer.update_geometry_layer.mockImplementation((layer: number) => {
+        if (layer !== refused) return;
+        isRefused = true;
+        throw new RangeError("too large");
+      });
+      w.show(7 * S, { colorMode });
+      await vi.waitFor(() => expect(isRefused).toBe(true));
+      await pause();
+      expect(w.statuses.at(-1)).toEqual({ state: "loading" });
+    },
+  );
+
   it("applies no deltas of a step that failed in another layer", async () => {
     let answer: (r: Response) => void = () => {};
     const w = setup(

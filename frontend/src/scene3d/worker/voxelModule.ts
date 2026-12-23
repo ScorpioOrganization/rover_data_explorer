@@ -509,7 +509,7 @@ class VoxelMap {
       try {
         layers.replace(COARSE, all.full, all.resolution, null);
       } catch (e) {
-        this.clear();
+        this.clearToRetry();
         if (isTooLarge(e)) return "coarse";
         throw e;
       }
@@ -518,7 +518,7 @@ class VoxelMap {
           layers.replace(DETAIL, box.full, box.resolution, null);
         } catch (e) {
           // the coarse map alone has a hole where the box was to be
-          this.clear();
+          this.clearToRetry();
           if (isTooLarge(e)) return "detail";
           throw e;
         }
@@ -626,7 +626,7 @@ class VoxelMap {
         });
       } catch (e) {
         if (!isTooLarge(e)) throw e;
-        this.clear();
+        this.clearToRetry();
         continue;
       }
       this.drawn = {
@@ -657,6 +657,12 @@ class VoxelMap {
     this.clearBuckets(0);
     this.outline.draw(null);
     this.api.invalidate();
+  }
+
+  /** Clears what did not fit: the view is empty until a smaller map is here. */
+  private clearToRetry(): void {
+    this.clear();
+    this.tell({ state: "loading" });
   }
 
   /** No map can be trusted at this time: nothing is drawn. */
