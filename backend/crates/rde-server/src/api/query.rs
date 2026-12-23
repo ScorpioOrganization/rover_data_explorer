@@ -63,7 +63,7 @@ fn arrow_response(bytes: Vec<u8>) -> Response {
 }
 
 /// Runs `f` on a connection of the session's pool and answers its batch as Arrow.
-async fn arrow_query(
+pub(super) async fn arrow_query(
     state: &AppState,
     path: Result<extract::Path<String>, PathRejection>,
     f: impl FnOnce(&rde_query::SessionQuery) -> Result<RecordBatch, QueryError> + Send + 'static,

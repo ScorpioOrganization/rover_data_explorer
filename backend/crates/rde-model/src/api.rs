@@ -1,5 +1,7 @@
 //! Types of the HTTP API and the events WebSocket. JSON shapes: docs/api.md.
 
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -37,6 +39,48 @@ pub struct SessionSummary {
     /// The synthetic sample session of the image, not a session of the data dir.
     #[serde(default)]
     pub is_sample: bool,
+}
+
+/// `GET .../scene/joints`: the latest joint state not after the asked time.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct SceneJoints {
+    #[ts(type = "number")]
+    pub t_ns: i64,
+    /// Joint name to position, rad (m for a prismatic joint).
+    pub positions: BTreeMap<String, f64>,
+}
+
+/// A goal of the 3D scene, ROS map frame.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct SceneGoal {
+    pub entry: String,
+    #[ts(type = "number")]
+    pub t_ns: i64,
+    pub x: f64,
+    pub y: f64,
+    pub z: f64,
+    /// Heading in rad, counterclockwise from the x axis.
+    pub yaw: f64,
+}
+
+/// A planned path of the 3D scene, ROS map frame.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct ScenePath {
+    pub entry: String,
+    #[ts(type = "number")]
+    pub t_ns: i64,
+    pub points: Vec<[f64; 3]>,
+}
+
+/// `GET .../scene/overlays`: the latest goals and paths not after the asked time.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct SceneOverlays {
+    pub goals: Vec<SceneGoal>,
+    pub paths: Vec<ScenePath>,
 }
 
 /// Box around a voxel map, meters in the r3v Y-up world.

@@ -3,6 +3,7 @@
 mod cache;
 mod events;
 mod query;
+mod scene;
 mod sessions;
 mod templates;
 mod templates_bind;
@@ -26,7 +27,7 @@ where
         .map_err(|e| ApiError::internal(format!("request task failed: {e}")))?
 }
 
-/// The routes of the sessions, query, voxel, workspace and template API and the events WebSocket.
+/// The routes of the sessions, query, voxel, scene, workspace and template API and the events WebSocket.
 pub fn routes() -> Router<AppState> {
     Router::new()
         .route("/api/v1/sessions", get(sessions::list))
@@ -75,6 +76,12 @@ pub fn routes() -> Router<AppState> {
         .route(
             "/api/v1/sessions/{key}/voxels/{entry}/probe",
             get(voxels::probe),
+        )
+        .route("/api/v1/sessions/{key}/scene/pose", get(scene::pose))
+        .route("/api/v1/sessions/{key}/scene/joints", get(scene::joints))
+        .route(
+            "/api/v1/sessions/{key}/scene/overlays",
+            get(scene::overlays),
         )
         .route("/api/v1/templates", get(templates::list))
         .route("/api/v1/events", get(events::events))

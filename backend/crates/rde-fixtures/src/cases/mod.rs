@@ -27,6 +27,7 @@ mod rdm_v4_manifest;
 mod rdm_v4_manifest_corrupt;
 mod rdm_v4_strings;
 mod rdm_v4_values;
+mod rover_scene;
 mod sample;
 mod strings;
 mod timing;
@@ -89,6 +90,7 @@ registry! {
         rdm_v4_manifest_corrupt,
         rdm_v4_strings,
         rdm_v4_values,
+        rover_scene,
         strings,
         timing,
         v1_basic,

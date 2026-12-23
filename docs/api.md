@@ -112,6 +112,9 @@ be saved.
 | `GET /sessions/{key}/voxels/{entry}/state?t&lod[&crop&crop_mode][&seen_from&seen_to]` | | `200` FULL groups | see "Voxel endpoints" |
 | `GET /sessions/{key}/voxels/{entry}/deltas?t0&t1&lod` | | `200` delta records | see "Voxel endpoints" |
 | `GET /sessions/{key}/voxels/{entry}/probe?t&x&y&z` | | `200 VoxelProbe` | see "Voxel endpoints" |
+| `GET /sessions/{key}/scene/pose?entry&t0&t1&max_points[&color]` | | `200` Arrow IPC stream | see "Scene endpoints" |
+| `GET /sessions/{key}/scene/joints?entry&t` | | `200 SceneJoints` or `null` | see "Scene endpoints" |
+| `GET /sessions/{key}/scene/overlays?t&pose_entry` | | `200 SceneOverlays` | see "Scene endpoints" |
 | `GET /templates` | | `200 [Workspace]` | `internal` |
 | `GET /events` | WebSocket upgrade | one text message per `EventMessage` | `bad_request` |
 
@@ -315,6 +318,29 @@ once.
 
 At most `query.pool_size` voxel requests (4, 2 in the `small` profile; over all sessions) read a
 voxel cache at the same time; the others wait.
+
+## Scene endpoints
+
+The data of the 3D view besides the voxels. All three are below `/sessions/{key}/scene`.
+Coordinates are meters in the ROS map frame (not the r3v world of the voxel endpoints). Times are
+receive times in ns. Columns are found by the role the schema gives them (`position_x`,
+`position_y`, `position_z`, `orientation`, `joint_state`), not by their names.
+
+| Endpoint | Parameters | Answer |
+|---|---|---|
+| `GET .../pose` | `entry` (the pose topic), `t0`, `t1`, `max_points` (at least 2), `color` (a `FieldRef` of a number) | Arrow IPC with `t_ns`, `x`, `y`, `z`, `qx`, `qy`, `qz`, `qw` and `c` for the poses in `[t0, t1)`. Over `max_points` the first, the last and every k-th sample stay. `c` is the value of `color` at the pose (for another topic the previous sample within its hold), null without one. A topic without an orientation gives the identity, without a z it gives 0; samples without x or y are left out |
+| `GET .../joints` | `entry`, `t` | `SceneJoints` `{ "t_ns", "positions": { "<joint>": <rad> } }` of the latest message not after `t`, `null` before the first one |
+| `GET .../overlays` | `t`, `pose_entry` | `SceneOverlays` `{ "goals": [{ entry, t_ns, x, y, z, yaw }], "paths": [{ entry, t_ns, points: [[x, y, z]] }] }`, the latest message of each topic not after `t`, sorted by entry |
+
+Overlays are those of Map 2D: goals are the topics other than `pose_entry` that have a position in
+their main table and `goal` in their name, paths are the lists of positions inside a message (the
+poses of a `nav_msgs/Path`) of the other topics. A topic without a message by `t` is left out. A
+`pose_entry` the session does not have excludes nothing.
+
+Errors: those of the session (`404 session_not_found`, `409 not_ingested`, `409 stale`),
+`400 unknown_entry`, `400 unknown_field` (`color`), and `400 invalid_request` for a missing or
+malformed parameter, an empty window, `max_points` below 2, a `color` that is no number, or an
+`entry` without a position (`pose`) or without joint states (`joints`).
 
 ## Export
 

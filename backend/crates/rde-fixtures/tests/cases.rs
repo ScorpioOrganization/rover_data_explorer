@@ -96,6 +96,7 @@ fn case_names_are_the_ones_of_the_plan() {
         "m3_pose_gap",
         "m3_bins",
         "m3_v1_no_pose",
+        "rover_scene",
     ];
     plan.sort_unstable();
     assert_eq!(names, plan);

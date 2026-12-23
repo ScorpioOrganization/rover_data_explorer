@@ -238,7 +238,9 @@ short:
   raw inspector), `availability` and `timeline-events` (timeline lanes), `export`.
 - Voxels: `info`, `state` (FULL bytes), `deltas`, `probe` under
   `/sessions/{key}/voxels/{entry}` ([api.md](api.md), "Voxel endpoints"); the two binary bodies are
-  zstd compressed for a client that accepts it. Scene pose, joints and overlays.
+  zstd compressed for a client that accepts it.
+- Scene: `scene/pose` (the pose track, Arrow IPC), `scene/joints` and `scene/overlays` (goals and
+  planned paths at a time) under `/sessions/{key}` ([api.md](api.md), "Scene endpoints").
 - Workspaces and templates: get and put per session, list and bind templates.
 
 Configuration (file `rde.toml` plus environment variables, every key commented; the full list is in
