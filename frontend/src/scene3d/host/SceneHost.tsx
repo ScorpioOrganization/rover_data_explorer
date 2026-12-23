@@ -18,6 +18,7 @@ import type { SchemaContext } from "../../model/schemaContext";
 import { NothingDrawnError, useRegisterViewHandle } from "../../views/viewHandles";
 import { DEFAULT_CAMERA, orbit, zoom, type OrbitState } from "../camera";
 import { exportPng } from "../export";
+import { Overlays } from "../overlays/Overlays";
 import type { ErrorCode } from "../protocol";
 import { RobotModel } from "../robot/RobotModel";
 import { VoxelLayers } from "../voxels/VoxelLayers";
@@ -93,6 +94,7 @@ export function SceneHost(p: {
         <>
           <VoxelLayers spec={p.spec} ctx={p.ctx} scene={scene} />
           <RobotModel spec={p.spec} ctx={p.ctx} scene={scene} />
+          <Overlays spec={p.spec} ctx={p.ctx} scene={scene} />
         </>
       )}
     </RenderPanel>

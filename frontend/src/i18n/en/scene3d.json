@@ -26,6 +26,9 @@
       "failed": "The robot is not shown: {{reason}}",
       "model": "The robot is not shown: its model could not be loaded."
     },
+    "overlay": {
+      "failed": "The path and markers are not all shown: {{reason}}"
+    },
     "voxels": {
       "loading": "Loading the voxel map",
       "invalid": "No voxel map at this time. The recording of the map has a break here.",
