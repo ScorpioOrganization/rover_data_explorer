@@ -1,6 +1,7 @@
 {
   "topics": {
     "note": {
+      "derived_from_voxel_map": "Computed by RDE from the final voxel map of {{entry}}: one row per ground cell with occupied voxels.",
       "receive_time_resolution": "Receive times of this topic have a resolution of {{resolution_ms}} ms.",
       "type_by_field_set": "The type {{full_type}} was found by the set of fields in the recording.",
       "type_inferred": "No known message type fits. The columns come from the first records.",

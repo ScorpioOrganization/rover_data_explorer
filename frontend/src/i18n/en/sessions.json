@@ -70,6 +70,7 @@
       "unresolved_type": "The message type of topic {{detail}} is unknown.",
       "clock_backwards": "Times that go backwards: {{count}}",
       "voxel_history_break": "Breaks in the voxel map history: {{count}}",
+      "voxel_level_left_out": "The voxel map has no level of detail of {{detail}} m, which is no multiple of the recorded voxel size.",
       "voxel_cache_failed": "The voxel map cache could not be built ({{detail}}); the 3D scene cannot show the map.",
       "archive_damaged": "An archive part is damaged ({{detail}}); the files before the damage were read."
     }
