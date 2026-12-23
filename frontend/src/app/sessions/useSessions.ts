@@ -1,9 +1,9 @@
 // The session list of the server, kept current by the events socket: refetched when an ingest
-// finishes and after the socket reconnects (events sent while it was down are lost).
+// finishes and when the socket opens (events sent before are lost).
 import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { ApiError, listSessions } from "../../data/api";
-import { subscribeIngest, subscribeReconnect } from "../../data/events";
+import { subscribeIngest, subscribeOpen } from "../../data/events";
 import type { SessionSummary } from "../../model/generated/SessionSummary";
 import { useSessionStore, type IngestProgress } from "../stores/sessionStore";
 
@@ -22,7 +22,7 @@ const latestReload = new WeakMap<QueryClient, Promise<SessionSummary[]>>();
 
 /**
  * The list loaded by a request started now, for what must see the status after an event: the
- * `finished` of an ingest, a socket reconnect. A list fetch already running is cancelled, not
+ * `finished` of an ingest, the open of the socket. A list fetch already running is cancelled, not
  * reused: the server may have answered it before the event (an ingest committed meanwhile), and
  * its late answer would show the old status ("ingesting 99 %" with no actions after `finished`).
  * The new list goes into the query cache, unless a newer reload started meanwhile (two `finished`
@@ -34,10 +34,17 @@ export function reloadSessions(client: QueryClient): Promise<SessionSummary[]> {
   const shared = sharedReload.get(client);
   if (shared) return shared;
   void client.cancelQueries({ queryKey: SESSIONS_QUERY_KEY, exact: true });
-  const request: Promise<SessionSummary[]> = listSessions().then((list) => {
-    if (latestReload.get(client) === request) client.setQueryData(SESSIONS_QUERY_KEY, list);
-    return list;
-  });
+  const request: Promise<SessionSummary[]> = listSessions().then(
+    (list) => {
+      if (latestReload.get(client) === request) client.setQueryData(SESSIONS_QUERY_KEY, list);
+      return list;
+    },
+    (e: unknown) => {
+      // the cancelled fetch was the first one: without a new one the picker would load forever
+      if (client.getQueryData(SESSIONS_QUERY_KEY) === undefined) void refreshSessions(client);
+      throw e;
+    },
+  );
   latestReload.set(client, request);
   sharedReload.set(client, request);
   setTimeout(() => {
@@ -68,8 +75,8 @@ function asApiError(e: unknown): ApiError | null {
 }
 
 /**
- * The session list; loaded again (reloadSessions) on every IngestEvent Finished, and after a
- * socket reconnect by useIngestFeed.
+ * The session list; loaded again (reloadSessions) on every IngestEvent Finished, and when the
+ * socket opens by useIngestFeed.
  */
 export function useSessions(): {
   sessions: SessionSummary[];
@@ -102,8 +109,8 @@ export function useSessions(): {
 
 /**
  * Feeds every ingest event of the socket into the session store; mounted once by the shell, so it
- * runs on the picker and the workspace alike. After a socket reconnect it loads the session list
- * again and ends the progress of ingests whose `finished` event was lost.
+ * runs on the picker and the workspace alike. Each time the socket opens, also the first time, it
+ * loads the session list again and ends the progress of ingests whose `finished` event was lost.
  */
 export function useIngestFeed(): void {
   const client = useQueryClient();
@@ -113,7 +120,7 @@ export function useIngestFeed(): void {
   );
   useEffect(
     () =>
-      subscribeReconnect(() => {
+      subscribeOpen(() => {
         const before = useSessionStore.getState().ingest;
         reloadSessions(client).then(
           (list) => settleLostIngests(list, before),

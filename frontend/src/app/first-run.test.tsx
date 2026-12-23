@@ -124,6 +124,17 @@ describe("first run", () => {
     expect(useHelpStore.getState().tourStep).toBe(0);
   });
 
+  it("an end of the ingest before the socket first opened is found", async () => {
+    server.sampleStatus = { type: "not_ingested" };
+    await openPicker();
+    fireEvent.click(screen.getByRole("button", { name: TOUR }));
+    await waitFor(() => expect(server.ingests).toEqual([SAMPLE]));
+    server.sampleStatus = { type: "ingested" };
+    act(() => FakeSocket.last().open());
+    await waitFor(atSample);
+    expect(useHelpStore.getState().tourStep).toBe(0);
+  });
+
   it("with blocked storage Skip holds until the page is loaded again", async () => {
     const blocked = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
       throw new Error("blocked");
