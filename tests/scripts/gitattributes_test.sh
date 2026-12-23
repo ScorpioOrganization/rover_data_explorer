@@ -35,4 +35,9 @@ test_powershell_is_crlf() {
   assert_contains "eol: crlf" -
 }
 
+test_wasm_is_binary() {
+  assert_exit 0 attr text frontend/public/r3v/r3v_renderer_bg.wasm
+  assert_contains "text: unset" -
+}
+
 run_tests

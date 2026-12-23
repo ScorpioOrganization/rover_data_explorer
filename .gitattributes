@@ -5,5 +5,7 @@ fixtures/** binary
 # The scripts and notes of the golden sessions are ordinary text.
 fixtures/golden/tools/** text eol=lf diff merge
 fixtures/golden/**/*.md text eol=lf diff merge
+# The prebuilt r3v-renderer (tools/build_r3v_renderer.sh).
+*.wasm binary
 # PowerShell scripts for Windows users keep CRLF.
 *.ps1 text eol=crlf
