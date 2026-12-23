@@ -11,6 +11,7 @@ import { makeSchemaContext } from "../../model/schemaContext";
 import { sessionWindow } from "../../model/time";
 import { mockCanvas } from "../../test/canvas";
 import { mockFetch } from "../../test/fetchMock";
+import { voxelSchema } from "../../test/voxels";
 import { TEST_SCHEMA } from "../../views/common2d/testSchema";
 import { GuidedSetupDialog } from "./GuidedSetupDialog";
 
@@ -64,11 +65,19 @@ const pick = (field: string, group?: string) => {
 const views = () => Object.values(useWorkspaceStore.getState().views);
 
 describe("GuidedSetupDialog", () => {
-  it("3D map option is disabled and says it comes in v0.3", () => {
+  it("3D map skips the fields step and creates a 3D view", () => {
+    const schema = voxelSchema("voxels_a");
+    useSessionStore.setState({ key: KEY, schema, ctx: makeSchemaContext(schema) });
     show();
-    const option = button(/3D map/);
-    expect(option).toBeDisabled();
-    expect(option).toHaveTextContent("The 3D map arrives in version 0.3");
+    click(/3D map/);
+    expect(screen.getByText("Step 2 of 3")).toBeInTheDocument();
+    expect(screen.getByTestId("wizard-sentence")).toHaveTextContent("voxels_a");
+    click("Back");
+    expect(screen.getByText("Step 1 of 3")).toBeInTheDocument();
+    click(/3D map/);
+    click("Next");
+    click("Create view");
+    expect(views().map((v) => [v.kind, v.align?.base])).toEqual([["scene3d", "voxels_a"]]);
   });
 
   it("over position is disabled without a position topic", () => {

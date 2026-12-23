@@ -11,6 +11,7 @@ import { isNumeric, unitOf } from "../../views/common2d";
 import { positionTopics } from "../../views/map2d/defaults";
 import { CELL_M } from "../../views/marks2d";
 import { getViewType } from "../../views/registry";
+import { voxelEntries } from "../../views/scene3d/mark3d";
 
 export type WizardGoal =
   "over_time" | "over_position" | "compare" | "distribution" | "map3d" | "table" | "events";
@@ -94,7 +95,7 @@ export function fieldChoices(goal: WizardGoal, ctx: SchemaContext): string[] {
 
 /** True when the fields of the goal are all chosen. */
 export function fieldsReady(a: WizardAnswers): boolean {
-  if (a.goal === "map3d") return false;
+  if (a.goal === "map3d") return true; // no fields to choose
   if (a.goal !== "compare") return a.fields.length > 0;
   // Time against Time reads no topic
   return a.fields.length === 2 && a.fields.every(Boolean) && !a.fields.every(isTime);
@@ -135,7 +136,7 @@ export function describeAnswers(a: WizardAnswers, ctx: SchemaContext, t: TFuncti
     case "events":
       return t("wizard.describe.events", { fields });
     case "map3d":
-      return t("wizard.goal.map3d_disabled");
+      return t("wizard.describe.map3d", { entry: voxelEntries(ctx)[0] ?? "" });
   }
 }
 

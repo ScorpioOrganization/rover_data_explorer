@@ -44,7 +44,9 @@ function Wizard({ ctx, onClose }: { ctx: SchemaContext; onClose(): void }) {
   // null until the user types one: the suggested title follows the answers
   const [typedTitle, setTypedTitle] = useState<string | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
-  const index = STEPS.indexOf(step);
+  // the 3D map has no fields to choose
+  const steps = STEPS.filter((s) => s !== "fields" || answers?.goal !== "map3d");
+  const index = steps.indexOf(step);
 
   // the button that was pressed is gone: keep the focus in the dialog, at the new heading
   const first = useRef(true);
@@ -58,7 +60,7 @@ function Wizard({ ctx, onClose }: { ctx: SchemaContext; onClose(): void }) {
       setAnswers({ goal, fields: [] });
       setTypedTitle(null);
     }
-    setStep("fields");
+    setStep(goal === "map3d" ? "summary" : "fields");
   };
   const next = () => {
     if (!answers) return;
@@ -66,7 +68,7 @@ function Wizard({ ctx, onClose }: { ctx: SchemaContext; onClose(): void }) {
       const title = typedTitle ?? suggestTitle(answers, ctx, t);
       setDraft({ ...wizardToSpec(answers, ctx), title });
     }
-    setStep(STEPS[index + 1] ?? step);
+    setStep(steps[index + 1] ?? step);
   };
   const create = () => {
     if (!draft) return;
@@ -80,7 +82,7 @@ function Wizard({ ctx, onClose }: { ctx: SchemaContext; onClose(): void }) {
       {step === "goal" ? (
         <Button onClick={onClose}>{t("wizard.cancel")}</Button>
       ) : (
-        <Button onClick={() => setStep(STEPS[index - 1] ?? step)}>{t("wizard.back")}</Button>
+        <Button onClick={() => setStep(steps[index - 1] ?? step)}>{t("wizard.back")}</Button>
       )}
       {(step === "fields" || step === "summary") && (
         <Button variant="primary" disabled={!answers || !fieldsReady(answers)} onClick={next}>
@@ -109,7 +111,7 @@ function Wizard({ ctx, onClose }: { ctx: SchemaContext; onClose(): void }) {
         </h3>
         <HelpPopover topic="builder.wizard" />
         <span className="rde-wizard-progress">
-          {t("wizard.step.progress", { step: index + 1, total: STEPS.length })}
+          {t("wizard.step.progress", { step: index + 1, total: steps.length })}
         </span>
       </div>
       {step === "goal" && <GoalStep goal={answers?.goal ?? null} ctx={ctx} onPick={pickGoal} />}

@@ -31,7 +31,8 @@
       "distribution": "Distribution (histogram)",
       "distribution_hint": "How often each value occurs",
       "map3d": "3D map",
-      "map3d_disabled": "The 3D map arrives in version 0.3",
+      "map3d_hint": "The voxel map with the robot and its path",
+      "no_voxels": "This session has no voxel map data",
       "table": "Table",
       "table_hint": "The records of one topic",
       "events": "Events and states",
@@ -68,7 +69,8 @@
       "distribution_values": "Histogram of {{field}} (one bar per value)",
       "table": "Table of the records of {{entry}}",
       "table_list": "Table of the elements of {{list}}",
-      "events": "Events and states of {{fields}}"
+      "events": "Events and states of {{fields}}",
+      "map3d": "3D view of the voxel map of {{entry}}"
     },
     "later": "You can change everything later in the inspector."
   }
