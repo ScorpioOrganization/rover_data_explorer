@@ -188,12 +188,15 @@ most 1 GiB; above that the update or the answer is refused.
   ([cache.md](cache.md#voxel-cache)). A cache that cannot be built is a warning of the entry, not
   a failed ingest.
 
-The next M6 tasks add to the crate:
-
-- LOD levels by downsampling (a coarse voxel is set when one of its fine voxels is), and coverage
-  for blind spots with cells of `coverage_cell_m`.
-- Answers: map state at time t (LOD, optional crop box) as FULL bytes; deltas between t0 and t1
-  (for playback); final map; per voxel "time first seen" (for colouring by time).
+- Levels of detail: `Downsampler` makes the coarser maps of `voxels.lod_levels` from the changes
+  of the fine one (the rule of r3v-voxelizer: a coarse voxel is set when one of its fine voxels
+  is); ingest stores their keyframes and deltas, so a state of any level is read the same way.
+- First seen: per voxel, the second of its segment it was first set in.
+- Coverage: `coverage_table` turns the final map into one row per ground cell of
+  `coverage_cell_m` ([data-formats.md](data-formats.md#coverage-table)).
+- Answers (`VoxelReader`): map state at time t (level, optional crop box, optional first seen
+  range) as FULL bytes; the deltas between t0 and t1 with history breaks marked (for playback);
+  the final map; a probe of one voxel.
 
 ### rde-query
 

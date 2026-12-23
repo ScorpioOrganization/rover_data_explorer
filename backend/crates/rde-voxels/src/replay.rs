@@ -70,6 +70,20 @@ pub trait ReplayObserver {
     ) {
         let _ = (update, payload, store, changed);
     }
+    /// Comes before [`ReplayObserver::applied`] of a DELTA: the blocks it changed, with the masks
+    /// they had before.
+    fn delta_replaced(
+        &mut self,
+        update: &VoxelUpdate,
+        store: &BlockStore,
+        old: &[(BlockKey, u32)],
+    ) {
+        let _ = (update, store, old);
+    }
+    /// Comes before [`ReplayObserver::applied`] of a FULL inside a segment: the map it replaced.
+    fn map_replaced(&mut self, update: &VoxelUpdate, store: &BlockStore, old: &BlockStore) {
+        let _ = (update, store, old);
+    }
     /// The map is valid and about to stop being so; `store` is still the last valid map. Comes
     /// right before [`ReplayObserver::invalidated`].
     fn breaking(&mut self, store: &BlockStore) {
@@ -190,10 +204,10 @@ impl Replay {
             if !(update.resolution.is_finite() && update.resolution > 0.0) {
                 return Err(VoxelError::Decompress("bad resolution".to_owned()));
             }
-            self.store.replace_full(&payload)?;
-            Ok(payload)
+            let old = self.store.replace_full_returning(&payload)?;
+            Ok((payload, old))
         });
-        let Ok(payload) = payload else {
+        let Ok((payload, old)) = payload else {
             self.summary.bad_updates += 1;
             self.invalidate(
                 update.session,
@@ -206,6 +220,10 @@ impl Replay {
         let same_segment = self.open.as_ref().is_some_and(|o| {
             o.reason.is_none() && o.session == update.session && o.resolution == update.resolution
         });
+        if same_segment {
+            observer.map_replaced(update, &self.store, &old);
+        }
+        drop(old);
         if !same_segment {
             let t_ns = self.close(update.t_ns);
             let segment = Segment {
@@ -241,13 +259,15 @@ impl Replay {
             return;
         }
         let applied = decode_payload(update).and_then(|payload| {
-            let changed = self.store.apply_delta(&payload)?;
+            let changed = self.store.apply_delta_replacing(&payload)?;
             Ok((payload, changed))
         });
         match applied {
             Ok((payload, changed)) => {
                 self.applied_ns = update.t_ns;
-                observer.applied(update, &payload, &self.store, &changed);
+                observer.delta_replaced(update, &self.store, &changed);
+                let keys: Vec<BlockKey> = changed.into_iter().map(|(key, _)| key).collect();
+                observer.applied(update, &payload, &self.store, &keys);
             }
             Err(_) => {
                 self.summary.bad_updates += 1;

@@ -1,15 +1,21 @@
 //! Writing the voxel cache of one entry: keyframes, the delta file and the index, from one replay
 //! of its history.
 
+use std::collections::BTreeMap;
 use std::fs::File;
 use std::io::{BufWriter, Write};
 use std::path::{Path, PathBuf};
 
+use arrow::record_batch::RecordBatch;
+
 use crate::config::VoxelConfig;
+use crate::coverage::coverage_table;
+use crate::first_seen::{FIRST_SEEN_FILE, FirstSeen};
 use crate::index::{
-    DELTA_HEADER_BYTES, DELTAS_FILE, DeltaRef, KEYFRAMES_DIR, KeyframeRef, Row, cache_error,
-    keyframe_path, write_index, write_validity,
+    DELTA_HEADER_BYTES, DELTAS_FILE, DeltaRef, FinalMap, KEYFRAMES_DIR, KeyframeRef, LOD_DIR, Row,
+    Validity, cache_error, keyframe_path, level_dir, write_index, write_validity,
 };
+use crate::lod::{Level, effective_levels, voxels_of};
 use crate::replay::{Replay, ReplayObserver, Segment, ValidityInterval};
 use crate::store::{BlockStore, FullGroups};
 use crate::wire::{BlockKey, UpdateKind, VoxelError, VoxelUpdate, WIRE_BLOCK_BYTES};
@@ -33,6 +39,11 @@ pub struct BuildReport {
     pub segments: Vec<Segment>,
     /// Blocks of the map after the last applied update.
     pub final_blocks: u64,
+    /// Levels of `voxels.lod_levels` some segment does not have, being no multiple of its
+    /// resolution.
+    pub levels_left_out: Vec<f64>,
+    /// [`crate::coverage_table`] of the final map.
+    pub coverage: RecordBatch,
 }
 
 /// The update a keyframe is the state after.
@@ -44,16 +55,104 @@ struct Stamp {
     segment: u32,
 }
 
+/// A `deltas.bin` being written.
+struct Deltas {
+    path: PathBuf,
+    out: BufWriter<File>,
+    /// Bytes written.
+    offset: u64,
+}
+
+impl Deltas {
+    fn create(dir: &Path) -> Result<Self, VoxelError> {
+        let path = dir.join(DELTAS_FILE);
+        let file = File::create(&path).map_err(|e| cache_error(&path, e))?;
+        Ok(Self {
+            path,
+            out: BufWriter::new(file),
+            offset: 0,
+        })
+    }
+
+    /// Writes a record of `payload`, the blocks of `update` in level `lod`.
+    fn record(
+        &mut self,
+        lod: u8,
+        update: &VoxelUpdate,
+        segment: u32,
+        payload: &[u8],
+    ) -> Result<Row, VoxelError> {
+        let blocks = (payload.len() / WIRE_BLOCK_BYTES) as u32;
+        self.out
+            .write_all(&update.t_ns.to_le_bytes())
+            .and_then(|()| self.out.write_all(&blocks.to_le_bytes()))
+            .and_then(|()| self.out.write_all(payload))
+            .map_err(|e| cache_error(&self.path, e))?;
+        let len = (DELTA_HEADER_BYTES + payload.len()) as u64;
+        let row = Row::Delta(DeltaRef {
+            lod,
+            t_ns: update.t_ns,
+            sequence: update.sequence,
+            session: update.session,
+            offset: self.offset,
+            len,
+            blocks,
+            segment,
+        });
+        self.offset += len;
+        Ok(row)
+    }
+
+    fn flush(&mut self) -> Result<(), VoxelError> {
+        self.out.flush().map_err(|e| cache_error(&self.path, e))
+    }
+}
+
+/// First seen of the segment being replayed, and the file it goes to when the segment ends.
+struct Seen {
+    path: PathBuf,
+    out: zstd::stream::write::Encoder<'static, File>,
+    current: Option<(u32, FirstSeen)>,
+}
+
+impl Seen {
+    fn create(dir: &Path) -> Result<Self, VoxelError> {
+        let path = dir.join(FIRST_SEEN_FILE);
+        let out = File::create(&path)
+            .and_then(|file| zstd::stream::write::Encoder::new(file, KEYFRAME_LEVEL))
+            .map_err(|e| cache_error(&path, e))?;
+        Ok(Self {
+            path,
+            out,
+            current: None,
+        })
+    }
+
+    fn write(&mut self) -> Result<(), VoxelError> {
+        match &self.current {
+            Some((segment, seen)) => seen
+                .write_to(*segment, &mut self.out)
+                .map_err(|e| cache_error(&self.path, e)),
+            None => Ok(()),
+        }
+    }
+}
+
 /// The observer of the replay that writes the files.
 struct Writer<'a> {
     dir: &'a Path,
     config: &'a VoxelConfig,
-    deltas: BufWriter<File>,
-    /// Bytes written to `deltas.bin`.
-    offset: u64,
+    deltas: Deltas,
+    /// The `deltas.bin` of the coarser levels, by level.
+    lod_deltas: BTreeMap<u8, Deltas>,
+    /// The coarser maps of the segment being replayed, with their levels.
+    levels: Vec<(u8, Level)>,
+    seen: Seen,
+    replaced_ns: Vec<i64>,
+    levels_left_out: Vec<f64>,
     rows: Vec<Row>,
-    /// Where the latest keyframe is in `rows`, and its time.
-    last_keyframe: Option<(usize, i64)>,
+    /// Where the rows of the latest keyframe of every level are in `rows`, and its time.
+    last_keyframe: Option<(Vec<usize>, i64)>,
     /// The latest keyframe is older than the map of its time and is written again.
     pending: Option<Stamp>,
     /// Keyframe files written, rewrites included.
@@ -61,6 +160,8 @@ struct Writer<'a> {
     /// Changed blocks since the latest keyframe.
     changed: u64,
     segments: u32,
+    /// Voxel edge of the latest segment, 0 before the first.
+    resolution: f64,
     /// A segment began and has no keyframe yet.
     segment_start: bool,
     keyframes: u64,
@@ -69,26 +170,49 @@ struct Writer<'a> {
 }
 
 impl Writer<'_> {
+    fn segment(&self) -> u32 {
+        self.segments.saturating_sub(1)
+    }
+
     fn delta(&mut self, update: &VoxelUpdate, payload: &[u8]) -> Result<(), VoxelError> {
-        let blocks = (payload.len() / WIRE_BLOCK_BYTES) as u32;
-        let path = self.dir.join(DELTAS_FILE);
-        self.deltas
-            .write_all(&update.t_ns.to_le_bytes())
-            .and_then(|()| self.deltas.write_all(&blocks.to_le_bytes()))
-            .and_then(|()| self.deltas.write_all(payload))
-            .map_err(|e| cache_error(&path, e))?;
-        let len = (DELTA_HEADER_BYTES + payload.len()) as u64;
-        self.rows.push(Row::Delta(DeltaRef {
-            lod: 0,
-            t_ns: update.t_ns,
-            sequence: update.sequence,
-            session: update.session,
-            offset: self.offset,
-            len,
-            blocks,
-            segment: self.segments.saturating_sub(1),
-        }));
-        self.offset += len;
+        let segment = self.segment();
+        let row = self.deltas.record(0, update, segment, payload)?;
+        self.rows.push(row);
+        for (lod, level) in &mut self.levels {
+            let changes = level.take_changes();
+            if let (false, Some(deltas)) = (changes.is_empty(), self.lod_deltas.get_mut(lod)) {
+                self.rows
+                    .push(deltas.record(*lod, update, segment, &changes)?);
+            }
+        }
+        Ok(())
+    }
+
+    /// Writes first seen of the segment that ends and sets up the levels of the one that begins.
+    fn start_segment(&mut self, segment: &Segment) -> Result<(), VoxelError> {
+        self.seen.write()?;
+        self.seen.current = Some((self.segment(), FirstSeen::new(segment.t0_ns)));
+        let (levels, left_out) = effective_levels(segment.resolution, &self.config.lod_levels);
+        for edge in left_out {
+            if !self.levels_left_out.contains(&edge) {
+                self.levels_left_out.push(edge);
+            }
+        }
+        self.levels.clear();
+        for (lod, &(_, size)) in levels.iter().enumerate() {
+            if size == 1 {
+                continue;
+            }
+            let lod = u8::try_from(lod)
+                .map_err(|_| VoxelError::Cache("more than 256 levels".to_owned()))?;
+            if let std::collections::btree_map::Entry::Vacant(entry) = self.lod_deltas.entry(lod) {
+                let dir = level_dir(self.dir, lod);
+                let keyframes = dir.join(KEYFRAMES_DIR);
+                std::fs::create_dir_all(&keyframes).map_err(|e| cache_error(&keyframes, e))?;
+                entry.insert(Deltas::create(&dir)?);
+            }
+            self.levels.push((lod, Level::new(size, 1)));
+        }
         Ok(())
     }
 
@@ -99,11 +223,15 @@ impl Writer<'_> {
             t_ns: update.t_ns,
             sequence: update.sequence,
             session: update.session,
-            segment: self.segments.saturating_sub(1),
+            segment: self.segment(),
         };
         self.changed = 0;
         self.segment_start = false;
-        if self.last_keyframe.is_some_and(|(_, t)| t == stamp.t_ns) {
+        if self
+            .last_keyframe
+            .as_ref()
+            .is_some_and(|k| k.1 == stamp.t_ns)
+        {
             self.pending = Some(stamp);
             return Ok(());
         }
@@ -118,28 +246,40 @@ impl Writer<'_> {
         }
     }
 
+    /// Writes the keyframe of every level.
     fn write_keyframe(&mut self, stamp: Stamp, store: &BlockStore) -> Result<(), VoxelError> {
-        let groups = store.full_groups()?;
-        let path = keyframe_path(self.dir, 0, stamp.t_ns);
-        let len = write_compressed(&path, &groups).map_err(|e| cache_error(&path, e))?;
-        self.writes += 1;
-        // A keyframe of the same time is replaced, file and row.
-        match self.last_keyframe {
-            Some((row, t_ns)) if t_ns == stamp.t_ns => {
-                self.rows.remove(row);
+        // A keyframe of the same time is replaced, files and rows.
+        match self.last_keyframe.take() {
+            Some((rows, t_ns)) if t_ns == stamp.t_ns => {
+                for row in rows.into_iter().rev() {
+                    self.rows.remove(row);
+                }
             }
             _ => self.keyframes += 1,
         }
-        self.last_keyframe = Some((self.rows.len(), stamp.t_ns));
-        self.rows.push(Row::Keyframe(KeyframeRef {
-            lod: 0,
-            t_ns: stamp.t_ns,
-            sequence: stamp.sequence,
-            session: stamp.session,
-            len,
-            blocks: store.len_blocks() as u32,
-            segment: stamp.segment,
-        }));
+        self.writes += 1;
+        let coarse = self
+            .levels
+            .iter()
+            .map(|(lod, level)| (*lod, level.coarse()));
+        let maps = std::iter::once((0, store)).chain(coarse);
+        let mut rows = Vec::new();
+        for (lod, map) in maps {
+            let groups = map.full_groups()?;
+            let path = keyframe_path(self.dir, lod, stamp.t_ns);
+            let len = write_compressed(&path, &groups).map_err(|e| cache_error(&path, e))?;
+            rows.push(self.rows.len());
+            self.rows.push(Row::Keyframe(KeyframeRef {
+                lod,
+                t_ns: stamp.t_ns,
+                sequence: stamp.sequence,
+                session: stamp.session,
+                len,
+                blocks: map.len_blocks() as u32,
+                segment: stamp.segment,
+            }));
+        }
+        self.last_keyframe = Some((rows, stamp.t_ns));
         Ok(())
     }
 
@@ -147,7 +287,7 @@ impl Writer<'_> {
         let period_ns = (self.config.keyframe_period_s * 1e9) as i64;
         self.segment_start
             || self.changed >= self.config.keyframe_changed_blocks
-            || self.last_keyframe.is_none_or(|(_, last)| {
+            || self.last_keyframe.as_ref().is_none_or(|&(_, last)| {
                 // A second update of the keyframe's time is part of the state at that time.
                 t_ns == last || t_ns.saturating_sub(last) >= period_ns
             })
@@ -162,7 +302,14 @@ impl Writer<'_> {
     ) -> Result<(), VoxelError> {
         match update.kind {
             // A FULL replaces the map, so no run of deltas leads over it.
-            UpdateKind::Full => self.keyframe(update, store),
+            UpdateKind::Full => {
+                for (_, level) in &mut self.levels {
+                    level.rebuild(store);
+                    // The keyframe holds them.
+                    level.take_changes();
+                }
+                self.keyframe(update, store)
+            }
             UpdateKind::Delta => {
                 self.delta(update, payload)?;
                 self.changed += changed.len() as u64;
@@ -176,6 +323,39 @@ impl Writer<'_> {
 }
 
 impl ReplayObserver for Writer<'_> {
+    // Voxels of the first map of a segment are not observed: first seen counts them as seen at
+    // its start unless they change.
+    fn delta_replaced(
+        &mut self,
+        update: &VoxelUpdate,
+        store: &BlockStore,
+        old: &[(BlockKey, u32)],
+    ) {
+        if let Some((_, seen)) = &mut self.seen.current {
+            for &(key, old) in old {
+                let new = store.get(key);
+                // Set before and never observed: it was there from the start.
+                seen.observe_initial(key, old & !new);
+                seen.observe(key, new & !old, update.t_ns);
+            }
+        }
+        for (_, level) in &mut self.levels {
+            level.update(store, old);
+        }
+    }
+
+    fn map_replaced(&mut self, update: &VoxelUpdate, store: &BlockStore, old: &BlockStore) {
+        self.replaced_ns.push(update.t_ns);
+        if let Some((_, seen)) = &mut self.seen.current {
+            for (key, mask) in old.blocks() {
+                seen.observe_initial(key, mask & !store.get(key));
+            }
+            for (key, mask) in store.blocks() {
+                seen.observe(key, mask & !old.get(key), update.t_ns);
+            }
+        }
+    }
+
     fn applied(
         &mut self,
         update: &VoxelUpdate,
@@ -198,9 +378,15 @@ impl ReplayObserver for Writer<'_> {
         }
     }
 
-    fn segment_started(&mut self, _segment: &Segment) {
+    fn segment_started(&mut self, segment: &Segment) {
         self.segments += 1;
         self.segment_start = true;
+        self.resolution = segment.resolution;
+        if self.error.is_none()
+            && let Err(e) = self.start_segment(segment)
+        {
+            self.error = Some(e);
+        }
     }
 }
 
@@ -237,26 +423,31 @@ fn build_counting(
 ) -> Result<(BuildReport, u64), VoxelError> {
     let dir = voxel_dir(session_dir, entry);
     let keyframes = dir.join(KEYFRAMES_DIR);
-    match std::fs::remove_dir_all(&keyframes) {
-        Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
-            return Err(cache_error(&keyframes, e));
+    for old in [&keyframes, &dir.join(LOD_DIR)] {
+        match std::fs::remove_dir_all(old) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
+                return Err(cache_error(old, e));
+            }
+            _ => {}
         }
-        _ => {}
     }
     std::fs::create_dir_all(&keyframes).map_err(|e| cache_error(&keyframes, e))?;
-    let deltas_path = dir.join(DELTAS_FILE);
-    let deltas = File::create(&deltas_path).map_err(|e| cache_error(&deltas_path, e))?;
     let mut writer = Writer {
         dir: &dir,
         config,
-        deltas: BufWriter::new(deltas),
-        offset: 0,
+        deltas: Deltas::create(&dir)?,
+        lod_deltas: BTreeMap::new(),
+        levels: Vec::new(),
+        seen: Seen::create(&dir)?,
+        replaced_ns: Vec::new(),
+        levels_left_out: Vec::new(),
         rows: Vec::new(),
         last_keyframe: None,
         pending: None,
         writes: 0,
         changed: 0,
         segments: 0,
+        resolution: 0.0,
         segment_start: false,
         keyframes: 0,
         error: None,
@@ -291,13 +482,39 @@ fn build_counting(
         return Err(e);
     }
     writer.flush(replay.store())?;
+    writer.deltas.flush()?;
+    for deltas in writer.lod_deltas.values_mut() {
+        deltas.flush()?;
+    }
+    writer.seen.write()?;
     writer
-        .deltas
-        .flush()
-        .map_err(|e| cache_error(&deltas_path, e))?;
-    let final_blocks = replay.store().len_blocks() as u64;
+        .seen
+        .out
+        .do_finish()
+        .map_err(|e| cache_error(&writer.seen.path, e))?;
+    let store = replay.store();
+    let final_blocks = store.len_blocks() as u64;
+    // The store is the map of the end of the last segment, also when the history broke later.
+    let resolution = writer.resolution;
+    let coverage = coverage_table(
+        store,
+        &writer.seen.current.take().map(|c| c.1).unwrap_or_default(),
+        resolution,
+        config.coverage_cell_m,
+    );
+    // The levels are those of the last segment, of the same map as `store`.
+    let final_map = final_map(store, resolution, &config.lod_levels, &writer.levels);
     let summary = replay.finish(last_ns.map_or(0, |t| t.saturating_add(1)));
-    write_validity(&dir, &summary.validity, &summary.segments)?;
+    write_validity(
+        &dir,
+        &Validity {
+            validity: summary.validity.clone(),
+            segments: summary.segments.clone(),
+            lod_levels: config.lod_levels.clone(),
+            replaced_ns: writer.replaced_ns,
+            final_map,
+        },
+    )?;
     write_index(&dir, &writer.rows)?;
     let report = BuildReport {
         updates: summary.updates,
@@ -307,8 +524,49 @@ fn build_counting(
         validity: summary.validity,
         segments: summary.segments,
         final_blocks,
+        levels_left_out: writer.levels_left_out,
+        coverage,
     };
     Ok((report, writer.writes))
+}
+
+/// Voxel counts per level and extent of the final map `store` with the coarser maps `coarse`.
+fn final_map(
+    store: &BlockStore,
+    resolution: f64,
+    configured: &[f64],
+    coarse: &[(u8, Level)],
+) -> FinalMap {
+    if resolution == 0.0 {
+        return FinalMap::default();
+    }
+    let levels = effective_levels(resolution, configured).0;
+    let voxels_per_level = (0..levels.len())
+        .map(|lod| {
+            // A level without a map of its own collapses to the recorded one.
+            coarse
+                .iter()
+                .find(|(l, _)| usize::from(*l) == lod)
+                .map_or_else(
+                    || store.voxel_count(),
+                    |(_, level)| level.coarse().voxel_count(),
+                )
+        })
+        .collect();
+    let (mut min, mut max) = ([i32::MAX; 3], [i32::MIN; 3]);
+    for (voxel, _) in store.blocks().flat_map(|(key, mask)| voxels_of(key, mask)) {
+        for a in 0..3 {
+            min[a] = min[a].min(voxel[a]);
+            max[a] = max[a].max(voxel[a]);
+        }
+    }
+    let empty = store.len_blocks() == 0;
+    let meters = |v: f64| if empty { 0.0 } else { v * resolution };
+    FinalMap {
+        voxels_per_level,
+        min: min.map(|v| meters(f64::from(v))),
+        max: max.map(|v| meters(f64::from(v) + 1.0)),
+    }
 }
 
 #[cfg(test)]

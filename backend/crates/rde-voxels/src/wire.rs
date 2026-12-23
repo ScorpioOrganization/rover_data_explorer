@@ -53,6 +53,9 @@ pub enum VoxelError {
     Unaligned { x: i32, y: i32, z: i32 },
     #[error("payload of {len} bytes is not a multiple of {unit}")]
     BadLength { len: usize, unit: usize },
+    /// A level of detail the map does not have.
+    #[error("no level of detail {0}")]
+    BadLevel(u8),
     #[error("unknown compression {0}")]
     UnknownCompression(u8),
     /// Above [`MAX_PAYLOAD_BYTES`] (the number is bytes) or [`MAX_STORE_BLOCKS`] (blocks).
