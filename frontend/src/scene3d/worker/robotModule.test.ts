@@ -236,6 +236,19 @@ describe("robot module", () => {
     await w.told({ state: "shown", tNs: 3 * S });
   });
 
+  it("does not draw what it began while playing after a pause and a seek", async () => {
+    const held: ((r: Response) => void)[] = [];
+    const w = setup({ joints: () => new Promise((r) => held.push(r)) });
+    w.show(2 * S, true);
+    await vi.waitFor(() => expect(held).toHaveLength(1));
+    w.show(3 * S);
+    await vi.waitFor(() => expect(held).toHaveLength(2));
+    held[0]?.(Response.json(null));
+    held[1]?.(Response.json(null));
+    await w.told({ state: "shown", tNs: 3 * S });
+    expect(w.statuses.filter((s) => s.state === "shown")).toHaveLength(1);
+  });
+
   it("hides the robot of another time when the asked one takes long", async () => {
     let isHeld = false;
     const w = setup({

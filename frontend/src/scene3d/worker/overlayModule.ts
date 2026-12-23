@@ -9,12 +9,11 @@ import type { ScenePath } from "../../model/generated/ScenePath";
 import { TIME_FIELD } from "../../model/fieldRef";
 import { SCENE3D_SETTINGS as SETTINGS } from "../config";
 import { GoalMarkers } from "../overlays/markers";
-import type { OverlayRequest, OverlayStatus } from "../overlays/messages";
+import type { OverlayColors, OverlayRequest, OverlayStatus } from "../overlays/messages";
 import { drivenLines, plannedLines, Strips } from "../overlays/strips";
-import type { Vec3 } from "../protocol";
+import { goesOn, isTimeOf, StaleTimer } from "./follow";
 import type { LineDescription, RendererApi, SceneModule } from "./rendererApi";
 
-const NS_PER_S = 1e9;
 const NO_LINES: LineDescription[] = [];
 
 type Source = Extract<OverlayRequest, { type: "source" }>;
@@ -32,6 +31,10 @@ class Overlays {
   private lines: LineDescription[] | null = null;
   private trackWork: AbortController | null = null;
   private trackFailed: string | null = null;
+  /** The server refused the track: it is not asked for again for this source. */
+  private trackRefused = false;
+  /** The server refused the Color field, so the path is in one colour. */
+  private uncoloured = false;
 
   /** The goals and planned paths in the picture, and of what time. */
   private data: { tNs: number; overlays: SceneOverlays } | null = null;
@@ -39,7 +42,10 @@ class Overlays {
   /** The request the work was begun for. */
   private begun: Show | null = null;
   private failed: string | null = null;
-  private staleTimer: ReturnType<typeof setTimeout> | undefined;
+  private readonly stale = new StaleTimer(() => {
+    this.data = null;
+    this.draw();
+  });
 
   private readonly driven: Strips;
   private readonly planned: Strips;
@@ -57,6 +63,10 @@ class Overlays {
   handle(request: OverlayRequest): void {
     if (request.type === "show") {
       this.want = request;
+      // only a "show" tries a failed track again
+      if (request.showPath && !this.lines && !this.trackWork && !this.trackRefused) {
+        this.fetchTrack();
+      }
       this.update();
       return;
     }
@@ -65,6 +75,7 @@ class Overlays {
     this.trackWork = this.work = null;
     this.lines = this.data = this.want = this.begun = null;
     this.trackFailed = this.failed = null;
+    this.trackRefused = this.uncoloured = false;
     this.source = request.type === "source" ? request : null;
     this.watch();
     this.draw();
@@ -74,7 +85,6 @@ class Overlays {
   private update(): void {
     const { source, want } = this;
     if (!source || !want) return;
-    if (want.showPath && !this.lines && !this.trackWork) this.fetchTrack(source);
     if (want.tNs === null || !(want.showPath || want.showMarkers)) {
       this.work?.abort();
       this.work = null;
@@ -91,12 +101,13 @@ class Overlays {
     this.draw();
   }
 
-  private fetchTrack({ sessionKey, poseEntry, color, window }: Source): void {
-    if (poseEntry === null) return;
+  private fetchTrack(): void {
+    if (!this.source || this.source.poseEntry === null) return;
+    const { sessionKey, poseEntry, color, window } = this.source;
     const work = new AbortController();
     this.trackWork = work;
     // the time of a pose is in the track, so it is not asked for
-    const column = color === null ? null : color === TIME_FIELD ? "t_ns" : "c";
+    const column = color === TIME_FIELD ? "t_ns" : color === null || this.uncoloured ? null : "c";
     fetchScenePose(
       sessionKey,
       {
@@ -116,9 +127,16 @@ class Overlays {
       })
       .catch((e: unknown) => {
         if (work.signal.aborted) return;
-        // the next "show" tries again
         this.trackWork = null;
-        this.trackFailed = this.codeOf(e);
+        const refused = isRefusal(e);
+        // a text or list field, say: the path without it is better than none
+        if (refused && column === "c") {
+          this.uncoloured = true;
+          this.fetchTrack();
+        } else {
+          this.trackRefused = refused;
+          this.trackFailed = this.codeOf(e);
+        }
         this.draw();
       });
   }
@@ -156,57 +174,37 @@ class Overlays {
     return "request_failed";
   }
 
-  /** Whether the goals in the picture are of the asked time; while playing they may lag. */
-  private isCurrent(): boolean {
-    const { data, want } = this;
-    if (!data || !want || want.tNs === null) return false;
-    const behind = want.tNs - data.tNs;
-    return (
-      behind === 0 || (want.playing && behind > 0 && behind <= SETTINGS.playbackLagS * NS_PER_S)
-    );
-  }
-
-  /** Runs the timer that drops the goals and planned paths of another time than the asked one. */
+  /** Starts or stops the wait after which goals and paths of another time are dropped. */
   private watch(): void {
-    if (!this.data || this.isCurrent()) {
-      clearTimeout(this.staleTimer);
-      this.staleTimer = undefined;
-    } else {
-      this.staleTimer ??= setTimeout(() => {
-        this.staleTimer = undefined;
-        this.data = null;
-        this.draw();
-      }, SETTINGS.staleNoteDelayMs);
-    }
+    const { data, want } = this;
+    this.stale.watch(!!data && !(want && isTimeOf(data.tNs, want)));
   }
 
   /** Puts what is there and wanted into the picture, and tells the page. */
   private draw(): void {
-    const { want, data, source } = this;
+    const { want, data } = this;
     const driven = (want?.showPath && this.lines) || NO_LINES;
     const paths = want?.showPath ? data?.overlays.paths : undefined;
     const goals = (want?.showMarkers && data?.overlays.goals) || [];
-    const palette = source?.palette ?? [];
-    const planned = paths ? this.plannedOf(paths, palette) : NO_LINES;
+    const colors = this.source?.colors ?? { goals: {}, paths: {} };
+    const planned = paths ? this.plannedOf(paths, colors.paths) : NO_LINES;
     this.driven.draw(driven);
     this.planned.draw(planned);
-    this.goals.draw(goals, palette);
+    this.goals.draw(goals, colors.goals);
     this.api.invalidate();
-    const wantsOverlays =
-      !!want && want.tNs !== null && (want.showPath || want.showMarkers) && !this.failed;
     this.tell({
       path: driven.reduce((n, strip) => n + strip.points.length, 0),
       paths: planned.length,
       goals: goals.length,
       tNs: data?.tNs ?? null,
-      loading: !!this.trackWork || (wantsOverlays && data?.tNs !== want.tNs),
-      failed: this.trackFailed ?? this.failed,
+      loading: (!!want?.showPath && !!this.trackWork) || !!this.work,
+      failed: (want?.showPath ? this.trackFailed : null) ?? this.failed,
     });
   }
 
-  private plannedOf(paths: ScenePath[], palette: readonly Vec3[]): LineDescription[] {
+  private plannedOf(paths: ScenePath[], colors: OverlayColors["paths"]): LineDescription[] {
     let lines = this.linesOf.get(paths);
-    if (!lines) this.linesOf.set(paths, (lines = plannedLines(paths, palette)));
+    if (!lines) this.linesOf.set(paths, (lines = plannedLines(paths, colors)));
     return lines;
   }
 
@@ -219,9 +217,8 @@ class Overlays {
   }
 }
 
-/** Whether work on `before` is on the way to `next` too: the same time, or playing forward. */
-function goesOn(before: Show, next: Show): boolean {
-  if (before.tNs === next.tNs) return true;
-  if (before.tNs === null || next.tNs === null) return false;
-  return (before.playing || next.playing) && next.tNs > before.tNs;
+/** Whether the server will answer the same request the same way again. */
+function isRefusal(e: unknown): boolean {
+  if (!(e instanceof ApiError)) return false;
+  return e.status >= 400 && e.status < 500 && e.status !== 408 && e.status !== 429;
 }

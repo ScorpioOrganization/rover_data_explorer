@@ -19,6 +19,7 @@ import { countVoxels, cropBlocks, parseDeltas } from "../voxels/deltas";
 import { cropAround, planLod, type CropBox, type LodPlan } from "../voxels/lod";
 import type { VoxelRequest, VoxelShow, VoxelStatus } from "../voxels/messages";
 import { CropOutline } from "./cropOutline";
+import { isTimeOf } from "./follow";
 import { Refused } from "./layers";
 import type { RendererApi, SceneModule } from "./rendererApi";
 
@@ -692,13 +693,6 @@ class VoxelMap {
 
 /** Whether the robot left the inner part of the box. */
 const hasLeft = (box: CropBox, robot: Vec3) => needsRefetch(box, robot, SETTINGS.cropRefetchMargin);
-
-/** Whether a map of `tNs` is the asked one; while playing it may be a moment behind. */
-function isTimeOf(tNs: number | null, { tNs: asked, playing }: VoxelShow): boolean {
-  if (tNs === asked) return true;
-  if (tNs === null || asked === null || !playing) return false;
-  return asked > tNs && asked - tNs <= SETTINGS.playbackLagS * NS_PER_S;
-}
 
 /** Whether work on `before` is on the way to `next` too: the same view, going forward in time. */
 function goesOn(before: VoxelShow, next: VoxelShow): boolean {

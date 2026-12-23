@@ -73,12 +73,10 @@ describe("overlays of the page", () => {
         poseEntry: "robot_pose",
         color: "@time",
         window: { t0_ns: T0, t1_ns: ctx.endNs + 1024 },
-        palette: expect.any(Array),
+        colors: { goals: expect.any(Object), paths: expect.any(Object) },
       },
       { type: "show", tNs: T0 + 3 * S, playing: false, ...shown },
     ]);
-    const [source] = w.requests();
-    expect(source?.type === "source" && source.palette).toHaveLength(8);
   });
 
   it("follows the playhead after it rests", async () => {

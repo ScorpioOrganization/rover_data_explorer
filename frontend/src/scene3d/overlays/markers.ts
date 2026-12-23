@@ -5,6 +5,7 @@ import type { Vec3 } from "../protocol";
 import { poseInWorld } from "../robot/transform";
 import { linearColor } from "../robot/urdf";
 import type { Pose, RendererApi, UrdfGeometry } from "../worker/rendererApi";
+import { FLAT_COLOR } from "./strips";
 
 const POLE_M = 1.5;
 /** The parts of a goal and where each lies on it, Z up. */
@@ -20,12 +21,12 @@ export class GoalMarkers {
 
   constructor(private readonly api: RendererApi) {}
 
-  /** Shows these goals and no others, in the colours of `palette` by their place. */
-  draw(goals: readonly SceneGoal[], palette: readonly Vec3[]): void {
+  /** Shows these goals and no others, each in the colour of its topic. */
+  draw(goals: readonly SceneGoal[], colors: Readonly<Record<string, Vec3>>): void {
     const { renderer } = this.api;
     goals.forEach((goal, i) => {
       const ids = (this.pool[i] ??= PARTS.map(({ geometry }) => this.upload(geometry)));
-      const color = linearColor(palette[i % palette.length] ?? []);
+      const color = linearColor(colors[goal.entry] ?? FLAT_COLOR);
       const at: Pose = {
         linear: [goal.x, goal.y, Number.isFinite(goal.z) ? goal.z : 0],
         rotational: UPRIGHT,

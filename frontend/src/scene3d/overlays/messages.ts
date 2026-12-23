@@ -4,6 +4,12 @@ import type { Vec3 } from "../protocol";
 
 export const OVERLAY_MODULE = "overlay";
 
+/** sRGB, by topic; a topic with several lists of positions has one colour for each. */
+export interface OverlayColors {
+  goals: Record<string, Vec3>;
+  paths: Record<string, Vec3[]>;
+}
+
 export type OverlayRequest =
   /** The data the next "show" is about; nothing is drawn until then. */
   | {
@@ -15,8 +21,7 @@ export type OverlayRequest =
       color: string | null;
       /** The whole session, the end included. */
       window: { t0_ns: number; t1_ns: number };
-      /** The categorical colours of the theme, sRGB. */
-      palette: Vec3[];
+      colors: OverlayColors;
     }
   /** tNs: the playhead, null without one. */
   | {

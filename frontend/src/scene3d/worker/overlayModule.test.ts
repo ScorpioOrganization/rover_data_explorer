@@ -16,10 +16,12 @@ import type { LineDescription, Pose } from "./rendererApi";
 const S = 1e9;
 const POSE = "GET /api/v1/sessions/k/scene/pose";
 const OVERLAYS = "GET /api/v1/sessions/k/scene/overlays";
-const PALETTE: Vec3[] = [
-  [1, 0, 0],
-  [0, 1, 0],
-];
+const RED: Vec3 = [1, 0, 0];
+const GREEN: Vec3 = [0, 1, 0];
+const COLORS = {
+  goals: { goal: RED, other_goal: GREEN },
+  paths: { plan: [RED], other_plan: [GREEN] },
+};
 
 /** Poses at 1 to 4 s at x = 1 to 4; the track breaks between the second and the third. */
 const track = () =>
@@ -82,7 +84,7 @@ function setup(
       poseEntry: source.poseEntry === undefined ? "robot_pose" : source.poseEntry,
       color: source.color ?? null,
       window: { t0_ns: S, t1_ns: 4 * S + 1 },
-      palette: PALETTE,
+      colors: COLORS,
     });
   sendSource();
   const show = (
@@ -180,7 +182,7 @@ describe("overlay module", () => {
     expect(w.of_("/overlays")[0]?.query.get("pose_entry")).toBe("robot_pose");
   });
 
-  it("colours the driven path by the field, and by position the planned paths", async () => {
+  it("colours the driven path by the field, and by its topic a planned path", async () => {
     const w = setup({}, { color: "battery.level" });
     w.show(2 * S);
     await w.told({ path: 4, paths: 1 });
@@ -189,7 +191,7 @@ describe("overlay module", () => {
       [viridis(0), GRAY],
       [viridis(0.5), viridis(1)],
     ]);
-    expect(w.planned()[0]?.colors).toEqual([PALETTE[0]]);
+    expect(w.planned()[0]?.colors).toEqual([RED]);
     const flat = setup();
     flat.show(2 * S);
     await flat.told({ path: 4 });
@@ -368,5 +370,103 @@ describe("overlay module", () => {
       w.show(3 * S);
       await w.told({ failed: null, path: 4, goals: 1, tNs: 3 * S });
     }
+  });
+
+  /** Two goals and two planned paths at 2 s, the second goal and path alone at 3 s. */
+  const two: Answer = (c) => {
+    const all = at(c);
+    const other = <T extends { entry: string }>(item: T | undefined, entry: string) => ({
+      ...(item as T),
+      entry,
+    });
+    const goals = [...all.goals, other(all.goals[0], "other_goal")];
+    const paths = [...all.paths, other(all.paths[0], "other_plan")];
+    const from = Number(c.query.get("t")) === 3 * S ? 1 : 0;
+    return Response.json({ goals: goals.slice(from), paths: paths.slice(from) });
+  };
+
+  it("keeps the colour of a topic whatever else there is, and hides surplus goals", async () => {
+    const w = setup({ overlays: two });
+    const goalColors = () => {
+      const last = new Map<number, Vec3>();
+      for (const [id, color] of w.renderer.set_asset_color.mock.calls as unknown[][]) {
+        last.set(id as number, color as Vec3);
+      }
+      return [...last.values()];
+    };
+    w.show(2 * S);
+    await w.told({ goals: 2, paths: 2 });
+    expect(w.planned().map((l) => l.colors)).toEqual([[RED], [GREEN]]);
+    expect(goalColors()).toEqual([RED, RED, GREEN, GREEN]);
+    w.show(3 * S);
+    await w.told({ goals: 1, paths: 1, tNs: 3 * S });
+    expect(w.planned().map((l) => l.colors)).toEqual([[GREEN]]);
+    expect(goalColors().slice(0, 2)).toEqual([GREEN, GREEN]);
+    expect(w.visible()).toEqual([true, true, false, false]);
+  });
+
+  it("does not draw what it began while playing after a pause and a seek", async () => {
+    const held: (() => void)[] = [];
+    const w = setup({
+      overlays: (c) => new Promise((r) => held.push(() => r(Response.json(at(c))))),
+    });
+    w.show(2 * S, { playing: true });
+    await vi.waitFor(() => expect(held).toHaveLength(1));
+    w.show(4 * S);
+    await vi.waitFor(() => expect(held).toHaveLength(2));
+    held[0]?.();
+    await pause();
+    expect(w.planned()).toEqual([]);
+    held[1]?.();
+    await w.told({ tNs: 4 * S });
+  });
+
+  it("gives up on a track the server refuses, until there is a new source", async () => {
+    const w = setup({ pose: () => apiErrorResponse(400, "invalid_request") });
+    for (const s of [2, 3, 4]) {
+      w.show(s * S);
+      await w.told({ tNs: s * S, failed: "invalid_request", loading: false });
+    }
+    expect(w.of_("/pose")).toHaveLength(1);
+    // the banner is about the path: it goes with it
+    w.show(4 * S, { showPath: false });
+    await w.told({ failed: null });
+    w.show(4 * S);
+    await w.told({ failed: "invalid_request" });
+    expect(w.of_("/pose")).toHaveLength(1);
+    w.sendSource();
+    w.show(4 * S);
+    await vi.waitFor(() => expect(w.of_("/pose")).toHaveLength(2));
+  });
+
+  it("draws the path in one colour when the Color field cannot colour it", async () => {
+    const w = setup(
+      {
+        pose: (c) => (c.query.has("color") ? apiErrorResponse(400, "invalid_request") : track()),
+      },
+      { color: "events.text" },
+    );
+    w.show(2 * S);
+    await w.told({ path: 4, failed: null, loading: false });
+    expect(w.driven()[0]?.colors).toEqual([FLAT_COLOR]);
+    expect(w.of_("/pose").map((c) => c.query.get("color"))).toEqual(["events.text", null]);
+  });
+
+  it("is loading while it tries again", async () => {
+    let fails = true;
+    const held: (() => void)[] = [];
+    const answer: Answer = (c) =>
+      fails
+        ? apiErrorResponse(500, "internal")
+        : new Promise((r) => held.push(() => r(Response.json(at(c)))));
+    const w = setup({ overlays: answer });
+    w.show(2 * S);
+    await w.told({ failed: "internal", loading: false });
+    fails = false;
+    w.show(3 * S);
+    await w.told({ failed: "internal", loading: true });
+    await vi.waitFor(() => expect(held).toHaveLength(1));
+    held[0]?.();
+    await w.told({ failed: null, loading: false });
   });
 });

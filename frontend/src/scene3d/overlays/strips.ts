@@ -7,6 +7,7 @@ import { SCENE3D_SETTINGS as SETTINGS } from "../config";
 import type { Vec3 } from "../protocol";
 import { rosToWorld } from "../robot/transform";
 import type { LineDescription, Renderer } from "../worker/rendererApi";
+import type { OverlayColors } from "./messages";
 import { thinPath } from "./thin";
 
 /** The driven path without a field on the Color shelf, sRGB. */
@@ -67,14 +68,17 @@ export function drivenLines(track: Table, color: "c" | "t_ns" | null): LineDescr
     );
 }
 
-/** The planned paths, each in the colour of `palette` of its place in the list, as on Map 2D. */
+/** The planned paths, each in the colour of its topic. */
 export function plannedLines(
   paths: readonly ScenePath[],
-  palette: readonly Vec3[],
+  colors: OverlayColors["paths"],
 ): LineDescription[] {
-  return paths.flatMap((path, i) => {
+  const seen = new Map<string, number>();
+  return paths.flatMap((path) => {
+    const nth = seen.get(path.entry) ?? 0;
+    seen.set(path.entry, nth + 1);
     const points = path.points.map((p) => (p.every(Number.isFinite) ? rosToWorld(p) : null));
-    const color = palette[i % palette.length] ?? FLAT_COLOR;
+    const color = colors[path.entry]?.[nth] ?? FLAT_COLOR;
     return thinPath(points, SETTINGS.maxPathPoints)
       .filter((strip) => strip.length > 1)
       .map((strip) => line(strip, [color], PLANNED_WIDTH_PX));

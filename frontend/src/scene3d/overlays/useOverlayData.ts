@@ -1,6 +1,6 @@
 // Tells the overlay module of the render worker which session the path and the markers come from,
 // which time to show them at and whether to. The module fetches them (worker/overlayModule.ts).
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useSessionStore } from "../../app/stores/sessionStore";
 import { useTimeStore } from "../../app/stores/timeStore";
 import { themeColors } from "../../app/ui/themeColors";
@@ -11,7 +11,13 @@ import type { RenderWorker } from "../host/useRenderWorker";
 import type { Vec3 } from "../protocol";
 import { AFTER_END_NS } from "../robot/pose";
 import { poseEntry } from "../robot/topics";
-import { OVERLAY_MODULE, type OverlayRequest, type OverlayStatus } from "./messages";
+import { overlayColors } from "./colors";
+import {
+  OVERLAY_MODULE,
+  type OverlayColors,
+  type OverlayRequest,
+  type OverlayStatus,
+} from "./messages";
 
 /** What the hook needs of the render worker. */
 export type OverlayScene = Pick<RenderWorker, "status" | "post" | "onModule">;
@@ -39,6 +45,11 @@ export function useOverlayData(
   const pose = poseEntry(ctx) ?? null;
   const { startNs, endNs } = ctx;
   const [status, setStatus] = useState<OverlayStatus | null>(null);
+  // as text: the source is sent again only when a colour changes, not with every new object
+  const colors = useMemo(
+    () => JSON.stringify(overlayColors(ctx, pose, themeColors().categorical.map(fromHex))),
+    [ctx, pose],
+  );
 
   const { post, onModule } = scene;
   const isReady = scene.status === "ready";
@@ -55,13 +66,13 @@ export function useOverlayData(
       poseEntry: pose,
       color,
       window: { t0_ns: startNs, t1_ns: endNs + AFTER_END_NS },
-      palette: themeColors().categorical.map(fromHex),
+      colors: JSON.parse(colors) as OverlayColors,
     });
     return () => {
       send({ type: "hide" });
       setStatus(null);
     };
-  }, [post, isReady, sessionKey, pose, color, startNs, endNs]);
+  }, [post, isReady, sessionKey, pose, color, colors, startNs, endNs]);
 
   // after the source, and again when there is a new one: it comes with nothing shown
   useEffect(() => {
@@ -77,7 +88,7 @@ export function useOverlayData(
       };
       post({ type: "module", name: OVERLAY_MODULE, payload });
     });
-  }, [post, isReady, sessionKey, pose, color, startNs, endNs, showPath, showMarkers]);
+  }, [post, isReady, sessionKey, pose, color, colors, startNs, endNs, showPath, showMarkers]);
 
   return status;
 }
