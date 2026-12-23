@@ -9,9 +9,9 @@ import type { RobotRequest, RobotStatus } from "../robot/messages";
 import { AFTER_END_NS, poseAt, sampleNs } from "../robot/pose";
 import { poseInWorld } from "../robot/transform";
 import { meshUrl, URDF_URL, visualColor } from "../robot/urdf";
+import { goesOn, isTimeOf, StaleTimer } from "./follow";
 import type { Mesh, Pose, RendererApi, SceneModule, UrdfGeometry, UrdfRobot } from "./rendererApi";
 
-const NS_PER_S = 1e9;
 const IDENTITY: Pose = { linear: [0, 0, 0], rotational: [0, 0, 0, 1] };
 
 type Source = Extract<RobotRequest, { type: "source" }>;
@@ -81,7 +81,10 @@ class Robot {
   private work: AbortController | null = null;
   /** The time of the robot in the picture, null while it is hidden. */
   private drawnNs: number | null = null;
-  private staleTimer: ReturnType<typeof setTimeout> | undefined;
+  private readonly stale = new StaleTimer(() => {
+    this.hide();
+    this.tell({ state: "loading" });
+  });
   private told = "";
 
   constructor(private readonly api: RendererApi) {}
@@ -308,28 +311,10 @@ class Robot {
     this.api.invalidate();
   }
 
-  /** Whether the picture has the robot of the asked time; while playing it may lag a moment. */
-  private isCurrent(): boolean {
-    const { drawnNs, want } = this;
-    if (drawnNs === null || !want || want.tNs === null) return false;
-    const behind = want.tNs - drawnNs;
-    return (
-      behind === 0 || (want.playing && behind > 0 && behind <= SETTINGS.playbackLagS * NS_PER_S)
-    );
-  }
-
-  /** Runs the timer that hides the robot of another time than the asked one. */
+  /** Starts or stops the wait after which the robot of another time than the asked one goes. */
   private watch(): void {
-    if (this.drawnNs === null || this.isCurrent()) {
-      clearTimeout(this.staleTimer);
-      this.staleTimer = undefined;
-    } else {
-      this.staleTimer ??= setTimeout(() => {
-        this.staleTimer = undefined;
-        this.hide();
-        this.tell({ state: "loading" });
-      }, SETTINGS.staleNoteDelayMs);
-    }
+    const { drawnNs, want } = this;
+    this.stale.watch(drawnNs !== null && !(want && isTimeOf(drawnNs, want)));
   }
 
   /** Tells the page what changed. */
@@ -339,11 +324,4 @@ class Robot {
     this.told = text;
     this.api.send(status);
   }
-}
-
-/** Whether work on `before` is on the way to `next` too: the same time, or playing forward. */
-function goesOn(before: Show, next: Show): boolean {
-  if (before.tNs === next.tNs) return true;
-  if (before.tNs === null || next.tNs === null) return false;
-  return (before.playing || next.playing) && next.tNs > before.tNs;
 }

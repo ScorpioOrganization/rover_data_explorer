@@ -227,6 +227,19 @@ anew, unless the network or the server failed. The pose topic is the first one w
 (`robot_pose` first). The renderer lights the robot from above, so faces turned away from that
 light are nearly black on the dark background.
 
+**Path and markers.** With `showPath` the whole driven path of the session is a line, broken where
+the pose topic was silent for longer than its hold; over `maxPathPoints` it is thinned. It is
+coloured through viridis by the field on the Color shelf (gray where it has no value) over the
+range of the path. Without a field, or with one that cannot colour it (a text or a list), it is
+white. The latest planned path of each path topic at or before the playhead is drawn too. With
+`showMarkers` the latest goal of each goal topic at or before the playhead is a sphere with a flag
+pole of 1.5 m. Goals and planned paths have the colour their topic has on a new Map 2D, whichever
+topics have a message at that time. Lines are drawn over everything, the map included. Without a
+playhead there are no planned paths and goals. When those of the playhead take longer than
+`staleNoteDelayMs`, the ones of the older time are hidden until they are here. A note says when the
+path or the markers cannot be fetched; a driven path that the server refuses is not asked for again
+until the view is opened anew or its Color field changes.
+
 Linked behaviour: hover in one time view shows the crosshair in all; the playhead is shared; the
 window is shared unless a view pins its own.
 
