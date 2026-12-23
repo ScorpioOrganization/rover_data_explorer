@@ -222,7 +222,8 @@ base_footprint at the last robot pose at or before the playhead, with the joints
 is no robot without a playhead, and it is hidden when the pose topic was silent for longer than its
 hold. Pose and joints of one time are drawn together; when they take longer than
 `staleNoteDelayMs`, the robot of the older time is hidden until they are here. A note says when the
-robot cannot be fetched. The pose topic is the first one with a position that is no goal
+robot cannot be fetched; a model that cannot be loaded is not tried again until the view is opened
+anew, unless the network or the server failed. The pose topic is the first one with a position that is no goal
 (`robot_pose` first). The renderer lights the robot from above, so faces turned away from that
 light are nearly black on the dark background.
 

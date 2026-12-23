@@ -51,7 +51,11 @@ const track = () =>
 
 type Answer = (c: FetchCall) => Response | Promise<Response>;
 
-function setup(routes: { pose?: Answer; joints?: Answer; urdf?: Answer } = {}, joint = true) {
+function setup(
+  routes: { pose?: Answer; joints?: Answer; urdf?: Answer } = {},
+  joint = true,
+  topics: { t1_ns?: number; holdNs?: number | null } = {},
+) {
   const fake = fakeR3v();
   const statuses: RobotStatus[] = [];
   const report = vi.fn();
@@ -79,8 +83,8 @@ function setup(routes: { pose?: Answer; joints?: Answer; urdf?: Answer } = {}, j
       sessionKey: "k",
       poseEntry: "robot_pose",
       jointEntry: joint ? "joint_states" : null,
-      window: { t0_ns: S, t1_ns: 3 * S + 1 },
-      holdNs: S,
+      window: { t0_ns: S, t1_ns: topics.t1_ns ?? 3 * S + 1 },
+      holdNs: topics.holdNs === undefined ? S : topics.holdNs,
     });
   source();
   const show = (tNs: number | null, playing = false) => send({ type: "show", tNs, playing });
@@ -168,6 +172,43 @@ describe("robot module", () => {
     await w.told({ state: "hidden", tNs: null });
   });
 
+  /** Poses every 0.1 s from 1 s to 100 s, x in tenths of a second; a long window is thinned. */
+  const thinned: Answer = (c) => {
+    const [t0, t1] = [Number(c.query.get("t0")), Number(c.query.get("t1"))];
+    let tenths = Array.from({ length: 991 }, (_, i) => i + 10).filter(
+      (i) => i * (S / 10) >= t0 && i * (S / 10) < t1,
+    );
+    if (tenths.length > 100) tenths = tenths.filter((i, n) => n % 100 === 0 || i === 1000);
+    const fill = (v: number) => f64(tenths.map(() => v));
+    return arrowResponse(
+      arrowTable({
+        t_ns: i64(tenths.map((i) => i * (S / 10))),
+        x: f64(tenths),
+        y: fill(0),
+        z: fill(0),
+        qx: fill(0),
+        qy: fill(0),
+        qz: fill(0),
+        qw: fill(1),
+        segment: u32(tenths.map(() => 0)),
+      }),
+    );
+  };
+
+  it("draws the pose of the playhead, not the last one of the thinned track", async () => {
+    for (const holdNs of [S, null]) {
+      const w = setup({ pose: thinned }, true, { t1_ns: 100 * S + 1, holdNs });
+      w.show(19 * S);
+      await w.told({ state: "shown", position: rosToWorld([190, 0, 0]) });
+      // the thinned track, then the stretch from its last sample before the playhead
+      const asked = w
+        .of_("/pose")
+        .map((c) => Number(c.query.get("t1")) - Number(c.query.get("t0")));
+      expect(asked).toHaveLength(2);
+      expect(asked[1]).toBeLessThan(9 * S);
+    }
+  });
+
   it("does not draw an answer that is out of date", async () => {
     const held: ((r: Response) => void)[] = [];
     const w = setup({ joints: () => new Promise((r) => held.push(r)) });
@@ -227,18 +268,33 @@ describe("robot module", () => {
     await w.told({ state: "shown", tNs: 2 * S });
   });
 
-  it("reports a model that cannot be loaded", async () => {
-    let fails = true;
-    const w = setup({
-      urdf: () => (fails ? new Response("", { status: 404 }) : new Response("<robot/>")),
-    });
+  it("gives up on a model that cannot be loaded, and reports it once", async () => {
+    const w = setup({ urdf: () => new Response("", { status: 404 }) });
     w.show(2 * S);
-    await w.told({ state: "failed" });
+    await w.told({ state: "failed", code: "robot_model" });
+    w.show(3 * S);
+    await pause();
+    w.source();
+    w.show(2 * S);
+    await w.told({ state: "failed", code: "robot_model" });
+    expect(w.of_(".urdf")).toHaveLength(1);
     expect(w.report).toHaveBeenCalledTimes(1);
     expect(w.renderer.upload_asset).not.toHaveBeenCalled();
-    fails = false;
-    w.show(3 * S);
-    await w.told({ state: "shown" });
+  });
+
+  it("loads the model again after a failure that may pass", async () => {
+    for (const failure of [
+      () => new Response("", { status: 503 }),
+      () => Promise.reject(new TypeError("offline")),
+    ]) {
+      let fails = true;
+      const w = setup({ urdf: () => (fails ? failure() : new Response("<robot/>")) });
+      w.show(2 * S);
+      await w.told({ state: "failed", code: "robot_model" });
+      fails = false;
+      w.show(3 * S);
+      await w.told({ state: "shown" });
+    }
   });
 
   it("removes what it uploaded when a part does not fit", async () => {

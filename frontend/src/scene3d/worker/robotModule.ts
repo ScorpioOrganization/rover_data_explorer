@@ -6,7 +6,7 @@ import type { Table } from "apache-arrow";
 import { ApiError, fetchSceneJoints, fetchScenePose } from "../../data/api";
 import { SCENE3D_SETTINGS as SETTINGS } from "../config";
 import type { RobotRequest, RobotStatus } from "../robot/messages";
-import { poseAt } from "../robot/pose";
+import { AFTER_END_NS, poseAt, sampleNs } from "../robot/pose";
 import { poseInWorld } from "../robot/transform";
 import { meshUrl, URDF_URL, visualColor } from "../robot/urdf";
 import type { Mesh, Pose, RendererApi, SceneModule, UrdfGeometry, UrdfRobot } from "./rendererApi";
@@ -42,11 +42,27 @@ async function live<T>(signal: AbortSignal, request: Promise<T>): Promise<T> {
   return answer;
 }
 
+/** A failure that may pass: the network, or a server that cannot answer now. */
+class Transient extends Error {}
+
+/** The model could not be loaded; reported when it happened. */
+class ModelFailed extends Error {}
+
 async function get(url: string): Promise<Response> {
-  const response = await fetch(url);
-  if (!response.ok) throw new Error(`${url}: ${response.status}`);
+  const response = await fetch(url).catch((e: unknown) => {
+    throw new Transient(`${url}: ${String(e)}`);
+  });
+  if (!response.ok) {
+    const Failure = response.status >= 500 ? Transient : Error;
+    throw new Failure(`${url}: ${response.status}`);
+  }
   return response;
 }
+
+const bytesAt = async (url: string): Promise<ArrayBuffer> =>
+  (await get(url)).arrayBuffer().catch((e: unknown) => {
+    throw new Transient(`${url}: ${String(e)}`);
+  });
 
 export function robotModule(api: RendererApi): SceneModule {
   const robot = new Robot(api);
@@ -117,6 +133,8 @@ class Robot {
         this.hide();
         if (e instanceof ApiError) {
           this.tell({ state: "failed", code: e.code });
+        } else if (e instanceof ModelFailed) {
+          this.tell({ state: "failed", code: "robot_model" });
         } else {
           this.tell({ state: "failed", code: "robot_model" });
           this.api.report(e);
@@ -152,14 +170,34 @@ class Robot {
       this.tell({ state: "hidden", tNs });
       return;
     }
-    const { sessionKey, jointEntry } = source;
-    const joints =
-      jointEntry === null
-        ? null
-        : await live(signal, fetchSceneJoints(sessionKey, jointEntry, tNs, signal));
+    // the track is thinned in a long session: the pose itself is in the stretch from its last
+    // sample before the playhead
+    const from = sampleNs(track, tNs) ?? tNs;
+    const { sessionKey, poseEntry, jointEntry } = source;
+    const [stretch, joints] = await live(
+      signal,
+      Promise.all([
+        fetchScenePose(
+          sessionKey,
+          {
+            entry: poseEntry,
+            window: { t0_ns: from - AFTER_END_NS, t1_ns: tNs + AFTER_END_NS },
+            maxPoints: SETTINGS.maxPathPoints,
+          },
+          signal,
+        ),
+        jointEntry === null ? null : fetchSceneJoints(sessionKey, jointEntry, tNs, signal),
+      ]),
+    );
+    const exact = poseAt(stretch, tNs, source.holdNs ?? Infinity);
+    if (!exact) {
+      this.hide();
+      this.tell({ state: "hidden", tNs });
+      return;
+    }
     // a later request may have hidden the robot because its time has no pose
     if (this.want && this.lacksPose(this.want)) return;
-    this.draw(model, pose, joints?.positions ?? {}, tNs);
+    this.draw(model, exact, joints?.positions ?? {}, tNs);
   }
 
   private trackOf(loaded: Loaded): Promise<Table> {
@@ -178,18 +216,23 @@ class Robot {
     return loaded.trackRequest;
   }
 
-  /** The model is the same for every source: it is loaded and uploaded once. */
+  /**
+   * The model is the same for every source: it is loaded and uploaded once. It is tried again only
+   * after a failure that may pass; any other one stays for the life of the worker.
+   */
   private modelOnce(): Promise<Model> {
     this.model ??= this.loadModel().catch((e: unknown) => {
-      this.model = null;
-      throw e;
+      if (e instanceof Transient) this.model = null;
+      this.api.report(e);
+      throw new ModelFailed();
     });
     return this.model;
   }
 
   private async loadModel(): Promise<Model> {
     const { r3v, renderer } = this.api;
-    const description = r3v.UrdfDescription.read_str(await (await get(URDF_URL)).text());
+    const xml = new TextDecoder().decode(await bytesAt(URDF_URL));
+    const description = r3v.UrdfDescription.read_str(xml);
     try {
       const visuals = description.links.flatMap((link) =>
         link.visuals.map((v, visual) => ({ ...v, link: link.name, visual })),
@@ -199,7 +242,7 @@ class Robot {
         if (geometry.type !== "mesh") return null;
         const url = meshUrl(geometry.filename);
         let bytes = files.get(url);
-        if (!bytes) files.set(url, (bytes = get(url).then((r) => r.arrayBuffer())));
+        if (!bytes) files.set(url, (bytes = bytesAt(url)));
         return bytes;
       };
       const bytes = await Promise.all(visuals.map((v) => bytesOf(v.geometry)));

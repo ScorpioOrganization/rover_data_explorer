@@ -54,6 +54,26 @@ test_sync_keeps_only_visual_meshes_with_relative_names() {
   assert_contains "ok: VERSION matches the files" -
 }
 
+test_sync_removes_self_closing_and_one_line_collisions() {
+  local c out; c="$(make_core)"; out="$c/out"
+  cat >"$c/description/urdf/rover.urdf.xacro" <<'URDF'
+<robot name="t">
+  <link name="arm">
+    <collision name="none"/>
+    <visual><geometry><mesh filename="package://description/meshes/arm.stl" /></geometry></visual>
+    <collision><geometry><box size="1 1 1"/></geometry></collision><visual name="kept"><geometry><sphere radius="1"/></geometry></visual><collision><geometry><box size="2 2 2"/></geometry></collision>
+    <collision />
+    <visual name="after"><geometry><sphere radius="2"/></geometry></visual>
+  </link>
+</robot>
+URDF
+  assert_exit 0 sync "$c" "$out"
+  assert_exit 1 grep -q -e '<collision' -e 'box size' "$out/rover.urdf"
+  assert_contains 'mesh filename="meshes/arm.stl"' "$out/rover.urdf"
+  assert_contains 'name="kept"' "$out/rover.urdf"
+  assert_contains 'name="after"' "$out/rover.urdf"
+}
+
 test_sync_marks_uncommitted_changes_of_the_description() {
   local c out; c="$(make_core)"; out="$c/out"
   echo changed >"$c/description/meshes/arm.stl"

@@ -13,7 +13,8 @@ import { SCENE3D_SETTINGS } from "../config";
 import { followPlayhead } from "../host/followPlayhead";
 import type { RenderWorker } from "../host/useRenderWorker";
 import type { Vec3 } from "../protocol";
-import { AFTER_END_NS, poseEntry } from "../robot/topics";
+import { AFTER_END_NS } from "../robot/pose";
+import { poseEntry } from "../robot/topics";
 import { positionAt } from "./cropFollow";
 import { VOXEL_MODULE, type ColorMode, type VoxelRequest, type VoxelStatus } from "./messages";
 

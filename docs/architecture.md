@@ -330,7 +330,9 @@ no registry line and no change elsewhere.
   file (`--check` compares them without Docker). The robot module of the render worker
   (`scene3d/worker/robotModule.ts`) uploads one asset per visual and places them with
   `UrdfRobot.feed_sensor_input`: base_footprint at the pose of `robot_pose`
-  (`GET .../scene/pose`, fetched once), joints by name from `joint_states`
+  (`GET .../scene/pose`: the thinned track of the session once, then per step of the playhead the
+  stretch from its last sample before the playhead, so the drawn pose is not a thinned one), joints
+  by name from `joint_states`
   (`GET .../scene/joints`, per step of the playhead), ROS `(x, y, z)` to the renderer's
   `(x, z, -y)`. The hold of the pose topic is that of Map 2D (`views/map2d/hold.ts`). URDF colours
   are sRGB and are converted to the linear RGB of `set_asset_color`.

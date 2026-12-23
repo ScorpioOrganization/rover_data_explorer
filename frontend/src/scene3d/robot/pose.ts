@@ -4,6 +4,9 @@ import { isHeld } from "../../views/map2d/hold";
 import { numCol } from "../../views/common2d/arrow";
 import type { Pose } from "../worker/rendererApi";
 
+/** Added to the end of a window of poses: it is half open and times are doubles. */
+export const AFTER_END_NS = 1024;
+
 const COLUMNS = ["t_ns", "x", "y", "z", "qx", "qy", "qz", "qw", "segment"] as const;
 type Columns = Record<(typeof COLUMNS)[number], (number | null)[]>;
 
@@ -19,19 +22,30 @@ function columnsOf(track: Table): Columns {
   return c;
 }
 
+/** The index of the last sample not after `ns` (times ascending), -1 before the first one. */
+function lastAt(c: Columns, rows: number, ns: number): number {
+  let [low, high] = [0, rows];
+  while (low < high) {
+    const mid = (low + high) >> 1;
+    if ((c.t_ns[mid] ?? Infinity) <= ns) low = mid + 1;
+    else high = mid;
+  }
+  return low - 1;
+}
+
+/** The time of the last sample not after `ns`, null before the first one. */
+export function sampleNs(track: Table, ns: number): number | null {
+  const c = columnsOf(track);
+  return c.t_ns[lastAt(c, track.numRows, ns)] ?? null;
+}
+
 /**
  * The pose in the ROS map frame of the last sample not after `ns` (times ascending); null before
  * the first one and, as on Map 2D, when the topic was silent for longer than `holdNs`.
  */
 export function poseAt(track: Table, ns: number, holdNs: number): Pose | null {
   const c = columnsOf(track);
-  let [low, high] = [0, track.numRows];
-  while (low < high) {
-    const mid = (low + high) >> 1;
-    if ((c.t_ns[mid] ?? Infinity) <= ns) low = mid + 1;
-    else high = mid;
-  }
-  const i = low - 1;
+  const i = lastAt(c, track.numRows, ns);
   const [time, x, y, z] = [c.t_ns[i], c.x[i], c.y[i], c.z[i]];
   if (typeof time !== "number" || typeof x !== "number" || typeof y !== "number") return null;
   const continues = i + 1 < track.numRows && c.segment[i + 1] === c.segment[i];

@@ -72,9 +72,11 @@ docker run --rm -v "$description:/description:ro" "$IMAGE" bash -c '
   xacro /description/urdf/rover.urdf.xacro
 ' >"$tmp/xacro.urdf"
 
-# Collision geometry is not drawn.
-sed -e '/<collision[ >]/,/<\/collision>/d' \
-  -e 's|package://description/meshes/|meshes/|g' "$tmp/xacro.urdf" >"$tmp/$URDF"
+# Collision geometry is not drawn. A tag may be on one line, several to a line or self closing;
+# one named in a comment does not count, so comments are matched first and kept.
+perl -0pe 's{(<!--.*?-->)|[ \t]*(?:<collision\b[^>]*/>|<collision\b[^>]*>.*?</collision\s*>)[ \t]*\n?}
+    {$1 // ""}ges;
+  s{package://description/meshes/}{meshes/}g' "$tmp/xacro.urdf" >"$tmp/$URDF"
 rm "$tmp/xacro.urdf"
 
 if grep -q 'package://' "$tmp/$URDF"; then

@@ -8,7 +8,8 @@ import type { SchemaContext } from "../../model/schemaContext";
 import { followPlayhead } from "../host/followPlayhead";
 import type { RenderWorker } from "../host/useRenderWorker";
 import { ROBOT_MODULE, type RobotRequest, type RobotStatus } from "./messages";
-import { AFTER_END_NS, jointEntry, poseEntry } from "./topics";
+import { AFTER_END_NS } from "./pose";
+import { jointEntry, poseEntry } from "./topics";
 
 /** What the hook needs of the render worker. */
 export type RobotScene = Pick<RenderWorker, "status" | "post" | "onModule">;
