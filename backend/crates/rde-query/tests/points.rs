@@ -405,7 +405,9 @@ fn scenes_in_3d_are_unsupported_for_now() {
     let mut scene = map2d(PX, PY, None, None);
     scene.kind = rde_model::ViewKind::Scene3d;
     let e = q.run(&req(scene.clone(), w)).unwrap_err();
-    assert!(matches!(&e, QueryError::Unsupported(t) if t == "scene3d arrives in M6"));
+    assert!(
+        matches!(&e, QueryError::Unsupported(t) if t == "scene3d has no query, see /voxels and /scene")
+    );
     let e = q
         .export(&req(scene, w), ExportFormat::Csv, &mut Vec::new())
         .unwrap_err();

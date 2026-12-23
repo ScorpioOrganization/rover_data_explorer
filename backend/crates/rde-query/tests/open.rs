@@ -236,7 +236,7 @@ fn later_kinds_are_unsupported_and_conditions_apply() {
     req.view.kind = rde_model::ViewKind::Scene3d;
     let e = q.run(&req).unwrap_err();
     assert!(
-        matches!(&e, QueryError::Unsupported(t) if t == "scene3d arrives in M6"),
+        matches!(&e, QueryError::Unsupported(t) if t == "scene3d has no query, see /voxels and /scene"),
         "{e:?}"
     );
     let mut req = ts_request(&["vesc1_current.data"], (0.0, 600.0), 1000);

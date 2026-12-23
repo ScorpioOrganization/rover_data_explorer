@@ -100,7 +100,7 @@ fn run_kind(
         | ViewKind::Histogram
         | ViewKind::Summary => two_d(ctx, req, keep),
         ViewKind::Scene3d => Err(QueryError::Unsupported(format!(
-            "{} arrives in M6",
+            "{} has no query, see /voxels and /scene",
             kind_name(req.view.kind)
         ))),
     }

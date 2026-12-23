@@ -538,7 +538,7 @@ pub(crate) fn export(
     let kind = req.view.kind;
     if kind == ViewKind::Scene3d {
         return Err(QueryError::Unsupported(format!(
-            "export of {} arrives in M6",
+            "{} has no query, see /voxels and /scene",
             kind_name(kind)
         )));
     }
