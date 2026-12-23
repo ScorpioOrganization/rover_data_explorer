@@ -32,8 +32,9 @@ export type VoxelRequest =
 export type VoxelStatus =
   | { state: "loading" }
   /**
-   * tNs: the asked time; crop: the full detail box, null without one; isPartial: the box is left
-   * out because it did not fit.
+   * tNs: the time of the map that is drawn; isCurrent: it is the asked one, else that one is still
+   * on its way; crop: the full detail box, null without one; isPartial: the box is left out because
+   * it did not fit.
    */
   | {
       state: "shown";
@@ -41,11 +42,16 @@ export type VoxelStatus =
       lod: number;
       crop: CropBox | null;
       isPartial: boolean;
+      isCurrent: boolean;
     }
   /**
    * No map can be trusted at this time (409 voxels_invalid, docs/api.md), so nothing is drawn. The
    * stretch is half open; t1Ns is null after the last voxel message (reason "no_data").
    */
   | { state: "invalid"; reason: string; t0Ns: number; t1Ns: number | null }
-  /** code: of the API error, or "too_large" for a map no request gets. */
-  | { state: "failed"; code: string };
+  /**
+   * code: of the API error, or "too_large" for a map no request gets, or "no_level" when a stretch
+   * of another resolution may lack the coarse levels. mapNs: the time of the older map that is
+   * still drawn, null without one.
+   */
+  | { state: "failed"; code: string; mapNs: number | null };

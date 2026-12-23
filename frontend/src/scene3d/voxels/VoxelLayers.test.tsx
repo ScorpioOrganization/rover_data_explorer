@@ -198,6 +198,7 @@ describe("voxel notes", () => {
     lod: 0,
     crop: null,
     isPartial: false,
+    isCurrent: true,
   };
 
   it("says while the map loads, and nothing once it is shown", async () => {
@@ -219,13 +220,45 @@ describe("voxel notes", () => {
 
   it("has clear texts for a map that is too large and for an entry without a voxel cache", async () => {
     const w = await started();
-    w.tell({ state: "failed", code: "too_large" });
+    w.tell({ state: "failed", code: "no_level", mapNs: null });
+    expect(screen.getByRole("status")).toHaveTextContent("another resolution");
+    w.tell({ state: "failed", code: "too_large", mapNs: null });
     expect(screen.getByRole("status")).toHaveTextContent("too large");
-    w.tell({ state: "failed", code: "network" });
+    w.tell({ state: "failed", code: "network", mapNs: null });
     expect(screen.getByRole("status")).toHaveTextContent("The server does not answer");
     w.unmount();
     await started({ [`GET ${VOXELS}/info`]: () => apiErrorResponse(400, "unsupported") });
     expect(screen.getByRole("status")).toHaveTextContent("voxel map of this session was not built");
+  });
+
+  it("says of what time the picture is when the asked map takes a while", async () => {
+    const w = await started();
+    const old: VoxelStatus = { ...shown, tNs: T0 + 5 * S, isCurrent: false };
+    w.tell(old);
+    await pass(SCENE3D_SETTINGS.staleNoteDelayMs - 1);
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.getByTestId("scene3d-voxels")).toHaveAttribute("data-current", "false");
+    // a map in time starts the wait again
+    w.tell(shown);
+    w.tell(old);
+    await pass(SCENE3D_SETTINGS.staleNoteDelayMs - 1);
+    expect(screen.queryByRole("status")).toBeNull();
+    await pass(1);
+    expect(screen.getByRole("status")).toHaveTextContent(
+      /Loading the voxel map of the playhead\. The picture shows the map of .*:25\./,
+    );
+    w.tell({ ...old, tNs: null });
+    expect(screen.getByRole("status")).toHaveTextContent("map of the end of the session");
+    w.tell(shown);
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+
+  it("says of what time the picture is after the changes failed to load", async () => {
+    const w = await started();
+    w.tell({ state: "failed", code: "network", mapNs: T0 + 5 * S });
+    expect(screen.getByRole("status")).toHaveTextContent(
+      /The server does not answer.*The picture shows the map of .*:25\./,
+    );
   });
 
   it("takes the size error back once a whole map is shown", async () => {

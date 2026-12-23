@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { blockBytes, blocksOf, deltaBytes } from "../../test/voxelBytes";
-import { cropBlocks, parseDeltas } from "./deltas";
+import { countVoxels, cropBlocks, parseDeltas } from "./deltas";
 import type { CropBox } from "./lod";
 
 const ALL = 0xffffffff;
@@ -72,5 +72,13 @@ describe("cropBlocks", () => {
     const thin: CropBox = { min: [0.25, 0, 0], max: [0.25, 9, 9] };
     const [block] = blocksOf(cropBlocks(blockBytes([0, 0, 0, ALL]), 0.5, thin, "inside"));
     expect(block?.[3]).toBe(0x11111111);
+  });
+});
+
+describe("countVoxels", () => {
+  it("counts the bits of all masks", () => {
+    expect(countVoxels(new Uint8Array())).toBe(0);
+    const blocks = blockBytes([-1, -1, -1, 0], [0, 0, 0, 0xffffffff], [4, 0, 0, 0x80000001]);
+    expect(countVoxels(blocks)).toBe(34);
   });
 });

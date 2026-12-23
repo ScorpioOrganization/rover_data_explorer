@@ -94,11 +94,12 @@ async function seek(page: Page, seconds: number): Promise<void> {
   await page.mouse.click(box.x + (box.width * seconds) / LENGTH_S, box.y + box.height / 2);
 }
 
-/** Waits until the map of another time than `before` is shown; returns its time. */
+/** Waits until the asked map, of another time than `before`, is shown; returns its time. */
 async function shownAfter(page: Page, before: string | null): Promise<string> {
   await expect(voxels(page)).toHaveAttribute("data-state", "shown");
   const time = () => voxels(page).getAttribute("data-time-ns");
   await expect.poll(time).not.toBe(before);
+  await expect(voxels(page)).toHaveAttribute("data-current", "true");
   return (await time()) ?? "";
 }
 
@@ -156,7 +157,8 @@ async function play(page: Page, ms: number): Promise<void> {
     .poll(
       async () => {
         const now = (await voxels(page).getAttribute("data-time-ns")) ?? "";
-        const isResting = now !== "" && now === last;
+        const isCurrent = (await voxels(page).getAttribute("data-current")) === "true";
+        const isResting = isCurrent && now !== "" && now === last;
         last = now;
         return isResting;
       },
@@ -195,6 +197,27 @@ test("scrubbing over the first FULL changes the picture", async ({ page }) => {
   await expect(voxels(page)).toHaveAttribute("data-state", "invalid");
   await exportAs(page, "again");
   expect(await difference(page, "before", "again")).toBe(0);
+  expect(errors).toEqual([]);
+});
+
+test("a map that takes a while is not taken for the asked one", async ({ page }) => {
+  const errors = collectErrors(page);
+  await open3d(page);
+  await seek(page, 4.5);
+  const first = await shownAfter(page, "final");
+  let release: () => void = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.context().route("**/voxels/*/state?*", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await seek(page, 12.5);
+  await expect(voxels(page)).toHaveAttribute("data-current", "false");
+  await expect(voxels(page)).toHaveAttribute("data-time-ns", first);
+  await expect(voxels(page)).toContainText("The picture shows the map of");
+  release();
+  await shownAfter(page, first);
+  await expect(voxels(page)).toHaveText("");
   expect(errors).toEqual([]);
 });
 

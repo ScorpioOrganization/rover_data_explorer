@@ -105,6 +105,9 @@ const edgeOf = (c: FetchCall | undefined) => {
   return crop ? (crop[3] ?? 0) - (crop[0] ?? 0) : null;
 };
 
+/** Lets the answers that are ready arrive. */
+const pause = () => new Promise((r) => setTimeout(r, 10));
+
 beforeEach(() => void vi.restoreAllMocks());
 
 describe("voxel module", () => {
@@ -206,7 +209,14 @@ describe("voxel module", () => {
       [String(5 * S), String(9 * S)],
       ["6000000001", String(9 * S)],
     ]);
-    expect(w.tesselators[0]?.update_input_bytes).toHaveBeenCalledTimes(2);
+    // both parts at once
+    const applied = w.tesselators[0]?.update_input_bytes.mock.calls ?? [];
+    expect(applied.map(([bytes]) => blocksOf(bytes as Uint8Array))).toEqual([
+      [
+        [0, 0, 0, 1],
+        [4, 0, 0, 1],
+      ],
+    ]);
   });
 
   it("refetches state when a break record arrives", async () => {
@@ -369,7 +379,7 @@ describe("voxel module", () => {
     });
     w.show(5 * S);
     await vi.waitFor(() =>
-      expect(w.statuses.at(-1)).toEqual({ state: "failed", code: "too_large" }),
+      expect(w.statuses.at(-1)).toEqual({ state: "failed", code: "too_large", mapNs: null }),
     );
     expect(w.report.mock.calls[0]?.[0]).toMatchObject({ code: "layer_too_large" });
     expect(
@@ -531,7 +541,7 @@ describe("voxel module", () => {
     down = true;
     w.show(6 * S);
     await vi.waitFor(() =>
-      expect(w.statuses.at(-1)).toEqual({ state: "failed", code: "internal" }),
+      expect(w.statuses.at(-1)).toEqual({ state: "failed", code: "internal", mapNs: null }),
     );
     expect(w.renderer.clear_geometry_layer).toHaveBeenLastCalledWith(0);
     down = false;
@@ -548,7 +558,8 @@ describe("voxel module", () => {
     await w.shown(5 * S);
     w.show(6 * S, { playing: true });
     await vi.waitFor(() =>
-      expect(w.statuses.at(-1)).toEqual({ state: "failed", code: "internal" }),
+      // the page says of what time the picture is
+      expect(w.statuses.at(-1)).toEqual({ state: "failed", code: "internal", mapNs: 5 * S }),
     );
     expect(w.renderer.clear_geometry_layer).not.toHaveBeenCalled();
     down = false;
@@ -558,24 +569,66 @@ describe("voxel module", () => {
     expect(w.states()).toHaveLength(1);
   });
 
-  it("fetches the map again when it was left between two times", async () => {
-    // the deltas of the coarse layer arrive, those of the detail layer never do
+  it("changes no layer before the deltas of all layers are here", async () => {
+    let answer: (r: Response) => void = () => {};
     const w = setup(
       {
         deltas: (c) =>
           c.query.get("lod") === "1"
             ? new Response(deltaBytes([6_000_000_000n, [[4000, 0, 0, 1]]]))
-            : new Promise<Response>(() => {}),
+            : new Promise<Response>((resolve) => (answer = resolve)),
+      },
+      info(BIG),
+    );
+    const updates = () => w.tesselators.map((t) => t.update_input_bytes.mock.calls.length);
+    w.show(5 * S);
+    await w.shown(5 * S);
+    w.show(7 * S, { playing: true });
+    await vi.waitFor(() => expect(w.deltas()).toHaveLength(2));
+    await pause();
+    expect(updates()).toEqual([0, 0]);
+    // left before that, the map is still the one of the old time and needs no request
+    w.show(5 * S);
+    await pause();
+    expect(w.states()).toHaveLength(2);
+    expect(w.statuses.at(-1)).toMatchObject({ state: "shown", tNs: 5 * S, isCurrent: true });
+
+    w.show(7 * S, { playing: true });
+    await vi.waitFor(() => expect(w.deltas()).toHaveLength(4));
+    answer(new Response(deltaBytes([6_000_000_000n, [[0, 0, 0, 1]]])));
+    await w.shown(7 * S);
+    expect(updates()).toEqual([1, 1]);
+  });
+
+  it("draws no half of a map when a layer takes no deltas", async () => {
+    const w = setup(
+      {
+        deltas: () =>
+          new Response(
+            deltaBytes([
+              6_000_000_000n,
+              [
+                [0, 0, 0, 1],
+                [4000, 0, 0, 1],
+              ],
+            ]),
+          ),
+        state: (c) =>
+          c.query.get("t") === String(7 * S) ? new Promise<Response>(() => {}) : stateResponse(c),
       },
       info(BIG),
     );
     w.show(5 * S);
     await w.shown(5 * S);
+    w.renderer.clear_geometry_layer.mockClear();
+    w.renderer.update_geometry_layer.mockImplementation((layer: number) => {
+      if (layer === 1) throw new RangeError("too large");
+    });
     w.show(7 * S, { playing: true });
-    const updated = () => w.tesselators.some((t) => t.update_input_bytes.mock.calls.length > 0);
-    await vi.waitFor(() => expect(updated()).toBe(true));
-    w.show(5 * S);
-    await vi.waitFor(() => expect(w.states()).toHaveLength(4));
+    await vi.waitFor(() => expect(w.statuses.at(-1)).toEqual({ state: "loading" }));
+    expect(new Set(w.renderer.clear_geometry_layer.mock.calls.map((c) => c[0]))).toEqual(
+      new Set([0, 1]),
+    );
   });
 
   it("applies no deltas of a step that failed in another layer", async () => {
@@ -629,6 +682,193 @@ describe("voxel module", () => {
     await new Promise((r) => setTimeout(r, 10));
     expect(w.calls).toHaveLength(before);
   });
+
+  it("tells the time of the map that is drawn until the asked one is", async () => {
+    let answer: () => void = () => {};
+    const w = setup({
+      state: (c) =>
+        c.query.get("t") === String(50 * S)
+          ? new Promise<Response>((resolve) => (answer = () => resolve(stateResponse(c))))
+          : stateResponse(c),
+    });
+    w.show(5 * S);
+    await w.shown(5 * S);
+    expect(w.statuses.at(-1)).toMatchObject({ isCurrent: true });
+    w.show(50 * S);
+    expect(w.statuses.at(-1)).toMatchObject({ state: "shown", tNs: 5 * S, isCurrent: false });
+    await vi.waitFor(() => expect(w.states()).toHaveLength(2));
+    answer();
+    await w.shown(50 * S);
+    expect(w.statuses.at(-1)).toMatchObject({ isCurrent: true });
+  });
+
+  it("counts a map as current while playing is a moment ahead of it", async () => {
+    const w = setup({ deltas: () => new Promise<Response>(() => {}) });
+    const lag = SCENE3D_SETTINGS.playbackLagS;
+    w.show(5 * S);
+    await w.shown(5 * S);
+    w.show((5 + lag) * S, { playing: true });
+    expect(w.statuses.at(-1)).toMatchObject({ tNs: 5 * S, isCurrent: true });
+    w.show((5 + lag) * S + 1000, { playing: true });
+    expect(w.statuses.at(-1)).toMatchObject({ tNs: 5 * S, isCurrent: false });
+  });
+
+  it.each([
+    ["is awaited", () => new Promise<Response>(() => {}), "loading"],
+    ["failed", () => apiErrorResponse(500, "internal"), "failed"],
+  ] as const)(
+    "tells the break again when the playhead returns to it while another map %s",
+    async (_, other, between) => {
+      const w = setup({
+        state: (c) =>
+          c.query.get("t") === String(20 * S) ? invalid("sequence_gap", 18 * S, 30 * S) : other(),
+      });
+      const broken = { state: "invalid", reason: "sequence_gap", t0Ns: 18 * S, t1Ns: 30 * S };
+      w.show(20 * S);
+      await vi.waitFor(() => expect(w.statuses.at(-1)).toEqual(broken));
+      w.show(5 * S);
+      await vi.waitFor(() => expect(w.statuses.at(-1)).toMatchObject({ state: between }));
+      w.show(25 * S);
+      await vi.waitFor(() => expect(w.statuses.at(-1)).toEqual(broken));
+      expect(w.states()).toHaveLength(2);
+    },
+  );
+
+  describe("crop box that does not fit", () => {
+    const inside = (w: ReturnType<typeof setup>) =>
+      w
+        .states()
+        .filter((c) => c.query.get("crop_mode") === "inside")
+        .map(edgeOf);
+    /** Boxes with a longer edge than `limit.edge` have too many voxels. */
+    const limited = (limit: { edge: number }) =>
+      setup(
+        {
+          state: (c) =>
+            stateResponse(c, {
+              voxels:
+                c.query.get("crop_mode") === "inside" && (edgeOf(c) ?? 0) > limit.edge
+                  ? SCENE3D_SETTINGS.detailBudgetVoxels + 1
+                  : 100,
+            }),
+        },
+        info(BIG),
+      );
+
+    it("keeps its smaller edge while it stays, at most three halvings below the asked one", async () => {
+      const limit = { edge: 6 };
+      const w = limited(limit);
+      w.show(5 * S);
+      await w.shown(5 * S);
+      w.show(6 * S);
+      await w.shown(6 * S);
+      expect(inside(w)).toEqual([12, 6, 6]);
+      limit.edge = 0;
+      w.show(7 * S);
+      await w.shown(7 * S);
+      expect(inside(w)).toEqual([12, 6, 6, 6, 3, 1.5]);
+      expect(w.statuses.at(-1)).toMatchObject({ crop: null, isPartial: true });
+      // not asked for again at the same place
+      w.show(8 * S);
+      await w.shown(8 * S);
+      expect(inside(w)).toHaveLength(6);
+      expect(w.statuses.at(-1)).toMatchObject({ crop: null, isPartial: true });
+      expect(w.report).toHaveBeenCalledOnce();
+    });
+
+    it("has the asked edge again when it moves", async () => {
+      const limit = { edge: 6 };
+      const w = limited(limit);
+      w.show(5 * S);
+      await w.shown(5 * S);
+      limit.edge = 12;
+      w.show(6 * S, { playing: true, center: [4, 0, 0] });
+      await w.shown(6 * S);
+      expect(inside(w)).toEqual([12, 6, 12]);
+      expect(w.statuses.at(-1)).toMatchObject({ crop: { min: [-2, -6, -6] } });
+    });
+
+    it("comes back after it was left out, once the robot moved on", async () => {
+      const limit = { edge: 0 };
+      const w = limited(limit);
+      w.show(5 * S);
+      await w.shown(5 * S);
+      limit.edge = 12;
+      w.show(6 * S, { playing: true, center: [4, 0, 0] });
+      await w.shown(6 * S);
+      expect(inside(w)).toHaveLength(4);
+      w.show(7 * S, { playing: true, center: [5, 0, 0] });
+      await w.shown(7 * S);
+      expect(inside(w)).toEqual([12, 6, 3, 1.5, 12]);
+      expect(w.statuses.at(-1)).toMatchObject({ isPartial: false });
+    });
+  });
+
+  it("goes on with the newest request after one failed", async () => {
+    let fail: () => void = () => {};
+    const w = setup({
+      state: (c) =>
+        c.query.get("t") === String(5 * S)
+          ? new Promise<Response>((r) => (fail = () => r(apiErrorResponse(500, "internal"))))
+          : stateResponse(c),
+    });
+    w.show(5 * S, { playing: true });
+    await vi.waitFor(() => expect(w.states()).toHaveLength(1));
+    w.show(6 * S, { playing: true });
+    fail();
+    await w.shown(6 * S);
+    expect(w.statuses.some((s) => s.state === "failed")).toBe(true);
+  });
+
+  it("fetches the map again when deltas brought it over its budget", async () => {
+    // one record of full blocks: 32 voxels each
+    const added = SCENE3D_SETTINGS.coarseBudgetVoxels / 10;
+    const many: Block[] = Array.from({ length: added / 32 }, (_, i) => [4 * i, 0, 0, 0xffffffff]);
+    const start = { voxels: SCENE3D_SETTINGS.coarseBudgetVoxels - added };
+    const w = setup({
+      state: (c) => stateResponse(c, start),
+      deltas: () => new Response(deltaBytes([6_000_000_000n, many])),
+    });
+    w.show(5 * S);
+    await w.shown(5 * S);
+    w.show(6 * S, { playing: true });
+    await w.shown(6 * S);
+    expect(w.states()).toHaveLength(1);
+    w.show(7 * S, { playing: true });
+    await w.shown(7 * S);
+    expect(w.states()).toHaveLength(2);
+    expect(w.tesselators[0]?.update_input_bytes).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ["height", 0.02, "too_large"],
+    ["height", 0.05, "no_level"],
+    ["time", 0.05, "no_level"],
+  ] as const)(
+    "tells a level that may be missing from a map too large (%s, %d m before)",
+    async (colorMode, resolution, code) => {
+      const w = setup(
+        {
+          // the box at the recorded resolution is there
+          state: (c) =>
+            c.query.get("crop_mode") === "inside"
+              ? stateResponse(c)
+              : apiErrorResponse(400, "invalid_request"),
+        },
+        info(BIG, {
+          segments: [
+            { t0_ns: S, t1_ns: 50 * S, session: 6, resolution },
+            { t0_ns: 50 * S, t1_ns: 100 * S + 1, session: 7, resolution: 0.02 },
+          ],
+        }),
+      );
+      w.show(5 * S, { colorMode });
+      await vi.waitFor(() =>
+        expect(w.statuses.at(-1)).toEqual({ state: "failed", code, mapNs: null }),
+      );
+      expect(w.report).toHaveBeenCalledTimes(code === "too_large" ? 1 : 0);
+    },
+  );
 
   it("reports a trap of the wasm module to the worker", async () => {
     const w = setup();
@@ -748,15 +988,21 @@ describe("voxel module, time color mode", () => {
     const start = performance.now();
     now.mockReturnValue(start);
     w.show(4 * S, { ...time, playing: true });
-    await new Promise((r) => setTimeout(r, 10));
+    await pause();
     expect(w.states()).toHaveLength(2);
     expect(w.deltas()).toHaveLength(0);
+    // the picture is still the one of 3 s
+    w.show(6 * S, { ...time, playing: true });
+    await pause();
+    expect(w.states()).toHaveLength(2);
+    expect(w.statuses.at(-1)).toMatchObject({ tNs: 3 * S, isCurrent: false });
     now.mockReturnValue(start + SCENE3D_SETTINGS.timeModeRefreshMs + 100);
-    w.show(4 * S + 1, { ...time, playing: true });
-    await w.shown(4 * S + 1);
-    expect(w.states()).toHaveLength(4);
-    w.show(4 * S + 2, time);
-    await w.shown(4 * S + 2);
-    expect(w.states()).toHaveLength(6);
+    w.show(6 * S + 1, { ...time, playing: true });
+    await w.shown(6 * S + 1);
+    expect(w.statuses.at(-1)).toMatchObject({ isCurrent: true });
+    expect(w.states()).toHaveLength(5);
+    w.show(6 * S + 2, time);
+    await w.shown(6 * S + 2);
+    expect(w.states()).toHaveLength(8);
   });
 });

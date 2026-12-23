@@ -15,7 +15,7 @@ import { SCENE3D_SETTINGS as SETTINGS } from "../config";
 import type { Vec3 } from "../protocol";
 import { needsRefetch } from "../voxels/cropFollow";
 import { timeBucketTints, timeBuckets } from "../voxels/colorModes";
-import { cropBlocks, parseDeltas } from "../voxels/deltas";
+import { countVoxels, cropBlocks, parseDeltas } from "../voxels/deltas";
 import { cropAround, planLod, type CropBox, type LodPlan } from "../voxels/lod";
 import type { VoxelRequest, VoxelShow, VoxelStatus } from "../voxels/messages";
 import { CropOutline } from "./cropOutline";
@@ -25,8 +25,13 @@ import type { RendererApi, SceneModule } from "./rendererApi";
 const COARSE = 0;
 const DETAIL = 1;
 const FIRST_BUCKET = 2;
-/** The crop box is halved this many times before the map is drawn without it. */
+/** The asked edge of the crop box is halved this many times before the map is drawn without it. */
 const MAX_SHRINKS = 3;
+/**
+ * Deltas only give an upper bound of the voxels of a map, so a map over its budget by that bound
+ * is fetched again, which counts them, only once this part of the budget was added.
+ */
+const RECOUNT_PART = 0.1;
 const NS_PER_S = 1e9;
 
 interface Source {
@@ -35,8 +40,8 @@ interface Source {
   info: VoxelInfo;
   /** The time of the last update of the map, once it was asked for. */
   end: bigint | null;
-  /** A stretch without a map, from the last 409. */
-  gap: { t0Ns: number; t1Ns: number | null } | null;
+  /** A stretch without a map and why, from the last 409. */
+  gap: { reason: string; t0Ns: number; t1Ns: number | null } | null;
 }
 
 /** A layer that deltas can bring forward. */
@@ -46,18 +51,25 @@ interface Followed {
   voxelSize: number;
   crop: CropBox | null;
   mode: "inside" | "outside";
-  /** The time of its map. */
-  at: bigint;
+  /** Voxels when it was fetched, with those of all deltas since: an upper bound. */
+  voxels: number;
+  /** Those of the deltas alone. */
+  added: number;
+  budget: number;
 }
 
-/** What the layers show. */
+/** What the layers show. All of them hold the map of one time. */
 interface Drawn {
   show: VoxelShow;
-  /** The time it was fetched for. */
+  /** The time of the map. */
   at: bigint | "final";
+  /** The same as the page asked for it. */
+  tNs: number | null;
   /** Null for the time mode, which has no crop box and takes no deltas. */
   followed: Followed[] | null;
   crop: CropBox | null;
+  /** The box that is fetched again when the robot leaves its inner part, also one left out. */
+  box: CropBox | null;
   edgeM: number;
   lod: number;
   /** The crop box is left out because it did not fit. */
@@ -65,6 +77,9 @@ interface Drawn {
   /** performance.now() when it was fetched. */
   fetchedAt: number;
 }
+
+/** Why there is no map to draw although the time has one. */
+type Problem = "too_large" | "no_level";
 
 /** Thrown out of work whose request is out of date. */
 class Aborted extends Error {}
@@ -88,11 +103,14 @@ class VoxelMap {
   private want: VoxelShow | null = null;
   /** The last request that was dealt with. */
   private settled: VoxelShow | null = null;
+  /** The last request that was begun. */
+  private begun: VoxelShow | null = null;
   private drawn: Drawn | null = null;
   private work: AbortController | null = null;
-  /** The edge the crop box shrank to, for the edge asked for. */
-  private shrunk: { askedM: number; edgeM: number } | null = null;
+  /** How often the asked edge was halved, while the robot stays in the inner part of `box`. */
+  private shrunk: { askedM: number; times: number; box: CropBox } | null = null;
   private told = "";
+  private toldState: VoxelStatus["state"] | null = null;
   private readonly outline: CropOutline;
 
   constructor(private readonly api: RendererApi) {
@@ -103,14 +121,17 @@ class VoxelMap {
     if (request.type === "show") {
       const before = this.want;
       this.want = request;
+      // what is drawn may be the map of another time until this one is here
+      if (this.toldState === "shown") this.tellShown();
       if (this.work && before && !goesOn(before, request)) this.stop();
       if (!this.work) this.start();
       return;
     }
     this.stop();
     this.clear();
-    this.want = this.settled = this.shrunk = null;
+    this.want = this.settled = this.begun = this.shrunk = null;
     this.told = "";
+    this.toldState = null;
     this.source =
       request.type === "source"
         ? {
@@ -140,8 +161,12 @@ class VoxelMap {
         // what still runs beside the failed request must not touch the layers any more
         work.abort();
         this.work = this.settled = null;
-        if (e instanceof ApiError) this.tell({ state: "failed", code: e.code });
-        else this.api.report(e);
+        if (e instanceof ApiError) {
+          this.tell({ state: "failed", code: e.code, mapNs: this.drawn?.tNs ?? null });
+          if (this.want !== this.begun) this.start();
+        } else {
+          this.api.report(e);
+        }
         this.api.invalidate();
       },
     );
@@ -151,6 +176,7 @@ class VoxelMap {
   private async run(source: Source, signal: AbortSignal): Promise<void> {
     while (this.want && this.want !== this.settled) {
       const { want } = this;
+      this.begun = want;
       try {
         await this.show(source, want, signal);
       } catch (e) {
@@ -171,13 +197,23 @@ class VoxelMap {
       return;
     }
     const { gap } = source;
-    const isInGap = (t: number) => gap && t >= gap.t0Ns && t < (gap.t1Ns ?? Infinity);
-    if (want.tNs !== null && isInGap(want.tNs)) return;
-    if (!this.isDrawn(source, want, at) && !(await this.follow(source, want, at, signal))) {
-      await this.load(source, want, at, signal);
+    if (gap && want.tNs !== null && want.tNs >= gap.t0Ns && want.tNs < (gap.t1Ns ?? Infinity)) {
+      // told again: another map may have been on its way meanwhile
+      this.invalid(source, gap.reason, gap.t0Ns, gap.t1Ns);
       return;
     }
-    this.tellShown(want);
+    if (this.drawn && this.fits(want, at)) {
+      if (this.drawn.at === at || (await this.follow(source, want, at, signal))) {
+        this.drawn.tNs = want.tNs;
+        this.tellShown();
+        return;
+      }
+      if (this.isKept(source, want, at)) {
+        this.tellShown();
+        return;
+      }
+    }
+    await this.load(source, want, at, signal);
   }
 
   /**
@@ -228,19 +264,17 @@ class VoxelMap {
     if ((drawn.at === "final") !== (at === "final")) return false;
     if (want.colorMode === "time") return true;
     if (drawn.show.cropEdgeM !== want.cropEdgeM) return false;
-    return !drawn.crop || !needsRefetch(drawn.crop, want.center, SETTINGS.cropRefetchMargin);
+    return !drawn.box || !hasLeft(drawn.box, want.center);
   }
 
-  /** Whether the layers show this map already, or are to be kept for now. */
-  private isDrawn({ info }: Source, want: VoxelShow, at: bigint | "final"): boolean {
+  /**
+   * Whether the buckets of an older time stay for now. Deltas do not tell which bucket a voxel
+   * belongs to, so in the time mode they are fetched again now and then.
+   */
+  private isKept({ info }: Source, want: VoxelShow, at: bigint | "final"): boolean {
     const { drawn } = this;
-    if (!drawn || !this.fits(want, at)) return false;
-    // work that was stopped can leave the layers at different times
-    if (drawn.followed && at !== "final") return drawn.followed.every((layer) => layer.at === at);
-    if (drawn.at === at) return true;
-    // Deltas do not tell which bucket a voxel belongs to, so in the time mode the buckets are
-    // fetched again now and then.
-    if (!want.playing || at === "final" || drawn.at === "final") return false;
+    if (!drawn || want.colorMode !== "time" || !want.playing) return false;
+    if (at === "final" || drawn.at === "final") return false;
     const [from, to] = [Number(drawn.at), Number(at)];
     return (
       from <= to &&
@@ -260,56 +294,74 @@ class VoxelMap {
     // also the first request after playing stopped
     if (!want.playing && !this.settled?.playing) return false;
     if (!drawn?.followed || at === "final" || drawn.at === "final") return false;
-    const reach = BigInt(SETTINGS.maxDeltaSpanS * NS_PER_S);
-    const isNear = (layer: Followed) => layer.at <= at && at - layer.at <= reach;
-    if (!this.fits(want, at) || !drawn.followed.every(isNear)) return false;
-    const done = await Promise.all(
-      drawn.followed.map((layer) => this.advance(source, layer, at, signal)),
+    const from = drawn.at;
+    if (from > at || at - from > BigInt(SETTINGS.maxDeltaSpanS * NS_PER_S)) return false;
+    const changes = await Promise.all(
+      drawn.followed.map(async (layer) => {
+        const blocks = await this.deltasOf(source, layer, from, at, signal);
+        return blocks && { layer, blocks, count: countVoxels(blocks) };
+      }),
     );
-    if (done.includes(false)) return false;
+
+    // Nothing is awaited from here on: no frame shows layers of two times, and work that was
+    // stopped or failed has changed none of them.
+    const fits = changes.every((change) => {
+      if (!change) return false;
+      const { voxels, added, budget } = change.layer;
+      const more = added + change.count;
+      return voxels + change.count <= budget || more < budget * RECOUNT_PART;
+    });
+    if (!fits) return false;
+    try {
+      for (const change of changes) {
+        if (!change || change.blocks.byteLength === 0) continue;
+        this.api.layers.update(change.layer.id, change.blocks);
+        change.layer.voxels += change.count;
+        change.layer.added += change.count;
+      }
+    } catch (e) {
+      // that layer is empty now
+      this.clear();
+      if (isTooLarge(e)) return false;
+      throw e;
+    }
+    drawn.at = at;
     this.api.invalidate();
     return true;
   }
 
-  /** Applies the deltas of one layer up to `to`; false at a break or when they do not fit. */
-  private async advance(
+  /** The blocks that changed in one layer with `from < t <= to`, in order; null at a break. */
+  private async deltasOf(
     { sessionKey, entry }: Source,
-    layer: Followed,
+    { lod, crop, mode, voxelSize }: Followed,
+    from: bigint,
     to: bigint,
     signal: AbortSignal,
-  ): Promise<boolean> {
-    while (layer.at < to) {
-      const range = { t0: layer.at, t1: to, lod: layer.lod };
+  ): Promise<Uint8Array | null> {
+    const parts: Uint8Array[] = [];
+    for (let t0 = from; t0 < to;) {
       const { bytes, truncated } = await live(
         signal,
-        fetchVoxelDeltas(sessionKey, entry, range, signal),
+        fetchVoxelDeltas(sessionKey, entry, { t0, t1: to, lod }, signal),
       );
       const records = parseDeltas(bytes);
+      for (const { blocks } of records) {
+        if (!blocks) return null;
+        parts.push(crop ? cropBlocks(blocks, voxelSize, crop, mode) : blocks);
+      }
+      if (!truncated) break;
       const last = records.at(-1)?.tNs;
-      if (records.some((r) => r.blocks === null)) return false;
-      if (truncated && (last === undefined || last <= layer.at)) return false;
-      const { crop, mode, voxelSize } = layer;
-      const parts = records.map(({ blocks }) =>
-        blocks && crop ? cropBlocks(blocks, voxelSize, crop, mode) : (blocks ?? new Uint8Array()),
-      );
-      const all = new Uint8Array(parts.reduce((n, p) => n + p.byteLength, 0));
-      let length = 0;
-      for (const part of parts) {
-        all.set(part, length);
-        length += part.byteLength;
-      }
-      try {
-        // in order: a later block replaces an earlier one of the same place
-        if (length > 0) this.api.layers.update(layer.id, all);
-      } catch (e) {
-        // the layer is empty now
-        this.drawn = null;
-        if (isTooLarge(e)) return false;
-        throw e;
-      }
-      layer.at = truncated && last !== undefined ? last : to;
+      if (last === undefined || last <= t0) return null;
+      t0 = last;
     }
-    return true;
+    // a later block replaces an earlier one of the same place
+    const all = new Uint8Array(parts.reduce((n, p) => n + p.byteLength, 0));
+    let length = 0;
+    for (const part of parts) {
+      all.set(part, length);
+      length += part.byteLength;
+    }
+    return all;
   }
 
   /** Fetches the map of `at` and draws it. */
@@ -321,17 +373,17 @@ class VoxelMap {
   ): Promise<void> {
     if (!this.drawn) this.tell({ state: "loading" });
     try {
-      const isShown =
+      const problem =
         want.colorMode === "time" && at !== "final"
           ? await this.loadBuckets(source, want, at, signal)
           : await this.loadLevels(source, want, at, signal);
-      if (isShown) {
+      if (problem === null) {
         source.gap = null;
         this.api.invalidate();
-        this.tellShown(want);
+        this.tellShown();
       } else {
         this.clear();
-        this.tell({ state: "failed", code: "too_large" });
+        this.tell({ state: "failed", code: problem, mapNs: null });
       }
     } catch (e) {
       if (signal.aborted) throw e;
@@ -343,20 +395,25 @@ class VoxelMap {
 
   /**
    * Layers 0 and 1. A crop box that is too large is halved, a coarse map that is too large gives
-   * way to the next coarser level; false when no level fits.
+   * way to the next coarser level.
    */
   private async loadLevels(
     source: Source,
     want: VoxelShow,
     at: bigint | "final",
     signal: AbortSignal,
-  ): Promise<boolean> {
+  ): Promise<Problem | null> {
     const { levels, voxels_per_level } = source.info;
     const voxelsPerLevel = [...voxels_per_level];
     const askedM = want.cropEdgeM;
-    let edgeM = this.shrunk?.askedM === askedM ? this.shrunk.edgeM : askedM;
-    let shrinks = 0;
+    const { shrunk } = this;
+    // a box at another place may fit with the asked edge
+    if (shrunk && (shrunk.askedM !== askedM || hasLeft(shrunk.box, want.center))) {
+      this.shrunk = null;
+    }
     for (;;) {
+      const times = this.shrunk?.times ?? 0;
+      const edgeM = times > MAX_SHRINKS ? 0 : askedM / 2 ** times;
       const crop = edgeM > 0 ? this.boxOf(want.center, edgeM) : null;
       const plan = planLod({
         levels,
@@ -368,60 +425,74 @@ class VoxelMap {
         this.drawn = {
           show: want,
           at,
+          tNs: want.tNs,
           followed,
           crop: plan.detail?.crop ?? null,
+          box: plan.detail?.crop ?? this.shrunk?.box ?? null,
           edgeM,
           lod: plan.coarse.lod,
           isPartial: edgeM === 0 && askedM > 0,
           fetchedAt: performance.now(),
         };
       });
-      if (problem === null) return true;
-      if (problem === "coarse") {
+      if (problem === null) return null;
+      if (problem !== "detail") {
         if (plan.coarse.lod >= levels.length - 1) {
-          this.api.report(new Refused("layer_too_large", "no level of the map fits"));
-          return false;
+          return this.noLevel(source, at, problem === "refused");
         }
         voxelsPerLevel.fill(Infinity, 0, plan.coarse.lod + 1);
-      } else if (shrinks++ < MAX_SHRINKS) {
-        edgeM /= 2;
-        // the next map starts with this edge
-        this.shrunk = { askedM, edgeM };
-      } else {
-        this.api.report(new Refused("layer_too_large", `no crop box down to ${edgeM} m fits`));
-        edgeM = 0;
+        continue;
       }
+      const isLeftOut = times >= MAX_SHRINKS;
+      if (isLeftOut) {
+        this.api.report(new Refused("layer_too_large", `no crop box down to ${edgeM} m fits`));
+      }
+      // without a box the place for it is as large as the asked one: it is tried again beyond that
+      const box = cropAround(want.center, isLeftOut ? askedM : edgeM / 2);
+      this.shrunk = { askedM, times: times + 1, box };
     }
+  }
+
+  /** The coarsest level cannot be drawn. `isRefused`: the server did not give it. */
+  private noLevel({ info }: Source, at: bigint | "final", isRefused: boolean): Problem {
+    const { segments } = info;
+    const last = segments.at(-1);
+    const own = at === "final" ? last : segments.findLast((s) => s.t0_ns <= Number(at));
+    // the levels are those of the last segment; one of another resolution can have fewer
+    if (isRefused && own?.resolution !== last?.resolution) return "no_level";
+    this.api.report(new Refused("layer_too_large", "no level of the map fits"));
+    return "too_large";
   }
 
   /** The box that is drawn while the robot is in its inner part, else one around the robot. */
   private boxOf(center: Vec3, edgeM: number): CropBox {
     const { drawn } = this;
-    const keep =
-      drawn?.crop &&
-      drawn.edgeM === edgeM &&
-      !needsRefetch(drawn.crop, center, SETTINGS.cropRefetchMargin);
+    const keep = drawn?.crop && drawn.edgeM === edgeM && !hasLeft(drawn.crop, center);
     return keep && drawn.crop ? drawn.crop : cropAround(center, edgeM);
   }
 
-  /** Fetches and draws a plan; names the part that is too large, null when all is drawn. */
+  /**
+   * Fetches and draws a plan; names the part that is too large, null when all is drawn. "refused":
+   * the server did not give the coarse map.
+   */
   private async draw(
     source: Source,
     { coarse, detail }: LodPlan,
     at: bigint | "final",
     signal: AbortSignal,
     done: (followed: Followed[]) => void,
-  ): Promise<"coarse" | "detail" | null> {
+  ): Promise<"coarse" | "refused" | "detail" | null> {
     const both = new AbortController();
     const stop = () => both.abort();
     signal.addEventListener("abort", stop);
+    const isLast = coarse.lod >= source.info.levels.length - 1;
     try {
       const ask = (lod: number, crop: CropBox | null, cropMode: "inside" | "outside") =>
         this.stateOrTooLarge(
           source,
           { t: at, lod, ...(crop && { crop, cropMode }) },
           both.signal,
-          lod === coarse.lod && lod >= source.info.levels.length - 1,
+          lod === coarse.lod && isLast,
         );
       const coarseAnswer = ask(coarse.lod, coarse.crop, "outside");
       // it is awaited second: a failure before that is no unhandled one
@@ -429,7 +500,7 @@ class VoxelMap {
       const box = detail && (await live(signal, ask(detail.lod, detail.crop, "inside")));
       if (detail && !box) return "detail";
       const all = await live(signal, coarseAnswer);
-      if (!all) return "coarse";
+      if (!all) return isLast ? "refused" : "coarse";
 
       // From here to the end nothing is awaited: no frame shows one layer without the other.
       const { layers } = this.api;
@@ -438,6 +509,7 @@ class VoxelMap {
       try {
         layers.replace(COARSE, all.full, all.resolution, null);
       } catch (e) {
+        this.clear();
         if (isTooLarge(e)) return "coarse";
         throw e;
       }
@@ -445,6 +517,8 @@ class VoxelMap {
         try {
           layers.replace(DETAIL, box.full, box.resolution, null);
         } catch (e) {
+          // the coarse map alone has a hole where the box was to be
+          this.clear();
           if (isTooLarge(e)) return "detail";
           throw e;
         }
@@ -452,7 +526,6 @@ class VoxelMap {
         layers.clear(DETAIL);
       }
       this.outline.draw(detail?.crop ?? null);
-      const time = at === "final" ? 0n : at;
       done([
         {
           id: COARSE,
@@ -460,7 +533,10 @@ class VoxelMap {
           voxelSize: all.resolution,
           crop: coarse.crop,
           mode: "outside",
-          at: time,
+          voxels: all.voxels,
+          added: 0,
+          // there is no coarser level than the last one
+          budget: isLast ? Infinity : SETTINGS.coarseBudgetVoxels,
         },
         ...(box && detail
           ? [
@@ -470,7 +546,9 @@ class VoxelMap {
                 voxelSize: box.resolution,
                 crop: detail.crop,
                 mode: "inside" as const,
-                at: time,
+                voxels: box.voxels,
+                added: 0,
+                budget: SETTINGS.detailBudgetVoxels,
               },
             ]
           : []),
@@ -496,19 +574,20 @@ class VoxelMap {
       // there is no coarser level than the last one
       return state.voxels > budget && !isLast ? null : state;
     } catch (e) {
-      // the requests are well formed: what the server refuses is the size of the answer
+      // the requests are well formed: the answer is too large, or a segment of another resolution
+      // does not have the level (noLevel)
       if (e instanceof ApiError && e.code === "invalid_request") return null;
       throw e;
     }
   }
 
-  /** Layers 2 and up; false when no level fits. */
+  /** Layers 2 and up. */
   private async loadBuckets(
     source: Source,
     want: VoxelShow,
     at: bigint,
     signal: AbortSignal,
-  ): Promise<boolean> {
+  ): Promise<Problem | null> {
     const { levels, voxels_per_level, segments } = source.info;
     const t = Number(at);
     const segment = segments.findLast((s) => s.t0_ns <= t);
@@ -532,7 +611,7 @@ class VoxelMap {
       );
       const voxels = states.reduce((n, s) => n + (s?.voxels ?? Infinity), 0);
       if (voxels > SETTINGS.coarseBudgetVoxels && !isLast) continue;
-      if (states.includes(null)) break;
+      if (states.includes(null)) return this.noLevel(source, at, true);
 
       // nothing is awaited from here on, as in draw()
       this.drawn = null;
@@ -553,17 +632,18 @@ class VoxelMap {
       this.drawn = {
         show: want,
         at,
+        tNs: want.tNs,
         followed: null,
         crop: null,
+        box: null,
         edgeM: 0,
         lod,
         isPartial: false,
         fetchedAt: performance.now(),
       };
-      return true;
+      return null;
     }
-    this.api.report(new Refused("layer_too_large", "no level of the map fits"));
-    return false;
+    return this.noLevel(source, at, false);
   }
 
   private clearBuckets(from: number): void {
@@ -581,15 +661,17 @@ class VoxelMap {
 
   /** No map can be trusted at this time: nothing is drawn. */
   private invalid(source: Source, reason: string, t0Ns: number, t1Ns: number | null): void {
-    source.gap = { t0Ns, t1Ns };
+    source.gap = { reason, t0Ns, t1Ns };
     this.clear();
     this.tell({ state: "invalid", reason, t0Ns, t1Ns });
   }
 
-  private tellShown({ tNs }: VoxelShow): void {
-    if (!this.drawn) return;
-    const { lod, crop, isPartial } = this.drawn;
-    this.tell({ state: "shown", tNs, lod, crop, isPartial });
+  /** Tells the page which map is drawn, and whether it is the last one it asked for. */
+  private tellShown(): void {
+    if (!this.drawn || !this.want) return;
+    const { tNs, lod, crop, isPartial } = this.drawn;
+    const isCurrent = isTimeOf(tNs, this.want);
+    this.tell({ state: "shown", tNs, lod, crop, isPartial, isCurrent });
   }
 
   /** Tells the page what changed. */
@@ -597,8 +679,19 @@ class VoxelMap {
     const text = JSON.stringify(status);
     if (text === this.told) return;
     this.told = text;
+    this.toldState = status.state;
     this.api.send(status);
   }
+}
+
+/** Whether the robot left the inner part of the box. */
+const hasLeft = (box: CropBox, robot: Vec3) => needsRefetch(box, robot, SETTINGS.cropRefetchMargin);
+
+/** Whether a map of `tNs` is the asked one; while playing it may be a moment behind. */
+function isTimeOf(tNs: number | null, { tNs: asked, playing }: VoxelShow): boolean {
+  if (tNs === asked) return true;
+  if (tNs === null || asked === null || !playing) return false;
+  return asked > tNs && asked - tNs <= SETTINGS.playbackLagS * NS_PER_S;
 }
 
 /** Whether work on `before` is on the way to `next` too: the same view, going forward in time. */

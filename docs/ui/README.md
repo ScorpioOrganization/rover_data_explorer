@@ -175,9 +175,11 @@ Fixed settings of the scene (`frontend/src/scene3d/config.ts`):
 | `cropRefetchMargin` | 0.25 | outer part of the crop box; the box is fetched again around the robot when the robot leaves the inner 75 percent of its edges |
 | `scrubDebounceMs` | 150 | how long the playhead rests before the map of its time is fetched, in ms |
 | `playbackStepMs` | 250 | while playing, the map follows the playhead at most this often, in ms |
+| `playbackLagS` | 1 | while playing, a map this much recorded time behind the playhead counts as current, in s |
+| `staleNoteDelayMs` | 500 | how long the map of another time is shown before a note says so, in ms |
 | `maxDeltaSpanS` | 120 | longest stretch of recorded time that is caught up with deltas, in s; beyond it the map is fetched whole |
 | `timeBuckets` | 32 | colours (and layers) of the voxels by the time first seen; at most 62 |
-| `timeBucketRequests` | 3 | how many of them are fetched at the same time |
+| `timeBucketRequests` | 2 | how many of them are fetched at the same time; the server reads voxels for `query.pool_size` requests at once |
 | `timeModeRefreshMs` | 5000 | while playing with these colours the map is fetched again at most this often, in ms |
 | `maxPathPoints` | 20 000 | most points of the driven path; a longer path is thinned |
 
@@ -201,14 +203,18 @@ is lost or the renderer fails, a button reloads the 3D view.
 When that is not the full detail, a box with yellow edges around the robot shows the full detail.
 The box follows the last robot pose at or before the playhead; a session without poses has the box
 at the centre of the map. A box that does not fit is halved up to three times, then the map is
-drawn without it and a note says that not everything is drawn. Without a playhead, or with
-`mapTime` `final`, the last map is shown. While playing, only the changes of the map are fetched.
-In the `time` mode each colour is one stretch of the recording (dark is old, yellow is new) and
-there is no box; while playing it is fetched again every `timeModeRefreshMs`.
+drawn without it and a note says that not everything is drawn; when the robot leaves the inner part
+of the box, the full edge is tried again. Without a playhead, or with `mapTime` `final`, the last
+map is shown. While playing, only the changes of the map are fetched. In the `time` mode each colour
+is one stretch of the recording (dark is old, yellow is new) and there is no box; while playing it
+is fetched again every `timeModeRefreshMs`.
 
 Notes over the picture say when there is no map: it still loads, the recording has a break at this
-time, the time is after the last voxel message, the map is too large even at the coarsest level, or
-the voxel map of the session was not built (the session information says why).
+time, the time is after the last voxel message, the map is too large even at the coarsest level, the
+recording had another resolution then and may lack the coarser levels, or the voxel map of the
+session was not built (the session information says why). While the map of the playhead is on its
+way the older one stays; a note then says of what time the picture is. In the `time` mode this is
+also so between two fetches while playing.
 
 Linked behaviour: hover in one time view shows the crosshair in all; the playhead is shared; the
 window is shared unless a view pins its own.

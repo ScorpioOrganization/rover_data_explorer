@@ -73,3 +73,16 @@ export function cropBlocks(
   }
   return out.subarray(0, length);
 }
+
+/** Voxels that are set in DELTA blocks. */
+export function countVoxels(blocks: Uint8Array): number {
+  const view = new DataView(blocks.buffer, blocks.byteOffset, blocks.byteLength);
+  let count = 0;
+  for (let at = 12; at < blocks.byteLength; at += 16) {
+    let mask = view.getUint32(at, true);
+    mask -= (mask >>> 1) & 0x55555555;
+    mask = (mask & 0x33333333) + ((mask >>> 2) & 0x33333333);
+    count += Math.imul((mask + (mask >>> 4)) & 0x0f0f0f0f, 0x01010101) >>> 24;
+  }
+  return count;
+}

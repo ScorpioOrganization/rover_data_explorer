@@ -79,7 +79,7 @@ describe("useRenderWorker", () => {
       worker().emit({ type: "error", code: "layer_too_large", fatal: false });
     });
     expect(screen.getByRole("status")).toHaveTextContent(
-      "A map layer does not fit into the graphics memory",
+      "A layer of the map is too large for the 3D view",
     );
     expect(worker().terminated).toBe(false);
   });
