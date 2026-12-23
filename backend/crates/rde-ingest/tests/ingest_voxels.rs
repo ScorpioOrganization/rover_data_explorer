@@ -518,20 +518,23 @@ fn big_full_record_keeps_ingest_within_budget() {
         Sha256::digest(&payload)
     };
     let source = DirSource::open(&session).unwrap();
-    let cache = CacheDir::new(tmp.path().join("cache"));
-    let mut opts = options();
-    opts.memory_budget_mib = 2048;
-    // VmHWM starts again from the memory in use now.
-    std::fs::write("/proc/self/clear_refs", "5").unwrap();
-    let before = peak_kib();
-    let report = ingest(&source, &cache, &opts, &NoProgress).unwrap();
-    let growth_mib = (peak_kib() - before) / 1024;
-    println!("peak memory growth: {growth_mib} MiB");
-    assert!(growth_mib < 2048, "{growth_mib} MiB");
+    // The budgets of the default and of the small profile.
+    for budget_mib in [2048, 1024] {
+        let cache = CacheDir::new(tmp.path().join(format!("cache-{budget_mib}")));
+        let mut opts = options();
+        opts.memory_budget_mib = budget_mib;
+        // VmHWM starts again from the memory in use now.
+        std::fs::write("/proc/self/clear_refs", "5").unwrap();
+        let before = peak_kib();
+        let report = ingest(&source, &cache, &opts, &NoProgress).unwrap();
+        let growth_mib = (peak_kib() - before) / 1024;
+        println!("budget {budget_mib} MiB: peak memory growth {growth_mib} MiB");
+        assert!(growth_mib < budget_mib, "{growth_mib} MiB of {budget_mib}");
 
-    let dir = voxel_dir(&cache.session(&report.session_key).dir, "v");
-    let index = VoxelIndex::open(&dir).unwrap();
-    let keyframe = index.keyframe_at(0, index.validity()[0].t0_ns).unwrap();
-    let got = index.read_keyframe(&keyframe).unwrap();
-    assert_eq!(Sha256::digest(&got), want);
+        let dir = voxel_dir(&cache.session(&report.session_key).dir, "v");
+        let index = VoxelIndex::open(&dir).unwrap();
+        let keyframe = index.keyframe_at(0, index.validity()[0].t0_ns).unwrap();
+        let got = index.read_keyframe(&keyframe).unwrap();
+        assert_eq!(Sha256::digest(&got), want);
+    }
 }

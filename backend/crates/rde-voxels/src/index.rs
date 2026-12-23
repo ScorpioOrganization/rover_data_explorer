@@ -277,6 +277,11 @@ impl VoxelIndex {
         self.deltas[start..end.max(start)].to_vec()
     }
 
+    #[cfg(test)]
+    pub(crate) fn all_keyframes(&self) -> &[KeyframeRef] {
+        &self.keyframes
+    }
+
     /// The FULL payload of `keyframe`, decompressed.
     pub fn read_keyframe(&self, keyframe: &KeyframeRef) -> Result<Vec<u8>, VoxelError> {
         let path = keyframe_path(&self.dir, keyframe.lod, keyframe.t_ns);

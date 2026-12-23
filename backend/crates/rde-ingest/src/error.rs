@@ -25,6 +25,9 @@ impl IngestError {
     /// archive the readers cannot repair, an unknown record format), `ingest_io` (reading the
     /// source or writing the cache failed), `ingest_schema` (the message definitions), `ingest_write`
     /// (a table could not be written), `ingest_cancelled`, else `internal`.
+    ///
+    /// A voxel cache that cannot be written is none of these: the ingest succeeds and the entry
+    /// has the warning `voxel_cache_failed`. Ingesting the session again rebuilds it.
     pub fn code(&self) -> &'static str {
         use rde_formats::FormatError;
         match self {

@@ -263,7 +263,12 @@ as in a DELTA payload ([data-formats.md](data-formats.md#voxel-stream)). A heart
 1 ns after its last update.
 
 When the cache cannot be built the session is complete without it and the entry has the warning
-`voxel_cache_failed`.
+`voxel_cache_failed`. `POST /sessions/{key}/ingest` ([api.md](api.md)) ingests the session again
+and builds it.
+
+The build holds the map and one update in memory, whatever `ingest_memory_budget_mib` says. A FULL
+of 300 MiB (9600 groups, 11 million blocks) adds about 800 MiB during the ingest, within the
+1024 MiB of the `small` profile; much larger maps need more than that budget.
 
 ## report.json
 

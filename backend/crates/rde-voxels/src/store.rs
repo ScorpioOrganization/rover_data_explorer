@@ -5,6 +5,7 @@
 //! so the low 32 bits are the block at `lz` 0 to 1 and the high 32 bits the one at `lz` 2 to 3.
 
 use std::collections::{BTreeMap, HashMap};
+use std::io::{self, Write};
 
 use crate::wire::{
     BlockKey, MAX_PAYLOAD_BYTES, MAX_STORE_BLOCKS, VoxelError, WIRE_BLOCK_BYTES, WIRE_GROUP_BYTES,
@@ -27,6 +28,45 @@ pub struct CropBox {
 pub enum CropMode {
     Inside,
     Outside,
+}
+
+/// A whole map as FULL groups, written one group at a time, so the bytes are never all in
+/// memory.
+pub(crate) struct FullGroups {
+    /// Every block of the map, the blocks of one group next to each other, groups ascending.
+    blocks: Vec<(BlockKey, u32)>,
+    groups: usize,
+}
+
+impl FullGroups {
+    /// Bytes [`FullGroups::write_to`] writes.
+    pub(crate) fn len_bytes(&self) -> usize {
+        self.groups * WIRE_GROUP_BYTES
+    }
+
+    /// The bytes of [`BlockStore::to_full_bytes`] without a crop.
+    pub(crate) fn write_to(&self, out: &mut impl Write) -> io::Result<()> {
+        let mut bytes = vec![0; WIRE_GROUP_BYTES];
+        for group in self.blocks.chunk_by(|a, b| group_of(a.0) == group_of(b.0)) {
+            bytes.fill(0);
+            for (axis, value) in group_of(group[0].0).iter().enumerate() {
+                bytes[4 * axis..4 * axis + 4].copy_from_slice(&value.to_le_bytes());
+            }
+            for &(key, mask) in group {
+                let at = word_offset(key);
+                bytes[at..at + 4].copy_from_slice(&mask.to_le_bytes());
+            }
+            out.write_all(&bytes)?;
+        }
+        Ok(())
+    }
+}
+
+/// Where the mask of the block at `key` is inside its group.
+fn word_offset(key: BlockKey) -> usize {
+    // Four bytes per half of a page word: the low half is at lz 0, the high one at 2.
+    let half = usize::from(key.z.rem_euclid(4) == 2);
+    GROUP_KEY_BYTES + 8 * page_of(key) + 4 * half
 }
 
 /// The occupied voxels of a map, by block. A mask of 0 is never stored.
@@ -225,6 +265,21 @@ impl BlockStore {
         self.blocks.iter().map(|(&k, &m)| (k, m))
     }
 
+    /// The whole map, ready to be written group by group; 16 bytes per block. Output above
+    /// [`MAX_PAYLOAD_BYTES`] is [`VoxelError::TooBig`].
+    pub(crate) fn full_groups(&self) -> Result<FullGroups, VoxelError> {
+        let mut blocks: Vec<(BlockKey, u32)> = self.blocks().collect();
+        blocks.sort_unstable_by_key(|&(key, _)| group_of(key));
+        let groups = blocks
+            .chunk_by(|a, b| group_of(a.0) == group_of(b.0))
+            .count();
+        let bytes = groups * WIRE_GROUP_BYTES;
+        if bytes > MAX_PAYLOAD_BYTES {
+            return Err(VoxelError::TooBig(bytes as u64));
+        }
+        Ok(FullGroups { blocks, groups })
+    }
+
     /// The map as uncompressed FULL groups in ascending key order, cut to `crop` when given.
     /// `resolution` places the voxels for the crop. Output above [`MAX_PAYLOAD_BYTES`] is
     /// [`VoxelError::TooBig`].
@@ -267,11 +322,35 @@ impl BlockStore {
             if mask == 0 {
                 continue;
             }
-            // Four bytes per half of a page word: the low half is at lz 0, the high one at 2.
-            let half = usize::from(key.z.rem_euclid(4) == 2);
-            let at = groups[&group_of(key)] + GROUP_KEY_BYTES + 8 * page_of(key) + 4 * half;
+            let at = groups[&group_of(key)] + word_offset(key);
             out[at..at + 4].copy_from_slice(&mask.to_le_bytes());
         }
         Ok(out)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::testing::{Block, delta_payload};
+
+    #[test]
+    fn full_groups_stream_the_bytes_of_to_full_bytes() {
+        let blocks: Vec<Block> = (0..2000_i32)
+            .map(|i| {
+                let at = |m: i32, n: i32| (i * m % n) - n / 2;
+                (4 * at(7, 90), 4 * at(11, 50), 2 * at(13, 70), i as u32 | 1)
+            })
+            .collect();
+        let mut store = BlockStore::new();
+        store.apply_delta(&delta_payload(&blocks)).unwrap();
+        for store in [store, BlockStore::new()] {
+            let want = store.to_full_bytes(0.02, None).unwrap();
+            let groups = store.full_groups().unwrap();
+            assert_eq!(groups.len_bytes(), want.len());
+            let mut got = Vec::new();
+            groups.write_to(&mut got).unwrap();
+            assert_eq!(got, want);
+        }
     }
 }

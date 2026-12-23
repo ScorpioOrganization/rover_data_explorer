@@ -16,6 +16,7 @@ parquet.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
+tracing.workspace = true
 zstd.workspace = true
 
 # The crate's own tests use `testing`.

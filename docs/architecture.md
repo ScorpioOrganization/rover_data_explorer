@@ -183,10 +183,13 @@ most 1 GiB; above that the update or the answer is refused.
 - Settings are `VoxelConfig`, the `voxels.*` keys of [configuration.md](configuration.md); the
   start values are tuned by M6.3.
 
+- Voxel cache: at ingest a FULL group keyframe (zstd) at every FULL, every `keyframe_period_s`
+  or every `keyframe_changed_blocks` changed blocks, plus the deltas in between with a time index
+  ([cache.md](cache.md#voxel-cache)). A cache that cannot be built is a warning of the entry, not
+  a failed ingest.
+
 The next M6 tasks add to the crate:
 
-- A keyframe (FULL group format, zstd) every `keyframe_period_s` or every
-  `keyframe_changed_blocks` changes, plus the deltas in between with a time index.
 - LOD levels by downsampling (a coarse voxel is set when one of its fine voxels is), and coverage
   for blind spots with cells of `coverage_cell_m`.
 - Answers: map state at time t (LOD, optional crop box) as FULL bytes; deltas between t0 and t1

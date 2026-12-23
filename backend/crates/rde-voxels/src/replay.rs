@@ -70,6 +70,11 @@ pub trait ReplayObserver {
     ) {
         let _ = (update, payload, store, changed);
     }
+    /// The map is valid and about to stop being so; `store` is still the last valid map. Comes
+    /// right before [`ReplayObserver::invalidated`].
+    fn breaking(&mut self, store: &BlockStore) {
+        let _ = store;
+    }
     /// The map was valid and is not after `t_ns`, the time of the last applied message.
     fn invalidated(&mut self, t_ns: i64, reason: InvalidReason) {
         let _ = (t_ns, reason);
@@ -268,6 +273,7 @@ impl Replay {
         if !self.is_valid() {
             return;
         }
+        observer.breaking(&self.store);
         let t_ns = self.close(self.applied_ns);
         self.open = Some(Open {
             t0_ns: t_ns,

@@ -150,7 +150,7 @@ existed) reads as `internal`.
 |---|---|
 | `session_not_found` | the source is no session any more (removed or replaced since it was listed) |
 | `ingest_corrupt` | an entry or the archive is damaged beyond what the readers repair, or no record format recognizes an entry |
-| `ingest_io` | reading the session or writing the cache failed (disk full, permissions, a file removed during the ingest) |
+| `ingest_io` | reading the session or writing the cache failed (disk full, permissions, a file removed during the ingest). A voxel cache that cannot be written is not a failed ingest but the warning `voxel_cache_failed` |
 | `ingest_schema` | the message definitions of the server could not be read |
 | `ingest_write` | a table of the cache could not be written |
 | `ingest_cancelled` | the ingest was stopped before it finished |
@@ -386,7 +386,7 @@ machine readable and never shown as it is (empty where the table says nothing).
 | `unresolved_type` | the entry name; one warning per topic, `count` 1 |
 | `clock_backwards` | |
 | `voxel_history_break` | `delta_before_full`, `sequence_gap:<a>:<b>` or `new_session` |
-| `voxel_cache_failed` | why the voxel cache (keyframes and index) could not be built; the rest of the session is complete |
+| `voxel_cache_failed` | why the voxel cache (keyframes and index) could not be built; the ingest succeeded and the rest of the session is complete. To rebuild it, remove the cause and ingest the session again (`POST /sessions/{key}/ingest`, saved workspaces are kept) |
 | `archive_damaged` | where a cut or damaged `.tar.xz` stops: the path of the first file not kept, or `after <path>` of the last one kept when a cut falls between files; the files before it are in the cache |
 
 A code carries at most 20 warnings with distinct details per entry; past that one more warning of
