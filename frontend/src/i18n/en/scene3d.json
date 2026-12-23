@@ -22,6 +22,13 @@
         "export_failed": "The picture could not be exported"
       }
     },
+    "voxels": {
+      "loading": "Loading the voxel map",
+      "invalid": "No voxel map at this time. The recording of the map has a break here.",
+      "no_data": "No voxel map at this time: it is after the last voxel message of the session.",
+      "too_large": "The voxel map of this time is too large to be drawn, even at its coarsest level of detail.",
+      "unsupported": "The voxel map of this session was not built, so the 3D view cannot show it. The session information says why; ingest the session again after the cause is removed."
+    },
     "noWebGpu": {
       "title": "The 3D view cannot run here",
       "openMap2d": "Open Map 2D",

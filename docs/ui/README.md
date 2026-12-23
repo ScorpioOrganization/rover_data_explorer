@@ -172,7 +172,13 @@ Fixed settings of the scene (`frontend/src/scene3d/config.ts`):
 | `coarseBudgetVoxels` | 3 000 000 | most voxels of the coarse map of the whole area |
 | `detailBudgetVoxels` | 8 000 000 | most voxels of the full detail crop box; the box shrinks to keep to it |
 | `cropEdgeM` | 12 | edge of the crop box in metres that a new view starts with |
-| `cropRefetchMargin` | 0.25 | part of the edge the robot moves from the box centre before the box is fetched again |
+| `cropRefetchMargin` | 0.25 | outer part of the crop box; the box is fetched again around the robot when the robot leaves the inner 75 percent of its edges |
+| `scrubDebounceMs` | 150 | how long the playhead rests before the map of its time is fetched, in ms |
+| `playbackStepMs` | 250 | while playing, the map follows the playhead at most this often, in ms |
+| `maxDeltaSpanS` | 120 | longest stretch of recorded time that is caught up with deltas, in s; beyond it the map is fetched whole |
+| `timeBuckets` | 32 | colours (and layers) of the voxels by the time first seen; at most 62 |
+| `timeBucketRequests` | 3 | how many of them are fetched at the same time |
+| `timeModeRefreshMs` | 5000 | while playing with these colours the map is fetched again at most this often, in ms |
 | `maxPathPoints` | 20 000 | most points of the driven path; a longer path is thinned |
 
 Settings a view keeps (`style` of a `scene3d` ViewSpec):
@@ -190,6 +196,19 @@ the camera, the wheel zooms. With the view focused the arrow keys turn the camer
 zoom; the arrows then do not step the timeline. Without WebGPU the view says why (plain http from another machine,
 no WebGPU in the browser, no adapter, no OffscreenCanvas) and offers Map 2D. When the GPU device
 is lost or the renderer fails, a button reloads the 3D view.
+
+**Voxel map.** The finest level that keeps to `coarseBudgetVoxels` is drawn for the whole area.
+When that is not the full detail, a box with yellow edges around the robot shows the full detail.
+The box follows the last robot pose at or before the playhead; a session without poses has the box
+at the centre of the map. A box that does not fit is halved up to three times, then the map is
+drawn without it and a note says that not everything is drawn. Without a playhead, or with
+`mapTime` `final`, the last map is shown. While playing, only the changes of the map are fetched.
+In the `time` mode each colour is one stretch of the recording (dark is old, yellow is new) and
+there is no box; while playing it is fetched again every `timeModeRefreshMs`.
+
+Notes over the picture say when there is no map: it still loads, the recording has a break at this
+time, the time is after the last voxel message, the map is too large even at the coarsest level, or
+the voxel map of the session was not built (the session information says why).
 
 Linked behaviour: hover in one time view shows the crosshair in all; the playhead is shared; the
 window is shared unless a view pins its own.

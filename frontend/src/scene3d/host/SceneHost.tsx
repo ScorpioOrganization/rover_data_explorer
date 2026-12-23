@@ -1,24 +1,37 @@
 // The body of a 3D view: the check for WebGPU, then the canvas of the render worker with the
 // camera controls, or the reason why there is no picture.
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type PointerEvent,
+  type ReactNode,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../app/ui/Button";
 import { Icon } from "../../app/ui/icons";
 import { i18nKey } from "../../i18n/keys";
+import type { ViewSpec } from "../../model/generated/ViewSpec";
+import type { SchemaContext } from "../../model/schemaContext";
 import { NothingDrawnError, useRegisterViewHandle } from "../../views/viewHandles";
 import { DEFAULT_CAMERA, orbit, zoom, type OrbitState } from "../camera";
 import { exportPng } from "../export";
 import type { ErrorCode } from "../protocol";
+import { VoxelLayers } from "../voxels/VoxelLayers";
 import { detectWebGpu, type WebGpuStatus } from "../webgpu";
 import { NoWebGpu } from "./NoWebGpu";
-import { useRenderWorker } from "./useRenderWorker";
+import { useRenderWorker, type RenderWorker } from "./useRenderWorker";
 import "../../views/common/emptyState.css";
 import "./scene.css";
 
-interface Props {
+interface PanelProps {
   viewId: string;
   width: number;
   height: number;
+  /** The parts of the scene: they talk to their module in the worker and show their notes. */
+  children?: (scene: RenderWorker) => ReactNode;
 }
 
 /** Distance factor of a wheel step of 100 pixels. */
@@ -50,7 +63,12 @@ const ERRORS: Record<ErrorCode, string> = {
   export_failed: i18nKey.t("scene3d.error.code.export_failed"),
 };
 
-export function SceneHost(p: Props) {
+export function SceneHost(p: {
+  spec: ViewSpec;
+  ctx: SchemaContext;
+  width: number;
+  height: number;
+}) {
   const { t } = useTranslation();
   const [gpu, setGpu] = useState<WebGpuStatus | null>(null);
   useEffect(() => {
@@ -67,15 +85,20 @@ export function SceneHost(p: Props) {
       </div>
     );
   }
-  if (!gpu.ok) return <NoWebGpu viewId={p.viewId} reason={gpu.reason} />;
-  return <RenderPanel {...p} />;
+  if (!gpu.ok) return <NoWebGpu viewId={p.spec.id} reason={gpu.reason} />;
+  return (
+    <RenderPanel viewId={p.spec.id} width={p.width} height={p.height}>
+      {(scene) => <VoxelLayers spec={p.spec} ctx={p.ctx} scene={scene} />}
+    </RenderPanel>
+  );
 }
 
 /** The canvas of the worker; drag or arrow keys turn the camera, the wheel or + and - zoom. */
-export function RenderPanel({ viewId, width, height }: Props) {
+export function RenderPanel({ viewId, width, height, children }: PanelProps) {
   const { t } = useTranslation();
   const surface = useRef<HTMLDivElement>(null);
-  const { status, error, post, ready, reload } = useRenderWorker(surface, width, height);
+  const scene = useRenderWorker(surface, width, height);
+  const { status, error, post, ready, reload } = scene;
   const camera = useRef<OrbitState>(DEFAULT_CAMERA);
   const drag = useRef<{ x: number; y: number } | null>(null);
 
@@ -163,12 +186,15 @@ export function RenderPanel({ viewId, width, height }: Props) {
           {t("scene3d.loading")}
         </div>
       )}
-      {status === "ready" && error !== null && (
-        <div className="rde-scene3d-note rde-empty-banner" role="status">
-          <Icon name="warning" />
-          <span>{t("scene3d.error.partial", { message: t(ERRORS[error]) })}</span>
-        </div>
-      )}
+      <div className="rde-scene3d-notes" hidden={status !== "ready"}>
+        {status === "ready" && error !== null && (
+          <div className="rde-empty-banner" role="status">
+            <Icon name="warning" />
+            <span>{t("scene3d.error.partial", { message: t(ERRORS[error]) })}</span>
+          </div>
+        )}
+        {children?.(scene)}
+      </div>
       {status === "failed" && (
         <div className="rde-empty-state" role="alert" data-reason="error">
           <Icon name="error" />
