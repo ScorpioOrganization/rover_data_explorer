@@ -11,6 +11,10 @@ export interface RenderWorker {
   ready(): Worker | null;
   /** Starts a new worker on a new canvas. */
   reload(): void;
+  /** Calls `listener` with what the scene module `name` sends; returns the way to stop it. */
+  onModule(name: string, listener: (payload: unknown) => void): () => void;
+  /** Takes the last error back when it is `code`: its cause is gone. */
+  clearError(code: ErrorCode): void;
 }
 
 /** Sides of the canvas the renderer takes. */
@@ -28,6 +32,7 @@ export function useRenderWorker(
   const [error, setError] = useState<ErrorCode | null>(null);
   const worker = useRef<Worker | null>(null);
   const isReady = useRef(false);
+  const listeners = useRef(new Set<{ name: string; listener: (payload: unknown) => void }>());
   const size = { width: devicePixels(width), height: devicePixels(height) };
   /** The size last told to the worker. */
   const sent = useRef(size);
@@ -60,6 +65,10 @@ export function useRenderWorker(
         if (data.fatal) fail(data.code);
         // a failed export says so where it was asked for
         else if (data.id === undefined) setError(data.code);
+      } else if (data.type === "module") {
+        for (const { name, listener } of listeners.current) {
+          if (name === data.name) listener(data.payload);
+        }
       }
     });
     w.addEventListener("error", (e) => {
@@ -102,5 +111,17 @@ export function useRenderWorker(
     setGeneration((g) => g + 1);
   }, []);
 
-  return { status, error, post, ready, reload };
+  const onModule = useCallback<RenderWorker["onModule"]>((name, listener) => {
+    const entry = { name, listener };
+    const all = listeners.current;
+    all.add(entry);
+    return () => void all.delete(entry);
+  }, []);
+
+  const clearError = useCallback(
+    (code: ErrorCode) => setError((last) => (last === code ? null : last)),
+    [],
+  );
+
+  return { status, error, post, ready, reload, onModule, clearError };
 }

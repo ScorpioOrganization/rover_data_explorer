@@ -16,11 +16,23 @@
         "device_lost": "The graphics device was lost",
         "renderer_failed": "The 3D renderer failed",
         "worker_failed": "The 3D worker failed",
-        "layer_too_large": "A map layer does not fit into the graphics memory",
+        "layer_too_large": "A layer of the map is too large for the 3D view",
         "unknown_module": "A part of the scene is missing in this version of the app",
         "request_failed": "A change of the scene could not be applied",
         "export_failed": "The picture could not be exported"
       }
+    },
+    "voxels": {
+      "loading": "Loading the voxel map",
+      "invalid": "No voxel map at this time. The recording of the map has a break here.",
+      "no_data": "No voxel map at this time: it is after the last voxel message of the session.",
+      "too_large": "The voxel map of this time is too large to be drawn, even at its coarsest level of detail.",
+      "no_level": "The voxel map of this time cannot be drawn. The recording had another resolution then, so its map may lack the coarser levels of detail or be too large.",
+      "behind": "Loading the voxel map of the playhead. {{picture}}",
+      "failedBehind": "{{reason}} {{picture}}",
+      "mapOf": "The picture shows the map of {{time}}.",
+      "mapOfEnd": "The picture shows the map of the end of the session.",
+      "unsupported": "The voxel map of this session was not built, so the 3D view cannot show it. The session information says why; ingest the session again after the cause is removed."
     },
     "noWebGpu": {
       "title": "The 3D view cannot run here",

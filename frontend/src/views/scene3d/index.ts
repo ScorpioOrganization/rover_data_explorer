@@ -36,8 +36,8 @@ export const scene3dType: ViewType<ViewSpec> = {
   marks: [],
   shelves,
   Inspector: () => null,
-  Renderer: ({ spec, width, height }) =>
-    createElement(SceneHost, { viewId: spec.id, width, height }),
+  Renderer: ({ spec, ctx, width, height }) =>
+    createElement(SceneHost, { spec, ctx, width, height }),
   exporters: imageExporters<ViewSpec>().filter((e) => e.id === "png"),
   // the data comes from the scene and voxel endpoints: /query answers 400 for this kind
   asked: () => null,

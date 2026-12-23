@@ -126,6 +126,11 @@ The specs of v0.2 (`frontend/e2e/v02-story.spec.ts`) use `m3_pose_gap` (radio si
 pose with a hole, [`cases/m3_pose_gap.rs`](../backend/crates/rde-fixtures/src/cases/m3_pose_gap.rs)),
 `m3_v1_no_pose` (a session without a pose) and the sample session.
 
+The spec of the voxel map in the 3D view (`frontend/e2e/scene3d_voxels.spec.ts`) uses
+`voxels_basic` ([`cases/voxels_basic.rs`](../backend/crates/rde-fixtures/src/cases/voxels_basic.rs)):
+the first FULL comes 1 s after the session start, then one DELTA per second, and the last record,
+22 s in, is a FULL.
+
 ## The sample session
 
 `fixtures/sample/` holds the sample of the tutorial: one archive,

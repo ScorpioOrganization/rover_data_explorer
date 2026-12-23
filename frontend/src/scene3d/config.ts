@@ -7,8 +7,29 @@ export const SCENE3D_SETTINGS = {
   detailBudgetVoxels: 8_000_000,
   /** Edge of the full detail crop box in meters (the view's style.cropEdgeM starts with it). */
   cropEdgeM: 12,
-  /** Part of the crop edge the robot moves from the box centre before the box is fetched again. */
+  /**
+   * Outer part of the crop box: it is fetched again around the robot when the robot leaves the
+   * inner 75 percent (1 - 0.25) of its edges.
+   */
   cropRefetchMargin: 0.25,
+  /** How long the playhead rests before the map of its time is fetched, in ms. */
+  scrubDebounceMs: 150,
+  /** While playing, the map follows the playhead at most this often, in ms. */
+  playbackStepMs: 250,
+  /** While playing, a map this much recorded time behind the playhead counts as current, in s. */
+  playbackLagS: 1,
+  /** How long the map of another time is shown before a note says so, in ms. */
+  staleNoteDelayMs: 500,
+  /** Longest stretch of recorded time that is caught up with deltas, in s; beyond it the map is
+   * fetched whole. */
+  maxDeltaSpanS: 120,
+  /** Colours (and layers) of the voxels by the time first seen; at most 62. */
+  timeBuckets: 32,
+  /** How many of them are fetched at the same time. The server reads voxels for query.pool_size
+   * requests at once, all sessions and tabs together: 4, or 2 with little memory. */
+  timeBucketRequests: 2,
+  /** While playing with these colours the map is fetched again at most this often, in ms. */
+  timeModeRefreshMs: 5_000,
   /** Most points of the driven path line; a longer path is thinned. */
   maxPathPoints: 20_000,
 } as const;

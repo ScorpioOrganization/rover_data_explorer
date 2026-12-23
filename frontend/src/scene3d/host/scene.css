@@ -33,7 +33,9 @@
   inset: 0;
 }
 
-.rde-scene3d-note {
+/* The notes lie one below the other over the top of the picture, which stays draggable. */
+.rde-scene3d-notes {
+  pointer-events: none;
   position: absolute;
   left: 0;
   right: 0;

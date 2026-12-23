@@ -1,10 +1,13 @@
 // The subset of r3v-renderer (public/r3v/r3v_renderer.js) the render worker and its modules call,
 // so tests can fake it. A task that calls more of the renderer adds it here.
 import type { Vec3 } from "../protocol";
+import type { VoxelLayers } from "./layers";
 
 /** Triangles of the chunks changed since the last call; taken by update_geometry_layer. */
 export interface GeometryDelta {
   readonly length: number;
+  /** Gives the wasm memory back; the object cannot be used afterwards. */
+  free(): void;
 }
 
 export interface Tesselator {
@@ -14,6 +17,8 @@ export interface Tesselator {
   /** DELTA blocks of 16 bytes. */
   update_input_bytes(bytes: Uint8Array): void;
   get_output_geometry_delta(cameraState: undefined): GeometryDelta | undefined;
+  /** As GeometryDelta.free. */
+  free(): void;
 }
 
 /** Opaque: what get_state gives and present takes. */
@@ -53,6 +58,8 @@ export interface Renderer {
   set_frame_transform(frame: string, transform: Pose): void;
   create_grid(description: GridDescription): number;
   create_line_strip(description: LineDescription): number;
+  update_line_strip(id: number, description: LineDescription): void;
+  remove_line_strip(id: number): void;
   /** False when the canvas had no texture to draw into. */
   present(cameraState: CameraState): boolean;
   /** Throws RangeError, changing nothing, when the chunks do not fit the GPU's largest buffer. */
@@ -74,8 +81,17 @@ export interface R3vModule {
 export interface RendererApi {
   r3v: R3vModule;
   renderer: Renderer;
+  /** The voxel layers; the layer.* messages change the same ones. */
+  layers: VoxelLayers;
   /** Draws a frame soon; call it after a change made outside of handle(). */
   invalidate(): void;
+  /** Sends the page a { type: "module" } event of this module. */
+  send(payload: unknown): void;
+  /**
+   * Reports an error of work that goes on after handle() returned, as one thrown by handle() is: a
+   * trap of the wasm module stops the scene, anything else is a note beside the picture.
+   */
+  report(e: unknown): void;
 }
 
 export interface SceneModule {

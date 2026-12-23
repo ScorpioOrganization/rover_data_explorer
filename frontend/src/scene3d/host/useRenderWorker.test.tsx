@@ -1,9 +1,10 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_CAMERA } from "../camera";
 import type { WorkerRequest } from "../protocol";
 import { FakeWorker, installFakeWorker } from "../../test/fakeWorker";
 import { RenderPanel } from "./SceneHost";
+import { useRenderWorker } from "./useRenderWorker";
 
 let offscreen: object;
 beforeEach(() => {
@@ -78,9 +79,35 @@ describe("useRenderWorker", () => {
       worker().emit({ type: "error", code: "layer_too_large", fatal: false });
     });
     expect(screen.getByRole("status")).toHaveTextContent(
-      "A map layer does not fit into the graphics memory",
+      "A layer of the map is too large for the 3D view",
     );
     expect(worker().terminated).toBe(false);
+  });
+
+  it("gives the events of a module to its listeners, also from a new worker", () => {
+    const container = { current: document.createElement("div") };
+    const { result } = renderHook(() => useRenderWorker(container, 300, 200));
+    const heard = vi.fn();
+    const stop = result.current.onModule("voxels", heard);
+    act(() => {
+      worker().emit({ type: "module", name: "voxels", payload: 1 });
+      worker().emit({ type: "module", name: "robot", payload: 2 });
+    });
+    act(() => result.current.reload());
+    act(() => worker(1).emit({ type: "module", name: "voxels", payload: 3 }));
+    stop();
+    act(() => worker(1).emit({ type: "module", name: "voxels", payload: 4 }));
+    expect(heard.mock.calls).toEqual([[1], [3]]);
+  });
+
+  it("takes an error back when its cause is gone, and only that one", () => {
+    const container = { current: document.createElement("div") };
+    const { result } = renderHook(() => useRenderWorker(container, 300, 200));
+    act(() => worker().emit({ type: "error", code: "layer_too_large", fatal: false }));
+    act(() => result.current.clearError("request_failed"));
+    expect(result.current.error).toBe("layer_too_large");
+    act(() => result.current.clearError("layer_too_large"));
+    expect(result.current.error).toBeNull();
   });
 
   it("terminates the worker when the view closes", () => {

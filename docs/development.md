@@ -235,12 +235,12 @@ step, because the dev containers have no Docker socket; CI runs it in the job `e
 `./dev pnpm install --frozen-lockfile`, builds `docker/Dockerfile` as `rde:e2e`, starts the stack of
 `docker/compose.e2e.yml` (project `rde-e2e`, no published port, so it does not clash with `./run.sh`
 or `./run.sh dev`) and stops it again; the exit code is Playwright's. The app gets
-the generated cases `drive_short_v3`, `m3_pose_gap` and `m3_v1_no_pose` as its read only data folder
-([fixtures.md](fixtures.md), "The e2e sessions"), the sample session, the templates of the checkout
-and a fresh cache on a tmpfs. The tests start by removing the cache of the session they use, so each
-browser starts from "not ingested". Failures leave a screenshot, the page as an
-accessibility tree (`error-context.md`) and a trace in `frontend/test-results/` (gitignored); the
-log of the app is printed. The server, the browsers (`timezoneId`) and both containers run in UTC
+the generated cases `drive_short_v3`, `m3_pose_gap`, `m3_v1_no_pose` and `voxels_basic` as its read
+only data folder ([fixtures.md](fixtures.md), "The e2e sessions"), the sample session, the
+templates of the checkout and a fresh cache on a tmpfs. The tests start by removing the cache of
+the session they use, so each browser starts from "not ingested". Failures leave a screenshot, the
+page as an accessibility tree (`error-context.md`) and a trace in `frontend/test-results/`
+(gitignored); the log of the app is printed. The server, the browsers (`timezoneId`) and both containers run in UTC
 with the locale `en-US`, so times in the UI are the same on every machine.
 
 The specs that need WebGPU (`r3v_wasm.spec.ts`, `scene3d_*.spec.ts`) run in a third project,

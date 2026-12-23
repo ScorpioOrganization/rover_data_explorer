@@ -3,11 +3,14 @@ import { vi } from "vitest";
 import type { R3vModule } from "../scene3d/worker/rendererApi";
 
 export function fakeR3v() {
+  let lines = 0;
   const renderer = {
     configure: vi.fn(),
     set_frame_transform: vi.fn(),
     create_grid: vi.fn(() => 0),
-    create_line_strip: vi.fn(() => 0),
+    create_line_strip: vi.fn(() => lines++),
+    update_line_strip: vi.fn(),
+    remove_line_strip: vi.fn(),
     present: vi.fn(() => true),
     update_geometry_layer: vi.fn(),
     clear_geometry_layer: vi.fn(),
@@ -20,7 +23,8 @@ export function fakeR3v() {
     configure = vi.fn();
     replace_input_bytes = vi.fn();
     update_input_bytes = vi.fn();
-    get_output_geometry_delta = vi.fn(() => ({ length: 3 }));
+    get_output_geometry_delta = vi.fn(() => ({ length: 3, free: vi.fn() }));
+    free = vi.fn();
     constructor() {
       tesselators.push(this);
     }
