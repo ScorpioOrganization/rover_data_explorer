@@ -7,3 +7,5 @@ playwright-report
 src/model/generated
 # Built by tools/build_r3v_renderer.sh; VERSION holds the hashes, so it is never reformatted.
 public/r3v
+# Copied by tools/sync_description.sh; VERSION holds the hashes, so it is never reformatted.
+public/robot

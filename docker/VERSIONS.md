@@ -15,6 +15,7 @@ are the day the pin was chosen (newest stable release at that time).
 | cargo-watch | 8.5.3 | `docker/dev/rust.Dockerfile` (`CARGO_WATCH_VERSION`), `cargo install --locked` | crates.io sha256 `6fee2a949f4d075f1d2ff3bc49feba865145eae3367f331596ecb47477903a16` | 2026-11-30 |
 | DuckDB (`libduckdb`, linux amd64) | v2.0.1, asset `duckdb-shared-libs-linux-amd64.tar.gz` | `docker/dev/rust.Dockerfile` (`DUCKDB_VERSION`, `DUCKDB_SHA256_AMD64`) | sha256 `e25502612fed533a243b61f23a2a574daad030e7e88906222a5f0ab30d06769e` | 2026-11-30 |
 | DuckDB (`libduckdb`, linux arm64) | v2.0.1, asset `duckdb-shared-libs-linux-arm64.tar.gz` | `docker/dev/rust.Dockerfile` (`DUCKDB_VERSION`, `DUCKDB_SHA256_ARM64`) | sha256 `811e8b4d0226f5e531f583aadc798070ffb33b350e3823be563a2ebeb2c68593` | 2026-11-30 |
+| ROS image that runs `xacro` for the robot model of the 3D view | `ros:humble-ros-base` with `ros-humble-xacro` installed in the throwaway container (2.1.1 on 2026-12-23, not pinned: the output is committed with its hashes) | `tools/sync_description.sh` (`RDE_XACRO_IMAGE`) | `sha256:c9216ad36f6d7c69994cb192df28f6d325766dc2e0851f0c2809f438d7e5c221` | 2026-12-23 |
 
 ## Backend (Rust crates and tools)
 
