@@ -192,8 +192,9 @@ Text the client sends is ignored. A client that falls so far behind that events 
 it is closed with close code 1013 (try again later) and reason `lagged`; the UI reconnects and
 fetches the session list again, which shows the state the missed events led to. Events sent before
 a client's socket opened are not sent to it later, so the UI also fetches the list on the first
-open: a short ingest can end while the browser still connects. When the server stops it closes
-every events WebSocket with close code 1001 (going away).
+open: a short ingest can end while the browser still connects. While an ingest runs or the last
+load of the list failed, the UI also asks for the list every 3 s, so it works without the socket.
+When the server stops it closes every events WebSocket with close code 1001 (going away).
 
 ### `DELETE /sessions/{key}/cache`
 

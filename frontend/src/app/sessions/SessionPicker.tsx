@@ -13,7 +13,7 @@ import { ingestToEnd } from "./ingestToEnd";
 import { SessionRow } from "./SessionRow";
 import "./sessions.css";
 import { WelcomeCard } from "./WelcomeCard";
-import { refreshSessions, reloadSessions, useSessions } from "./useSessions";
+import { refreshSessions, useSessions } from "./useSessions";
 
 const START_COLUMN = i18nKey.t("sessions.column.start");
 const COLUMNS = [
@@ -79,9 +79,9 @@ export function SessionPicker(p: { onOpen(key: string): void }) {
     postIngest(key).catch((e: unknown) => toast.show(errorText(e), "error"));
 
   /**
-   * Ingests a session, then opens it when the list loaded after the end of the job (reloadSessions,
-   * not a fetch that was already running) shows the key ingested. When the files changed meanwhile
-   * the new cache has another key: the picker stays and the list shows the new row.
+   * Ingests a session, then opens it when the list at the end of the job shows the key ingested.
+   * When the files changed meanwhile the new cache has another key: the picker stays and the list
+   * shows the new row.
    */
   const ingestThenOpen = async (key: string) => {
     if (waits.current.has(key)) return;
@@ -89,17 +89,14 @@ export function SessionPicker(p: { onOpen(key: string): void }) {
     waits.current.set(key, wait);
     setPending((s) => setIn(s, key, true));
     try {
-      await ingestToEnd(key, wait.signal, () => postIngest(key));
+      const s = await ingestToEnd(key, wait.signal, () => postIngest(key));
+      if (s?.status.type === "ingested") onOpen.current(key);
     } catch (e) {
-      toast.show(errorText(e), "error");
-      return;
+      if (!wait.signal.aborted) toast.show(errorText(e), "error");
     } finally {
       waits.current.delete(key);
       setPending((s) => setIn(s, key, false));
     }
-    if (wait.signal.aborted) return;
-    const list = await reloadSessions(client).catch(() => []); // the list shows the error itself
-    if (list.find((s) => s.key === key)?.status.type === "ingested") onOpen.current(key);
   };
 
   const open = (s: SessionSummary) => {

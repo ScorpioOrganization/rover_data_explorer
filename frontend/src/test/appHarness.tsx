@@ -31,6 +31,8 @@ export const server = {
   /** Whether the session list has the sample. */
   sample: true,
   sampleStatus: { type: "ingested" } as CacheStatus,
+  /** The session list answers 404 (an error that is not retried by react-query). */
+  listFails: false,
   /** Keys of the ingest requests. */
   ingests: [] as string[],
   /** Paths of the template bind requests. */
@@ -93,6 +95,7 @@ export function resetApp(): void {
   Object.assign(server, {
     sample: true,
     sampleStatus: { type: "ingested" },
+    listFails: false,
     ingests: [],
     binds: [],
     workspaceFails: false,
@@ -109,19 +112,21 @@ export function resetApp(): void {
   mockFetch({
     "GET /api/v1/health": () => Response.json({ status: "ok", version: "0.2.0", data_dir: "/d" }),
     "GET /api/v1/sessions": () =>
-      Response.json([
-        summary({ key: OTHER, name: "drive_shell" }),
-        ...(server.sample
-          ? [
-              summary({
-                key: SAMPLE,
-                name: "sample_drive",
-                status: server.sampleStatus,
-                is_sample: true,
-              }),
-            ]
-          : []),
-      ]),
+      server.listFails
+        ? apiErrorResponse(404, "not_found")
+        : Response.json([
+            summary({ key: OTHER, name: "drive_shell" }),
+            ...(server.sample
+              ? [
+                  summary({
+                    key: SAMPLE,
+                    name: "sample_drive",
+                    status: server.sampleStatus,
+                    is_sample: true,
+                  }),
+                ]
+              : []),
+          ]),
     "GET /api/v1/templates": () => Response.json([template("radio_coverage")]),
     ...sessionRoutes(OTHER),
     ...sessionRoutes(SAMPLE),

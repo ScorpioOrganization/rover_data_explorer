@@ -135,6 +135,21 @@ describe("first run", () => {
     expect(useHelpStore.getState().tourStep).toBe(0);
   });
 
+  it("a list that fails after the ingest of the sample is asked again", async () => {
+    server.sampleStatus = { type: "not_ingested" };
+    await openPicker();
+    fireEvent.click(screen.getByRole("button", { name: TOUR }));
+    await waitFor(() => expect(server.ingests).toEqual([SAMPLE]));
+    server.sampleStatus = { type: "ingested" };
+    server.listFails = true;
+    sendIngestEvent(SAMPLE, { type: "finished", ok: true });
+    await act(async () => new Promise((r) => setTimeout(r, 50)));
+    expect(screen.queryByText(/The sample session could not be opened/)).toBeNull();
+    server.listFails = false;
+    await waitFor(atSample, { timeout: 4500 });
+    expect(useHelpStore.getState().tourStep).toBe(0);
+  });
+
   it("with blocked storage Skip holds until the page is loaded again", async () => {
     const blocked = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
       throw new Error("blocked");

@@ -26,9 +26,8 @@ async function ingestedSample(
 ): Promise<SessionSummary | undefined> {
   if (sample.status.type === "ingested") return sample;
   const running = sample.status.type === "ingesting";
-  await ingestToEnd(sample.key, signal, running ? undefined : () => startIngest(sample.key));
-  if (signal.aborted) return undefined;
-  const now = await findSample();
+  const start = running ? undefined : () => startIngest(sample.key);
+  const now = await ingestToEnd(sample.key, signal, start);
   if (now && now.status.type !== "ingested") {
     throw now.status.type === "failed" ? now.status : new Error(now.status.type);
   }
