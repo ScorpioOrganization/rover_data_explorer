@@ -418,34 +418,56 @@ mod tests {
 
     #[test]
     fn a_map_built_within_a_box_cuts_to_the_same_bytes() {
-        // blocks on both sides of every face of the box, some partly inside
-        let blocks: Vec<Block> = (0..3000_i32)
-            .map(|i| {
-                let at = |m: i32, n: i32| (i * m % n) - n / 2;
-                (4 * at(7, 60), 4 * at(11, 40), 2 * at(13, 100), i as u32 | 1)
-            })
-            .collect();
-        let (first, later) = blocks.split_at(2000);
-        // the later blocks also clear some of the first ones
-        let mut later = later.to_vec();
-        later.extend(first.iter().step_by(3).map(|&(x, y, z, _)| (x, y, z, 0)));
+        // every block of a grid once, on both sides of every face of the box; by `i % 5` the
+        // delta replaces (0), clears (1) or adds (4) a block and leaves the others (2, 3) alone
+        let (mut first, mut later, mut full_only) = (Vec::new(), Vec::new(), Vec::new());
+        let mut i = 0_u32;
+        for x in -20..20 {
+            for y in -6..6 {
+                for z in -30..30 {
+                    let (x, y, z) = (4 * x, 4 * y, 2 * z);
+                    let mask = i.wrapping_mul(0x9e37_79b9) | 1;
+                    match i % 5 {
+                        0 => {
+                            first.push((x, y, z, mask));
+                            later.push((x, y, z, !mask | 2));
+                        }
+                        1 => {
+                            first.push((x, y, z, mask));
+                            later.push((x, y, z, 0));
+                        }
+                        4 => later.push((x, y, z, mask)),
+                        _ => {
+                            first.push((x, y, z, mask));
+                            full_only.push((BlockKey { x, y, z }, mask));
+                        }
+                    }
+                    i += 1;
+                }
+            }
+        }
         let area = CropBox {
             min: [-1.05, -0.33, -0.99],
-            max: [0.51, 0.77, 1.01],
+            max: [0.51, 0.31, 0.77],
         };
 
         let mut whole = BlockStore::new();
-        whole.replace_full(&full_payload(first)).unwrap();
+        whole.replace_full(&full_payload(&first)).unwrap();
         whole.apply_delta(&delta_payload(&later)).unwrap();
         let mut within = BlockStore::new();
         let keep = |key| reaches(key, 0.02, &area);
-        for group in full_payload(first).as_chunks::<WIRE_GROUP_BYTES>().0 {
+        for group in full_payload(&first).as_chunks::<WIRE_GROUP_BYTES>().0 {
             within.add_group_within(group, keep).unwrap();
         }
         within
             .apply_delta_within(&delta_payload(&later), keep)
             .unwrap();
 
+        let untouched: Vec<_> = full_only.iter().filter(|&&(key, _)| keep(key)).collect();
+        assert!(!untouched.is_empty());
+        for &&(key, mask) in &untouched {
+            assert_eq!(within.get(key), mask, "{key:?}");
+        }
         assert!(within.len_blocks() < whole.len_blocks() / 2);
         let crop = Some((area.clone(), CropMode::Inside));
         assert_eq!(

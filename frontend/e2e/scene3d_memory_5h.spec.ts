@@ -13,12 +13,6 @@ const LENGTH_S = 18_000;
 const POSITIONS = 20;
 const LIMIT_MIB = 1536;
 
-test.skip(!process.env.RDE_E2E_5H, "set RDE_E2E_5H to the generated 5 h session");
-
-test.beforeAll(() => {
-  if (!process.env.RDE_E2E_5H) console.log("skipped: RDE_E2E_5H is not set");
-});
-
 async function loadAverage(): Promise<string> {
   return (await readFile("/proc/loadavg", "utf8")).split(" ").slice(0, 3).join(" ");
 }
@@ -122,6 +116,10 @@ async function launch(): Promise<Browser> {
 for (const compareFinal of [false, true]) {
   const what = compareFinal ? "in compare mode" : "alone";
   test(`5 h of voxels stay below ${LIMIT_MIB} MiB, the map ${what}`, async () => {
+    // here and not for the whole file: a skipped file prints nothing
+    const why = "RDE_E2E_5H is not set to the generated 5 h session";
+    if (!process.env.RDE_E2E_5H) console.log(`skipped: ${why}`);
+    test.skip(!process.env.RDE_E2E_5H, why);
     test.setTimeout(3_600_000);
     const { use } = test.info().project;
     const browser = await launch();

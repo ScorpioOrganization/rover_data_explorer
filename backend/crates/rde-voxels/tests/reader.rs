@@ -125,6 +125,74 @@ fn crop_inside_and_outside_partition_the_state() {
     assert_eq!(cropped(CropMode::Outside), BTreeSet::from([[0, 0, 0]]));
 }
 
+/// A FULL of most blocks of a grid around the origin, then a DELTA that replaces, clears and
+/// adds some and leaves others alone.
+fn grid() -> HistoryBuilder {
+    let (mut first, mut later) = (Vec::new(), Vec::new());
+    let mut i = 0_u32;
+    for x in -20..20 {
+        for y in -3..3 {
+            for z in -40..40 {
+                let (x, y, z) = (4 * x, 4 * y, 2 * z);
+                let mask = i.wrapping_mul(0x9e37_79b9) | 1;
+                match i % 5 {
+                    0 => {
+                        first.push((x, y, z, mask));
+                        later.push((x, y, z, !mask | 2));
+                    }
+                    1 => {
+                        first.push((x, y, z, mask));
+                        later.push((x, y, z, 0));
+                    }
+                    4 => later.push((x, y, z, mask)),
+                    _ => first.push((x, y, z, mask)),
+                }
+                i += 1;
+            }
+        }
+    }
+    let mut h = HistoryBuilder::new();
+    h.full(0, 0, &first).delta(S, 1, &later);
+    h
+}
+
+#[test]
+fn an_inside_crop_is_the_cut_of_the_whole_state() {
+    let (_dir, reader) = reader(&grid());
+    // meters; faces through negative coordinates, on block borders, on group borders (1.28 m)
+    // and through voxel centres
+    let boxes = [
+        ([-1.28, -0.24, -1.28], [0.0, 0.24, 0.0]),
+        ([-0.09, -0.09, -0.09], [0.07, 0.11, 0.05]),
+        ([-0.16, -0.08, -0.08], [0.16, 0.08, 0.04]),
+        ([-1.6, -0.24, -1.6], [-1.0, 0.0, -1.2]),
+        ([1.19, -0.05, -0.05], [1.33, 0.05, 1.29]),
+    ];
+    for lod in [0, 1] {
+        for t_ns in [0, S] {
+            let whole = reader.state_at(&StateQuery { lod, ..query(t_ns) }).unwrap();
+            let mut store = BlockStore::new();
+            store.replace_full(&whole.full_bytes).unwrap();
+            for (min, max) in boxes {
+                let area = CropBox { min, max };
+                let crop = Some((area, CropMode::Inside));
+                let got = reader
+                    .state_at(&StateQuery {
+                        lod,
+                        crop: crop.clone(),
+                        ..query(t_ns)
+                    })
+                    .unwrap();
+                let want = store.to_full_bytes(whole.resolution, crop).unwrap();
+                let what = format!("lod {lod}, t {t_ns}, {min:?} to {max:?}");
+                assert_eq!(got.voxels, voxels(&want).len() as u64, "{what}");
+                assert!(got.voxels > 0, "{what}");
+                assert!(got.full_bytes == want, "{what}");
+            }
+        }
+    }
+}
+
 /// Voxel (0, 0, 0) set at 5 s, cleared at 8 s, set again at 20 s; voxel (4, 0, 0) set at 12 s.
 fn timed() -> HistoryBuilder {
     let mut h = HistoryBuilder::new();
