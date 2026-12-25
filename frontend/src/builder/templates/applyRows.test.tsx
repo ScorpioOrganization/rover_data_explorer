@@ -61,6 +61,14 @@ function size(api: DockviewApi, id: string) {
   return { width: group?.width ?? 0, height: group?.height ?? 0 };
 }
 
+/** The view ids of each group in the layout of `rows`, row by row. */
+function groupsOf(rows: string[][], tabs: Record<string, string>): string[][] {
+  const root = applyRows(rows, {}, tabs)?.grid.root as unknown as {
+    data: { data: { data: { views: string[] } }[] }[];
+  };
+  return root.data.flatMap((row) => row.data.map((leaf) => leaf.data.views));
+}
+
 describe("applyRows", () => {
   it("puts views of a row side by side and rows below each other", async () => {
     const api = await dock([["a"], ["b", "c"], ["d"]]);
@@ -100,6 +108,19 @@ describe("applyRows", () => {
   it("gives a tab view whose host is not there a place of its own", async () => {
     const api = await dock([["b", "c"]], { b: "a" });
     expect(api.groups).toHaveLength(2);
+  });
+
+  // of the layout itself: the docking area adds a view that a layout leaves out, which would hide it
+  it("gives a view that names itself a place of its own", () => {
+    expect(groupsOf([["a", "b"]], { a: "a" })).toEqual([["a"], ["b"]]);
+  });
+
+  it("does not put a tab behind a view that is a tab itself", () => {
+    expect(groupsOf([["a", "b", "c"]], { b: "a", c: "b" })).toEqual([["a", "b"], ["c"]]);
+  });
+
+  it("gives views that name each other places of their own", () => {
+    expect(groupsOf([["a", "b"]], { a: "b", b: "a" })).toEqual([["a"], ["b"]]);
   });
 
   it("draws a 3D view behind a tab only once the tab is shown", async () => {
