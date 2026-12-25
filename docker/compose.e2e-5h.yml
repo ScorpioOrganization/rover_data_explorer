@@ -1,0 +1,21 @@
+# Added to docker/compose.e2e.yml by ./docker/e2e.sh when RDE_E2E_5H is set, for
+# frontend/e2e/scene3d_memory_5h.spec.ts (docs/development.md, "End to end tests"): the generated
+# 5 h voxel history as a data folder, and a cache on disk, because it does not fit the tmpfs.
+services:
+  app:
+    user: "${E2E_UID:-1000}:${E2E_GID:-1000}"   # the cache on disk belongs to the caller
+    tmpfs: !reset []                             # no cache in memory
+    volumes:
+      - type: bind
+        source: ${RDE_E2E_5H:?}                  # the --out dir of rde-fixtures voxels-5h
+        target: /data/voxels_5h
+        read_only: true
+        bind: { create_host_path: false }
+      - type: bind
+        source: ${RDE_E2E_5H_CACHE:?}            # kept after the run, so a rerun ingests nothing
+        target: /cache
+        bind: { create_host_path: false }
+
+  playwright:
+    environment:
+      RDE_E2E_5H: "1"                            # the spec skips without it

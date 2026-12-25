@@ -8,7 +8,7 @@ name: rde-e2e
 
 services:
   app:
-    image: rde:e2e                           # built from docker/Dockerfile by ./docker/e2e.sh
+    image: ${RDE_E2E_IMAGE:-rde:e2e}         # built from docker/Dockerfile by ./docker/e2e.sh
     build:
       context: ..                            # repository root
       dockerfile: docker/Dockerfile
