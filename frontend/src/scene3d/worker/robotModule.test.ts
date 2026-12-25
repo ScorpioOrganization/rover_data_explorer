@@ -324,15 +324,43 @@ describe("robot module", () => {
     expect(w.report).toHaveBeenCalledTimes(1);
   });
 
-  it("hides the robot on hide, and keeps its assets for the next source", async () => {
+  it("removes the robot assets when the view closes", async () => {
     const w = setup();
     w.show(2 * S);
     await w.told({ state: "shown" });
+    const ids = () => w.renderer.upload_asset.mock.results.map((r) => (r.value as number[])[0]);
     w.send({ type: "hide" });
-    expect(w.visible()).toEqual(HIDDEN);
+    expect(w.renderer.remove_asset.mock.calls.map((c) => (c as unknown[])[0])).toEqual(ids());
+    // opened again, the model is uploaded again
     w.source();
     w.show(3 * S);
     await w.told({ state: "shown", tNs: 3 * S });
-    expect(w.renderer.upload_asset).toHaveBeenCalledTimes(3);
+    expect(w.renderer.upload_asset).toHaveBeenCalledTimes(6);
+    expect(w.renderer.remove_asset).toHaveBeenCalledTimes(3);
+  });
+
+  it("removes the robot assets of a replaced source", async () => {
+    const w = setup();
+    w.show(2 * S);
+    await w.told({ state: "shown" });
+    w.source();
+    expect(w.renderer.remove_asset).toHaveBeenCalledTimes(3);
+    w.show(3 * S);
+    await w.told({ state: "shown", tNs: 3 * S });
+    expect(w.renderer.upload_asset).toHaveBeenCalledTimes(6);
+  });
+
+  it("uploads nothing of a model that arrives after the view closed", async () => {
+    let answer = () => {};
+    const w = setup({
+      urdf: () => new Promise((r) => (answer = () => r(new Response("<robot/>")))),
+    });
+    w.show(2 * S);
+    await pause();
+    w.send({ type: "hide" });
+    answer();
+    await pause();
+    expect(w.renderer.upload_asset).not.toHaveBeenCalled();
+    expect(w.report).not.toHaveBeenCalled();
   });
 });

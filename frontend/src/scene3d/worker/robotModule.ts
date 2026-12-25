@@ -72,6 +72,8 @@ export function robotModule(api: RendererApi): SceneModule {
 class Robot {
   private loaded: Loaded | null = null;
   private model: Promise<Model> | null = null;
+  /** The model cannot be loaded, whatever the source is. */
+  private isBroken = false;
   /** The parts of the model once they are uploaded. */
   private parts: Model["parts"] = [];
   private want: Show | null = null;
@@ -100,14 +102,27 @@ class Robot {
       return;
     }
     this.stop();
-    this.hide();
     this.loaded?.left.abort();
+    this.remove();
     this.want = this.settled = this.begun = null;
     this.told = "";
     this.loaded =
       request.type === "source"
         ? { source: request, left: new AbortController(), track: null, trackRequest: null }
         : null;
+  }
+
+  /**
+   * Takes the model out of the renderer: the view closed, or another source replaces the robot.
+   * The next source uploads it again; one that cannot be loaded stays failed.
+   */
+  private remove(): void {
+    this.drawnNs = null;
+    this.watch();
+    this.parts.forEach(({ id }) => this.api.renderer.remove_asset(id));
+    this.parts = [];
+    if (!this.isBroken) this.model = null;
+    this.api.invalidate();
   }
 
   private lacksPose({ tNs }: Show): boolean {
@@ -165,7 +180,7 @@ class Robot {
       return;
     }
     const { source } = loaded;
-    const model = await live(signal, this.modelOnce());
+    const model = await live(signal, this.modelOnce(loaded.left.signal));
     const track = loaded.track ?? (await live(signal, this.trackOf(loaded)));
     const pose = poseAt(track, tNs, source.holdNs ?? Infinity);
     if (!pose) {
@@ -220,19 +235,22 @@ class Robot {
   }
 
   /**
-   * The model is the same for every source: it is loaded and uploaded once. It is tried again only
-   * after a failure that may pass; any other one stays for the life of the worker.
+   * The model is loaded and uploaded once per source; `left` is aborted when that is left. It is
+   * tried again only after a failure that may pass; any other one stays for the life of the worker.
    */
-  private modelOnce(): Promise<Model> {
-    this.model ??= this.loadModel().catch((e: unknown) => {
+  private modelOnce(left: AbortSignal): Promise<Model> {
+    this.model ??= this.loadModel(left).catch((e: unknown) => {
+      // the next source has its own load: a late failure of this one says nothing about it
+      if (left.aborted) throw new Aborted();
       if (e instanceof Transient) this.model = null;
+      else this.isBroken = true;
       this.api.report(e);
       throw new ModelFailed();
     });
     return this.model;
   }
 
-  private async loadModel(): Promise<Model> {
+  private async loadModel(left: AbortSignal): Promise<Model> {
     const { r3v, renderer } = this.api;
     const xml = new TextDecoder().decode(await bytesAt(URDF_URL));
     const description = r3v.UrdfDescription.read_str(xml);
@@ -252,6 +270,8 @@ class Robot {
       const robot = r3v.UrdfRobot.from_description(description);
       const { materials } = description;
 
+      // the view closed meanwhile: nothing of the model goes to the renderer
+      if (left.aborted) throw new Aborted();
       // Nothing is awaited from here on: no frame shows a part of the model.
       const parts: Model["parts"] = [];
       try {
