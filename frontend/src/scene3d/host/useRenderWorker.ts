@@ -29,7 +29,8 @@ export function useRenderWorker(
 ): RenderWorker {
   const [generation, setGeneration] = useState(0);
   const [status, setStatus] = useState<RenderWorker["status"]>("loading");
-  const [error, setError] = useState<ErrorCode | null>(null);
+  /** The last error, and the scene module it is from. */
+  const [error, setError] = useState<{ code: ErrorCode; module?: string } | null>(null);
   const worker = useRef<Worker | null>(null);
   const isReady = useRef(false);
   const listeners = useRef(new Set<{ name: string; listener: (payload: unknown) => void }>());
@@ -53,7 +54,7 @@ export function useRenderWorker(
     const fail = (code: ErrorCode) => {
       isReady.current = false;
       w.terminate();
-      setError(code);
+      setError({ code });
       setStatus("failed");
     };
     w.addEventListener("message", ({ data }: MessageEvent<WorkerEvent>) => {
@@ -64,7 +65,11 @@ export function useRenderWorker(
         if (data.detail !== undefined) console.warn(`3D view: ${data.code}: ${data.detail}`);
         if (data.fatal) fail(data.code);
         // a failed export says so where it was asked for
-        else if (data.id === undefined) setError(data.code);
+        else if (data.id === undefined) setError({ code: data.code, module: data.module });
+      } else if (data.type === "recovered") {
+        const isOver = (last: { code: ErrorCode; module?: string } | null) =>
+          last?.code === "request_failed" && last.module === data.module;
+        setError((last) => (isOver(last) ? null : last));
       } else if (data.type === "module") {
         for (const { name, listener } of listeners.current) {
           if (name === data.name) listener(data.payload);
@@ -119,9 +124,9 @@ export function useRenderWorker(
   }, []);
 
   const clearError = useCallback(
-    (code: ErrorCode) => setError((last) => (last === code ? null : last)),
+    (code: ErrorCode) => setError((last) => (last?.code === code ? null : last)),
     [],
   );
 
-  return { status, error, post, ready, reload, onModule, clearError };
+  return { status, error: error?.code ?? null, post, ready, reload, onModule, clearError };
 }

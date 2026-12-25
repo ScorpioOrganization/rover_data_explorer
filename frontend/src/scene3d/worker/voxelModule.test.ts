@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { VoxelInfo } from "../../model/generated/VoxelInfo";
 import { fakeR3v } from "../../test/fakeR3v";
-import { apiErrorResponse, mockFetch, type FetchCall } from "../../test/fetchMock";
+import { apiErrorResponse, brokenBody, mockFetch, type FetchCall } from "../../test/fetchMock";
 import { blocksOf, deltaBytes, fullBytes, type Block } from "../../test/voxelBytes";
 import { SCENE3D_SETTINGS } from "../config";
 import type {
@@ -13,6 +13,12 @@ import type {
 } from "../voxels/messages";
 import { VoxelLayers } from "./layers";
 import { voxelModule } from "./voxelModule";
+
+// a failed request is asked for again without a wait
+vi.mock("../config", async (original) => {
+  const { SCENE3D_SETTINGS: real } = await original<typeof import("../config")>();
+  return { SCENE3D_SETTINGS: { ...real, requestRetryMs: 0 } };
+});
 
 const S = 1_000_000_000;
 const LEVELS = [0.02, 0.08, 0.32];
@@ -70,6 +76,7 @@ function setup(routes: { state?: Answer; deltas?: Answer } = {}, of = info()) {
   const picks: VoxelPicked[] = [];
   const compares: (string | null)[] = [];
   const report = vi.fn();
+  const recovered = vi.fn();
   const invalidate = vi.fn();
   const layers = new VoxelLayers(fake.r3v, fake.renderer);
   const { calls } = mockFetch({
@@ -89,6 +96,7 @@ function setup(routes: { state?: Answer; deltas?: Answer } = {}, of = info()) {
       else picks.push(sent);
     },
     report,
+    recovered,
     viewProj: () => DOWN_Z,
   });
   const send = (r: VoxelRequest) => module.handle(r);
@@ -116,6 +124,7 @@ function setup(routes: { state?: Answer; deltas?: Answer } = {}, of = info()) {
     compares,
     layers,
     report,
+    recovered,
     invalidate,
     calls,
     states: () => of_("state"),
@@ -785,7 +794,8 @@ describe("voxel module", () => {
       await vi.waitFor(() => expect(w.statuses.at(-1)).toMatchObject({ state: between }));
       w.show(25 * S);
       await vi.waitFor(() => expect(w.statuses.at(-1)).toEqual(broken));
-      expect(w.states()).toHaveLength(2);
+      // known from the first answer
+      expect(w.states().map((c) => c.query.get("t"))).not.toContain(String(25 * S));
     },
   );
 
@@ -864,7 +874,7 @@ describe("voxel module", () => {
     const w = setup({
       state: (c) =>
         c.query.get("t") === String(5 * S)
-          ? new Promise<Response>((r) => (fail = () => r(apiErrorResponse(500, "internal"))))
+          ? new Promise<Response>((r) => (fail = () => r(apiErrorResponse(409, "ingesting"))))
           : stateResponse(c),
     });
     w.show(5 * S, { playing: true });
@@ -873,6 +883,90 @@ describe("voxel module", () => {
     fail();
     await w.shown(6 * S);
     expect(w.statuses.some((s) => s.state === "failed")).toBe(true);
+  });
+
+  it("asks again when the connection is lost while a map is read", async () => {
+    let failures = 1;
+    const w = setup({
+      state: (c) =>
+        failures-- > 0 ? brokenBody(new TypeError("network error")) : stateResponse(c),
+    });
+    w.show(5 * S);
+    await w.shown(5 * S);
+    expect(w.states()).toHaveLength(2);
+    expect(w.statuses.some((s) => s.state === "failed")).toBe(false);
+    expect(w.report).not.toHaveBeenCalled();
+  });
+
+  it("gives a lost connection up after a few tries and says so", async () => {
+    const w = setup({ state: () => brokenBody(new TypeError("network error")) });
+    w.show(5 * S);
+    await vi.waitFor(() =>
+      expect(w.statuses.at(-1)).toEqual({ state: "failed", code: "network", mapNs: null }),
+    );
+    expect(w.states()).toHaveLength(1 + SCENE3D_SETTINGS.requestRetries);
+  });
+
+  it("asks once for what the server refuses", async () => {
+    const w = setup({ state: () => apiErrorResponse(409, "ingesting") });
+    w.show(5 * S);
+    await vi.waitFor(() => expect(w.statuses.at(-1)).toMatchObject({ code: "ingesting" }));
+    expect(w.states()).toHaveLength(1);
+  });
+
+  it("asks again for deltas after an error of the server", async () => {
+    let failures = 1;
+    const w = setup({
+      deltas: () =>
+        failures-- > 0 ? apiErrorResponse(503, "internal") : new Response(new Uint8Array()),
+    });
+    w.show(5 * S);
+    await w.shown(5 * S);
+    w.show(6 * S, { playing: true });
+    await w.shown(6 * S);
+    expect([w.states().length, w.deltas().length]).toEqual([1, 2]);
+  });
+
+  it("does not ask again for a map nobody waits for any more", async () => {
+    let fail: () => void = () => {};
+    const w = setup({
+      state: (c) =>
+        c.query.get("t") === String(5 * S)
+          ? new Promise<Response>((r) => (fail = () => r(apiErrorResponse(500, "internal"))))
+          : stateResponse(c),
+    });
+    w.show(5 * S);
+    await vi.waitFor(() => expect(w.states()).toHaveLength(1));
+    w.show(6 * S);
+    fail();
+    await w.shown(6 * S);
+    await pause();
+    expect(w.states().map((c) => c.query.get("t"))).toEqual([String(5 * S), String(6 * S)]);
+  });
+
+  it("goes on with the newest request after an unexpected error, and says when it is over", async () => {
+    let answer: () => void = () => {};
+    const w = setup({
+      state: (c) =>
+        c.query.get("t") === String(5 * S)
+          ? new Promise<Response>((r) => (answer = () => r(stateResponse(c))))
+          : stateResponse(c),
+    });
+    const odd = new Error("odd");
+    w.renderer.update_geometry_layer.mockImplementationOnce(() => {
+      throw odd;
+    });
+    w.show(5 * S, { playing: true });
+    await vi.waitFor(() => expect(w.states()).toHaveLength(1));
+    w.show(6 * S, { playing: true });
+    answer();
+    await w.shown(6 * S);
+    expect(w.report).toHaveBeenCalledWith(odd);
+    expect(w.statuses).toContainEqual({ state: "failed", code: "unknown", mapNs: null });
+    expect(w.recovered).toHaveBeenCalledOnce();
+    expect(w.recovered.mock.invocationCallOrder[0]).toBeGreaterThan(
+      w.report.mock.invocationCallOrder[0] as number,
+    );
   });
 
   it("fetches the map again when deltas brought it over its budget", async () => {

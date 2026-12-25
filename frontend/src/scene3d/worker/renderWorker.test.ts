@@ -213,6 +213,33 @@ describe("render worker", () => {
     expect(w.events.at(-1)).toMatchObject({ code: "renderer_failed", fatal: true });
   });
 
+  it("says once that a module works again after a failed request, not after another error", async () => {
+    let api!: RendererApi;
+    const handle = vi.fn();
+    const make = (a: RendererApi) => ((api = a), { handle });
+    const w = setup({ modules: { voxels: make, robot: () => ({ handle: () => {} }) } });
+    await w.start();
+    w.send({ type: "module", name: "voxels", payload: null });
+    const recoveries = () => w.events.filter((e) => e.type === "recovered");
+    api.recovered();
+    api.report(new Refused("layer_too_large", "too big"));
+    expect(w.events.at(-1)).toMatchObject({ code: "layer_too_large", module: "voxels" });
+    api.recovered();
+    expect(recoveries()).toEqual([]);
+    // reported, or thrown by its handler
+    api.report(new Error("odd"));
+    expect(w.events.at(-1)).toMatchObject({ code: "request_failed", module: "voxels" });
+    api.recovered();
+    api.recovered();
+    expect(recoveries()).toEqual([{ type: "recovered", module: "voxels" }]);
+    handle.mockImplementationOnce(() => {
+      throw new Error("odd");
+    });
+    w.send({ type: "module", name: "voxels", payload: null });
+    api.recovered();
+    expect(recoveries()).toHaveLength(2);
+  });
+
   it("gives the memory of a dropped layer and of a delta that did not fit back", async () => {
     const w = setup();
     await w.start();

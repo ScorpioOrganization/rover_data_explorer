@@ -46,6 +46,13 @@ export interface Health {
   data_dir: string;
 }
 
+/** Whether the same request may well be answered a moment later: a lost connection or a 5xx. */
+export function isTransient(e: unknown): boolean {
+  // status 0 is also used for errors of the client side (unsupported_version, unknown): only
+  // "network" means the server could not be reached.
+  return e instanceof ApiError && (e.code === "network" || e.status >= 500);
+}
+
 function isAbort(e: unknown): boolean {
   return typeof e === "object" && e !== null && (e as { name?: unknown }).name === "AbortError";
 }
@@ -64,22 +71,30 @@ async function errorOf(response: Response): Promise<ApiError> {
     if (typeof d === "object" && d !== null && !Array.isArray(d)) {
       details = d as Record<string, unknown>;
     }
-  } catch {
+  } catch (e) {
+    if (isAbort(e)) throw e;
     // not JSON: keep "unknown"
   }
   return new ApiError(response.status, code, message, details);
 }
 
-/** fetch with the API error rules: non 2xx -> ApiError, network failure -> ApiError "network". */
-async function call(path: string, init?: RequestInit): Promise<Response> {
-  let response: Response;
+/** What the network gives; a failure of it is ApiError "network", an abort stays one. */
+async function received<T>(answer: Promise<T>): Promise<T> {
   try {
-    // Without init, fetch gets the URL alone (as a plain GET does).
-    response = await (init ? fetch(BASE + path, init) : fetch(BASE + path));
+    return await answer;
   } catch (e) {
     if (isAbort(e)) throw e;
     throw new ApiError(0, "network", e instanceof Error ? e.message : String(e));
   }
+}
+
+/**
+ * fetch with the API error rules: non 2xx -> ApiError, network failure -> ApiError "network". The
+ * body comes later and can fail too: read it with bytesOf, jsonOf or received.
+ */
+async function call(path: string, init?: RequestInit): Promise<Response> {
+  // Without init, fetch gets the URL alone (as a plain GET does).
+  const response = await received(init ? fetch(BASE + path, init) : fetch(BASE + path));
   if (!response.ok) throw await errorOf(response);
   return response;
 }
@@ -93,13 +108,18 @@ function jsonInit(method: string, body: unknown, signal?: AbortSignal): RequestI
   };
 }
 
+const bytesOf = (response: Response) => received(response.arrayBuffer());
+
+// parsed on its own: a body that is not JSON is no network failure
+const jsonOf = async <T>(response: Response) => JSON.parse(await received(response.text())) as T;
+
 async function json<T>(path: string, init?: RequestInit): Promise<T> {
-  return (await (await call(path, init)).json()) as T;
+  return jsonOf<T>(await call(path, init));
 }
 
 async function arrow(path: string, init?: RequestInit): Promise<Table> {
   const response = await call(path, init);
-  return tableFromIPC(new Uint8Array(await response.arrayBuffer()));
+  return tableFromIPC(new Uint8Array(await bytesOf(response)));
 }
 
 const session = (key: string) => `/sessions/${encodeURIComponent(key)}`;
@@ -290,7 +310,7 @@ export async function fetchVoxelState(
   const response = await call(`${voxels(key, entry)}/state${q}`, { signal });
   const header = (name: string) => response.headers.get(`x-rde-${name}`) ?? "0";
   return {
-    full: await response.arrayBuffer(),
+    full: await bytesOf(response),
     tNs: BigInt(header("t-ns")),
     session: Number(header("session")),
     sequence: Number(header("sequence")),
@@ -313,7 +333,7 @@ export async function fetchVoxelDeltas(
   const q = query({ t0: String(r.t0), t1: String(r.t1), lod: r.lod });
   const response = await call(`${voxels(key, entry)}/deltas${q}`, { signal });
   return {
-    bytes: await response.arrayBuffer(),
+    bytes: await bytesOf(response),
     truncated: response.headers.get("x-rde-truncated") === "true",
   };
 }
@@ -359,7 +379,7 @@ export async function exportView(
   const body: ExportRequest = { request: req, format };
   const response = await call(`${session(key)}/export`, jsonInit("POST", body));
   const fileName = fileNameOf(response.headers.get("Content-Disposition")) ?? `export.${format}`;
-  return { blob: await response.blob(), fileName };
+  return { blob: await received(response.blob()), fileName };
 }
 
 const workspacePath = (key: string, name: string) =>
@@ -368,7 +388,7 @@ const workspacePath = (key: string, name: string) =>
 /** GET /sessions/{key}/workspaces/{name}; null when no workspace of this name is saved (204). */
 export async function getWorkspace(key: string, name: string): Promise<Workspace | null> {
   const response = await call(workspacePath(key, name));
-  return response.status === 204 ? null : ((await response.json()) as Workspace);
+  return response.status === 204 ? null : jsonOf<Workspace>(response);
 }
 
 /** PUT /sessions/{key}/workspaces/{name}; returns the saved workspace. */

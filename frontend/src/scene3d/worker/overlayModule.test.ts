@@ -63,6 +63,7 @@ function setup(
   const fake = fakeR3v();
   const statuses: OverlayStatus[] = [];
   const report = vi.fn();
+  const recovered = vi.fn();
   const invalidate = vi.fn();
   const { calls } = mockFetch({
     [POSE]: routes.pose ?? track,
@@ -75,6 +76,7 @@ function setup(
     invalidate,
     send: (s) => statuses.push(s as OverlayStatus),
     report,
+    recovered,
     viewProj: () => [],
   });
   const send = (r: OverlayRequest) => module.handle(r);
@@ -153,6 +155,7 @@ function setup(
     ...fake,
     statuses,
     report,
+    recovered,
     send,
     sendSource,
     show,
@@ -409,6 +412,21 @@ describe("overlay module", () => {
       w.show(3 * S);
       await w.told({ failed: null, path: 4, goals: 1, tNs: 3 * S });
     }
+  });
+
+  it("says that it works again after an unexpected error", async () => {
+    const w = setup();
+    w.renderer.create_markers.mockImplementationOnce(() => {
+      throw new Error("odd");
+    });
+    w.recovered.mockClear();
+    w.show(2 * S);
+    await w.told({ failed: "request_failed", loading: false });
+    expect(w.report).toHaveBeenCalledOnce();
+    expect(w.recovered).not.toHaveBeenCalled();
+    w.show(3 * S);
+    await w.told({ failed: null, goals: 1, tNs: 3 * S });
+    expect(w.recovered).toHaveBeenCalled();
   });
 
   /** Two goals and two planned paths at 2 s, the second goal and path alone at 3 s. */

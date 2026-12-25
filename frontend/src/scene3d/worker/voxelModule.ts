@@ -8,6 +8,7 @@ import {
   ApiError,
   fetchVoxelDeltas,
   fetchVoxelState,
+  isTransient,
   type VoxelState,
   type VoxelStateRequest,
 } from "../../data/api";
@@ -104,6 +105,19 @@ async function live<T>(signal: AbortSignal, request: Promise<T>): Promise<T> {
   const answer = await request;
   if (signal.aborted) throw new Aborted();
   return answer;
+}
+
+/** The answer of a request that is sent again after a failure that may pass. */
+async function retried<T>(signal: AbortSignal, send: () => Promise<T>): Promise<T> {
+  for (let left = SETTINGS.requestRetries; ; left--) {
+    try {
+      return await send();
+    } catch (e) {
+      if (left <= 0 || signal.aborted || !isTransient(e)) throw e;
+    }
+    await new Promise((resolve) => setTimeout(resolve, SETTINGS.requestRetryMs));
+    if (signal.aborted) throw new Aborted();
+  }
 }
 
 const isTooLarge = (e: unknown) => e instanceof Refused && e.code === "layer_too_large";
@@ -231,18 +245,16 @@ class VoxelMap {
         // what still runs beside the failed request must not touch the layers any more
         work.abort();
         this.work = this.settled = null;
-        if (e instanceof ApiError) {
-          const { drawn, map } = this;
-          this.tell({
-            state: "failed",
-            code: e.code,
-            mapNs: drawn?.tNs ?? null,
-            ...(drawn && { map }),
-          });
-          if (this.want !== this.begun) this.start();
-        } else {
-          this.api.report(e);
-        }
+        const isKnown = e instanceof ApiError;
+        if (!isKnown) this.api.report(e);
+        const { drawn, map } = this;
+        this.tell({
+          state: "failed",
+          code: isKnown ? e.code : "unknown",
+          mapNs: drawn?.tNs ?? null,
+          ...(drawn && { map }),
+        });
+        if (this.want !== this.begun) this.start();
         this.api.invalidate();
       },
     );
@@ -262,6 +274,7 @@ class VoxelMap {
         this.invalid(source, String(reason), Number(t0_ns ?? t), Number(t1_ns ?? t));
       }
       this.settled = want;
+      this.api.recovered();
     }
     this.work = null;
   }
@@ -333,7 +346,7 @@ class VoxelMap {
     request: VoxelStateRequest,
     signal: AbortSignal,
   ): Promise<VoxelState> {
-    return fetchVoxelState(sessionKey, entry, request, signal);
+    return retried(signal, () => fetchVoxelState(sessionKey, entry, request, signal));
   }
 
   /** Whether the layers are the ones the view asks for, whatever their time is. */
@@ -426,7 +439,7 @@ class VoxelMap {
     for (let t0 = from; t0 < to;) {
       const { bytes, truncated } = await live(
         signal,
-        fetchVoxelDeltas(sessionKey, entry, { t0, t1: to, lod }, signal),
+        retried(signal, () => fetchVoxelDeltas(sessionKey, entry, { t0, t1: to, lod }, signal)),
       );
       const records = parseDeltas(bytes);
       for (const { blocks } of records) {

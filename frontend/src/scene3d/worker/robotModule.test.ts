@@ -59,6 +59,7 @@ function setup(
   const fake = fakeR3v();
   const statuses: RobotStatus[] = [];
   const report = vi.fn();
+  const recovered = vi.fn();
   const invalidate = vi.fn();
   const { calls } = mockFetch({
     [URDF]: routes.urdf ?? (() => new Response("<robot/>")),
@@ -75,6 +76,7 @@ function setup(
     invalidate,
     send: (s) => statuses.push(s as RobotStatus),
     report,
+    recovered,
     viewProj: () => [],
   });
   const send = (r: RobotRequest) => module.handle(r);
@@ -107,7 +109,19 @@ function setup(
     return [...last.values()];
   };
   const of_ = (end: string) => calls.filter((c) => c.path.endsWith(end));
-  return { ...fake, statuses, report, send, source, show, told, visible, transforms, of_ };
+  return {
+    ...fake,
+    statuses,
+    report,
+    recovered,
+    send,
+    source,
+    show,
+    told,
+    visible,
+    transforms,
+    of_,
+  };
 }
 
 const pause = (ms = 10) => new Promise((r) => setTimeout(r, ms));
@@ -305,9 +319,11 @@ describe("robot module", () => {
       const w = setup({ urdf: () => (fails ? failure() : new Response("<robot/>")) });
       w.show(2 * S);
       await w.told({ state: "failed", code: "robot_model" });
+      expect(w.recovered).not.toHaveBeenCalled();
       fails = false;
       w.show(3 * S);
       await w.told({ state: "shown" });
+      expect(w.recovered).toHaveBeenCalled();
     }
   });
 

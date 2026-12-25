@@ -84,8 +84,8 @@ export type VoxelStatus =
    */
   | { state: "invalid"; reason: string; t0Ns: number; t1Ns: number | null }
   /**
-   * code: of the API error, or "too_large" for a map no request gets, or "no_level" when a stretch
-   * of another resolution may lack the coarse levels. mapNs: the time of the older map that is
-   * still drawn, null without one; map: its number.
+   * code: of the API error, "unknown" for any other one, or "too_large" for a map no request gets,
+   * or "no_level" when a stretch of another resolution may lack the coarse levels. mapNs: the time
+   * of the older map that is still drawn, null without one; map: its number.
    */
   | { state: "failed"; code: string; mapNs: number | null; map?: number };

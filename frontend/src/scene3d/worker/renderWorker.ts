@@ -52,6 +52,8 @@ export function createRenderWorker(deps: WorkerDeps): (request: WorkerRequest) =
   /** Requests that arrived while the renderer starts. */
   const queue: WorkerRequest[] = [];
   const modules = new Map<string, SceneModule>();
+  /** The modules whose last work ended in "request_failed". */
+  const troubled = new Set<string>();
   let scheduled = false;
   let failed = false;
   let missed = 0;
@@ -64,16 +66,19 @@ export function createRenderWorker(deps: WorkerDeps): (request: WorkerRequest) =
     deps.post({ type: "error", code, ...text, fatal: true });
   };
 
-  const report = (code: ErrorCode, e: unknown, id?: number) => {
-    const of = id === undefined ? {} : { id };
+  const report = (code: ErrorCode, e: unknown, of: { id?: number; module?: string } = {}) =>
     deps.post({ type: "error", code, detail: detail(e), fatal: false, ...of });
-  };
 
-  /** An error of a request or of a module. */
-  const failedWork = (e: unknown) => {
+  /** An error of a request, or of the scene module of this name. */
+  const failedWork = (e: unknown, module?: string) => {
     // a trap leaves the wasm module unusable
-    if (e instanceof WebAssembly.RuntimeError) fail("renderer_failed", e);
-    else report(e instanceof Refused ? e.code : "request_failed", e);
+    if (e instanceof WebAssembly.RuntimeError) {
+      fail("renderer_failed", e);
+      return;
+    }
+    const code = e instanceof Refused ? e.code : "request_failed";
+    if (module !== undefined && code === "request_failed") troubled.add(module);
+    report(code, e, module === undefined ? {} : { module });
   };
 
   const invalidate = () => {
@@ -148,7 +153,10 @@ export function createRenderWorker(deps: WorkerDeps): (request: WorkerRequest) =
     invalidate,
     viewProj: () => s.camera.get_state(s.width / s.height).view_proj,
     send: (payload) => deps.post({ type: "module", name, payload }),
-    report: failedWork,
+    report: (e) => failedWork(e, name),
+    recovered: () => {
+      if (troubled.delete(name)) deps.post({ type: "recovered", module: name });
+    },
   });
 
   function apply(s: Scene, request: WorkerRequest): void {
@@ -200,7 +208,7 @@ export function createRenderWorker(deps: WorkerDeps): (request: WorkerRequest) =
             const rgba = pixels.buffer as ArrayBuffer;
             deps.post({ type: "exported", id: request.id, rgba, width, height }, [rgba]);
           },
-          (e) => report("export_failed", e, request.id),
+          (e) => report("export_failed", e, { id: request.id }),
         );
         return;
       }
@@ -219,8 +227,9 @@ export function createRenderWorker(deps: WorkerDeps): (request: WorkerRequest) =
         apply(scene, request);
       } catch (e) {
         const isTrap = e instanceof WebAssembly.RuntimeError;
-        if (request.type === "export.png" && !isTrap) report("export_failed", e, request.id);
-        else failedWork(e);
+        if (request.type === "export.png" && !isTrap)
+          report("export_failed", e, { id: request.id });
+        else failedWork(e, request.type === "module" ? request.name : undefined);
       }
     }
   }

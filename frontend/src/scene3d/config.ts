@@ -32,6 +32,10 @@ export const SCENE3D_SETTINGS = {
   timeBucketRequests: 2,
   /** While playing with these colours the map is fetched again at most this often, in ms. */
   timeModeRefreshMs: 5_000,
+  /** How often a request for voxels is sent again after the connection was lost or the server failed. */
+  requestRetries: 2,
+  /** How long to wait before that, in ms. */
+  requestRetryMs: 500,
   /** Most points of the driven path line; a longer path is thinned. */
   maxPathPoints: 20_000,
 } as const;

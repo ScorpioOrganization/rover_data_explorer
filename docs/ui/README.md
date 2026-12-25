@@ -182,6 +182,8 @@ Fixed settings of the scene (`frontend/src/scene3d/config.ts`):
 | `timeBuckets` | 32 | colours (and layers) of the voxels by the time first seen; at most 61 |
 | `timeBucketRequests` | 2 | how many of them are fetched at the same time; the server reads voxels for `query.pool_size` requests at once |
 | `timeModeRefreshMs` | 5000 | while playing with these colours the map is fetched again at most this often, in ms |
+| `requestRetries` | 2 | how often a request for voxels is sent again after the connection was lost or the server failed (5xx) |
+| `requestRetryMs` | 500 | how long to wait before that, in ms |
 | `maxPathPoints` | 20 000 | most points of the driven path; a longer path is thinned |
 
 Settings a view keeps (`style` of a `scene3d` ViewSpec):

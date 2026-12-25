@@ -194,13 +194,16 @@ class Overlays {
     this.planned.draw(planned);
     this.goals.draw(goals, colors.goals);
     this.api.invalidate();
+    const loading = (!!want?.showPath && !!this.trackWork) || !!this.work;
+    const failed = (want?.showPath ? this.trackFailed : null) ?? this.failed;
+    if (!loading && failed === null) this.api.recovered();
     this.tell({
       path: driven.reduce((n, strip) => n + strip.points.length, 0),
       paths: planned.length,
       goals: goals.length,
       tNs: data?.tNs ?? null,
-      loading: (!!want?.showPath && !!this.trackWork) || !!this.work,
-      failed: (want?.showPath ? this.trackFailed : null) ?? this.failed,
+      loading,
+      failed,
     });
   }
 

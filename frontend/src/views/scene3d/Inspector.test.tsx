@@ -80,6 +80,7 @@ function setup() {
     report: (e) => {
       throw e;
     },
+    recovered: () => {},
     viewProj: () => [],
   });
   const post = (r: WorkerRequest) => {

@@ -111,6 +111,27 @@ describe("useRenderWorker", () => {
     expect(result.current.error).toBeNull();
   });
 
+  it("takes the note of a failed request back once the module that failed works again", () => {
+    const container = { current: document.createElement("div") };
+    const { result } = renderHook(() => useRenderWorker(container, 300, 200));
+    const fail = () =>
+      act(() =>
+        worker().emit({ type: "error", code: "request_failed", fatal: false, module: "voxels" }),
+      );
+    fail();
+    act(() => worker().emit({ type: "recovered", module: "robot" }));
+    expect(result.current.error).toBe("request_failed");
+    act(() => worker().emit({ type: "recovered", module: "voxels" }));
+    expect(result.current.error).toBeNull();
+    // a later error of another kind stays
+    fail();
+    act(() =>
+      worker().emit({ type: "error", code: "layer_too_large", fatal: false, module: "voxels" }),
+    );
+    act(() => worker().emit({ type: "recovered", module: "voxels" }));
+    expect(result.current.error).toBe("layer_too_large");
+  });
+
   it("terminates the worker when the view closes", () => {
     const view = render(panel(300, 200));
     view.unmount();

@@ -4,7 +4,7 @@ import type { VoxelInfo } from "../model/generated/VoxelInfo";
 import type { Workspace } from "../model/generated/Workspace";
 import { emptyViewSpec } from "../model/viewSpec";
 import { arrowResponse, arrowTable, f64, i64, utf8 } from "../test/arrow";
-import { apiErrorResponse, mockFetch } from "../test/fetchMock";
+import { apiErrorResponse, brokenBody, mockFetch } from "../test/fetchMock";
 import { S0, at } from "../test/fixtures/schema";
 import {
   ApiError,
@@ -123,6 +123,46 @@ describe("api", () => {
     const err = await pending;
     expect(err).not.toBeInstanceOf(ApiError);
     expect((err as Error).name).toBe("AbortError");
+  });
+
+  it("turns a connection lost while the body is read into ApiError network", async () => {
+    const lost = () => brokenBody(new TypeError("network error"));
+    mockFetch({
+      "GET /api/v1/sessions": lost,
+      [`POST ${base}/query`]: lost,
+      [`GET ${base}/voxels/v/state`]: lost,
+      [`GET ${base}/voxels/v/deltas`]: lost,
+      [`POST ${base}/export`]: lost,
+      [`GET ${base}/workspaces/default`]: lost,
+    });
+    for (const request_ of [
+      () => listSessions(),
+      () => queryView(KEY, request()),
+      () => fetchVoxelState(KEY, "v", { t: 1n, lod: 0 }),
+      () => fetchVoxelDeltas(KEY, "v", { t0: 0n, t1: 1n, lod: 0 }),
+      () => exportView(KEY, request(), "csv"),
+      () => getWorkspace(KEY, "default"),
+    ]) {
+      const err = await request_().catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(ApiError);
+      expect(err).toMatchObject({ status: 0, code: "network" });
+    }
+  });
+
+  it("passes an abort while the body is read through unchanged", async () => {
+    const aborted = new DOMException("stopped", "AbortError");
+    mockFetch({
+      [`GET ${base}/voxels/v/state`]: () => brokenBody(aborted),
+      [`GET ${base}/voxels/v/info`]: () => brokenBody(aborted, 500),
+    });
+    for (const pending of [
+      fetchVoxelState(KEY, "v", { t: 1n, lod: 0 }),
+      fetchVoxelInfo(KEY, "v"),
+    ]) {
+      const err = await pending.catch((e: unknown) => e);
+      expect(err).not.toBeInstanceOf(ApiError);
+      expect((err as Error).name).toBe("AbortError");
+    }
   });
 
   it("getWorkspace reads 204 as no saved workspace", async () => {

@@ -18,6 +18,19 @@ export function apiErrorResponse(status: number, code: string): Response {
   return Response.json({ error: { code, message: `test ${code}` } }, { status });
 }
 
+/** An answer whose headers and first bytes arrive, and then `error` in place of the rest. */
+export function brokenBody(error: unknown, status = 200): Response {
+  let sent = false;
+  const body = new ReadableStream({
+    pull(stream) {
+      if (sent) stream.error(error);
+      else stream.enqueue(new Uint8Array(16));
+      sent = true;
+    },
+  });
+  return new Response(body, { status });
+}
+
 /**
  * Stubs the global fetch. `routes` maps "<METHOD> <path>" (path without the query) to a handler;
  * a request without a route gets 404 not_found. Returns the recorded calls.
