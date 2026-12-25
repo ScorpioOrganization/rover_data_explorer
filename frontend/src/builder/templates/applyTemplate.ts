@@ -15,10 +15,16 @@ export function applyTemplate(key: string, result: BindResult): boolean {
   const { key: openKey, ctx } = useSessionStore.getState();
   if (openKey !== key || ctx === null || !workspaceLoaded(key)) return false;
   const titles = Object.fromEntries(result.workspace.views.map((v) => [v.id, v.title]));
+  // style.tabOf: the view whose tab this one is (docs/templates.md)
+  const tabs: Record<string, string> = {};
+  for (const v of result.workspace.views) {
+    const host = (v.style as Record<string, unknown> | null)?.tabOf;
+    if (typeof host === "string") tabs[v.id] = host;
+  }
   const ws = {
     ...result.workspace,
     name: DEFAULT_WORKSPACE,
-    layout: applyRows(result.rows, titles),
+    layout: applyRows(result.rows, titles, tabs),
   };
   useWorkspaceStore.getState().load(ws);
   turnSavingOn(key);

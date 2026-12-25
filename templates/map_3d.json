@@ -1,0 +1,62 @@
+{
+  "workspace_version": 1,
+  "name": "map_3d",
+  "session_key": null,
+  "layout": null,
+  "template": {
+    "id": "map_3d",
+    "title_key": "templates.map_3d.title",
+    "description_key": "templates.map_3d.description",
+    "placeholders": [
+      {
+        "name": "voxels",
+        "label_key": "templates.placeholder.voxels",
+        "many": false,
+        "rules": [{"role": "voxel_stream"}]
+      }
+    ],
+    "rows": [["v_map_3d", "v_final_map_3d"]]
+  },
+  "views": [
+    {
+      "spec_version": 1,
+      "id": "v_map_3d",
+      "kind": "scene3d",
+      "title": "3D map at the playhead",
+      "encodings": {},
+      "align": {"base": "${voxels}", "method": "nearest", "tolerance_s": null},
+      "filters": [],
+      "ignore_workspace_conditions": false,
+      "time": {"scope": "global"},
+      "style": {
+        "colorMode": "height",
+        "mapTime": "playhead",
+        "showRobot": true,
+        "showPath": true,
+        "showMarkers": true,
+        "cropEdgeM": 12
+      }
+    },
+    {
+      "spec_version": 1,
+      "id": "v_final_map_3d",
+      "kind": "scene3d",
+      "title": "Final 3D map",
+      "encodings": {},
+      "align": {"base": "${voxels}", "method": "nearest", "tolerance_s": null},
+      "filters": [],
+      "ignore_workspace_conditions": false,
+      "time": {"scope": "global"},
+      "style": {
+        "colorMode": "height",
+        "mapTime": "final",
+        "showRobot": true,
+        "showPath": true,
+        "showMarkers": true,
+        "cropEdgeM": 12,
+        "tabOf": "v_map_3d"
+      }
+    }
+  ],
+  "conditions": []
+}

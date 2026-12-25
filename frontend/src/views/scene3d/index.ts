@@ -8,6 +8,7 @@ import { SceneHost } from "../../scene3d/host/SceneHost";
 import { imageExporters } from "../exporters";
 import { isNumeric } from "../map2d/defaults";
 import type { ShelfDef, ViewType } from "../types";
+import { Scene3dInspector } from "./Inspector";
 import { mark3d, scene3dDefaults } from "./mark3d";
 
 /** The voxel stream entry of a 3D view (align.base); without one it shows no voxel layers. */
@@ -35,7 +36,7 @@ export const scene3dType: ViewType<ViewSpec> = {
   accepts: mark3d.accepts,
   marks: [],
   shelves,
-  Inspector: () => null,
+  Inspector: Scene3dInspector,
   Renderer: ({ spec, ctx, width, height }) =>
     createElement(SceneHost, { spec, ctx, width, height }),
   exporters: imageExporters<ViewSpec>().filter((e) => e.id === "png"),

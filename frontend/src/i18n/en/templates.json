@@ -18,7 +18,11 @@
     },
     "blind_spots": {
       "title": "Blind spots",
-      "description": "Places the rover never reached and places with a weak or lost radio link. Voxel coverage is added in version 0.3."
+      "description": "Places the rover never reached and places with a weak or lost radio link."
+    },
+    "map_3d": {
+      "title": "3D map",
+      "description": "The voxel map in 3D at the playhead with the robot, its path and the markers, and the map at the end of the session in a second tab."
     },
     "placeholder": {
       "pose": "rover pose (PoseStamped)",
@@ -35,7 +39,9 @@
       "planner_state": "path planner state (path_planner_state)",
       "follower_state": "path follower state (FollowerState)",
       "goal": "goals (path_planner_set_goal)",
-      "planned_path": "planned path (path_planner_path)"
+      "planned_path": "planned path (path_planner_path)",
+      "voxels": "voxel map (voxel stream)",
+      "voxel_coverage": "voxel map data (voxel coverage)"
     }
   }
 }

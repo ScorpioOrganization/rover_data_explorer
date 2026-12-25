@@ -15,15 +15,17 @@ use rde_model::{
 };
 use serde_json::{Value, json};
 
-const TEMPLATES: [&str; 5] = [
+const TEMPLATES: [&str; 6] = [
     "autonomy_run",
     "blind_spots",
     "drive_power",
     "health_check",
+    "map_3d",
     "radio_coverage",
 ];
 const POSE_GAP: &str = "m3_pose_gap/00000000000000000030_2026-11-29_10_00_00";
 const V1_NO_POSE: &str = "m3_v1_no_pose/00000000000000000032_2026-03-21_23_20_39";
+const VOXELS: &str = "voxels_basic/00000000000000000040_2026-11-29_10_00_00";
 
 /// The app over the fixture sessions and the repository templates, and the key of the ingested
 /// session at `path`.
@@ -112,7 +114,7 @@ async fn query_rows(app: &Router, key: &str, r: &BindResult, view: &ViewSpec) ->
 }
 
 #[tokio::test]
-async fn five_templates_load() {
+async fn six_templates_load() {
     let config = test_config(&generated(), &repo().join("templates"), None);
     let (_cache, _state, app) = app_with(config);
     let (status, json) = get(&app, "/api/v1/templates").await;
@@ -185,7 +187,7 @@ async fn templates_bind_on_v1_session_without_pose() {
     assert_eq!(unbound(&r), ["pose", "pose"]);
     let b = bind_in(&app, &key, "blind_spots").await;
     assert!(b.workspace.views.is_empty());
-    assert_eq!(unbound(&b), ["pose", "pose", "pose"]);
+    assert_eq!(unbound(&b), ["pose", "pose", "pose", "voxel_coverage"]);
 }
 
 #[tokio::test]
@@ -194,7 +196,9 @@ async fn every_bound_view_queries_without_error() {
         let (_cache, app, key) = served(path).await;
         for id in TEMPLATES {
             let r = bind_in(&app, &key, id).await;
-            for view in &r.workspace.views {
+            // a 3D view has its own endpoints: /query has no scene3d kind
+            let queried = |v: &&ViewSpec| v.kind != ViewKind::Scene3d;
+            for view in r.workspace.views.iter().filter(queried) {
                 let rows = query_rows(&app, &key, &r, view).await;
                 assert!(rows > 0, "{path} {id} {}: no rows", view.id);
             }
@@ -217,9 +221,19 @@ async fn every_template_shows_every_view_on_the_sample_session() {
     assert_eq!(list.len(), 1, "{list:?}");
     let key = list[0]["key"].as_str().unwrap().to_owned();
     ingest(&app, &key).await;
-    for id in TEMPLATES {
+    // the sample session has no voxels
+    for id in TEMPLATES.into_iter().filter(|id| *id != "map_3d") {
         let r = bind_in(&app, &key, id).await;
-        assert!(r.skipped_views.is_empty(), "{id}: {:?}", r.skipped_views);
+        let without_voxels: &[&str] = match id {
+            "blind_spots" => &["v_voxel_coverage"],
+            _ => &[],
+        };
+        assert_eq!(
+            skipped_ids(&r),
+            without_voxels,
+            "{id}: {:?}",
+            r.skipped_views
+        );
         assert!(r.skipped_conditions.is_empty(), "{id}");
         let left_out: &[&str] = match id {
             "autonomy_run" => &[
@@ -236,6 +250,54 @@ async fn every_template_shows_every_view_on_the_sample_session() {
             assert!(rows > 0, "{id} {}: no rows", view.id);
         }
     }
+}
+
+#[tokio::test]
+async fn map_3d_binds_to_the_voxel_entry() {
+    let r = bind("map_3d", VOXELS).await;
+    assert!(r.skipped_views.is_empty(), "{:?}", r.skipped_views);
+    assert_eq!(ids(&r), ["v_map_3d", "v_final_map_3d"]);
+    for (id, map_time) in [("v_map_3d", "playhead"), ("v_final_map_3d", "final")] {
+        let v = view(&r, id);
+        assert_eq!(v.kind, ViewKind::Scene3d);
+        assert_eq!(v.align.as_ref().unwrap().base, "r3v_voxels_recording");
+        assert_eq!(v.style["mapTime"], map_time);
+    }
+    // the final map is a tab of the one of the playhead
+    assert_eq!(view(&r, "v_final_map_3d").style["tabOf"], "v_map_3d");
+}
+
+#[tokio::test]
+async fn map_3d_skips_the_scene_without_a_voxel_entry() {
+    let r = bind("map_3d", POSE_GAP).await;
+    assert!(r.workspace.views.is_empty());
+    assert_eq!(skipped_ids(&r), ["v_map_3d", "v_final_map_3d"]);
+    assert_eq!(unbound(&r), ["voxels", "voxels"]);
+}
+
+#[tokio::test]
+async fn blind_spots_includes_the_voxel_coverage_view() {
+    let (_cache, app, key) = served(VOXELS).await;
+    let r = bind_in(&app, &key, "blind_spots").await;
+    let coverage = view(&r, "v_voxel_coverage");
+    assert_eq!(
+        coverage.align.as_ref().unwrap().base,
+        "r3v_voxels_recording_coverage"
+    );
+    let color = coverage.encodings.color.as_ref().unwrap();
+    assert_eq!(color.aggregate, Some(Aggregate::Sum));
+    let x = coverage.encodings.x.as_ref().unwrap();
+    assert_eq!(x.bin, Some(Bin::Width(0.5)));
+    assert!(query_rows(&app, &key, &r, coverage).await > 0);
+}
+
+#[tokio::test]
+async fn blind_spots_skips_only_the_coverage_view_without_voxels() {
+    let r = bind("blind_spots", POSE_GAP).await;
+    assert_eq!(skipped_ids(&r), ["v_voxel_coverage"]);
+    assert_eq!(unbound(&r), ["voxel_coverage"]);
+    assert!(ids(&r).contains(&"v_coverage"), "{:?}", ids(&r));
+    assert!(ids(&r).iter().any(|v| v.starts_with("v_link_up")));
 }
 
 fn template_files() -> Vec<(String, Workspace)> {

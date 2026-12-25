@@ -191,6 +191,15 @@ Settings a view keeps (`style` of a `scene3d` ViewSpec):
 | `mapTime` | `playhead` (default), `final` | the map at the playhead or at the end of the session |
 | `showRobot`, `showPath`, `showMarkers` | `true` | what is drawn over the map |
 | `cropEdgeM` | 12 | edge of the full detail crop box in metres |
+| `tabOf` | id of another view (not set) | the template layout puts this view behind that one as a tab; read only when a template is applied ([templates.md](../templates.md)) |
+
+**Inspector.** The section "3D view" sets the keys above: map time (playhead or end of the
+session), colour, show robot, path and markers, and the edge of the full detail box (0 draws none).
+The export is `<view title>.png` of the picture, with characters outside `[A-Za-z0-9._-]` as `_`.
+
+**Templates.** "3D map" (`map_3d`) is a 3D view of the map at the playhead and, in a second tab, one
+of the final map; a session without a voxel stream skips both. "Blind spots" has a Map 2D of the
+voxel coverage (occupied voxels per 0.5 m cell, topic `<entry>_coverage`), skipped without voxels.
 
 **Picking.** A click on a voxel opens a tooltip with the position of its centre in the ROS map
 frame, when it was first seen, its edge, the pose of the robot that came closest to it up to the
@@ -219,7 +228,8 @@ The box follows the last robot pose at or before the playhead; a session without
 at the centre of the map. A box that does not fit is halved up to three times, then the map is
 drawn without it and a note says that not everything is drawn; when the robot leaves the inner part
 of the box, the full edge is tried again. Without a playhead, or with `mapTime` `final`, the last
-map is shown. While playing, only the changes of the map are fetched. In the `time` mode each colour
+map is shown. With `final` only the voxel map is of the end; robot, path, markers and the detail box
+still follow the playhead. While playing, only the changes of the map are fetched. In the `time` mode each colour
 is one stretch of the recording (dark is old, yellow is new) and there is no box; while playing it
 is fetched again every `timeModeRefreshMs`.
 
@@ -233,8 +243,8 @@ also so between two fetches while playing.
 after messages went missing, after the voxel mapper was restarted, after the last voxel message)
 no voxels are drawn, never a part of a map; robot, path and markers stay. A banner says "Voxel map
 incomplete here" with the reason, and a button moves the playhead to the nearest time with a map.
-A session without any such time says so instead. With `mapTime` `final` the playhead does not
-count and there is no button.
+A session without any such time says so instead. With `mapTime` `final` the banner is about the
+voxel map at the end of the session, whatever the playhead, and it has no button.
 
 The timeline has a lane "Voxel map" for a session with voxels, one row per voxel stream: time with
 a map is a solid bar, time without one is hatched (also a short stretch stays visible) and its

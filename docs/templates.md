@@ -37,6 +37,11 @@ A rule is one of `{"entry": "robot_pose"}`, `{"entry_glob": "routerboard_*"}`,
 `{"type": "geometry_msgs/PoseStamped"}`, `{"role": "position_x"}` (the roles of
 [schemas.md](schemas.md)).
 
+A view with `style.tabOf` (the id of another view of the same file) is laid out as a tab behind
+that view instead of a place of its own in `rows`, where it is listed too. When that view is not
+bound, or is a tab itself, the view gets its own place (`frontend/src/builder/templates/applyRows.ts`).
+Binding keeps the key as it is.
+
 View titles and overlay labels are English data, like the titles users type; only the template
 title, description and placeholder labels are i18n keys.
 
