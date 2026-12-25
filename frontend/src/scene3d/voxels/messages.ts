@@ -20,6 +20,8 @@ export interface VoxelShow {
   center: Vec3;
   /** Edge of the crop box in meters, 0 for none. */
   cropEdgeM: number;
+  /** Compare mode: the map of the end of the session lies translucent over the one of tNs. */
+  compareFinal: boolean;
 }
 
 export type VoxelRequest =
@@ -50,6 +52,13 @@ export interface VoxelPicked {
   type: "picked";
   id: number;
   hit: PickedVoxel | null;
+}
+
+/** Why compare mode is off although it was asked for; null when that no longer holds. */
+export interface VoxelCompare {
+  type: "compare";
+  /** "too_large", "invalid" (the final map is incomplete) or the code of an API error. */
+  problem: string | null;
 }
 
 export type VoxelStatus =

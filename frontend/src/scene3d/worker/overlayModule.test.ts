@@ -232,10 +232,7 @@ describe("overlay module", () => {
     const headings = (set?.orientations as [number, number, number, number][]).map((q) =>
       round(rotate(q, [1, 0, 0])),
     );
-    expect(headings).toEqual([
-      round(rosToWorld([1, 0, 0])),
-      round(rosToWorld([0, 1, 0])),
-    ]);
+    expect(headings).toEqual([round(rosToWorld([1, 0, 0])), round(rosToWorld([0, 1, 0]))]);
   });
 
   it("removes the markers when showMarkers is turned off", async () => {

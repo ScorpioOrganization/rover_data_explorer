@@ -114,6 +114,15 @@ beforeEach(() => {
 });
 
 describe("tooltip", () => {
+  it("is not moved by what the module says about compare mode", () => {
+    const w = setup();
+    w.tell({ type: "compare", problem: "too_large" });
+    w.click();
+    w.tell({ type: "compare", problem: null });
+    w.answer();
+    expect(tooltip()).not.toBeNull();
+  });
+
   it("asks the worker about the clicked point", () => {
     const w = setup();
     w.click();

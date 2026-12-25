@@ -4,7 +4,13 @@ import { fakeR3v } from "../../test/fakeR3v";
 import { apiErrorResponse, mockFetch, type FetchCall } from "../../test/fetchMock";
 import { blocksOf, deltaBytes, fullBytes, type Block } from "../../test/voxelBytes";
 import { SCENE3D_SETTINGS } from "../config";
-import type { VoxelPicked, VoxelRequest, VoxelShow, VoxelStatus } from "../voxels/messages";
+import type {
+  VoxelCompare,
+  VoxelPicked,
+  VoxelRequest,
+  VoxelShow,
+  VoxelStatus,
+} from "../voxels/messages";
 import { VoxelLayers } from "./layers";
 import { voxelModule } from "./voxelModule";
 
@@ -62,6 +68,7 @@ function setup(routes: { state?: Answer; deltas?: Answer } = {}, of = info()) {
   const fake = fakeR3v();
   const statuses: VoxelStatus[] = [];
   const picks: VoxelPicked[] = [];
+  const compares: (string | null)[] = [];
   const report = vi.fn();
   const invalidate = vi.fn();
   const layers = new VoxelLayers(fake.r3v, fake.renderer);
@@ -76,8 +83,9 @@ function setup(routes: { state?: Answer; deltas?: Answer } = {}, of = info()) {
     layers,
     invalidate,
     send: (s) => {
-      const sent = s as VoxelStatus | VoxelPicked;
+      const sent = s as VoxelStatus | VoxelPicked | VoxelCompare;
       if ("state" in sent) statuses.push(sent);
+      else if (sent.type === "compare") compares.push(sent.problem);
       else picks.push(sent);
     },
     report,
@@ -93,6 +101,7 @@ function setup(routes: { state?: Answer; deltas?: Answer } = {}, of = info()) {
       colorMode: "height",
       center: [0, 0, 0],
       cropEdgeM: 12,
+      compareFinal: false,
       ...more,
     });
   const shown = (tNs: number | null) =>
@@ -104,6 +113,8 @@ function setup(routes: { state?: Answer; deltas?: Answer } = {}, of = info()) {
     ...fake,
     statuses,
     picks,
+    compares,
+    layers,
     report,
     invalidate,
     calls,
@@ -1260,5 +1271,222 @@ describe("scene incomplete handling", () => {
     await pause();
     expect(w.statuses.at(-1)).toMatchObject({ state: "invalid" });
     for (const t of w.tesselators) expect(t.update_input_bytes).not.toHaveBeenCalled();
+  });
+});
+
+describe("voxel module, compare mode", () => {
+  /** The layer of the final map, after those of the time buckets. */
+  const FINAL = 2 + SCENE3D_SETTINGS.timeBuckets;
+  const on = { compareFinal: true };
+
+  type Setup = ReturnType<typeof setup>;
+  const finals = (w: Setup) => w.states().filter((c) => c.query.get("t") === "final");
+  /** Whether a layer was last set to be seen. */
+  const isSeen = (w: Setup, layer: number) =>
+    (w.renderer.set_geometry_layer_visible.mock.calls as unknown[][]).findLast(
+      (c) => c[0] === layer,
+    )?.[1];
+  const cleared = (w: Setup) =>
+    (w.renderer.clear_geometry_layer.mock.calls as unknown[][]).map((c) => c[0]);
+  /** Makes uploads of the layers `full` takes throw as they do when the vertex buffer is full. */
+  const fillUp = (w: Setup, full: (layer: number) => boolean) =>
+    (w.renderer.update_geometry_layer as ReturnType<typeof vi.fn>).mockImplementation(
+      (layer: number) => {
+        if (full(layer)) throw new RangeError("too large");
+      },
+    );
+  const drawnFinal = (w: Setup) =>
+    vi.waitFor(() => {
+      expect(w.uploads()).toContain(FINAL);
+      expect(isSeen(w, FINAL)).toBe(true);
+    });
+
+  it("draws the final map translucent in compare mode", async () => {
+    const w = setup();
+    w.show(5 * S, on);
+    await w.shown(5 * S);
+    await drawnFinal(w);
+    expect(finals(w).map((c) => c.url)).toEqual([
+      "/api/v1/sessions/k/voxels/v/state?t=final&lod=0",
+    ]);
+    expect(w.renderer.set_geometry_layer_opacity.mock.calls).toEqual([
+      [FINAL, SCENE3D_SETTINGS.compareOpacity],
+    ]);
+    // the map of the playhead stays beside it, opaque
+    expect(w.uploads().filter((layer) => layer === 0)).toHaveLength(1);
+    // the final map is not picked
+    expect(w.layers.grids()).toHaveLength(1);
+    expect(w.compares).toEqual([]);
+  });
+
+  it("asks for the final map once", async () => {
+    const w = setup();
+    w.show(5 * S, on);
+    w.show(6 * S, on);
+    await w.shown(6 * S);
+    await drawnFinal(w);
+    w.show(8 * S, { ...on, playing: true });
+    await w.shown(8 * S);
+    w.show(50 * S, on);
+    await w.shown(50 * S);
+    w.show(50 * S, { ...on, colorMode: "time" });
+    await w.shown(50 * S);
+    expect(finals(w).filter((c) => !c.query.has("seen_from"))).toHaveLength(1);
+    expect(w.uploads().filter((layer) => layer === FINAL)).toHaveLength(1);
+  });
+
+  it("removes the final map when compare mode is turned off", async () => {
+    const w = setup();
+    w.show(5 * S, on);
+    await drawnFinal(w);
+    w.show(5 * S);
+    expect(cleared(w)).toContain(FINAL);
+    w.show(5 * S, on);
+    await vi.waitFor(() => expect(finals(w)).toHaveLength(2));
+  });
+
+  it("draws no final map over the final map itself", async () => {
+    const w = setup();
+    w.show(null, on);
+    await w.shown(null);
+    await pause();
+    expect(w.uploads()).not.toContain(FINAL);
+    expect(w.states()).toHaveLength(1);
+    w.show(5 * S, on);
+    await drawnFinal(w);
+    w.show(null, on);
+    expect(cleared(w)).toContain(FINAL);
+  });
+
+  it("hides the final map while there is no map of the playhead", async () => {
+    const w = setup({
+      state: (c) =>
+        c.query.get("t") === String(20 * S)
+          ? invalid("sequence_gap", 18 * S, 30 * S)
+          : stateResponse(c),
+    });
+    w.show(5 * S, on);
+    await drawnFinal(w);
+    w.show(20 * S, on);
+    await vi.waitFor(() => expect(w.statuses.at(-1)).toMatchObject({ state: "invalid" }));
+    expect(isSeen(w, FINAL)).toBe(false);
+    w.show(40 * S, on);
+    await w.shown(40 * S);
+    expect(isSeen(w, FINAL)).toBe(true);
+    expect(finals(w)).toHaveLength(1);
+  });
+
+  it("turns compare mode off with a message when the final map does not fit", async () => {
+    const w = setup();
+    fillUp(w, (layer) => layer === FINAL);
+    w.show(5 * S, on);
+    await w.shown(5 * S);
+    await vi.waitFor(() => expect(w.compares).toEqual(["too_large"]));
+    w.show(6 * S, on);
+    await w.shown(6 * S);
+    expect(finals(w)).toHaveLength(1);
+    expect(w.layers.grids().length).toBeGreaterThan(0);
+    // turned off and on, it is tried again
+    w.show(6 * S);
+    expect(w.compares).toEqual(["too_large", null]);
+    w.show(6 * S, on);
+    await vi.waitFor(() => expect(finals(w)).toHaveLength(2));
+  });
+
+  it("gives up the final map before the map of the playhead", async () => {
+    const w = setup({}, info(BIG));
+    w.show(5 * S, on);
+    await w.shown(5 * S);
+    await drawnFinal(w);
+    // from now on there is no room for both
+    let hasFinal = true;
+    w.renderer.clear_geometry_layer.mockImplementation(((layer: number) => {
+      if (layer === FINAL) hasFinal = false;
+    }) as () => void);
+    fillUp(w, (layer) => layer !== FINAL && hasFinal);
+    w.show(50 * S, on);
+    await w.shown(50 * S);
+    expect(w.compares).toEqual(["too_large"]);
+    expect(cleared(w)).toContain(FINAL);
+    // the map of the playhead keeps its level and the whole box
+    expect(w.statuses.at(-1)).toMatchObject({ lod: 1, isPartial: false });
+    const asked = w.states().filter((c) => c.query.get("t") === String(50 * S));
+    expect(edgeOf(asked.findLast((c) => c.query.get("crop_mode") === "inside"))).toBe(12);
+    expect(w.report).not.toHaveBeenCalled();
+  });
+
+  it("gives up the final map when a delta does not fit beside it", async () => {
+    const w = setup({
+      deltas: () => new Response(deltaBytes([6_000_000_000n, [[0, 0, 0, 7]]])),
+    });
+    w.show(5 * S, on);
+    await w.shown(5 * S);
+    await drawnFinal(w);
+    let hasFinal = true;
+    w.renderer.clear_geometry_layer.mockImplementation(((layer: number) => {
+      if (layer === FINAL) hasFinal = false;
+    }) as () => void);
+    fillUp(w, (layer) => layer !== FINAL && hasFinal);
+    w.show(7 * S, { ...on, playing: true });
+    await w.shown(7 * S);
+    expect(w.compares).toEqual(["too_large"]);
+  });
+
+  it("gives up the final map when the time buckets do not fit beside it", async () => {
+    const w = setup();
+    w.show(5 * S, on);
+    await drawnFinal(w);
+    let hasFinal = true;
+    w.renderer.clear_geometry_layer.mockImplementation(((layer: number) => {
+      if (layer === FINAL) hasFinal = false;
+    }) as () => void);
+    fillUp(w, (layer) => layer !== FINAL && hasFinal);
+    w.show(50 * S, { ...on, colorMode: "time" });
+    await w.shown(50 * S);
+    expect(w.statuses.at(-1)).toMatchObject({ lod: 0 });
+    expect(w.compares).toEqual(["too_large"]);
+  });
+
+  it("takes a coarser level for a final map over the budget", async () => {
+    const w = setup({
+      state: (c) =>
+        stateResponse(c, {
+          voxels:
+            c.query.get("t") === "final" && c.query.get("lod") === "0"
+              ? SCENE3D_SETTINGS.coarseBudgetVoxels + 1
+              : 100,
+        }),
+    });
+    w.show(5 * S, on);
+    await drawnFinal(w);
+    expect(finals(w).map((c) => c.query.get("lod"))).toEqual(["0", "1"]);
+    expect(w.compares).toEqual([]);
+  });
+
+  it("says why when the final map cannot be had, and does not ask again", async () => {
+    for (const [answer, problem] of [
+      [() => invalid("sequence_gap", 90 * S, 100 * S), "invalid"],
+      [() => apiErrorResponse(500, "internal"), "internal"],
+      [() => apiErrorResponse(400, "invalid_request"), "too_large"],
+    ] as const) {
+      const w = setup({
+        state: (c) => (c.query.get("t") === "final" ? answer() : stateResponse(c)),
+      });
+      w.show(5 * S, on);
+      await w.shown(5 * S);
+      await vi.waitFor(() => expect(w.compares).toEqual([problem]));
+      const asked = finals(w).length;
+      w.show(6 * S, on);
+      await w.shown(6 * S);
+      expect(finals(w)).toHaveLength(asked);
+    }
+  });
+
+  it("drops the final map with its source", async () => {
+    const w = setup();
+    w.show(5 * S, on);
+    await drawnFinal(w);
+    w.send({ type: "hide" });
+    expect(cleared(w)).toContain(FINAL);
   });
 });

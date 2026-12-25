@@ -31,10 +31,18 @@ export class VoxelLayers {
   ) {}
 
   /**
-   * Draws the map of the FULL groups in layer `id`, in one colour or by height (tint null). Throws
+   * Draws the map of the FULL groups in layer `id`, in one colour or by height (tint null). A layer
+   * with an opacity below 1 lies over the map and is not picked. Throws
    * Refused "layer_too_large", with the layer cleared, when it does not fit the GPU.
    */
-  replace(id: number, full: ArrayBuffer, voxelSize: number, tint: Vec3 | null, visible = true) {
+  replace(
+    id: number,
+    full: ArrayBuffer,
+    voxelSize: number,
+    tint: Vec3 | null,
+    visible = true,
+    opacity = 1,
+  ) {
     // chunks of another voxel size are not replaced by key, so the layer starts over
     if (this.layers.get(id)?.voxelSize !== voxelSize) this.clear(id);
     let layer = this.layers.get(id);
@@ -46,11 +54,21 @@ export class VoxelLayers {
     }
     layer.chunks = 0;
     layer.visible = visible;
-    layer.grid = new VoxelGrid(full, voxelSize);
+    layer.grid = opacity < 1 ? null : new VoxelGrid(full, voxelSize);
     layer.tesselator.replace_input_bytes(new Uint8Array(full));
     this.renderer.set_geometry_layer_color(id, tint);
+    // the renderer keeps it over a clear: only a translucent layer sets it, on an id of its own
+    if (opacity < 1) this.renderer.set_geometry_layer_opacity(id, opacity);
     this.renderer.set_geometry_layer_visible(id, visible);
     this.upload(id, layer);
+  }
+
+  /** Hides or shows a layer that has a map. */
+  setVisible(id: number, visible: boolean): void {
+    const layer = this.layers.get(id);
+    if (!layer) return;
+    layer.visible = visible;
+    this.renderer.set_geometry_layer_visible(id, visible);
   }
 
   /**

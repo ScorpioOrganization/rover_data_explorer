@@ -23,7 +23,9 @@ export const SCENE3D_SETTINGS = {
   /** Longest stretch of recorded time that is caught up with deltas, in s; beyond it the map is
    * fetched whole. */
   maxDeltaSpanS: 120,
-  /** Colours (and layers) of the voxels by the time first seen; at most 62. */
+  /** How much the final map of compare mode covers what is behind it, from 0 to 1. */
+  compareOpacity: 0.35,
+  /** Colours (and layers) of the voxels by the time first seen; at most 61. */
   timeBuckets: 32,
   /** How many of them are fetched at the same time. The server reads voxels for query.pool_size
    * requests at once, all sessions and tabs together: 4, or 2 with little memory. */

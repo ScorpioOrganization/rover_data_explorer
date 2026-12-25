@@ -5,6 +5,7 @@ import type { RenderWorker } from "../host/useRenderWorker";
 import {
   VOXEL_MODULE,
   type PickedVoxel,
+  type VoxelCompare,
   type VoxelPicked,
   type VoxelRequest,
   type VoxelStatus,
@@ -59,10 +60,10 @@ export function usePick(scene: PickScene, onClick: OnClick) {
   useEffect(
     () =>
       onModule(VOXEL_MODULE, (payload) => {
-        const sent = payload as VoxelStatus | VoxelPicked;
+        const sent = payload as VoxelStatus | VoxelPicked | VoxelCompare;
         if ("state" in sent) {
           setPicked((now) => (now && isOfPicture(now.map, sent) ? now : null));
-        } else if (sent.id === asked.current?.id) {
+        } else if (sent.type === "picked" && sent.id === asked.current?.id) {
           const { click } = asked.current;
           setPicked(sent.hit && { ...sent.hit, click });
         }
