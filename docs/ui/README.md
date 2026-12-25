@@ -192,6 +192,14 @@ Settings a view keeps (`style` of a `scene3d` ViewSpec):
 | `showRobot`, `showPath`, `showMarkers` | `true` | what is drawn over the map |
 | `cropEdgeM` | 12 | edge of the full detail crop box in metres |
 
+**Inspector.** The section "3D view" sets the keys above: map time (playhead or end of the
+session), colour, show robot, path and markers, and the edge of the full detail box (0 draws none).
+The export is `<view title>.png` of the picture, with characters outside `[A-Za-z0-9._-]` as `_`.
+
+**Templates.** "3D map" (`map_3d`) is a 3D view of the map at the playhead and, in a second tab, one
+of the final map; a session without a voxel stream skips both. "Blind spots" has a Map 2D of the
+voxel coverage (occupied voxels per 0.5 m cell, topic `<entry>_coverage`), skipped without voxels.
+
 **Picking.** A click on a voxel opens a tooltip with the position of its centre in the ROS map
 frame, when it was first seen, its edge, the pose of the robot that came closest to it up to the
 time of the map (time and distance) and the time of the map. The voxel is one of the drawn map, so

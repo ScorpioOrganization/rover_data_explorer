@@ -34,7 +34,7 @@ interface VoxelStyle {
 }
 
 /** The voxel settings of a view (docs/ui/README.md); the default for a value that is none. */
-function readVoxelStyle(style: ViewSpec["style"]): VoxelStyle {
+export function readVoxelStyle(style: ViewSpec["style"]): VoxelStyle {
   const s = (style ?? {}) as Record<string, unknown>;
   const edge = s.cropEdgeM;
   return {
