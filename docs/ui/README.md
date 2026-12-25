@@ -178,7 +178,8 @@ Fixed settings of the scene (`frontend/src/scene3d/config.ts`):
 | `playbackLagS` | 1 | while playing, a map this much recorded time behind the playhead counts as current, in s |
 | `staleNoteDelayMs` | 500 | how long the map of another time is shown before a note says so, in ms |
 | `maxDeltaSpanS` | 120 | longest stretch of recorded time that is caught up with deltas, in s; beyond it the map is fetched whole |
-| `timeBuckets` | 32 | colours (and layers) of the voxels by the time first seen; at most 62 |
+| `compareOpacity` | 0.35 | how much the final map of compare mode covers what is behind it, from 0 to 1 |
+| `timeBuckets` | 32 | colours (and layers) of the voxels by the time first seen; at most 61 |
 | `timeBucketRequests` | 2 | how many of them are fetched at the same time; the server reads voxels for `query.pool_size` requests at once |
 | `timeModeRefreshMs` | 5000 | while playing with these colours the map is fetched again at most this often, in ms |
 | `maxPathPoints` | 20 000 | most points of the driven path; a longer path is thinned |
@@ -189,12 +190,14 @@ Settings a view keeps (`style` of a `scene3d` ViewSpec):
 |---|---|---|
 | `colorMode` | `height` (default), `time` | voxel colour by height or by the time first seen |
 | `mapTime` | `playhead` (default), `final` | the map at the playhead or at the end of the session |
+| `compareFinal` | `false` (default), `true` | compare mode: the final map translucent over the map of the playhead |
 | `showRobot`, `showPath`, `showMarkers` | `true` | what is drawn over the map |
 | `cropEdgeM` | 12 | edge of the full detail crop box in metres |
 | `tabOf` | id of another view (not set) | the template layout puts this view behind that one as a tab; read only when a template is applied ([templates.md](../templates.md)) |
 
 **Inspector.** The section "3D view" sets the keys above: map time (playhead or end of the
-session), colour, show robot, path and markers, and the edge of the full detail box (0 draws none).
+session), compare with the end of the session, colour, show robot, path and markers, and the edge of
+the full detail box (0 draws none).
 The export is `<view title>.png` of the picture, with characters outside `[A-Za-z0-9._-]` as `_`.
 
 **Templates.** "3D map" (`map_3d`) is a 3D view of the map at the playhead and, in a second tab, one
@@ -239,6 +242,15 @@ voxel map of the session was not built (the session information says why). While
 way the older one stays; a note then says of what time the picture is. In the `time` mode this is
 also so between two fetches while playing.
 
+**Compare mode.** With `compareFinal` the map of the end of the session lies over the map of the
+playhead as a translucent layer, in the colours by height, so what was mapped later shows faintly.
+It is fetched once, at the finest level that keeps to `coarseBudgetVoxels` for the whole area (it
+has no detail box), and clicks do not pick it. It is hidden while there is no map of the playhead,
+and there is none without a playhead or with `mapTime` `final`, where the switch is off limits.
+The map of the playhead comes first: when the two do not fit the GPU together, compare mode is
+turned off with a note and the map of the playhead stays. A note also says when the final map is
+incomplete or cannot be fetched. The switch stays on; turn it off and on to try again.
+
 **Incomplete map.** Where the recording has no complete voxel map (before the first whole map,
 after messages went missing, after the voxel mapper was restarted, after the last voxel message)
 no voxels are drawn, never a part of a map; robot, path and markers stay. A banner says "Voxel map
@@ -255,7 +267,8 @@ a change of the voxel edge. Before the first and after the last voxel message th
 base_footprint at the last robot pose at or before the playhead, with the joints of the last
 `joint_states` message at or before it; a joint the message does not name is at 0. As on Map 2D there
 is no robot without a playhead, and it is hidden when the pose topic was silent for longer than its
-hold. Pose and joints of one time are drawn together; when they take longer than
+hold. Its meshes are removed from the renderer when `showRobot` is turned off or the view closes.
+Pose and joints of one time are drawn together; when they take longer than
 `staleNoteDelayMs`, the robot of the older time is hidden until they are here. A note says when the
 robot cannot be fetched; a model that cannot be loaded is not tried again until the view is opened
 anew, unless the network or the server failed. The pose topic is the first one with a position that is no goal
@@ -267,8 +280,9 @@ the pose topic was silent for longer than its hold; over `maxPathPoints` it is t
 coloured through viridis by the field on the Color shelf (gray where it has no value) over the
 range of the path. Without a field, or with one that cannot colour it (a text or a list), it is
 white. The latest planned path of each path topic at or before the playhead is drawn too. With
-`showMarkers` the latest goal of each goal topic at or before the playhead is a sphere with a flag
-pole of 1.5 m. Goals and planned paths have the colour their topic has on a new Map 2D, whichever
+`showMarkers` the latest goal of each goal topic at or before the playhead is an arrow of 1 m lying
+on the goal and pointing where the goal heads; all goals are one batch of markers, removed when
+there is none to show. Goals and planned paths have the colour their topic has on a new Map 2D, whichever
 topics have a message at that time. Lines are drawn over everything, the map included. Without a
 playhead there are no planned paths and goals. When those of the playhead take longer than
 `staleNoteDelayMs`, the ones of the older time are hidden until they are here. A note says when the

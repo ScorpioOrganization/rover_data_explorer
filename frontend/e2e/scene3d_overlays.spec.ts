@@ -180,10 +180,10 @@ test("the path and the markers are drawn and hidden", async ({ page, request }) 
   await expect(overlays(page)).toHaveAttribute("data-goals", "1");
   await expect(overlays(page)).toHaveAttribute("data-paths", "1");
   const marked = await picture(page, "marked");
-  // the goal, half way up its pole, and the middle point of the planned path (2, 2.5, 0)
+  // the arrow of the goal, whose centre is 0.2 m above it, and the middle point of the planned path
+  // (2, 2.5, 0)
   const onMarks = [
-    [4, 0.5, -2],
-    [4, 1.3, -2],
+    [4, 0.7, -2],
     [2, 0, -2.5],
   ];
   for (const n of (await changed(page, driven, marked, onMarks)).near) expect(n).toBeGreaterThan(0);
