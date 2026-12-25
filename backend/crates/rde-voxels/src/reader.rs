@@ -192,10 +192,11 @@ impl VoxelReader {
             .ok_or_else(|| cache_error(&self.dir, format!("no keyframe of level {lod}")))?;
         let mut store = BlockStore::new();
         let keep = |key| within.is_none_or(|(area, edge)| reaches(key, edge, area));
-        let full = self.index.read_keyframe(&keyframe)?;
         match within {
-            Some(_) => store.replace_full_within(&full, keep)?,
-            None => store.replace_full(&full)?,
+            Some(_) => self
+                .index
+                .read_keyframe_groups(&keyframe, |group| store.add_group_within(group, keep))?,
+            None => store.replace_full(&self.index.read_keyframe(&keyframe)?)?,
         }
         let deltas = self.deltas_of(lod, segment, keyframe.t_ns, t_ns);
         for delta in &deltas {

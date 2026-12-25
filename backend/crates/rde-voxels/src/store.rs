@@ -141,6 +141,51 @@ fn inside_bits(key: BlockKey, mask: u32, resolution: f64, crop: &CropBox) -> u32
     inside
 }
 
+/// The first voxel of a FULL group, from its key.
+fn group_origin(group: &[u8; WIRE_GROUP_BYTES]) -> Result<[i32; 3], VoxelError> {
+    let key = [i32_at(group, 0), i32_at(group, 4), i32_at(group, 8)];
+    // The last voxel of the group must still be an i32.
+    let range = i32::MIN / GROUP_EDGE..=i32::MAX / GROUP_EDGE;
+    if !key.iter().all(|v| range.contains(v)) {
+        return Err(VoxelError::Unaligned {
+            x: key[0],
+            y: key[1],
+            z: key[2],
+        });
+    }
+    Ok(key.map(|v| v * GROUP_EDGE))
+}
+
+/// The non empty blocks of a FULL group with first voxel `[x, y, z]`.
+fn group_blocks(
+    group: &[u8; WIRE_GROUP_BYTES],
+    [x, y, z]: [i32; 3],
+    mut each: impl FnMut(BlockKey, u32),
+) {
+    for (page, word) in group[GROUP_KEY_BYTES..]
+        .as_chunks::<8>()
+        .0
+        .iter()
+        .enumerate()
+    {
+        let word = u64::from_le_bytes(*word);
+        if word == 0 {
+            continue;
+        }
+        let [px, py, pz] = page_position(page);
+        for (half, mask) in [word as u32, (word >> 32) as u32].into_iter().enumerate() {
+            if mask != 0 {
+                let key = BlockKey {
+                    x: x + 4 * px,
+                    y: y + 4 * py,
+                    z: z + 4 * pz + 2 * half as i32,
+                };
+                each(key, mask);
+            }
+        }
+    }
+}
+
 /// Whether a voxel centre of the block at `key` can lie in `crop`.
 pub(crate) fn reaches(key: BlockKey, resolution: f64, crop: &CropBox) -> bool {
     let origin = [key.x, key.y, key.z];
@@ -235,75 +280,41 @@ impl BlockStore {
 
     /// [`BlockStore::replace_full`], giving back the map it replaced.
     pub(crate) fn replace_full_returning(&mut self, payload: &[u8]) -> Result<Self, VoxelError> {
-        self.replace_full_keeping(payload, true, |_| true)
-    }
-
-    /// [`BlockStore::replace_full`] with only the blocks `keep` says yes to.
-    pub(crate) fn replace_full_within(
-        &mut self,
-        payload: &[u8],
-        keep: impl Fn(BlockKey) -> bool,
-    ) -> Result<(), VoxelError> {
-        // the box holds a small part of the map: no room for all of it
-        self.replace_full_keeping(payload, false, keep).map(drop)
-    }
-
-    fn replace_full_keeping(
-        &mut self,
-        payload: &[u8],
-        reserve: bool,
-        keep: impl Fn(BlockKey) -> bool,
-    ) -> Result<Self, VoxelError> {
         check_length(payload, WIRE_GROUP_BYTES)?;
         let groups = || payload.as_chunks::<WIRE_GROUP_BYTES>().0.iter();
         let mut origins = Vec::with_capacity(payload.len() / WIRE_GROUP_BYTES);
         for group in groups() {
-            let key = [i32_at(group, 0), i32_at(group, 4), i32_at(group, 8)];
-            // The last voxel of the group must still be an i32.
-            let range = i32::MIN / GROUP_EDGE..=i32::MAX / GROUP_EDGE;
-            if !key.iter().all(|v| range.contains(v)) {
-                return Err(VoxelError::Unaligned {
-                    x: key[0],
-                    y: key[1],
-                    z: key[2],
-                });
-            }
-            origins.push(key.map(|v| v * GROUP_EDGE));
+            origins.push(group_origin(group)?);
         }
         let halves = groups()
             .flat_map(|g| g[GROUP_KEY_BYTES..].as_chunks::<4>().0)
             .filter(|half| **half != [0; 4])
             .count();
         check_blocks(halves)?;
-        let mut blocks = HashMap::with_capacity(if reserve { halves } else { 0 });
-        for (group, [x, y, z]) in groups().zip(origins) {
-            for (page, word) in group[GROUP_KEY_BYTES..]
-                .as_chunks::<8>()
-                .0
-                .iter()
-                .enumerate()
-            {
-                let word = u64::from_le_bytes(*word);
-                if word == 0 {
-                    continue;
-                }
-                let [px, py, pz] = page_position(page);
-                for (half, mask) in [word as u32, (word >> 32) as u32].into_iter().enumerate() {
-                    if mask != 0 {
-                        let key = BlockKey {
-                            x: x + 4 * px,
-                            y: y + 4 * py,
-                            z: z + 4 * pz + 2 * half as i32,
-                        };
-                        if keep(key) {
-                            blocks.insert(key, mask);
-                        }
-                    }
-                }
-            }
+        let mut blocks = HashMap::with_capacity(halves);
+        for (group, origin) in groups().zip(origins) {
+            group_blocks(group, origin, |key, mask| {
+                blocks.insert(key, mask);
+            });
         }
         let blocks = std::mem::replace(&mut self.blocks, blocks);
         Ok(Self { blocks })
+    }
+
+    /// Adds the blocks of one group of a FULL payload that `keep` says yes to: the payload of a
+    /// large map group by group, without holding it whole.
+    pub(crate) fn add_group_within(
+        &mut self,
+        group: &[u8; WIRE_GROUP_BYTES],
+        keep: impl Fn(BlockKey) -> bool,
+    ) -> Result<(), VoxelError> {
+        let origin = group_origin(group)?;
+        group_blocks(group, origin, |key, mask| {
+            if keep(key) {
+                self.blocks.insert(key, mask);
+            }
+        });
+        check_blocks(self.blocks.len())
     }
 
     /// The mask of the block at `key`, 0 when it is empty.
@@ -428,9 +439,9 @@ mod tests {
         whole.apply_delta(&delta_payload(&later)).unwrap();
         let mut within = BlockStore::new();
         let keep = |key| reaches(key, 0.02, &area);
-        within
-            .replace_full_within(&full_payload(first), keep)
-            .unwrap();
+        for group in full_payload(first).as_chunks::<WIRE_GROUP_BYTES>().0 {
+            within.add_group_within(group, keep).unwrap();
+        }
         within
             .apply_delta_within(&delta_payload(&later), keep)
             .unwrap();
