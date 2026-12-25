@@ -13,7 +13,13 @@
 #                       (ignored by demo)
 #   RDE_CACHE_DIR       folder for RDE's own cache, the only place RDE writes. Default .rde_cache here
 #                       (ignored by demo)
-#   RDE_PORT            host port, published on 127.0.0.1 only. Default 8080
+#   RDE_PORT            host port. Default 8080
+#   RDE_PUBLISH_ADDRESS host address the port is published on: IPv4, or IPv6 in brackets. Default
+#                       127.0.0.1 (this machine only). RDE has no login: publishing it on another
+#                       address shows every session to whoever reaches it
+#   RDE_HTTPS=1         serve https with a self signed certificate kept in the cache folder
+#   RDE_ALLOWED_HOSTS   host names and addresses the server accepts besides localhost, comma
+#                       separated. Set, it replaces the allowed_hosts list of rde.toml
 #   RDE_PROFILE         resource profile: default or small. Default default
 #   RDE_NO_BROWSER=1    do not open a browser
 #   RDE_DRY_RUN=1       print the docker commands, run nothing, create nothing
@@ -47,7 +53,11 @@ usage: ./run.ps1 [start|demo|dev|stop|logs]
   dev          developer mode with live reload on http://localhost:5173
   stop         stop RDE and the dev services
   logs [dev]   follow the log of RDE (or of the dev services)
-Settings are environment variables, see docs/configuration.md.
+Settings are environment variables, see docs/configuration.md. Among them:
+  RDE_HTTPS=1          serve https and open https://localhost:<port>
+  RDE_PUBLISH_ADDRESS  host address the port is published on, default 127.0.0.1. RDE has no login:
+                       publishing it on another address shows every session to whoever reaches it
+  RDE_ALLOWED_HOSTS    names and addresses other machines use for this one, comma separated
 '@)
 }
 
@@ -62,8 +72,9 @@ function Get-AbsPath([string]$Path) {
 function Invoke-Docker([string[]]$DockerArgs) {
     if ($DryRun) {
         $text = ($DockerArgs | ForEach-Object { if ($_ -match '\s') { '"' + $_ + '"' } else { $_ } }) -join ' '
-        $vars = foreach ($name in 'RDE_DATA_DIR', 'RDE_CACHE_DIR', 'RDE_PORT', 'RDE_PROFILE', 'RDE_UID', 'RDE_GID') {
+        $vars = foreach ($name in 'RDE_DATA_DIR', 'RDE_CACHE_DIR', 'RDE_PORT', 'RDE_PROFILE', 'RDE_UID', 'RDE_GID', 'RDE_PUBLISH_ADDRESS', 'RDE_TLS__ENABLED', 'RDE_ALLOWED_HOSTS') {
             $value = [Environment]::GetEnvironmentVariable($name)
+            if (-not $value) { continue }
             if ($value -match '\s') { $value = '"' + $value + '"' }
             "$name=$value"
         }
@@ -104,10 +115,11 @@ function Get-DockerText([string[]]$DockerArgs) {
 $Compose = @('compose', '-p', 'rde', '-f', 'docker/compose.yml')
 $ComposeDev = @('compose', '-f', 'docker/compose.dev.yml')
 
-function Test-PortInUse([int]$Port) {
-    $client = New-Object System.Net.Sockets.TcpClient
+function Test-PortInUse([int]$Port, [string]$Address) {
+    $family = if ($Address.Contains(':')) { 'InterNetworkV6' } else { 'InterNetwork' }
+    $client = New-Object System.Net.Sockets.TcpClient -ArgumentList ([System.Net.Sockets.AddressFamily]$family)
     try {
-        $client.Connect('127.0.0.1', $Port)
+        $client.Connect($Address, $Port)
         return $true
     } catch {
         return $false
@@ -116,8 +128,8 @@ function Test-PortInUse([int]$Port) {
     }
 }
 
-function Assert-Port([int]$Port, [string]$Hint) {
-    if (Test-PortInUse $Port) { Stop-Script 4 "Port $Port is already in use; $Hint" }
+function Assert-Port([int]$Port, [string]$Hint, [string]$Address = '127.0.0.1') {
+    if (Test-PortInUse $Port $Address) { Stop-Script 4 "Port $Port is already in use; $Hint" }
 }
 
 function Assert-Docker {
@@ -154,6 +166,32 @@ if ($Verb -eq 'demo') {
 }
 $env:RDE_PORT = "$Port"
 if (-not $env:RDE_PROFILE) { $env:RDE_PROFILE = 'default' }
+if (-not $env:RDE_PUBLISH_ADDRESS) { $env:RDE_PUBLISH_ADDRESS = '127.0.0.1' }
+# $UrlHost is what the printed address names, $ProbeHost what the port check connects to.
+$UrlHost = 'localhost'
+$ProbeHost = '127.0.0.1'
+$publish = $env:RDE_PUBLISH_ADDRESS
+if ($publish -eq '[::1]') {
+    $ProbeHost = '::1'
+} elseif (@('127.0.0.1', '0.0.0.0', '[::]') -notcontains $publish) {
+    if ($publish -notmatch '\A(\d{1,3}(\.\d{1,3}){3}|\[[0-9a-fA-F:.]+\])\z') {
+        Stop-Script 1 "RDE_PUBLISH_ADDRESS must be an IP address, IPv6 in brackets (got '$publish')."
+    }
+    $UrlHost = $publish
+    $ProbeHost = $publish.Trim('[', ']')
+    # Never added for the user: allowed_hosts guards against DNS rebinding.
+    if (@('start', 'demo') -contains $Verb) {
+        [Console]::Error.WriteLine("$publish must be in allowed_hosts, else the server answers 403: set RDE_ALLOWED_HOSTS or allowed_hosts in docker/rde.toml.")
+    }
+}
+# Only RDE_HTTPS decides here, so the printed address matches what the server speaks.
+if (Test-Flag "$env:RDE_HTTPS") {
+    $Scheme = 'https'
+    $env:RDE_TLS__ENABLED = 'true'
+} else {
+    $Scheme = 'http'
+    Remove-Item Env:RDE_TLS__ENABLED -ErrorAction SilentlyContinue
+}
 # Docker Desktop handles file ownership of bind mounts on Windows; the container user is fixed.
 $env:RDE_UID = '1000'
 $env:RDE_GID = '1000'
@@ -210,7 +248,7 @@ function Open-Browser([string]$Url) {
 }
 
 function Invoke-Start {
-    $url = "http://localhost:$Port"
+    $url = "${Scheme}://${UrlHost}:$Port"
     if ($DryRun) {
         Write-Output "# dry run: build first when the image $Image is missing or built from another commit"
         Invoke-Docker ($Compose + @('build'))
@@ -221,7 +259,7 @@ function Invoke-Start {
     Assert-Docker
     New-Folders
     if (-not (Test-ContainerRunning)) {
-        Assert-Port $Port 'set RDE_PORT to another port, for example $env:RDE_PORT=8081; ./run.ps1'
+        Assert-Port $Port 'set RDE_PORT to another port, for example $env:RDE_PORT=8081; ./run.ps1' $ProbeHost
     }
     if (Test-NeedBuild) {
         Write-Output "Building the image $Image (the first build takes several minutes)..."

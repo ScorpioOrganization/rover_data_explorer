@@ -14,7 +14,13 @@
 #                       (ignored by demo)
 #   RDE_CACHE_DIR       host folder for RDE's own cache, the only place RDE writes. Default ./.rde_cache
 #                       (ignored by demo)
-#   RDE_PORT            host port, published on 127.0.0.1 only. Default 8080
+#   RDE_PORT            host port. Default 8080
+#   RDE_PUBLISH_ADDRESS host address the port is published on: IPv4, or IPv6 in brackets. Default
+#                       127.0.0.1 (this machine only). RDE has no login: publishing it on another
+#                       address shows every session to whoever reaches it
+#   RDE_HTTPS=1         serve https with a self signed certificate kept in the cache folder
+#   RDE_ALLOWED_HOSTS   host names and addresses the server accepts besides localhost, comma
+#                       separated. Set, it replaces the allowed_hosts list of rde.toml
 #   RDE_PROFILE         resource profile: default or small. Default default
 #   RDE_NO_BROWSER=1    do not open a browser
 #   RDE_DRY_RUN=1       print the docker commands, run nothing, create nothing
@@ -55,7 +61,11 @@ usage: ./run.sh [start|demo|dev|stop|logs]
   dev          developer mode with live reload on http://localhost:5173
   stop         stop RDE and the dev services
   logs [dev]   follow the log of RDE (or of the dev services)
-Settings are environment variables, see docs/configuration.md.
+Settings are environment variables, see docs/configuration.md. Among them:
+  RDE_HTTPS=1          serve https and open https://localhost:<port>
+  RDE_PUBLISH_ADDRESS  host address the port is published on, default 127.0.0.1. RDE has no login:
+                       publishing it on another address shows every session to whoever reaches it
+  RDE_ALLOWED_HOSTS    names and addresses other machines use for this one, comma separated
 USAGE
 }
 
@@ -74,9 +84,11 @@ abs_path() {
 run_docker() {
   if [ -n "$DRY_RUN" ]; then
     local v
-    for v in RDE_DATA_DIR RDE_CACHE_DIR RDE_PORT RDE_PROFILE RDE_UID RDE_GID; do
-      printf '%s=%q ' "$v" "${!v}"
+    for v in RDE_DATA_DIR RDE_CACHE_DIR RDE_PORT RDE_PROFILE RDE_UID RDE_GID RDE_PUBLISH_ADDRESS RDE_TLS__ENABLED; do
+      if [ -n "${!v:-}" ]; then printf '%s=%q ' "$v" "${!v}"; fi
     done
+    # Set and empty counts: it empties the list of rde.toml.
+    if [ -n "${RDE_ALLOWED_HOSTS+set}" ]; then printf 'RDE_ALLOWED_HOSTS=%q ' "$RDE_ALLOWED_HOSTS"; fi
     printf 'docker'
     printf ' %q' "$@"
     echo
@@ -97,11 +109,11 @@ check_docker() {
   fi
 }
 
-# port_in_use <port>: true when something accepts connections on 127.0.0.1:<port>.
-port_in_use() { (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; }
+# port_in_use <port> <address>: true when something accepts connections on <address>:<port>.
+port_in_use() { (exec 3<>"/dev/tcp/$2/$1") 2>/dev/null; }
 
-check_port() { # check_port <port> <hint>
-  if port_in_use "$1"; then
+check_port() { # check_port <port> <hint> [<address>]
+  if port_in_use "$1" "${3:-127.0.0.1}"; then
     die 4 "Port $1 is already in use; $2"
   fi
 }
@@ -129,6 +141,34 @@ else
   RDE_CACHE_DIR="$(abs_path "${RDE_CACHE_DIR:-$ROOT/.rde_cache}")"
 fi
 RDE_PROFILE="${RDE_PROFILE:-default}"
+RDE_PUBLISH_ADDRESS="${RDE_PUBLISH_ADDRESS:-127.0.0.1}"
+# URL_HOST is what the printed address names, PROBE_HOST what the port check connects to.
+URL_HOST=localhost
+PROBE_HOST=127.0.0.1
+case "$RDE_PUBLISH_ADDRESS" in
+  127.0.0.1 | 0.0.0.0 | '[::]') ;;
+  '[::1]') PROBE_HOST=::1 ;;
+  *)
+    if [[ ! "$RDE_PUBLISH_ADDRESS" =~ ^([0-9]{1,3}(\.[0-9]{1,3}){3}|\[[0-9a-fA-F:.]+\])$ ]]; then
+      die 1 "RDE_PUBLISH_ADDRESS must be an IP address, IPv6 in brackets (got '$RDE_PUBLISH_ADDRESS')."
+    fi
+    URL_HOST="$RDE_PUBLISH_ADDRESS"
+    PROBE_HOST="${RDE_PUBLISH_ADDRESS#[}"
+    PROBE_HOST="${PROBE_HOST%]}"
+    # Never added for the user: allowed_hosts guards against DNS rebinding.
+    if [ "$verb" = start ] || [ "$verb" = demo ]; then
+      echo "$RDE_PUBLISH_ADDRESS must be in allowed_hosts, else the server answers 403: set RDE_ALLOWED_HOSTS or allowed_hosts in docker/rde.toml." >&2
+    fi
+    ;;
+esac
+# Only RDE_HTTPS decides here, so the printed address matches what the server speaks.
+if is_set "${RDE_HTTPS:-}"; then
+  SCHEME=https
+  export RDE_TLS__ENABLED=true
+else
+  SCHEME=http
+  unset RDE_TLS__ENABLED
+fi
 RDE_UID="$(id -u)"
 RDE_GID="$(id -g)"
 HEALTH_TIMEOUT="${RDE_HEALTH_TIMEOUT:-60}"
@@ -138,7 +178,7 @@ case "$HEALTH_TIMEOUT" in
 esac
 GIT_REV=""
 if [ -e "$ROOT/.git" ]; then GIT_REV="$(git -C "$ROOT" rev-parse HEAD 2>/dev/null || true)"; fi
-export RDE_DATA_DIR RDE_CACHE_DIR RDE_PORT RDE_PROFILE RDE_UID RDE_GID GIT_REV
+export RDE_DATA_DIR RDE_CACHE_DIR RDE_PORT RDE_PROFILE RDE_UID RDE_GID GIT_REV RDE_PUBLISH_ADDRESS
 
 # Creates the data and cache folders as the calling user (Docker would create them as root).
 create_dirs() {
@@ -187,7 +227,7 @@ open_browser() { # open_browser <url>
 }
 
 cmd_start() {
-  local url="http://localhost:$RDE_PORT"
+  local url="$SCHEME://$URL_HOST:$RDE_PORT"
   if [ -n "$DRY_RUN" ]; then
     echo "# dry run: build first when the image $IMAGE is missing or built from another commit"
     run_docker "${COMPOSE[@]:1}" build
@@ -198,7 +238,7 @@ cmd_start() {
   check_docker
   create_dirs
   if ! container_running; then
-    check_port "$RDE_PORT" "set RDE_PORT to another port, for example RDE_PORT=8081 ./run.sh"
+    check_port "$RDE_PORT" "set RDE_PORT to another port, for example RDE_PORT=8081 ./run.sh" "$PROBE_HOST"
   fi
   if need_build; then
     echo "Building the image $IMAGE (the first build takes several minutes)..."

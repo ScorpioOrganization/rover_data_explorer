@@ -20,8 +20,11 @@ services:
       RDE_CONFIG: /etc/rde/rde.toml          # config file in the image
       RDE_PROFILE: ${RDE_PROFILE:-default}   # resource profile: default or small
       RDE_STATIC_DIR: /usr/share/rde/web     # built web UI in the image
+      RDE_TLS__ENABLED:                      # https; ./run.sh sets it for RDE_HTTPS=1, else unset
+      RDE_ALLOWED_HOSTS:                     # passed on when set; unset, rde.toml decides
     ports:
-      - "127.0.0.1:${RDE_PORT:-8080}:8080"   # published on this machine only, never on the network
+      # On this machine only, unless RDE_PUBLISH_ADDRESS names another one (RDE has no login).
+      - "${RDE_PUBLISH_ADDRESS:-127.0.0.1}:${RDE_PORT:-8080}:8080"
     volumes:
       - type: bind                           # long syntax: paths with spaces or colons are fine
         source: ${RDE_DATA_DIR:?set by ./run.sh}   # host folder with the recorder sessions

@@ -113,3 +113,16 @@
 # for the rest. At least 1048576. Default 67108864 (64 MiB), 16777216 (16 MiB) in the "small"
 # profile.
 # max_delta_bytes = 67108864
+
+# [tls]
+# Serve https instead of http on bind. With it the port answers https only. A browser needs https
+# (or localhost) for the 3D view. https is not a login: whoever reaches the port sees every
+# session. The run scripts set it with RDE_HTTPS=1.
+# enabled = false
+
+# PEM certificate chain, the certificate of the server first. Empty: a self signed certificate,
+# made at the first start and kept in <cache_dir>/tls/.
+# cert_file = ""
+
+# PEM private key of cert_file, without a passphrase. Set both or none.
+# key_file = ""

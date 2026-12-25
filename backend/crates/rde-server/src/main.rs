@@ -2,7 +2,7 @@
 //! environment, see `docs/configuration.md`); `RUST_LOG` sets the log filter.
 
 use rde_server::config::Config;
-use rde_server::{AppState, duckdb_version, router};
+use rde_server::{AppState, duckdb_version, tls};
 use tokio::net::TcpListener;
 use tokio::signal::unix::{SignalKind, signal};
 use tracing_subscriber::EnvFilter;
@@ -30,6 +30,15 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
         }
         return Ok(());
+    }
+    // The HEALTHCHECK of the image: exit 0 when the server of this configuration answers, else 1.
+    if std::env::args().nth(1).as_deref() == Some("healthcheck") {
+        match Config::load(&|name| std::env::var(name).ok()) {
+            Ok(config) if tls::healthcheck(&config).await => return Ok(()),
+            Ok(_) => eprintln!("rde-server: no healthy answer"),
+            Err(e) => eprintln!("rde-server: {e}"),
+        }
+        std::process::exit(1);
     }
     // RUST_LOG sets the log filter; default `info`.
     tracing_subscriber::fmt()
@@ -60,18 +69,19 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
     };
 
+    // After `AppState::new`, which makes the cache dir a self signed certificate is kept in.
+    let tls = match tls::server_config(&state.config) {
+        Ok(tls) => tls,
+        Err(e) => {
+            eprintln!("rde-server: {e}");
+            std::process::exit(1);
+        }
+    };
+
     let listener = TcpListener::bind(bind).await?;
-    tracing::info!(%bind, "listening");
-    let app = router(state.clone());
-    let signal_state = state.clone();
-    axum::serve(listener, app)
-        .with_graceful_shutdown(async move {
-            shutdown_signal().await;
-            // The events WebSockets never end by themselves; the graceful shutdown waits for
-            // every open connection.
-            signal_state.shutdown();
-        })
-        .await?;
+    let scheme = if tls.is_some() { "https" } else { "http" };
+    tracing::info!(%bind, scheme, "listening");
+    tls::serve(listener, tls, state.clone(), shutdown_signal()).await?;
     if !state.queue.is_empty() {
         // Waiting for a long ingest would hold the stop for minutes. Its staging dir is removed
         // at the next start (`cleanup_staging`), and the session stays as it was.

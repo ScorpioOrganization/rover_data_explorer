@@ -327,6 +327,37 @@ fn limits_of_the_2d_queries() {
 }
 
 #[test]
+fn tls_from_env_and_toml() {
+    let off = load_file("", &[]).unwrap();
+    assert!(!off.tls_enabled);
+    assert_eq!((off.tls_cert_file, off.tls_key_file), (None, None));
+    let file = "[tls]\nenabled = true\ncert_file = \"/a.pem\"\nkey_file = \"/b.pem\"\n";
+    let c = load_file(file, &[]).unwrap();
+    assert!(c.tls_enabled);
+    assert_eq!(c.tls_cert_file, Some(PathBuf::from("/a.pem")));
+    assert_eq!(c.tls_key_file, Some(PathBuf::from("/b.pem")));
+    // The environment wins; an empty value means no file.
+    let c = load_file(
+        file,
+        &[
+            ("RDE_TLS__ENABLED", "false"),
+            ("RDE_TLS__CERT_FILE", ""),
+            ("RDE_TLS__KEY_FILE", ""),
+        ],
+    )
+    .unwrap();
+    assert!(!c.tls_enabled);
+    assert_eq!((c.tls_cert_file, c.tls_key_file), (None, None));
+    let empty = load_file("[tls]\ncert_file = \"\"\nkey_file = \"\"\n", &[]).unwrap();
+    assert_eq!((empty.tls_cert_file, empty.tls_key_file), (None, None));
+    let err = load_file("", &[("RDE_TLS__ENABLED", "yes")]).unwrap_err();
+    assert!(
+        matches!(err, ConfigError::Invalid { ref key, .. } if key == "tls.enabled"),
+        "{err}"
+    );
+}
+
+#[test]
 fn allowed_hosts_from_env_and_toml() {
     assert!(load_file("", &[]).unwrap().allowed_hosts.is_empty());
     let c = load_file("allowed_hosts = [\"app\"]\n", &[]).unwrap();
