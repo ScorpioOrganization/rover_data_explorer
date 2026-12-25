@@ -320,8 +320,12 @@ impl VoxelReader {
             .segments()
             .len()
             .checked_sub(1)
-            .ok_or(StateError::NoData)?;
-        Ok(self.answer(last as u32, i64::MAX, lod, crop, None)?)
+            .ok_or(StateError::NoData)? as u32;
+        // Its first map was too large to be kept.
+        if self.index.segment_keyframe(0, last, i64::MAX).is_none() {
+            return Err(StateError::NoData);
+        }
+        Ok(self.answer(last, i64::MAX, lod, crop, None)?)
     }
 
     /// The changes of `lod` with `t0_ns < t_ns <= t1_ns`, at most `max_bytes` unless the records

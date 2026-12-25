@@ -189,7 +189,8 @@ Rows are sorted by `t0_ns`.
   `delta_before_full`, `sequence_gap` or `new_session` (see `voxel_history_break`).
 - `voxel_validity` (lane `voxel_validity:<entry>`): one row per stretch of the voxel history
   ([Voxel cache](#voxel-cache)): `valid` with `value` 1, or why there is no map with `value` 0:
-  `no_initial_full`, `sequence_gap`, `new_session`, `resolution_mismatch`, `decode_error`.
+  `no_initial_full`, `sequence_gap`, `new_session`, `resolution_mismatch`, `decode_error`,
+  `map_too_large`.
 - `voxel_resolution` (lane `voxel_resolution:<entry>`): a point event at the start of every
   segment (a valid stretch with one voxelizer session and resolution), `label` like `0.02 m`.
 
@@ -287,6 +288,13 @@ So a map grown by DELTAs is supported up to about 5 million blocks within the 10
 `small` profile and about 20 million within 4096 MiB (extrapolated from the sizes above, and
 without the memory of the rest of the ingest). Larger maps need more than that budget. Backlog: a
 more compact in-memory form of the first seen times.
+
+Whatever the memory, a map also has to fit a keyframe: at most 1 GiB of FULL groups, uncompressed.
+A group is a cube of 64 voxels per edge (1.28 m at 0.02 m) and takes 32,784 bytes however few of its
+voxels are set, so the limit is 32,752 cubes with at least one voxel: about 53,000 m2 of ground at
+0.02 m when it is one cube high, less with slopes and walls. When the map of a due keyframe is
+larger, the valid stretch ends at that update with the reason `map_too_large` and starts again with
+the next FULL that fits; the cache keeps everything before it.
 
 ### Levels of detail
 

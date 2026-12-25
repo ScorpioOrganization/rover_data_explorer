@@ -44,6 +44,10 @@ impl FullGroups {
         self.groups * WIRE_GROUP_BYTES
     }
 
+    pub(crate) fn len_blocks(&self) -> usize {
+        self.blocks.len()
+    }
+
     /// The bytes of [`BlockStore::to_full_bytes`] without a crop.
     pub(crate) fn write_to(&self, out: &mut impl Write) -> io::Result<()> {
         let mut bytes = vec![0; WIRE_GROUP_BYTES];
@@ -348,15 +352,15 @@ impl BlockStore {
     }
 
     /// The whole map, ready to be written group by group; 16 bytes per block. Output above
-    /// [`MAX_PAYLOAD_BYTES`] is [`VoxelError::TooBig`].
-    pub(crate) fn full_groups(&self) -> Result<FullGroups, VoxelError> {
+    /// `max_bytes` is [`VoxelError::TooBig`].
+    pub(crate) fn full_groups(&self, max_bytes: usize) -> Result<FullGroups, VoxelError> {
         let mut blocks: Vec<(BlockKey, u32)> = self.blocks().collect();
         blocks.sort_unstable_by_key(|&(key, _)| group_of(key));
         let groups = blocks
             .chunk_by(|a, b| group_of(a.0) == group_of(b.0))
             .count();
         let bytes = groups * WIRE_GROUP_BYTES;
-        if bytes > MAX_PAYLOAD_BYTES {
+        if bytes > max_bytes {
             return Err(VoxelError::TooBig(bytes as u64));
         }
         Ok(FullGroups { blocks, groups })
@@ -488,7 +492,7 @@ mod tests {
         store.apply_delta(&delta_payload(&blocks)).unwrap();
         for store in [store, BlockStore::new()] {
             let want = store.to_full_bytes(0.02, None).unwrap();
-            let groups = store.full_groups().unwrap();
+            let groups = store.full_groups(MAX_PAYLOAD_BYTES).unwrap();
             assert_eq!(groups.len_bytes(), want.len());
             let mut got = Vec::new();
             groups.write_to(&mut got).unwrap();

@@ -302,7 +302,7 @@ large for one answer are `400 invalid_request`.
 and `details.t1_ns` are a half open stretch that holds the time, `details.reason` is why:
 
 - the reason of the invalid interval (`no_initial_full`, `sequence_gap`, `new_session`,
-  `resolution_mismatch`, `decode_error`);
+  `resolution_mismatch`, `decode_error`, `map_too_large`);
 - `no_initial_full` also for a time before the first voxel message (the stretch then starts at the
   asked time and ends at the first FULL);
 - `no_data` for a time after the last voxel message, also when the session goes on: the stretch is

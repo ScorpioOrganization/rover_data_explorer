@@ -89,6 +89,7 @@
         "new_session": "the voxel mapper was restarted and has not sent the whole map yet",
         "resolution_mismatch": "the voxel edge changed and the whole map has not been sent yet",
         "decode_error": "a message of the voxel map could not be read",
+        "map_too_large": "the voxel map got too large to be stored",
         "no_data": "it is after the last voxel message of the session"
       }
     }
