@@ -70,6 +70,15 @@ describe("applyTemplate", () => {
     expect(ws().conditions).toEqual(result.workspace.conditions);
   });
 
+  it("lays a view with style.tabOf out as a tab of the view it names", async () => {
+    await open(() => saved(7));
+    const first = boundView("v_path");
+    const tab = { ...boundView("v_tab"), style: { tabOf: "v_path" } };
+    applyTemplate(KEY, bindResult({ views: [first, tab], rows: [["v_path", "v_tab"]] }));
+    const root = (ws().layout as { grid: { root: unknown } }).grid.root;
+    expect(JSON.stringify(root)).toContain('"views":["v_path","v_tab"]');
+  });
+
   it("the next save keeps the revision of the loaded workspace", async () => {
     const calls = await open(() => saved(7));
     const result = bindResult({ views: [boundView("v_path")], rows: [["v_path"]] });

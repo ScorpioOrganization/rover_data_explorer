@@ -25,9 +25,15 @@
         "label_key": "templates.placeholder.ping",
         "many": true,
         "rules": [{"entry_glob": "ping_*"}]
+      },
+      {
+        "name": "voxel_coverage",
+        "label_key": "templates.placeholder.voxel_coverage",
+        "many": false,
+        "rules": [{"entry_glob": "*_coverage"}]
       }
     ],
-    "rows": [["v_coverage"], ["v_link_up", "v_ping_worst"]]
+    "rows": [["v_coverage", "v_voxel_coverage"], ["v_link_up", "v_ping_worst"]]
   },
   "views": [
     {
@@ -73,6 +79,22 @@
         "color": {"field": "${ping}.data", "aggregate": "max"}
       },
       "align": {"base": "${ping}", "method": "nearest", "tolerance_s": null},
+      "filters": [],
+      "ignore_workspace_conditions": false,
+      "time": {"scope": "global"},
+      "style": {}
+    },
+    {
+      "spec_version": 1,
+      "id": "v_voxel_coverage",
+      "kind": "map2d",
+      "title": "Voxel coverage (occupied voxels per 0.5 m cell)",
+      "encodings": {
+        "x": {"field": "${voxel_coverage}.x", "bin": {"width": 0.5}},
+        "y": [{"field": "${voxel_coverage}.y", "bin": {"width": 0.5}}],
+        "color": {"field": "${voxel_coverage}.occupied_voxels", "aggregate": "sum"}
+      },
+      "align": {"base": "${voxel_coverage}", "method": "nearest", "tolerance_s": null},
       "filters": [],
       "ignore_workspace_conditions": false,
       "time": {"scope": "global"},
