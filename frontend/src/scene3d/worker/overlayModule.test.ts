@@ -8,10 +8,10 @@ import { SCENE3D_SETTINGS } from "../config";
 import type { OverlayRequest, OverlayStatus } from "../overlays/messages";
 import { FLAT_COLOR, GRAY } from "../overlays/strips";
 import type { Vec3 } from "../protocol";
-import { rosToWorld } from "../robot/transform";
+import { rosToWorld, rotate } from "../robot/transform";
 import { VoxelLayers } from "./layers";
 import { overlayModule } from "./overlayModule";
-import type { LineDescription, Pose } from "./rendererApi";
+import type { LineDescription, MarkersDescription } from "./rendererApi";
 
 const S = 1e9;
 const POSE = "GET /api/v1/sessions/k/scene/pose";
@@ -122,19 +122,31 @@ function setup(
   /** The planned paths are the strips that start at y = 0 of the map. */
   const planned = () => lines().filter((l) => Math.round((l.points[0] as Vec3)[2]) === 0);
   const driven = () => lines().filter((l) => Math.round((l.points[0] as Vec3)[2]) === -2);
-  const visible = () => {
-    const last = new Map<number, boolean>();
-    for (const [id, is] of fake.renderer.set_asset_visibility.mock.calls as unknown[][]) {
-      last.set(id as number, is as boolean);
-    }
-    return [...last.values()];
-  };
-  const transforms = () => {
-    const last = new Map<number, Pose>();
-    for (const [id, pose] of fake.renderer.set_asset_transform.mock.calls as unknown[][]) {
-      last.set(id as number, pose as Pose);
-    }
-    return [...last.values()];
+  /** The sets of markers in the picture. */
+  const markers = () => {
+    const now = new Map<number, MarkersDescription>();
+    const { create_markers, update_markers, remove_markers } = fake.renderer;
+    const calls = [
+      ...create_markers.mock.calls.map((c, i) => ({
+        order: create_markers.mock.invocationCallOrder[i] as number,
+        apply: () =>
+          now.set(
+            create_markers.mock.results[i]?.value as number,
+            (c as unknown[])[0] as MarkersDescription,
+          ),
+      })),
+      ...update_markers.mock.calls.map((c, i) => ({
+        order: update_markers.mock.invocationCallOrder[i] as number,
+        apply: () =>
+          now.set((c as unknown[])[0] as number, (c as unknown[])[1] as MarkersDescription),
+      })),
+      ...remove_markers.mock.calls.map((c, i) => ({
+        order: remove_markers.mock.invocationCallOrder[i] as number,
+        apply: () => now.delete((c as unknown[])[0] as number),
+      })),
+    ];
+    calls.sort((a, b) => a.order - b.order).forEach((c) => c.apply());
+    return [...now.values()];
   };
   const of_ = (end: string) => calls.filter((c) => c.path.endsWith(end));
   return {
@@ -148,8 +160,7 @@ function setup(
     lines,
     planned,
     driven,
-    visible,
-    transforms,
+    markers,
     of_,
   };
 }
@@ -168,17 +179,6 @@ describe("overlay module", () => {
       [rosToWorld([3, 2, 0.5]), rosToWorld([4, 2, 0.5])],
     ]);
     expect(w.planned()[0]?.points).toEqual([rosToWorld([2, 0, 0]), rosToWorld([2, 1, 0])]);
-    // the sphere on the goal, the pole of 1.5 m from the goal up
-    const round = (v: number[]) => v.map((n) => Math.round(n * 100) / 100);
-    expect(w.transforms().map((t) => round(t.linear))).toEqual([
-      [2, 0.5, -1],
-      [2, 1.25, -1],
-    ]);
-    expect(w.r3v.Mesh.from_geometry).toHaveBeenCalledWith({ type: "sphere", radius: 0.15 });
-    expect(w.r3v.Mesh.from_geometry).toHaveBeenCalledWith(
-      expect.objectContaining({ type: "cylinder", length: 1.5 }),
-    );
-    expect(w.meshes.filter((m) => m.free.mock.calls.length === 0)).toEqual([]);
     expect(w.of_("/pose")[0]?.query.get("max_points")).toBe(String(SCENE3D_SETTINGS.maxPathPoints));
     expect(w.of_("/overlays")[0]?.query.get("pose_entry")).toBe("robot_pose");
   });
@@ -208,20 +208,58 @@ describe("overlay module", () => {
     expect(w.driven()[0]?.colors).toEqual([viridis(0), viridis(1 / 3)]);
   });
 
-  it("hides goals when showMarkers is false", async () => {
+  it("draws all goals as one batch", async () => {
+    const goals = [
+      { entry: "goal", t_ns: S, x: 2, y: 1, z: 0.5, yaw: 0 },
+      { entry: "other_goal", t_ns: S, x: 3, y: 4, z: Number.NaN, yaw: Math.PI / 2 },
+      // no place to draw it at (NaN arrives as null)
+      { entry: "goal", t_ns: S, x: Number.NaN, y: 4, z: 0, yaw: 0 },
+    ];
+    const w = setup({ overlays: () => Response.json({ goals, paths: [] }) });
+    w.show(2 * S);
+    await w.told({ goals: 2 });
+    expect(w.renderer.create_markers).toHaveBeenCalledTimes(1);
+    expect(w.renderer.upload_asset).not.toHaveBeenCalled();
+    const [set] = w.markers();
+    expect(set).toMatchObject({ shape: "arrow", scales: [1], colors: [RED, GREEN] });
+    const round = (v: ArrayLike<number>) => Array.from(v, (n) => Math.round(n * 100) / 100);
+    // resting on the goal
+    expect((set?.positions as Vec3[]).map(round)).toEqual([
+      round(rosToWorld([2, 1, 0.7])),
+      round(rosToWorld([3, 4, 0.2])),
+    ]);
+    // the arrow, which points along +X, has the heading of the goal
+    const headings = (set?.orientations as [number, number, number, number][]).map((q) =>
+      round(rotate(q, [1, 0, 0])),
+    );
+    expect(headings).toEqual([round(rosToWorld([1, 0, 0])), round(rosToWorld([0, 1, 0]))]);
+  });
+
+  it("removes the markers when showMarkers is turned off", async () => {
     const w = setup();
     w.show(2 * S);
     await w.told({ goals: 1 });
-    expect(w.visible()).toEqual([true, true]);
+    expect(w.markers()).toHaveLength(1);
     w.show(2 * S, { showMarkers: false });
     await w.told({ goals: 0, paths: 1 });
-    expect(w.visible()).toEqual([false, false]);
+    expect(w.renderer.remove_markers).toHaveBeenCalledWith(0);
+    expect(w.markers()).toEqual([]);
     w.show(2 * S);
     await w.told({ goals: 1 });
-    expect(w.visible()).toEqual([true, true]);
-    // the same meshes again, and the answer of this time is not asked for twice
-    expect(w.renderer.upload_asset).toHaveBeenCalledTimes(2);
+    expect(w.markers()).toHaveLength(1);
     expect(w.of_("/overlays")).toHaveLength(1);
+  });
+
+  it("updates the batch of goals instead of creating one per time", async () => {
+    const w = setup();
+    w.show(2 * S);
+    await w.told({ tNs: 2 * S });
+    w.show(3 * S);
+    await w.told({ tNs: 3 * S });
+    expect(w.renderer.create_markers).toHaveBeenCalledTimes(1);
+    expect(w.renderer.update_markers).toHaveBeenCalled();
+    w.send({ type: "hide" });
+    expect(w.markers()).toEqual([]);
   });
 
   it("shows the planned path of the playhead time and replaces it when the time moves", async () => {
@@ -235,7 +273,7 @@ describe("overlay module", () => {
     w.show(null);
     await w.told({ goals: 0, paths: 0, tNs: null });
     expect(w.planned()).toEqual([]);
-    expect(w.visible()).toEqual([false, false]);
+    expect(w.markers()).toEqual([]);
     // the driven path is of the whole session
     expect(w.driven()).toHaveLength(2);
   });
@@ -257,7 +295,7 @@ describe("overlay module", () => {
     w.show(2 * S);
     await w.told({ path: 0, goals: 0, paths: 0, tNs: 2 * S, loading: false, failed: null });
     expect(w.renderer.create_line_strip).not.toHaveBeenCalled();
-    expect(w.renderer.upload_asset).not.toHaveBeenCalled();
+    expect(w.renderer.create_markers).not.toHaveBeenCalled();
     expect(w.report).not.toHaveBeenCalled();
   });
 
@@ -304,7 +342,7 @@ describe("overlay module", () => {
       leave();
       await w.told({ path: 0, goals: 0, paths: 0 });
       expect(w.lines()).toEqual([]);
-      expect(w.visible()).toEqual([false, false]);
+      expect(w.markers()).toEqual([]);
     }
   });
 
@@ -350,7 +388,7 @@ describe("overlay module", () => {
     expect(w.planned()).toHaveLength(1);
     await pause(SCENE3D_SETTINGS.staleNoteDelayMs + 50);
     expect(w.planned()).toEqual([]);
-    expect(w.visible()).toEqual([false, false]);
+    expect(w.markers()).toEqual([]);
     expect(w.statuses.at(-1)).toMatchObject({ goals: 0, paths: 0, tNs: null, loading: true });
     expect(w.driven()).toHaveLength(2);
   });
@@ -386,24 +424,17 @@ describe("overlay module", () => {
     return Response.json({ goals: goals.slice(from), paths: paths.slice(from) });
   };
 
-  it("keeps the colour of a topic whatever else there is, and hides surplus goals", async () => {
+  it("keeps the colour of a topic whatever else there is, and drops surplus goals", async () => {
     const w = setup({ overlays: two });
-    const goalColors = () => {
-      const last = new Map<number, Vec3>();
-      for (const [id, color] of w.renderer.set_asset_color.mock.calls as unknown[][]) {
-        last.set(id as number, color as Vec3);
-      }
-      return [...last.values()];
-    };
+    const goalColors = () => w.markers()[0]?.colors;
     w.show(2 * S);
     await w.told({ goals: 2, paths: 2 });
     expect(w.planned().map((l) => l.colors)).toEqual([[RED], [GREEN]]);
-    expect(goalColors()).toEqual([RED, RED, GREEN, GREEN]);
+    expect(goalColors()).toEqual([RED, GREEN]);
     w.show(3 * S);
     await w.told({ goals: 1, paths: 1, tNs: 3 * S });
     expect(w.planned().map((l) => l.colors)).toEqual([[GREEN]]);
-    expect(goalColors().slice(0, 2)).toEqual([GREEN, GREEN]);
-    expect(w.visible()).toEqual([true, true, false, false]);
+    expect(goalColors()).toEqual([GREEN]);
   });
 
   it("does not draw what it began while playing after a pause and a seek", async () => {

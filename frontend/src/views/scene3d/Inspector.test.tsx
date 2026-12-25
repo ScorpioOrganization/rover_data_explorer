@@ -131,6 +131,19 @@ describe("scene3d inspector", () => {
     await waitFor(() => expect(w.states().some((c) => c.query.has("seen_from"))).toBe(true));
   });
 
+  it("compares with the final map in compare mode", async () => {
+    const w = setup();
+    await waitFor(() => expect(w.states().length).toBeGreaterThan(0));
+    const control = screen.getByRole("switch", { name: "Compare with end of session" });
+    expect(control.getAttribute("aria-checked")).toBe("false");
+    act(() => control.click());
+    expect(w.style().compareFinal).toBe(true);
+    await waitFor(() => expect(w.states().at(-1)?.query.get("t")).toBe("final"));
+    // the final map itself has nothing to compare with
+    choose("Map time", "final");
+    expect((control as HTMLButtonElement).disabled).toBe(true);
+  });
+
   it("switches the robot, path and markers off", async () => {
     const w = setup();
     for (const [name, key] of [

@@ -11,7 +11,7 @@ import { withQueryClient } from "../../test/withQueryClient";
 import { scene3dDefaults } from "../../views/scene3d/mark3d";
 import { SCENE3D_SETTINGS } from "../config";
 import type { ErrorCode, WorkerRequest } from "../protocol";
-import type { VoxelRequest, VoxelShow, VoxelStatus } from "./messages";
+import type { VoxelCompare, VoxelRequest, VoxelShow, VoxelStatus } from "./messages";
 import { VoxelLayers } from "./VoxelLayers";
 
 const ctx = voxelCtx("vox");
@@ -70,7 +70,7 @@ function setup(
     requests,
     shows: () => requests().filter((r): r is VoxelShow => r.type === "show"),
     ready: () => view.rerender(withQueryClient(node(spec))),
-    tell: (s: VoxelStatus) => act(() => listeners.forEach((l) => l(s))),
+    tell: (s: VoxelStatus | VoxelCompare) => act(() => listeners.forEach((l) => l(s))),
     unmount: view.unmount,
   };
 }
@@ -98,6 +98,21 @@ async function started(...args: Parameters<typeof setup>) {
 }
 
 describe("voxel layers of the page", () => {
+  it("asks to compare with the final map, and says why it cannot", async () => {
+    const w = await started({}, { compareFinal: true });
+    expect(w.shows().at(-1)).toMatchObject({ compareFinal: true });
+    const off = /Compare mode is off/;
+    expect(screen.queryByText(off)).toBeNull();
+    w.tell({ type: "compare", problem: "too_large" });
+    expect(screen.getByText(off).textContent).toContain("does not fit");
+    w.tell({ type: "compare", problem: "invalid" });
+    expect(screen.getByText(off).textContent).toContain("incomplete");
+    w.tell({ type: "compare", problem: "internal" });
+    expect(screen.getByText(off)).toBeTruthy();
+    w.tell({ type: "compare", problem: null });
+    expect(screen.queryByText(off)).toBeNull();
+  });
+
   it("sends the source and the map of the playhead once the worker is ready", async () => {
     const w = setup();
     await settle();
@@ -114,6 +129,7 @@ describe("voxel layers of the page", () => {
         // the last pose at the playhead, in the renderer's world
         center: [1, 0, -2],
         cropEdgeM: 12,
+        compareFinal: false,
       },
     ]);
   });

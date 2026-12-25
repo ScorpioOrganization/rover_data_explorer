@@ -19,6 +19,7 @@ import { positionAt } from "./cropFollow";
 import {
   VOXEL_MODULE,
   type ColorMode,
+  type VoxelCompare,
   type VoxelPicked,
   type VoxelRequest,
   type VoxelStatus,
@@ -31,6 +32,7 @@ interface VoxelStyle {
   colorMode: ColorMode;
   isFinal: boolean;
   cropEdgeM: number;
+  compareFinal: boolean;
 }
 
 /** The voxel settings of a view (docs/ui/README.md); the default for a value that is none. */
@@ -44,6 +46,7 @@ export function readVoxelStyle(style: ViewSpec["style"]): VoxelStyle {
       typeof edge === "number" && Number.isFinite(edge) && edge >= 0
         ? edge
         : SCENE3D_SETTINGS.cropEdgeM,
+    compareFinal: s.compareFinal === true,
   };
 }
 
@@ -82,6 +85,8 @@ export function useVoxelState(
   error: ApiError | null;
   /** The view shows the final map, not the one of the playhead. */
   isFinal: boolean;
+  /** Why compare mode is off although the view asks for it; null when it is not. */
+  compareProblem: string | null;
 } {
   const sessionKey = useSessionStore((s) => s.key);
   const entry = spec.align?.base ?? null;
@@ -91,8 +96,12 @@ export function useVoxelState(
     enabled: sessionKey !== null && entry !== null,
   });
   const { track, isWaiting } = useTrack(ctx);
-  const { colorMode, isFinal, cropEdgeM } = useMemo(() => readVoxelStyle(spec.style), [spec.style]);
+  const { colorMode, isFinal, cropEdgeM, compareFinal } = useMemo(
+    () => readVoxelStyle(spec.style),
+    [spec.style],
+  );
   const [status, setStatus] = useState<VoxelStatus | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
 
   const { post, onModule } = scene;
   // without the poses the box would jump once they are here
@@ -101,9 +110,10 @@ export function useVoxelState(
   useEffect(
     () =>
       onModule(VOXEL_MODULE, (payload) => {
-        const sent = payload as VoxelStatus | VoxelPicked;
+        const sent = payload as VoxelStatus | VoxelPicked | VoxelCompare;
         // the answers to a pick are not about the map (picking/usePick.ts)
         if ("state" in sent) setStatus(sent);
+        else if (sent.type === "compare") setProblem(sent.problem);
       }),
     [onModule],
   );
@@ -115,6 +125,7 @@ export function useVoxelState(
     return () => {
       send({ type: "hide" });
       setStatus(null);
+      setProblem(null);
     };
   }, [post, isOn, sessionKey, entry, info]);
 
@@ -130,11 +141,13 @@ export function useVoxelState(
         colorMode,
         center: (track && positionAt(track, playheadNs)) ?? middle(info.extent),
         cropEdgeM,
+        compareFinal,
       };
       post({ type: "module", name: VOXEL_MODULE, payload });
     });
-  }, [post, isOn, sessionKey, entry, info, track, colorMode, isFinal, cropEdgeM]);
+  }, [post, isOn, sessionKey, entry, info, track, colorMode, isFinal, cropEdgeM, compareFinal]);
 
   const failure = useMemo(() => asApiError(error), [error]);
-  return { status, error: failure, isFinal };
+  const compareProblem = compareFinal && !isFinal ? problem : null;
+  return { status, error: failure, isFinal, compareProblem };
 }

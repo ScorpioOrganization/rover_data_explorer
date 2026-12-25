@@ -9,6 +9,7 @@
       "mapTime": "Map time",
       "mapTimePlayhead": "At the playhead",
       "mapTimeFinal": "End of the session",
+      "compare": "Compare with end of session",
       "color": "Color",
       "colorHeight": "Height",
       "colorTime": "Time first seen",
@@ -17,6 +18,11 @@
       "markers": "Show markers",
       "cropEdge": "Full detail box edge (m)",
       "cropHint": "0 for no box. The colors by time have none."
+    },
+    "compare": {
+      "too_large": "Compare mode is off: the map of the end of the session does not fit beside the map of the playhead. Turn the comparison off and on to try again.",
+      "invalid": "Compare mode is off: the voxel map at the end of the session is incomplete.",
+      "failed": "Compare mode is off: {{reason}}"
     },
     "refuse": {
       "color": "The driven path is coloured by a number or by Time"

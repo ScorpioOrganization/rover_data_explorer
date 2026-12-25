@@ -366,3 +366,35 @@ test("a click on a voxel shows its details, a drag does not", async ({ page }) =
   await expect(tooltip).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+test("compare mode draws the final map over the map of the playhead", async ({ page }) => {
+  const errors = collectErrors(page);
+  const states = collectRequests(page);
+  await open3d(page);
+  await seek(page, 3);
+  await shownAfter(page, null);
+  await exportAs(page, "alone");
+  const compare = page.getByRole("switch", { name: "Compare with end of session" });
+  // before the seek there was no playhead, so the map itself was the final one
+  const finals = () => states("state").filter((u) => u.searchParams.get("t") === "final");
+  const before = finals().length;
+  await compare.click();
+  await expect.poll(() => finals().length).toBe(before + 1);
+  // the answer is drawn a moment after the request
+  await expect
+    .poll(async () => {
+      await exportAs(page, "compared");
+      return difference(page, "alone", "compared");
+    })
+    .toBeGreaterThan(100);
+  await expect(page.getByText("Compare mode is off")).toHaveCount(0);
+  await compare.click();
+  await expect
+    .poll(async () => {
+      await exportAs(page, "off");
+      return difference(page, "alone", "off");
+    })
+    .toBe(0);
+  expect(finals()).toHaveLength(before + 1);
+  expect(errors).toEqual([]);
+});

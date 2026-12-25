@@ -5,6 +5,7 @@ import type { R3vModule, UrdfDescription } from "../scene3d/worker/rendererApi";
 export function fakeR3v() {
   let lines = 0;
   let assets = 0;
+  let markers = 0;
   const renderer = {
     configure: vi.fn(),
     set_frame_transform: vi.fn(),
@@ -17,6 +18,10 @@ export function fakeR3v() {
     clear_geometry_layer: vi.fn(),
     set_geometry_layer_color: vi.fn(),
     set_geometry_layer_visible: vi.fn(),
+    set_geometry_layer_opacity: vi.fn(),
+    create_markers: vi.fn(() => markers++),
+    update_markers: vi.fn(),
+    remove_markers: vi.fn(),
     upload_asset: vi.fn((): number[] => [assets++]),
     remove_asset: vi.fn(),
     set_asset_transform: vi.fn(),

@@ -47,6 +47,20 @@ export interface GridDescription {
   pose: Pose;
 }
 
+/** Markers of one shape, drawn in one call. */
+export interface MarkersDescription {
+  /** Cones and arrows point along +X before they are turned. */
+  shape: "sphere" | "cube" | "cone" | "arrow";
+  /** The centres, in the world, Y up. */
+  positions: Vec3[];
+  /** Edge, diameter or arrow length in meters, one for all or one per marker. */
+  scales: number[];
+  /** sRGB, one for all or one per marker. */
+  colors: Vec3[];
+  /** Quaternions x, y, z, w, one per marker. */
+  orientations?: Pose["rotational"][];
+}
+
 export interface LineDescription {
   /** In the world, Y up. */
   points: Vec3[] | Float32Array;
@@ -99,6 +113,9 @@ export interface Renderer {
   create_line_strip(description: LineDescription): number;
   update_line_strip(id: number, description: LineDescription): void;
   remove_line_strip(id: number): void;
+  create_markers(description: MarkersDescription): number;
+  update_markers(id: number, description: MarkersDescription): void;
+  remove_markers(id: number): void;
   /** False when the canvas had no texture to draw into. */
   present(cameraState: CameraState): boolean;
   /** Throws RangeError, changing nothing, when the chunks do not fit the GPU's largest buffer. */
@@ -106,6 +123,8 @@ export interface Renderer {
   clear_geometry_layer(layer: number): void;
   set_geometry_layer_color(layer: number, color: Vec3 | null): void;
   set_geometry_layer_visible(layer: number, visible: boolean): void;
+  /** From 0 to 1 (opaque, the default); below 1 drawn after all opaque. Stays after a clear. */
+  set_geometry_layer_opacity(layer: number, opacity: number): void;
   /** Instances start visible at the identity; their ids are never used again. */
   upload_asset(mesh: Mesh, instances: number): number[];
   /** Removes the whole asset of the instance. */

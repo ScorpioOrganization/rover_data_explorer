@@ -3,6 +3,7 @@
 //   0       the coarse map of the whole area
 //   1       the crop box at the recorded resolution
 //   2 and up  in the colour mode "time", one per bucket of the time first seen, in place of 0 and 1
+//   the last  in compare mode the final map, translucent (compareLayer.ts)
 import {
   ApiError,
   fetchVoxelDeltas,
@@ -28,6 +29,7 @@ import type {
   VoxelStatus,
 } from "../voxels/messages";
 import { gapAt } from "../voxels/validity";
+import { CompareLayer } from "./compareLayer";
 import { CropOutline } from "./cropOutline";
 import { isTimeOf } from "./follow";
 import { Refused } from "./layers";
@@ -127,9 +129,11 @@ class VoxelMap {
   private told = "";
   private toldState: VoxelStatus["state"] | null = null;
   private readonly outline: CropOutline;
+  private readonly compare: CompareLayer;
 
   constructor(private readonly api: RendererApi) {
     this.outline = new CropOutline(api.renderer);
+    this.compare = new CompareLayer(api);
   }
 
   handle(request: VoxelRequest): void {
@@ -140,6 +144,7 @@ class VoxelMap {
     if (request.type === "show") {
       const before = this.want;
       this.want = request;
+      this.compareWith(request);
       // what is drawn may be the map of another time until this one is here
       if (this.toldState === "shown") this.tellShown();
       // a time without a map does not wait for what is on its way
@@ -150,6 +155,7 @@ class VoxelMap {
       return;
     }
     this.stop();
+    this.compare.stop();
     this.clear();
     this.want = this.settled = this.begun = this.shrunk = null;
     this.told = "";
@@ -164,6 +170,30 @@ class VoxelMap {
             gap: null,
           }
         : null;
+  }
+
+  /** Starts or ends compare mode: it needs a playhead, else the map is the final one itself. */
+  private compareWith({ compareFinal, tNs }: VoxelShow): void {
+    const { source } = this;
+    if (!compareFinal || tNs === null || !source) {
+      this.compare.stop();
+      return;
+    }
+    this.compare.start(source.info, (request, signal) => this.state(source, request, signal));
+  }
+
+  /**
+   * Draws a map in a layer. The map of the playhead comes before the final one of compare mode: that
+   * one gives its room up when both do not fit.
+   */
+  private put(id: number, { full, resolution }: VoxelState, tint: Vec3 | null): void {
+    const replace = () => this.api.layers.replace(id, full, resolution, tint);
+    try {
+      replace();
+    } catch (e) {
+      if (!isTooLarge(e) || !this.compare.giveUp()) throw e;
+      replace();
+    }
   }
 
   /**
@@ -371,7 +401,11 @@ class VoxelMap {
     } catch (e) {
       // that layer is empty now
       this.clear();
-      if (isTooLarge(e)) return false;
+      if (isTooLarge(e)) {
+        // the map is fetched whole again, without the final one beside it
+        this.compare.giveUp();
+        return false;
+      }
       throw e;
     }
     drawn.at = at;
@@ -558,7 +592,7 @@ class VoxelMap {
       this.dropDrawn();
       this.clearBuckets(0);
       try {
-        layers.replace(COARSE, all.full, all.resolution, null);
+        this.put(COARSE, all, null);
       } catch (e) {
         this.clearToRetry();
         if (isTooLarge(e)) return "coarse";
@@ -566,7 +600,7 @@ class VoxelMap {
       }
       if (box) {
         try {
-          layers.replace(DETAIL, box.full, box.resolution, null);
+          this.put(DETAIL, box, null);
         } catch (e) {
           // the coarse map alone has a hole where the box was to be
           this.clearToRetry();
@@ -605,6 +639,7 @@ class VoxelMap {
           : []),
       ];
       done(followed, all.tNs);
+      this.compare.show(true);
       return null;
     } finally {
       signal.removeEventListener("abort", stop);
@@ -674,7 +709,7 @@ class VoxelMap {
       try {
         states.forEach((state, i) => {
           const id = FIRST_BUCKET + i;
-          if (state) layers.replace(id, state.full, state.resolution, tints[i] ?? null);
+          if (state) this.put(id, state, tints[i] ?? null);
         });
       } catch (e) {
         if (!isTooLarge(e)) throw e;
@@ -694,6 +729,7 @@ class VoxelMap {
         isPartial: false,
         fetchedAt: performance.now(),
       };
+      this.compare.show(true);
       return null;
     }
     return this.noLevel(source, at, false);
@@ -714,6 +750,7 @@ class VoxelMap {
     this.api.layers.clear(DETAIL);
     this.clearBuckets(0);
     this.outline.draw(null);
+    this.compare.show(false);
     this.api.invalidate();
   }
 

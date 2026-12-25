@@ -57,7 +57,7 @@ class Overlays {
   constructor(private readonly api: RendererApi) {
     this.driven = new Strips(api.renderer);
     this.planned = new Strips(api.renderer);
-    this.goals = new GoalMarkers(api);
+    this.goals = new GoalMarkers(api.renderer);
   }
 
   handle(request: OverlayRequest): void {
@@ -185,7 +185,9 @@ class Overlays {
     const { want, data } = this;
     const driven = (want?.showPath && this.lines) || NO_LINES;
     const paths = want?.showPath ? data?.overlays.paths : undefined;
-    const goals = (want?.showMarkers && data?.overlays.goals) || [];
+    const goals = ((want?.showMarkers && data?.overlays.goals) || []).filter(
+      (g) => Number.isFinite(g.x) && Number.isFinite(g.y),
+    );
     const colors = this.source?.colors ?? { goals: {}, paths: {} };
     const planned = paths ? this.plannedOf(paths, colors.paths) : NO_LINES;
     this.driven.draw(driven);

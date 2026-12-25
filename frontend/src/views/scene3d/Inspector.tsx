@@ -20,7 +20,7 @@ const SHOWN = [
 export function Scene3dInspector({ spec, onChange }: InspectorProps<ViewSpec>) {
   const { t } = useTranslation();
   const style = (spec.style ?? {}) as Record<string, unknown>;
-  const { colorMode, isFinal, cropEdgeM } = readVoxelStyle(spec.style);
+  const { colorMode, isFinal, cropEdgeM, compareFinal } = readVoxelStyle(spec.style);
   const set = (patch: Record<string, unknown>) =>
     onChange({ ...spec, style: { ...style, ...patch } as ViewSpec["style"] });
   return (
@@ -42,6 +42,13 @@ export function Scene3dInspector({ spec, onChange }: InspectorProps<ViewSpec>) {
             onChange={(mapTime) => set({ mapTime })}
           />
         </label>
+        <Switch
+          checked={compareFinal}
+          // the final map has nothing to be compared with
+          disabled={isFinal}
+          label={t("scene3d.inspector.compare")}
+          onChange={(on) => set({ compareFinal: on })}
+        />
         <label className="rde-form-row">
           <span>{t("scene3d.inspector.color")}</span>
           <Select<ColorMode>

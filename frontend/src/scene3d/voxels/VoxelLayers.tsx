@@ -29,7 +29,7 @@ function useLasting(is: boolean, ms: number): boolean {
 export function VoxelLayers(p: { spec: ViewSpec; ctx: SchemaContext; scene: VoxelScene }) {
   const { t } = useTranslation();
   const { clearError } = p.scene;
-  const { status, error, isFinal } = useVoxelState(p.spec, p.ctx, p.scene);
+  const { status, error, isFinal, compareProblem } = useVoxelState(p.spec, p.ctx, p.scene);
   const incomplete = useIncomplete(p.spec.align?.base ?? null, isFinal, status);
 
   const isWhole = status?.state === "shown" && !status.isPartial;
@@ -65,6 +65,12 @@ export function VoxelLayers(p: { spec: ViewSpec; ctx: SchemaContext; scene: Voxe
   } else if (status?.state === "shown" && isBehind && isLate) {
     note = t("scene3d.voxels.behind", { picture: mapOf(status.tNs) });
   }
+  let compareNote: string | null = null;
+  if (compareProblem === "too_large") compareNote = t("scene3d.compare.too_large");
+  else if (compareProblem === "invalid") compareNote = t("scene3d.compare.invalid");
+  else if (compareProblem !== null) {
+    compareNote = t("scene3d.compare.failed", { reason: errorText({ code: compareProblem }) });
+  }
   const state = error ? "failed" : (status?.state ?? "none");
   return (
     <div
@@ -79,6 +85,12 @@ export function VoxelLayers(p: { spec: ViewSpec; ctx: SchemaContext; scene: Voxe
         <div className="rde-empty-banner" role="status">
           {state !== "loading" && state !== "shown" && <Icon name="warning" />}
           <span>{note}</span>
+        </div>
+      )}
+      {compareNote !== null && (
+        <div className="rde-empty-banner" role="status">
+          <Icon name="warning" />
+          <span>{compareNote}</span>
         </div>
       )}
       {!error && incomplete && <IncompleteBanner {...incomplete} />}
