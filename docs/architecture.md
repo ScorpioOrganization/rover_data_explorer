@@ -330,6 +330,10 @@ no registry line and no change elsewhere.
   `docker/VERSIONS.md`.
 - A Web Worker owns r3v-renderer (wasm) on an `OffscreenCanvas`, like web_app's Rover
   Visualization Lite (`web_app/widgets/roverVisualizationLite/roverVisualizationLiteWorker.js`).
+- Only a 3D view that can be seen has a worker. dockview keeps the component of a panel behind
+  another tab mounted, so the docking area passes on whether the panel is visible
+  (`app/workspace/panelVisible.ts`) and `SceneHost` ends the worker of a hidden one. The camera is
+  kept; the map is fetched again when the tab comes back.
 - Voxels: a coarse LOD for the whole area plus full 0.02 m inside a crop box, both fetched as FULL
   bytes for the playhead time. They are drawn as two geometry layers (each with its own tint and
   visibility), the r3v-renderer feature of M5.3. Two `replace_input_bytes` calls on one

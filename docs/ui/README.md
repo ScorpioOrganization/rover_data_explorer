@@ -201,7 +201,8 @@ the full detail box (0 draws none).
 The export is `<view title>.png` of the picture, with characters outside `[A-Za-z0-9._-]` as `_`.
 
 **Templates.** "3D map" (`map_3d`) is a 3D view of the map at the playhead and, in a second tab, one
-of the final map; a session without a voxel stream skips both. "Blind spots" has a Map 2D of the
+of the final map; a session without a voxel stream skips both. Only the tab in front is drawn: the
+other one gives its memory back and loads its map again, with the camera it had, when it is opened. "Blind spots" has a Map 2D of the
 voxel coverage (occupied voxels per 0.5 m cell, topic `<entry>_coverage`), skipped without voxels.
 
 **Picking.** A click on a voxel opens a tooltip with the position of its centre in the ROS map

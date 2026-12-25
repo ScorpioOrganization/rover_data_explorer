@@ -12,6 +12,7 @@ import { useWorkspaceLoaded } from "../persistence/loadState";
 import { useSessionStore } from "../stores/sessionStore";
 import { useWorkspaceStore } from "../stores/workspaceStore";
 import { Still } from "../ui/Still";
+import { PanelVisibleContext, useIsVisible } from "./panelVisible";
 import { StartPanel } from "./StartPanel";
 import { ViewFrame, useViewTitle } from "./ViewFrame";
 import "./workspace.css";
@@ -26,10 +27,15 @@ function ViewPanel(p: IDockviewPanelProps<ViewPanelParams>) {
   const spec = useWorkspaceStore((s) => s.views[p.params.viewId]);
   const title = useViewTitle(spec);
   const { api } = p;
+  const isVisible = useIsVisible(api);
   useEffect(() => {
     if (api.title !== title) api.setTitle(title);
   }, [api, title]);
-  return <ViewFrame viewId={p.params.viewId} />;
+  return (
+    <PanelVisibleContext.Provider value={isVisible}>
+      <ViewFrame viewId={p.params.viewId} />
+    </PanelVisibleContext.Provider>
+  );
 }
 
 const COMPONENTS = { view: ViewPanel };
