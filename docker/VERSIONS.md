@@ -32,6 +32,12 @@ are the day the pin was chosen (newest stable release at that time).
 | `serde_yaml_ng`, `thiserror`, `tempfile` (first use in rde-schema) | versions of `backend/Cargo.toml` | `backend/Cargo.toml`, `backend/Cargo.lock` | in `Cargo.lock` | 2026-11-30 |
 | `serde_json` feature `preserve_order` (rde-query: `record_tree` objects keep the field order; brings `indexmap` and `foldhash` 0.2.0 into `serde_json`) | 1.0.154 | `backend/crates/rde-query/Cargo.toml`, `backend/Cargo.lock` | in `Cargo.lock` | 2026-12-05 |
 | `tokio-util` feature `io` (rde-server: `ReaderStream` of the export download; the version and feature `tower-http`'s `fs` already pulled in, no new crate in `Cargo.lock`) | 0.7.20 | `backend/Cargo.toml`, `backend/crates/rde-server/Cargo.toml`, `backend/Cargo.lock` | in `Cargo.lock` | 2026-12-08 |
+| `axum-server` (rde-server https, M6.18; feature `tls-rustls-no-provider`, no default features) | 0.9.2 | `backend/Cargo.toml`, `backend/Cargo.lock` | crates.io sha256 `3766086d344b8f8d2a9cf6fb211b581de5b160e052d7bc75a92e58cc41909054` | 2026-12-25 |
+| `rustls` (features `std`, `ring`, `tls12`, `logging`; `ring` 0.17.14, not aws-lc-rs, which needs cmake) | 0.23.46 | `backend/Cargo.toml`, `backend/Cargo.lock` | crates.io sha256 `48e13bd8c0e9365c43cfa5c9e8f9ad49d3c8444926c9aac819e0e4dc503c8fdf` | 2026-12-25 |
+| `tokio-rustls` (the client of `rde-server healthcheck`; features `ring`, `tls12`, `logging`) | 0.26.6 | `backend/Cargo.toml`, `backend/Cargo.lock` | crates.io sha256 `c9cc2678c2cdd569ef8215e2afd7954ada2ae20b4fdd2c5fe6139a3b02d105db` | 2026-12-25 |
+| `rustls-pki-types` (feature `std`: PEM files) | 1.16.0 | `backend/Cargo.toml`, `backend/Cargo.lock` | crates.io sha256 `102f35f7de7b06d8c61f1cff6592f5253e0dea431c74867aad5dfd70f44663fb` | 2026-12-25 |
+| `rcgen` (the self signed certificate; default features `crypto`, `pem`, `ring`) | 0.14.12 | `backend/Cargo.toml`, `backend/Cargo.lock` | crates.io sha256 `583c44c2a24fa99b42f798a62fb22a13ec819d1d381d58a424453ebfda8e724e` | 2026-12-25 |
+| `time` (validity dates of that certificate) | 0.3.55 | `backend/Cargo.toml`, `backend/Cargo.lock` | crates.io sha256 `cdb87b95ec50ddfa440816d227a17b2ccbdda963a316a727fda0fc4334f7d134` | 2026-12-25 |
 
 ## Frontend (Node packages)
 

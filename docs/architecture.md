@@ -248,7 +248,19 @@ Configuration (file `rde.toml` plus environment variables, every key commented; 
 (default `127.0.0.1:8080`), `max_parallel_ingests`, `ingest_memory_budget_mib`,
 `voxels.keyframe_period_s`, `voxels.keyframe_changed_blocks`, `voxels.lod_levels`,
 `voxels.coverage_cell_m`, `voxels.max_delta_bytes`, `query.max_points_per_series`, `timing.periodic_hold_factor` (2.5),
-`timing.on_change_cv` (1.0), `timing.outlier_factor` (10.0).
+`timing.on_change_cv` (1.0), `timing.outlier_factor` (10.0), `tls.enabled` (false), `tls.cert_file`,
+`tls.key_file`.
+
+Security. There is no login. The release stack publishes the port on `127.0.0.1` only (decision
+[0009](decisions/0009-deployment-local-first.md)); `RDE_PUBLISH_ADDRESS` publishes it elsewhere,
+and then whoever reaches it sees every session. The `Host` header of every request, and the
+`Origin` of writes and WebSocket upgrades, must name `localhost`, `127.0.0.1`, `[::1]` or one of
+`allowed_hosts` (decision [0017](decisions/0017-host-allowlist.md)). https is optional and off by
+default (decision [0018](decisions/0018-optional-https.md), `rde-server/src/tls.rs`): with
+`tls.enabled` the port answers https only, HTTP/1.1 (a WebSocket over HTTP/2 needs extended
+CONNECT), with a given certificate or a self signed one kept in `<cache_dir>/tls/`, the key with
+mode 0600. No content of a certificate or key file goes into an error or the log. The checks above
+are the same over https.
 
 ### rde-cli
 
@@ -378,6 +390,7 @@ no registry line and no change elsewhere.
   voxels/<entry>/updates.bin, index.parquet, keyframes/<t_ns>.bin.zst, deltas.bin,
                  validity.json, lod/<level>/...
   workspaces/<name>.json
+<cache_dir>/tls/    cert.pem, key.pem, meta.json of the self signed https certificate (only with https)
 ```
 
 The layout is versioned (`meta.json` `cache_version`) and documented for use from Python.

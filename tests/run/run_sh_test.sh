@@ -74,7 +74,7 @@ new_case() {
   mkdir -p "$RDE_DATA_DIR"
   RDE_PORT="$(free_port)"
   export RDE_PORT
-  unset RDE_DRY_RUN RDE_PROFILE RDE_HEALTH_TIMEOUT
+  unset RDE_DRY_RUN RDE_PROFILE RDE_HEALTH_TIMEOUT RDE_HTTPS RDE_PUBLISH_ADDRESS RDE_TLS__ENABLED
 }
 
 # assert_not_contains <text> <file>: the file does not contain the text (fixed string).
@@ -495,6 +495,79 @@ time.sleep(60)
   kill "$pid" 2>/dev/null || true
   [ "$rc" -eq 0 ] || exit "$rc"
   assert_contains "Port 5173 is already in use" -
+}
+
+test_https_off_by_default() {
+  local v
+  for v in '' 0; do
+    new_case
+    export RDE_HTTPS="$v"
+    # Only RDE_HTTPS turns it on in the run script: the printed address must match the server.
+    export RDE_TLS__ENABLED=true
+    assert_exit 0 "$P/run.sh"
+    assert_contains "running at http://localhost:$RDE_PORT" -
+    assert_not_contains "ENV RDE_TLS__ENABLED" "$STUB_LOG"
+  done
+}
+
+test_https_sets_tls_and_opens_https() {
+  new_case
+  printf '#!/bin/sh\necho "$@" >>"%s/opened"\n' "$T" >"$T/bin/xdg-open"
+  chmod +x "$T/bin/xdg-open"
+  unset RDE_NO_BROWSER
+  export RDE_HTTPS=1
+  assert_exit 0 "$P/run.sh"
+  assert_contains "Rover Data Explorer is running at https://localhost:$RDE_PORT" -
+  assert_contains "ENV RDE_TLS__ENABLED=true" "$STUB_LOG"
+  assert_contains "https://localhost:$RDE_PORT" "$T/opened"
+  assert_exit 0 env RDE_DRY_RUN=1 "$P/run.sh"
+  assert_contains "RDE_TLS__ENABLED=true" -
+  assert_contains "https://localhost:$RDE_PORT" -
+}
+
+test_publish_address_defaults_to_this_machine() {
+  new_case
+  assert_exit 0 "$P/run.sh"
+  assert_contains "ENV RDE_PUBLISH_ADDRESS=127.0.0.1" "$STUB_LOG"
+  # compose.yml is where it is applied (the text is literal).
+  # shellcheck disable=SC2016
+  assert_contains '"${RDE_PUBLISH_ADDRESS:-127.0.0.1}:${RDE_PORT:-8080}:8080"' "$REPO_ROOT/docker/compose.yml"
+}
+
+test_publish_address_passed() {
+  local v
+  for v in 0.0.0.0 '[::]'; do
+    new_case
+    export RDE_PUBLISH_ADDRESS="$v"
+    assert_exit 0 "$P/run.sh"
+    assert_contains "ENV RDE_PUBLISH_ADDRESS=$v" "$STUB_LOG"
+    assert_contains "running at http://localhost:$RDE_PORT" -
+  done
+  # One address of this machine: localhost does not reach it.
+  new_case
+  export RDE_PUBLISH_ADDRESS=192.0.2.7 RDE_HTTPS=1
+  assert_exit 0 "$P/run.sh"
+  assert_contains "running at https://192.0.2.7:$RDE_PORT" -
+}
+
+test_invalid_publish_address_exit_1() {
+  local v
+  for v in localhost '127.0.0.1 ' '0.0.0.0:80' '::' 'a;b'; do
+    new_case
+    export RDE_PUBLISH_ADDRESS="$v"
+    assert_exit 1 "$P/run.sh"
+    assert_contains "RDE_PUBLISH_ADDRESS must be an IP address" -
+    assert_not_contains " up " "$STUB_LOG"
+  done
+}
+
+test_help_says_there_is_no_login() {
+  new_case
+  assert_exit 0 "$P/run.sh" help
+  assert_contains "RDE_HTTPS=1" -
+  assert_contains "RDE_PUBLISH_ADDRESS" -
+  assert_contains "RDE has no login" -
+  assert_contains "shows every session to whoever reaches it" -
 }
 
 run_tests

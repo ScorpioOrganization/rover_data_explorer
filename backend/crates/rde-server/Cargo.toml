@@ -13,6 +13,14 @@ path = "src/main.rs"
 # Arrow IPC stream answers of the query endpoints (M2.7).
 arrow.workspace = true
 axum.workspace = true
+# Optional https (M6.18): the server, the certificates and the client of `healthcheck`.
+axum-server.workspace = true
+rcgen.workspace = true
+rustls.workspace = true
+rustls-pki-types.workspace = true
+sha2.workspace = true
+time.workspace = true
+tokio-rustls.workspace = true
 duckdb.workspace = true
 rde-formats = { path = "../rde-formats" }
 rde-ingest = { path = "../rde-ingest" }

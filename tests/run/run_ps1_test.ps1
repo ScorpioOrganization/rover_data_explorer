@@ -73,7 +73,7 @@ function Test-Case([string]$Name, [scriptblock]$Body) {
     }
 }
 
-$dry = @{ RDE_DRY_RUN = '1'; RDE_NO_BROWSER = '1'; RDE_PORT = '8080'; RDE_DATA_DIR = ''; RDE_CACHE_DIR = ''; RDE_PROFILE = '' }
+$dry = @{ RDE_DRY_RUN = '1'; RDE_NO_BROWSER = '1'; RDE_PORT = '8080'; RDE_DATA_DIR = ''; RDE_CACHE_DIR = ''; RDE_PROFILE = ''; RDE_HTTPS = ''; RDE_PUBLISH_ADDRESS = ''; RDE_TLS__ENABLED = '' }
 
 Test-Case 'parses_without_errors' {
     $tokens = $null
@@ -94,6 +94,47 @@ Test-Case 'dry_run_quotes_data_dir_with_space' {
 Test-Case 'dry_run_prints_url' {
     $r = Invoke-Run $dry
     Assert-Run $r 0 'http://localhost:8080'
+}
+
+Test-Case 'https_off_by_default' {
+    $env1 = $dry.Clone()
+    $env1['RDE_TLS__ENABLED'] = 'true'   # only RDE_HTTPS turns it on in the run script
+    $r = Invoke-Run $env1
+    Assert-Run $r 0 'http://localhost:8080'
+    Assert-True (-not $r.Out.Contains('RDE_TLS__ENABLED')) "tls set without RDE_HTTPS: $($r.Out)"
+    Assert-True ($r.Out.Contains('RDE_PUBLISH_ADDRESS=127.0.0.1 ')) "no default publish address: $($r.Out)"
+}
+
+Test-Case 'https_sets_tls_and_prints_https_url' {
+    $env1 = $dry.Clone()
+    $env1['RDE_HTTPS'] = '1'
+    $r = Invoke-Run $env1
+    Assert-Run $r 0 'https://localhost:8080'
+    Assert-True ($r.Out.Contains('RDE_TLS__ENABLED=true')) "tls not set: $($r.Out)"
+}
+
+Test-Case 'publish_address_passed' {
+    $env1 = $dry.Clone()
+    $env1['RDE_PUBLISH_ADDRESS'] = '0.0.0.0'
+    $r = Invoke-Run $env1
+    Assert-Run $r 0 'RDE_PUBLISH_ADDRESS=0.0.0.0'
+    Assert-True ($r.Out.Contains('http://localhost:8080')) "no local url: $($r.Out)"
+    $env1['RDE_PUBLISH_ADDRESS'] = '192.0.2.7'
+    Assert-Run (Invoke-Run $env1) 0 'http://192.0.2.7:8080'
+}
+
+Test-Case 'invalid_publish_address_exit_1' {
+    foreach ($bad in 'localhost', '0.0.0.0:80', '::', 'a;b') {
+        $env1 = $dry.Clone()
+        $env1['RDE_PUBLISH_ADDRESS'] = $bad
+        Assert-Run (Invoke-Run $env1) 1 'RDE_PUBLISH_ADDRESS must be an IP address'
+    }
+}
+
+Test-Case 'help_says_there_is_no_login' {
+    $r = Invoke-Run $dry @('help')
+    Assert-Run $r 0 'RDE has no login'
+    Assert-True ($r.Out.Contains('shows every session to whoever reaches it')) "no warning: $($r.Out)"
 }
 
 Test-Case 'dev_dry_run_prints_vite_url' {

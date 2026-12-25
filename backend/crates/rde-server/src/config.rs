@@ -97,6 +97,12 @@ pub struct Config {
     pub voxels_max_delta_bytes: u64,
     /// Host names the Host allowlist accepts besides `localhost`, `127.0.0.1` and `[::1]`.
     pub allowed_hosts: Vec<String>,
+    /// Serve https instead of http on `bind` (decision 0018).
+    pub tls_enabled: bool,
+    /// PEM certificate chain; `None` (an empty value): a self signed certificate in the cache.
+    pub tls_cert_file: Option<PathBuf>,
+    /// PEM private key of `tls_cert_file`; both or none.
+    pub tls_key_file: Option<PathBuf>,
 }
 
 /// The values of one source (the file or the environment); `None` keeps what is there.
@@ -121,6 +127,16 @@ struct Layer {
     #[serde(default)]
     voxels: VoxelsLayer,
     allowed_hosts: Option<Vec<String>>,
+    #[serde(default)]
+    tls: TlsLayer,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct TlsLayer {
+    enabled: Option<bool>,
+    cert_file: Option<PathBuf>,
+    key_file: Option<PathBuf>,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -246,6 +262,11 @@ impl Layer {
                 max_delta_bytes: env_value(env, "voxels.max_delta_bytes", parse_number)?,
             },
             allowed_hosts: env_value(env, "allowed_hosts", parse_list)?,
+            tls: TlsLayer {
+                enabled: env_value(env, "tls.enabled", parse_number)?,
+                cert_file: env_value(env, "tls.cert_file", path)?,
+                key_file: env_value(env, "tls.key_file", path)?,
+            },
         })
     }
 }
@@ -289,6 +310,9 @@ impl Config {
         "voxels.coverage_cell_m",
         "voxels.max_delta_bytes",
         "allowed_hosts",
+        "tls.enabled",
+        "tls.cert_file",
+        "tls.key_file",
     ];
 
     /// The values of a profile, before the file and the environment are applied.
@@ -324,6 +348,9 @@ impl Config {
             voxels_coverage_cell_m: voxels.coverage_cell_m,
             voxels_max_delta_bytes: if small { 16 << 20 } else { 64 << 20 },
             allowed_hosts: Vec::new(),
+            tls_enabled: false,
+            tls_cert_file: None,
+            tls_key_file: None,
         }
     }
 
@@ -430,6 +457,11 @@ impl Config {
             layer.voxels.max_delta_bytes,
         );
         set(&mut self.allowed_hosts, layer.allowed_hosts);
+        set(&mut self.tls_enabled, layer.tls.enabled);
+        // An empty value means "no file", also over a file named by the source before.
+        let file = |path: PathBuf| (!path.as_os_str().is_empty()).then_some(path);
+        set(&mut self.tls_cert_file, layer.tls.cert_file.map(file));
+        set(&mut self.tls_key_file, layer.tls.key_file.map(file));
     }
 
     fn validate(&self) -> Result<(), ConfigError> {
@@ -518,6 +550,21 @@ impl Config {
             if let Some(problem) = host_problem(host) {
                 return Err(invalid("allowed_hosts", &problem));
             }
+        }
+        match (&self.tls_cert_file, &self.tls_key_file) {
+            (Some(_), None) => {
+                return Err(invalid(
+                    "tls.key_file",
+                    "set it too, or leave tls.cert_file empty",
+                ));
+            }
+            (None, Some(_)) => {
+                return Err(invalid(
+                    "tls.cert_file",
+                    "set it too, or leave tls.key_file empty",
+                ));
+            }
+            _ => {}
         }
         Ok(())
     }

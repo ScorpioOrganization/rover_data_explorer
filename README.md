@@ -38,6 +38,11 @@ all in [docs/configuration.md](docs/configuration.md). `./run.sh stop` stops it,
 shows the log, `./run.sh dev` is the developer mode ([docs/development.md](docs/development.md)).
 Example: `RDE_DATA_DIR=/mnt/rover RDE_PORT=9000 ./run.sh`.
 
+RDE has no login and is reachable from this machine only. `RDE_HTTPS=1` serves https, which the 3D
+view needs when RDE is opened from another machine; see "Https" in
+[docs/configuration.md](docs/configuration.md) before you publish the port with
+`RDE_PUBLISH_ADDRESS`.
+
 ## Documentation
 
 | Document | What it is |

@@ -2,6 +2,19 @@
 
 Versions of Rover Data Explorer (RDE). The plan of each milestone is in
 
+## Unreleased
+
+### Added
+
+- Optional https, off by default: `RDE_HTTPS=1 ./run.sh`, or the keys `tls.enabled`,
+  `tls.cert_file` and `tls.key_file`. Without a certificate the server makes a self signed one and
+  keeps it in the cache folder. `RDE_PUBLISH_ADDRESS` publishes the port on another address than
+  `127.0.0.1`; RDE has no login, so read "Https" in `docs/configuration.md` first.
+
+### Changed
+
+- The health check of the image is now `rde-server healthcheck`.
+
 ## 0.2.0 (2026-12-21)
 
 Second release (milestone M3): the 2D map and more kinds of views, templates, guided setup and

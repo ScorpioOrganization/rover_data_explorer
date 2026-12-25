@@ -26,6 +26,8 @@ The converted data can be made again from the sessions at any time. The saved wo
   <key>.failed.json            {"code": "...", "reason": "..."} of the last failed ingest of <key>
 <cache_dir>/locks/
   <key>.commit.lock            held while an ingest of <key> puts its cache in place
+<cache_dir>/tls/               the self signed https certificate (configuration.md, "Https");
+                               key.pem is a private key, leave it out when you share a cache
 ```
 
 `<key>` is the session name with every character outside `[A-Za-z0-9_-]` replaced by `_`, then

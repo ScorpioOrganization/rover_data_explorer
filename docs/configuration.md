@@ -39,7 +39,9 @@ A `git clone` does not set the mark. Everywhere below, `./run.ps1` stands for th
 |---|---|---|
 | `RDE_DATA_DIR` | Folder with the recorder sessions (rover_data_manager output). Not used by `demo`. Mounted read only at `/data`; RDE never writes there. A relative path is relative to where you start the script. The script creates the folder when it is missing and says so. | `~/rover_data` |
 | `RDE_CACHE_DIR` | Folder for RDE's own cache (converted data, indexes); the only place RDE writes. Not used by `demo` (it uses `.rde_demo/cache`). Created by the script as you, so the files belong to you. A relative path is relative to where you start the script. It also holds your saved workspaces, and deleting it deletes them: the converted data is made again from the sessions, the workspaces are not. To free space keep `sessions/<key>/workspaces/`, or save each workspace first with Export menu, "Export workspace (JSON)". | `./.rde_cache` (in the repository) |
-| `RDE_PORT` | Port on your machine. It is published on `127.0.0.1` only, so other machines cannot reach RDE. | `8080` |
+| `RDE_PORT` | Port on your machine. | `8080` |
+| `RDE_PUBLISH_ADDRESS` | Address of your machine the port is published on: an IPv4 address, or IPv6 in brackets (`[::]`). With the default other machines cannot reach RDE. **RDE has no login: publishing it on another address shows every session to whoever reaches it.** Another machine also needs its name for you in `allowed_hosts` (see "Https"). | `127.0.0.1` |
+| `RDE_HTTPS` | `1`: serve https instead of http (it sets `RDE_TLS__ENABLED=true`) and open `https://localhost:<port>`. See "Https". | unset (http) |
 | `RDE_PROFILE` | Resource profile, `default` or `small` (see "Profiles"). Use `small` on a Raspberry Pi. | `default` |
 | `RDE_NO_BROWSER` | `1`: do not open a browser after the start. | unset (open it) |
 | `RDE_DRY_RUN` | `1`: print the docker commands the script would run and run nothing (no folders are created either). | unset (run) |
@@ -85,7 +87,8 @@ Set by `docker/compose.yml` (and as defaults in the image); you normally do not 
 is the environment variable of a key in "`rde.toml`" (the table there lists all of them), except
 `RDE_CONFIG` and `RUST_LOG`.
 
-The run scripts pass only the variables of "Run script variables" on to the container. Any other
+The run scripts pass only the variables of "Run script variables" on to the container (`RDE_HTTPS`
+as `RDE_TLS__ENABLED`). Any other
 server variable set in your shell, for example `RDE_ALLOWED_HOSTS=rde.lan ./run.sh`, has no effect;
 see "Changing a key" below.
 
@@ -120,13 +123,13 @@ add `-v <folder>:/cache` to keep it, or `--tmpfs /cache` for a throwaway one.
 of it is a comment with the default and a description; remove the `#` to change a value. The path
 comes from `RDE_CONFIG` (default `/etc/rde/rde.toml`): a missing default file is fine (the defaults
 apply), a missing file named by `RDE_CONFIG` is an error. Keys in a section are written in the file
-under `[query]`, `[timing]` or `[voxels]` (the section line is commented out too).
+under `[query]`, `[timing]`, `[voxels]` or `[tls]` (the section line is commented out too).
 
 ### Changing a key
 
 The file is part of the image, so a change needs a new image:
 
-1. Edit `docker/rde.toml`: remove the `#` of the key, and of its `[query]`, `[timing]` or `[voxels]` line.
+1. Edit `docker/rde.toml`: remove the `#` of the key, and of its `[query]`, `[timing]`, `[voxels]` or `[tls]` line.
 2. Remove the old image and start again, with the variables you always use (`RDE_DATA_DIR`, ...).
    The start script does not notice an edit that is not committed, but it builds a missing image:
 
@@ -170,6 +173,9 @@ The build reuses the unchanged parts, so it is short. The cache and your saved w
 | `voxels.coverage_cell_m` | `RDE_VOXELS__COVERAGE_CELL_M` | `0.5` | same | Edge of a ground cell of the voxel coverage table, in meters. Above 0. Changing a `voxels.*` value (other than `voxels.max_delta_bytes`) makes the cache of every session with a voxel entry stale; `rde ingest` always uses the default values. |
 | `voxels.max_delta_bytes` | `RDE_VOXELS__MAX_DELTA_BYTES` | `67108864` (64 MiB) | `16777216` (16 MiB) | Most bytes of one answer of the voxel deltas endpoint; a longer range is cut and the browser asks for the rest. At least 1048576. A limit of the server only: changing it makes no cache stale. |
 | `allowed_hosts` | `RDE_ALLOWED_HOSTS` | `[]` | same | Extra host names the Host header check accepts, besides `localhost`, `127.0.0.1` and `[::1]`, which are always accepted (protection against DNS rebinding). Host names or IP addresses only: no port, scheme, `/` or whitespace. An IPv6 address goes in brackets, as in the Host header (`[fd00::5]`); a bare one is refused. |
+| `tls.enabled` | `RDE_TLS__ENABLED` | `false` | same | Serve https instead of http on `bind`; the port then answers https only (see "Https"). |
+| `tls.cert_file` | `RDE_TLS__CERT_FILE` | `""` | same | PEM certificate chain, the certificate of the server first. Empty: a self signed certificate. |
+| `tls.key_file` | `RDE_TLS__KEY_FILE` | `""` | same | PEM private key of `tls.cert_file`, without a passphrase. Set both or none. |
 
 A key that holds a list takes it comma separated in the environment, for example
 `RDE_VOXELS__LOD_LEVELS=0.02,0.08,0.32`.
@@ -177,6 +183,73 @@ A key that holds a list takes it comma separated in the environment, for example
 `allowed_hosts` is a list in the file (`allowed_hosts = ["app", "rde.lan"]`); in the environment it
 is comma separated (`RDE_ALLOWED_HOSTS=app,rde.lan`), an empty value is the empty list and an item
 with whitespace is invalid. An invalid value stops the server at start.
+
+## Https
+
+Off by default. A browser offers WebGPU, which the 3D view needs, only over https or on
+`localhost`, so https is for opening RDE from another machine; on the machine RDE runs on, and
+through an ssh tunnel, plain http is enough (decision [0018](decisions/0018-optional-https.md)).
+
+```bash
+RDE_HTTPS=1 ./run.sh        # https://localhost:8080
+```
+
+`RDE_HTTPS=1` decides the address the script prints. When you turn https on with `tls.enabled` in
+`rde.toml` instead, the server speaks https, but the script still prints `http://`: open
+`https://` yourself.
+
+With https on the port answers https only, with HTTP/1.1. The image's health check
+(`rde-server healthcheck`) follows the setting. Dev mode (`./run.sh dev`) is always plain http.
+
+### The certificate
+
+Without `tls.cert_file` and `tls.key_file` the server makes a self signed certificate at the first
+start and keeps it in `<cache_dir>/tls/` (`cert.pem`, `key.pem` readable by you only, and
+`meta.json`). Later starts use it again, so the exception you make in a browser stays. It is made
+for `localhost`, `127.0.0.1`, `::1` and every `allowed_hosts` item, is valid for 825 days (the
+longest Apple platforms accept), and is made again when that list changed or it has expired;
+deleting the folder also makes a new one. The browser then warns once more.
+
+The browser warns about a self signed certificate. Before you accept it, compare the SHA-256
+fingerprint it shows with the one in the server log (`./run.sh logs`):
+
+```text
+https: certificate SHA-256 fingerprint AB:CD:...
+```
+
+For your own certificate set both `tls.cert_file` (PEM chain) and `tls.key_file` (PEM, without a
+passphrase) to paths inside the container, for example files you put into the cache folder
+(`/cache/...`). A file that cannot be read stops the server at start with the name of the key.
+It is read at start only: restart after you renew it.
+
+### From another machine
+
+https is not a login. Whoever reaches the port sees every session, so do this only in a network
+you trust.
+
+1. Add the name or address the other machine will use to `allowed_hosts` in `docker/rde.toml`, for
+   example `allowed_hosts = ["192.0.2.20"]`, and rebuild the image ("Changing a key"). Without
+   it the server answers `403 forbidden_host`.
+2. Start with `RDE_HTTPS=1 RDE_PUBLISH_ADDRESS=0.0.0.0 ./run.sh`.
+3. Open `https://192.0.2.20:8080` on the other machine and accept the certificate.
+
+### What was checked in browsers
+
+2026-12-25, automated only: the Playwright builds of Chromium 159.0.8154.6 and Firefox 159.0,
+headless on Linux in a container without a GPU, opening the server by a name that is not
+`localhost` on a Docker network.
+
+| | Chromium build | Firefox build |
+|---|---|---|
+| Self signed certificate not accepted | refused (`ERR_CERT_AUTHORITY_INVALID`) | refused (`SSL_ERROR_UNKNOWN`) |
+| https with the certificate errors ignored: `window.isSecureContext` | `true` | `true` |
+| `navigator.gpu` | exists, no adapter (no GPU in the container) | missing in this build |
+| Ingest progress over `wss` | arrives | arrives |
+| Plain http by the same name (for comparison): `isSecureContext`, `navigator.gpu` | `false`, missing | `false`, missing |
+
+"Errors ignored" is a setting of the test tool, not the click on the warning page. Not checked: an
+installed Chrome or Firefox on a second machine, accepting the certificate by hand, the 3D view on
+a GPU over https, Edge and Safari.
 
 ## Profiles
 
@@ -207,7 +280,8 @@ Every line has a comment in the file; this is the summary.
 | `image: rde:local`, `container_name: rde` | The built image and a fixed container name (the scripts inspect its health). |
 | `build.args.GIT_REV` | The commit the image is built from; becomes the label `rde.git_rev`. |
 | `user: RDE_UID:RDE_GID` | The container runs as you, so cache files belong to you. |
-| `ports: 127.0.0.1:RDE_PORT:8080` | Published on this machine only. |
+| `ports: RDE_PUBLISH_ADDRESS:RDE_PORT:8080` | Published on `127.0.0.1` (this machine only) unless `RDE_PUBLISH_ADDRESS` says else. |
+| `environment: RDE_TLS__ENABLED` | Passed on when it is set (the script sets it for `RDE_HTTPS=1`); unset, `rde.toml` decides. |
 | `volumes` | `RDE_DATA_DIR` read only at `/data` (a missing folder is an error, not created by Docker); `RDE_CACHE_DIR` writable at `/cache`. |
 | `restart: "no"` | A crash stays visible; start again with the script. |
 | `healthcheck.interval: 2s` | How often the health check runs (`GET /api/v1/health`); the image defines the check itself, and the script waits for `healthy`. |
