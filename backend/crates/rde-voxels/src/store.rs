@@ -141,6 +141,62 @@ fn inside_bits(key: BlockKey, mask: u32, resolution: f64, crop: &CropBox) -> u32
     inside
 }
 
+/// The first voxel of a FULL group, from its key.
+fn group_origin(group: &[u8; WIRE_GROUP_BYTES]) -> Result<[i32; 3], VoxelError> {
+    let key = [i32_at(group, 0), i32_at(group, 4), i32_at(group, 8)];
+    // The last voxel of the group must still be an i32.
+    let range = i32::MIN / GROUP_EDGE..=i32::MAX / GROUP_EDGE;
+    if !key.iter().all(|v| range.contains(v)) {
+        return Err(VoxelError::Unaligned {
+            x: key[0],
+            y: key[1],
+            z: key[2],
+        });
+    }
+    Ok(key.map(|v| v * GROUP_EDGE))
+}
+
+/// The non empty blocks of a FULL group with first voxel `[x, y, z]`.
+fn group_blocks(
+    group: &[u8; WIRE_GROUP_BYTES],
+    [x, y, z]: [i32; 3],
+    mut each: impl FnMut(BlockKey, u32),
+) {
+    for (page, word) in group[GROUP_KEY_BYTES..]
+        .as_chunks::<8>()
+        .0
+        .iter()
+        .enumerate()
+    {
+        let word = u64::from_le_bytes(*word);
+        if word == 0 {
+            continue;
+        }
+        let [px, py, pz] = page_position(page);
+        for (half, mask) in [word as u32, (word >> 32) as u32].into_iter().enumerate() {
+            if mask != 0 {
+                let key = BlockKey {
+                    x: x + 4 * px,
+                    y: y + 4 * py,
+                    z: z + 4 * pz + 2 * half as i32,
+                };
+                each(key, mask);
+            }
+        }
+    }
+}
+
+/// Whether a voxel centre of the block at `key` can lie in `crop`.
+pub(crate) fn reaches(key: BlockKey, resolution: f64, crop: &CropBox) -> bool {
+    let origin = [key.x, key.y, key.z];
+    let edge = [4.0, 4.0, 2.0];
+    (0..3).all(|a| {
+        let first = (f64::from(origin[a]) + 0.5) * resolution;
+        let last = (f64::from(origin[a]) + edge[a] - 0.5) * resolution;
+        first <= crop.max[a] && last >= crop.min[a]
+    })
+}
+
 impl BlockStore {
     pub fn new() -> Self {
         Self::default()
@@ -159,6 +215,23 @@ impl BlockStore {
     pub(crate) fn apply_delta_replacing(
         &mut self,
         payload: &[u8],
+    ) -> Result<Vec<(BlockKey, u32)>, VoxelError> {
+        self.apply_delta_keeping(payload, |_| true)
+    }
+
+    /// [`BlockStore::apply_delta`] for the blocks `keep` says yes to; the others stay out.
+    pub(crate) fn apply_delta_within(
+        &mut self,
+        payload: &[u8],
+        keep: impl Fn(BlockKey) -> bool,
+    ) -> Result<(), VoxelError> {
+        self.apply_delta_keeping(payload, keep).map(drop)
+    }
+
+    fn apply_delta_keeping(
+        &mut self,
+        payload: &[u8],
+        keep: impl Fn(BlockKey) -> bool,
     ) -> Result<Vec<(BlockKey, u32)>, VoxelError> {
         check_length(payload, WIRE_BLOCK_BYTES)?;
         check_blocks(self.blocks.len() + payload.len() / WIRE_BLOCK_BYTES)?;
@@ -183,7 +256,7 @@ impl BlockStore {
         // The masks before this payload, in the order the keys first appear.
         let mut before = Vec::new();
         let mut seen = HashMap::new();
-        for (key, mask) in blocks() {
+        for (key, mask) in blocks().filter(|&(key, _)| keep(key)) {
             seen.entry(key).or_insert_with(|| {
                 before.push((key, self.get(key)));
             });
@@ -211,17 +284,7 @@ impl BlockStore {
         let groups = || payload.as_chunks::<WIRE_GROUP_BYTES>().0.iter();
         let mut origins = Vec::with_capacity(payload.len() / WIRE_GROUP_BYTES);
         for group in groups() {
-            let key = [i32_at(group, 0), i32_at(group, 4), i32_at(group, 8)];
-            // The last voxel of the group must still be an i32.
-            let range = i32::MIN / GROUP_EDGE..=i32::MAX / GROUP_EDGE;
-            if !key.iter().all(|v| range.contains(v)) {
-                return Err(VoxelError::Unaligned {
-                    x: key[0],
-                    y: key[1],
-                    z: key[2],
-                });
-            }
-            origins.push(key.map(|v| v * GROUP_EDGE));
+            origins.push(group_origin(group)?);
         }
         let halves = groups()
             .flat_map(|g| g[GROUP_KEY_BYTES..].as_chunks::<4>().0)
@@ -229,32 +292,29 @@ impl BlockStore {
             .count();
         check_blocks(halves)?;
         let mut blocks = HashMap::with_capacity(halves);
-        for (group, [x, y, z]) in groups().zip(origins) {
-            for (page, word) in group[GROUP_KEY_BYTES..]
-                .as_chunks::<8>()
-                .0
-                .iter()
-                .enumerate()
-            {
-                let word = u64::from_le_bytes(*word);
-                if word == 0 {
-                    continue;
-                }
-                let [px, py, pz] = page_position(page);
-                for (half, mask) in [word as u32, (word >> 32) as u32].into_iter().enumerate() {
-                    if mask != 0 {
-                        let key = BlockKey {
-                            x: x + 4 * px,
-                            y: y + 4 * py,
-                            z: z + 4 * pz + 2 * half as i32,
-                        };
-                        blocks.insert(key, mask);
-                    }
-                }
-            }
+        for (group, origin) in groups().zip(origins) {
+            group_blocks(group, origin, |key, mask| {
+                blocks.insert(key, mask);
+            });
         }
         let blocks = std::mem::replace(&mut self.blocks, blocks);
         Ok(Self { blocks })
+    }
+
+    /// Adds the blocks of one group of a FULL payload that `keep` says yes to: the payload of a
+    /// large map group by group, without holding it whole.
+    pub(crate) fn add_group_within(
+        &mut self,
+        group: &[u8; WIRE_GROUP_BYTES],
+        keep: impl Fn(BlockKey) -> bool,
+    ) -> Result<(), VoxelError> {
+        let origin = group_origin(group)?;
+        group_blocks(group, origin, |key, mask| {
+            if keep(key) {
+                self.blocks.insert(key, mask);
+            }
+        });
+        check_blocks(self.blocks.len())
     }
 
     /// The mask of the block at `key`, 0 when it is empty.
@@ -354,7 +414,67 @@ impl BlockStore {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{Block, delta_payload};
+    use crate::testing::{Block, delta_payload, full_payload};
+
+    #[test]
+    fn a_map_built_within_a_box_cuts_to_the_same_bytes() {
+        // every block of a grid once, on both sides of every face of the box; by `i % 5` the
+        // delta replaces (0), clears (1) or adds (4) a block and leaves the others (2, 3) alone
+        let (mut first, mut later, mut full_only) = (Vec::new(), Vec::new(), Vec::new());
+        let mut i = 0_u32;
+        for x in -20..20 {
+            for y in -6..6 {
+                for z in -30..30 {
+                    let (x, y, z) = (4 * x, 4 * y, 2 * z);
+                    let mask = i.wrapping_mul(0x9e37_79b9) | 1;
+                    match i % 5 {
+                        0 => {
+                            first.push((x, y, z, mask));
+                            later.push((x, y, z, !mask | 2));
+                        }
+                        1 => {
+                            first.push((x, y, z, mask));
+                            later.push((x, y, z, 0));
+                        }
+                        4 => later.push((x, y, z, mask)),
+                        _ => {
+                            first.push((x, y, z, mask));
+                            full_only.push((BlockKey { x, y, z }, mask));
+                        }
+                    }
+                    i += 1;
+                }
+            }
+        }
+        let area = CropBox {
+            min: [-1.05, -0.33, -0.99],
+            max: [0.51, 0.31, 0.77],
+        };
+
+        let mut whole = BlockStore::new();
+        whole.replace_full(&full_payload(&first)).unwrap();
+        whole.apply_delta(&delta_payload(&later)).unwrap();
+        let mut within = BlockStore::new();
+        let keep = |key| reaches(key, 0.02, &area);
+        for group in full_payload(&first).as_chunks::<WIRE_GROUP_BYTES>().0 {
+            within.add_group_within(group, keep).unwrap();
+        }
+        within
+            .apply_delta_within(&delta_payload(&later), keep)
+            .unwrap();
+
+        let untouched: Vec<_> = full_only.iter().filter(|&&(key, _)| keep(key)).collect();
+        assert!(!untouched.is_empty());
+        for &&(key, mask) in &untouched {
+            assert_eq!(within.get(key), mask, "{key:?}");
+        }
+        assert!(within.len_blocks() < whole.len_blocks() / 2);
+        let crop = Some((area.clone(), CropMode::Inside));
+        assert_eq!(
+            within.to_full_bytes(0.02, crop.clone()).unwrap(),
+            whole.to_full_bytes(0.02, crop).unwrap()
+        );
+    }
 
     #[test]
     fn full_groups_stream_the_bytes_of_to_full_bytes() {

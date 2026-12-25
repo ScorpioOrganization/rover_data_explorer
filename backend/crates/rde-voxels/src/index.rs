@@ -18,7 +18,7 @@ use parquet::file::properties::WriterProperties;
 use serde::{Deserialize, Serialize};
 
 use crate::replay::{Segment, ValidityInterval};
-use crate::wire::{MAX_PAYLOAD_BYTES, VoxelError, WIRE_BLOCK_BYTES};
+use crate::wire::{MAX_PAYLOAD_BYTES, VoxelError, WIRE_BLOCK_BYTES, WIRE_GROUP_BYTES};
 
 pub(crate) const INDEX_FILE: &str = "index.parquet";
 pub(crate) const VALIDITY_FILE: &str = "validity.json";
@@ -331,6 +331,22 @@ impl VoxelIndex {
         Ok(payload)
     }
 
+    /// [`VoxelIndex::read_keyframe`] one group at a time: the map of a long recording is large and
+    /// a crop box needs little of it.
+    pub(crate) fn read_keyframe_groups(
+        &self,
+        keyframe: &KeyframeRef,
+        each: impl FnMut(&[u8; WIRE_GROUP_BYTES]) -> Result<(), VoxelError>,
+    ) -> Result<(), VoxelError> {
+        let path = keyframe_path(&self.dir, keyframe.lod, keyframe.t_ns);
+        let file = File::open(&path).map_err(|e| cache_error(&path, e))?;
+        let decoder = zstd::stream::read::Decoder::new(file).map_err(|e| cache_error(&path, e))?;
+        for_each_group(decoder, each).map_err(|e| match e {
+            VoxelError::Cache(e) => cache_error(&path, e),
+            e => e,
+        })
+    }
+
     /// The DELTA payload of `delta`: `blocks * 16` bytes.
     pub fn read_delta(&self, delta: &DeltaRef) -> Result<Vec<u8>, VoxelError> {
         let path = level_dir(&self.dir, delta.lod).join(DELTAS_FILE);
@@ -343,5 +359,58 @@ impl VoxelIndex {
         file.read_exact_at(&mut payload, delta.offset + DELTA_HEADER_BYTES as u64)
             .map_err(|e| cache_error(&path, e))?;
         Ok(payload)
+    }
+}
+
+/// Gives every FULL group of `payload` to `each`; at most [`MAX_PAYLOAD_BYTES`].
+fn for_each_group(
+    mut payload: impl Read,
+    mut each: impl FnMut(&[u8; WIRE_GROUP_BYTES]) -> Result<(), VoxelError>,
+) -> Result<(), VoxelError> {
+    let mut group = Box::new([0; WIRE_GROUP_BYTES]);
+    let mut total = 0;
+    loop {
+        let mut len = 0;
+        while len < WIRE_GROUP_BYTES {
+            match payload.read(&mut group[len..]) {
+                Ok(0) => break,
+                Ok(n) => len += n,
+                Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
+                Err(e) => return Err(VoxelError::Cache(e.to_string())),
+            }
+        }
+        if len == 0 {
+            return Ok(());
+        }
+        total += len;
+        if total > MAX_PAYLOAD_BYTES {
+            return Err(VoxelError::TooBig(total as u64));
+        }
+        if len < WIRE_GROUP_BYTES {
+            return Err(VoxelError::BadLength {
+                len: total,
+                unit: WIRE_GROUP_BYTES,
+            });
+        }
+        each(&group)?;
+    }
+}
+
+#[cfg(test)]
+mod group_tests {
+    use super::*;
+
+    #[test]
+    fn groups_are_given_one_by_one_and_a_cut_one_is_an_error() {
+        let bytes: Vec<u8> = (0..2 * WIRE_GROUP_BYTES).map(|i| (i % 251) as u8).collect();
+        let mut got = Vec::new();
+        for_each_group(bytes.as_slice(), |group| {
+            got.extend_from_slice(group);
+            Ok(())
+        })
+        .unwrap();
+        assert_eq!(got, bytes);
+        let cut = for_each_group(&bytes[..WIRE_GROUP_BYTES + 5], |_| Ok(()));
+        assert!(matches!(cut, Err(VoxelError::BadLength { .. })), "{cut:?}");
     }
 }

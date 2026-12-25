@@ -49,6 +49,19 @@ enum Command {
         #[arg(long, value_enum, default_value_t = Names::Underscore)]
         names: Names,
     },
+    /// Write a session with hours of synthetic voxel history.
+    #[command(name = "voxels-5h")]
+    Voxels5h {
+        /// Recorded time in hours.
+        #[arg(long)]
+        hours: f64,
+        /// Seed of the area.
+        #[arg(long)]
+        seed: u64,
+        /// Empty or new data dir that receives the session.
+        #[arg(long)]
+        out: PathBuf,
+    },
     /// Copy a session cut to its first seconds.
     Trim {
         /// Records up to this many seconds after the start of each file are kept.
@@ -89,6 +102,9 @@ fn main() -> ExitCode {
             compress,
             names,
         } => rde_fixtures::long::run_long_session(&out, hours, seed, names.into(), compress),
+        Command::Voxels5h { hours, seed, out } => {
+            rde_fixtures::voxels_5h::run_voxels_5h(&out, hours, seed)
+        }
         Command::Trim {
             seconds,
             input,

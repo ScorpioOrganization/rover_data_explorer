@@ -9,12 +9,12 @@
 use zstd::zstd_safe::{CCtx, CParameter, InBuffer, OutBuffer, zstd_sys::ZSTD_EndDirective};
 
 /// `ZstdCompressor`: a compression context with the level and the checksum flag set.
-struct Compressor {
+pub(crate) struct Compressor {
     context: CCtx<'static>,
 }
 
 impl Compressor {
-    fn new(level: i32) -> Self {
+    pub(crate) fn new(level: i32) -> Self {
         let mut context = CCtx::create();
         context
             .set_parameter(CParameter::CompressionLevel(level))
@@ -27,7 +27,7 @@ impl Compressor {
 
     /// `ZstdCompressor::compress`: all of `input`, then flush (or end the frame) until zstd has
     /// nothing left, so nothing stays buffered.
-    fn compress(&mut self, input: &[u8], end_frame: bool, out: &mut Vec<u8>) {
+    pub(crate) fn compress(&mut self, input: &[u8], end_frame: bool, out: &mut Vec<u8>) {
         let directive = if end_frame {
             ZSTD_EndDirective::ZSTD_e_end
         } else {

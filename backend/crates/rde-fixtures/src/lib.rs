@@ -16,6 +16,7 @@ pub mod tarxz;
 pub mod trim;
 pub mod val;
 mod voxel_payload;
+pub mod voxels_5h;
 pub mod zst;
 
 pub use cases::{case_names, write_case};

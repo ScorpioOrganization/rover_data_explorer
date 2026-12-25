@@ -390,3 +390,8 @@ The layout is versioned (`meta.json` `cache_version`) and documented for use fro
 | Reopen of an ingested session | under 2 s |
 | Time series query for a window, any zoom | under 200 ms |
 | Browser memory with full map (coarse LOD) and a full detail crop | under 1.5 GB |
+
+Measured on a synthetic 5 h voxel history on a loaded 16 core machine (M6.16,
+[measurements.md](measurements.md), "3D scene, 5 h synthetic"): browser 1.38 to 1.46 GiB (software
+WebGPU), ingest peak RSS 174 MiB, state p95 7 to 22 ms (level 2, whole map) and 409 to 514 ms (level
+0, 12 m crop; limit 500 ms).

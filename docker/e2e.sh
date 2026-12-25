@@ -8,12 +8,24 @@
 # runs Playwright (Chromium and Firefox, docker/compose.e2e.yml) against http://rde-app:8080, then
 # stops everything. The exit code is Playwright's. Reports and traces of failures are written to
 # frontend/test-results/ (gitignored).
+#
+# RDE_E2E_5H=<dir>: the --out directory of `rde-fixtures voxels-5h`; adds docker/compose.e2e-5h.yml.
+# RDE_E2E_5H_CACHE=<dir>: the cache of that run, kept. Default: <RDE_E2E_5H>-cache.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 COMPOSE=(docker compose -f "$ROOT/docker/compose.e2e.yml")
 
 "$ROOT/dev" pnpm install --frozen-lockfile
+
+if [ -n "${RDE_E2E_5H:-}" ]; then
+  export RDE_E2E_5H RDE_E2E_5H_CACHE
+  RDE_E2E_5H="$(cd "$RDE_E2E_5H" && pwd -P)"
+  RDE_E2E_5H_CACHE="${RDE_E2E_5H_CACHE:-$RDE_E2E_5H-cache}"
+  mkdir -p "$RDE_E2E_5H_CACHE"
+  RDE_E2E_5H_CACHE="$(cd "$RDE_E2E_5H_CACHE" && pwd -P)"
+  COMPOSE+=(-f "$ROOT/docker/compose.e2e-5h.yml")
+fi
 
 export GIT_REV E2E_UID E2E_GID
 GIT_REV="$(git -C "$ROOT" rev-parse HEAD 2>/dev/null || echo unknown)"

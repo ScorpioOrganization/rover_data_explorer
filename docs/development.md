@@ -267,6 +267,9 @@ Playwright `@playwright/test` (in `frontend/package.json`) and the image
 | `E2E_UID`, `E2E_GID` | environment of `docker/compose.e2e.yml`, set by `./docker/e2e.sh` | User and group the Playwright container runs as, so `frontend/test-results/` belongs to the caller. | `1000` |
 | `CI` | environment of `docker/compose.e2e.yml` (GitHub Actions sets it) | Non empty: a `test.only` left in a spec fails the run. | empty |
 | `GIT_REV` | environment of `docker/compose.e2e.yml`, set by `./docker/e2e.sh` | Commit written to the image label `rde.git_rev`. | `unknown` |
+| `RDE_E2E_IMAGE` | environment of `docker/compose.e2e.yml` | Tag of the image that is built and run. Set it (and `COMPOSE_PROJECT_NAME`) when two checkouts run the tests at once. | `rde:e2e` |
+| `RDE_E2E_5H=<dir>` | environment of `./docker/e2e.sh` | The `--out` directory of `rde-fixtures voxels-5h`. Adds `docker/compose.e2e-5h.yml`: the session at `/data/voxels_5h` and a cache on disk instead of the tmpfs. Without it `scene3d_memory_5h.spec.ts` is skipped and prints why ([measurements.md](measurements.md), "3D scene, 5 h synthetic"). | not set |
+| `RDE_E2E_5H_CACHE=<dir>` | environment of `./docker/e2e.sh` | The cache of that run. It is kept, so a second run ingests nothing; delete it when done. | `<RDE_E2E_5H>-cache` |
 
 ### Translations and the literal string rule
 
