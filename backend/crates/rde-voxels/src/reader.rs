@@ -8,7 +8,7 @@ use crate::first_seen::{FIRST_SEEN_FILE, FirstSeen};
 use crate::index::{DeltaRef, KeyframeRef, VoxelIndex, cache_error};
 use crate::lod::{block_of, effective_levels, voxels_of};
 use crate::replay::{Segment, ValidityInterval};
-use crate::store::{BlockStore, CropBox, CropMode};
+use crate::store::{BlockStore, CropBox, CropMode, reaches};
 use crate::wire::{VoxelError, WIRE_GROUP_BYTES};
 
 /// `n` of a record of [`DeltaChunk::bytes`] that marks a history break.
@@ -177,21 +177,33 @@ impl VoxelReader {
     }
 
     /// The map of `lod` in `segment` after every update up to `t_ns`, and the last of them.
+    /// With `within`, a box and the voxel edge of the level, only the blocks that reach the box:
+    /// much less work for a small box of a large map.
     fn rebuild(
         &self,
         segment: u32,
         lod: u8,
         t_ns: i64,
+        within: Option<(&CropBox, f64)>,
     ) -> Result<(BlockStore, KeyframeRef, Option<DeltaRef>), VoxelError> {
         let keyframe = self
             .index
             .segment_keyframe(lod, segment, t_ns)
             .ok_or_else(|| cache_error(&self.dir, format!("no keyframe of level {lod}")))?;
         let mut store = BlockStore::new();
-        store.replace_full(&self.index.read_keyframe(&keyframe)?)?;
+        let keep = |key| within.is_none_or(|(area, edge)| reaches(key, edge, area));
+        let full = self.index.read_keyframe(&keyframe)?;
+        match within {
+            Some(_) => store.replace_full_within(&full, keep)?,
+            None => store.replace_full(&full)?,
+        }
         let deltas = self.deltas_of(lod, segment, keyframe.t_ns, t_ns);
         for delta in &deltas {
-            store.apply_delta(&self.index.read_delta(delta)?)?;
+            let changes = self.index.read_delta(delta)?;
+            match within {
+                Some(_) => store.apply_delta_within(&changes, keep)?,
+                None => drop(store.apply_delta(&changes)?),
+            }
         }
         Ok((store, keyframe, deltas.last().cloned()))
     }
@@ -210,7 +222,12 @@ impl VoxelReader {
     ) -> Result<StateAt, VoxelError> {
         let (level, _) = self.level(segment, lod)?;
         let at_ns = t_ns;
-        let (mut store, keyframe, last) = self.rebuild(segment, level.stored, t_ns)?;
+        // the time filter works on the whole map
+        let within = match &crop {
+            Some((area, CropMode::Inside)) if seen.is_none() => Some((area, level.edge)),
+            _ => None,
+        };
+        let (mut store, keyframe, last) = self.rebuild(segment, level.stored, t_ns, within)?;
         // Levels get no record for an update that changes nothing in them.
         let native = if level.stored == 0 {
             last
@@ -258,7 +275,7 @@ impl VoxelReader {
         // A coarse voxel is seen when its first fine voxel is, also one that is gone by now.
         let coarse = if size > 1 {
             let mut coarse = seen.coarsen(size);
-            let (fine, ..) = self.rebuild(segment, 0, t_ns)?;
+            let (fine, ..) = self.rebuild(segment, 0, t_ns, None)?;
             let size = i32::try_from(size).unwrap_or(i32::MAX);
             for (key, mask) in fine.blocks() {
                 for (voxel, _) in voxels_of(key, mask & !seen.mask(key)) {
@@ -378,7 +395,7 @@ impl VoxelReader {
     pub fn probe(&self, t_ns: i64, world_m: [f64; 3]) -> Result<Probe, StateError> {
         let segment = self.at(t_ns)?.segment;
         let (level, _) = self.level(segment, 0)?;
-        let (store, ..) = self.rebuild(segment, 0, t_ns)?;
+        let (store, ..) = self.rebuild(segment, 0, t_ns, None)?;
         let voxel = world_m.map(|m| (m / level.edge).floor() as i32);
         let (key, bit) = block_of(voxel);
         let seen = self.first_seen(segment)?;

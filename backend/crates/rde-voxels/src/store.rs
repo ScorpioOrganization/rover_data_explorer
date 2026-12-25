@@ -141,6 +141,17 @@ fn inside_bits(key: BlockKey, mask: u32, resolution: f64, crop: &CropBox) -> u32
     inside
 }
 
+/// Whether a voxel centre of the block at `key` can lie in `crop`.
+pub(crate) fn reaches(key: BlockKey, resolution: f64, crop: &CropBox) -> bool {
+    let origin = [key.x, key.y, key.z];
+    let edge = [4.0, 4.0, 2.0];
+    (0..3).all(|a| {
+        let first = (f64::from(origin[a]) + 0.5) * resolution;
+        let last = (f64::from(origin[a]) + edge[a] - 0.5) * resolution;
+        first <= crop.max[a] && last >= crop.min[a]
+    })
+}
+
 impl BlockStore {
     pub fn new() -> Self {
         Self::default()
@@ -159,6 +170,23 @@ impl BlockStore {
     pub(crate) fn apply_delta_replacing(
         &mut self,
         payload: &[u8],
+    ) -> Result<Vec<(BlockKey, u32)>, VoxelError> {
+        self.apply_delta_keeping(payload, |_| true)
+    }
+
+    /// [`BlockStore::apply_delta`] for the blocks `keep` says yes to; the others stay out.
+    pub(crate) fn apply_delta_within(
+        &mut self,
+        payload: &[u8],
+        keep: impl Fn(BlockKey) -> bool,
+    ) -> Result<(), VoxelError> {
+        self.apply_delta_keeping(payload, keep).map(drop)
+    }
+
+    fn apply_delta_keeping(
+        &mut self,
+        payload: &[u8],
+        keep: impl Fn(BlockKey) -> bool,
     ) -> Result<Vec<(BlockKey, u32)>, VoxelError> {
         check_length(payload, WIRE_BLOCK_BYTES)?;
         check_blocks(self.blocks.len() + payload.len() / WIRE_BLOCK_BYTES)?;
@@ -183,7 +211,7 @@ impl BlockStore {
         // The masks before this payload, in the order the keys first appear.
         let mut before = Vec::new();
         let mut seen = HashMap::new();
-        for (key, mask) in blocks() {
+        for (key, mask) in blocks().filter(|&(key, _)| keep(key)) {
             seen.entry(key).or_insert_with(|| {
                 before.push((key, self.get(key)));
             });
@@ -207,6 +235,25 @@ impl BlockStore {
 
     /// [`BlockStore::replace_full`], giving back the map it replaced.
     pub(crate) fn replace_full_returning(&mut self, payload: &[u8]) -> Result<Self, VoxelError> {
+        self.replace_full_keeping(payload, true, |_| true)
+    }
+
+    /// [`BlockStore::replace_full`] with only the blocks `keep` says yes to.
+    pub(crate) fn replace_full_within(
+        &mut self,
+        payload: &[u8],
+        keep: impl Fn(BlockKey) -> bool,
+    ) -> Result<(), VoxelError> {
+        // the box holds a small part of the map: no room for all of it
+        self.replace_full_keeping(payload, false, keep).map(drop)
+    }
+
+    fn replace_full_keeping(
+        &mut self,
+        payload: &[u8],
+        reserve: bool,
+        keep: impl Fn(BlockKey) -> bool,
+    ) -> Result<Self, VoxelError> {
         check_length(payload, WIRE_GROUP_BYTES)?;
         let groups = || payload.as_chunks::<WIRE_GROUP_BYTES>().0.iter();
         let mut origins = Vec::with_capacity(payload.len() / WIRE_GROUP_BYTES);
@@ -228,7 +275,7 @@ impl BlockStore {
             .filter(|half| **half != [0; 4])
             .count();
         check_blocks(halves)?;
-        let mut blocks = HashMap::with_capacity(halves);
+        let mut blocks = HashMap::with_capacity(if reserve { halves } else { 0 });
         for (group, [x, y, z]) in groups().zip(origins) {
             for (page, word) in group[GROUP_KEY_BYTES..]
                 .as_chunks::<8>()
@@ -248,7 +295,9 @@ impl BlockStore {
                             y: y + 4 * py,
                             z: z + 4 * pz + 2 * half as i32,
                         };
-                        blocks.insert(key, mask);
+                        if keep(key) {
+                            blocks.insert(key, mask);
+                        }
                     }
                 }
             }
@@ -354,7 +403,45 @@ impl BlockStore {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{Block, delta_payload};
+    use crate::testing::{Block, delta_payload, full_payload};
+
+    #[test]
+    fn a_map_built_within_a_box_cuts_to_the_same_bytes() {
+        // blocks on both sides of every face of the box, some partly inside
+        let blocks: Vec<Block> = (0..3000_i32)
+            .map(|i| {
+                let at = |m: i32, n: i32| (i * m % n) - n / 2;
+                (4 * at(7, 60), 4 * at(11, 40), 2 * at(13, 100), i as u32 | 1)
+            })
+            .collect();
+        let (first, later) = blocks.split_at(2000);
+        // the later blocks also clear some of the first ones
+        let mut later = later.to_vec();
+        later.extend(first.iter().step_by(3).map(|&(x, y, z, _)| (x, y, z, 0)));
+        let area = CropBox {
+            min: [-1.05, -0.33, -0.99],
+            max: [0.51, 0.77, 1.01],
+        };
+
+        let mut whole = BlockStore::new();
+        whole.replace_full(&full_payload(first)).unwrap();
+        whole.apply_delta(&delta_payload(&later)).unwrap();
+        let mut within = BlockStore::new();
+        let keep = |key| reaches(key, 0.02, &area);
+        within
+            .replace_full_within(&full_payload(first), keep)
+            .unwrap();
+        within
+            .apply_delta_within(&delta_payload(&later), keep)
+            .unwrap();
+
+        assert!(within.len_blocks() < whole.len_blocks() / 2);
+        let crop = Some((area.clone(), CropMode::Inside));
+        assert_eq!(
+            within.to_full_bytes(0.02, crop.clone()).unwrap(),
+            whole.to_full_bytes(0.02, crop).unwrap()
+        );
+    }
 
     #[test]
     fn full_groups_stream_the_bytes_of_to_full_bytes() {
