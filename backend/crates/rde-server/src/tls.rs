@@ -142,6 +142,7 @@ fn fingerprint(cert: &CertificateDer<'_>) -> String {
 struct Meta {
     names: Vec<String>,
     /// Unix seconds.
+    not_before: i64,
     not_after: i64,
     fingerprint: String,
 }
@@ -158,11 +159,13 @@ fn subject_names(allowed_hosts: &[String]) -> Vec<String> {
     names
 }
 
-/// The certificate of the cache when it is for `names`, has not expired at `now` and belongs to
-/// its key; else `None`, and a new one is made.
+/// The certificate of the cache when it is for `names`, is valid at `now` and belongs to its key;
+/// else `None`, and a new one is made.
 fn stored(dir: &Path, names: &[String], now: OffsetDateTime) -> Option<(ServerConfig, String)> {
     let meta: Meta = serde_json::from_slice(&std::fs::read(dir.join("meta.json")).ok()?).ok()?;
-    if meta.names != names || now.unix_timestamp() >= meta.not_after {
+    let now = now.unix_timestamp();
+    // Before `not_before`: made while the clock was ahead.
+    if meta.names != names || now < meta.not_before || now >= meta.not_after {
         return None;
     }
     let chain = parse_chain(&std::fs::read(dir.join("cert.pem")).ok()?)?;
@@ -216,6 +219,7 @@ fn self_signed(config: &Config) -> Result<(ServerConfig, String), TlsError> {
     let cert = params.self_signed(&key).map_err(failed)?;
     let meta = Meta {
         names,
+        not_before: params.not_before.unix_timestamp(),
         not_after: params.not_after.unix_timestamp(),
         fingerprint: fingerprint(cert.der()),
     };
@@ -388,6 +392,8 @@ mod tests {
         // 825 days from a day ago.
         assert!(stored(&dir, &names, in_days(823)).is_some());
         assert!(stored(&dir, &names, in_days(825)).is_none());
+        // Made a day back: a clock further back than that would be refused by a browser.
+        assert!(stored(&dir, &names, in_days(-2)).is_none());
 
         // The next start makes a new one.
         let mut meta: Meta =

@@ -19,6 +19,8 @@
 #                       127.0.0.1 (this machine only). RDE has no login: publishing it on another
 #                       address shows every session to whoever reaches it
 #   RDE_HTTPS=1         serve https with a self signed certificate kept in the cache folder
+#   RDE_ALLOWED_HOSTS   host names and addresses the server accepts besides localhost, comma
+#                       separated. Set, it replaces the allowed_hosts list of rde.toml
 #   RDE_PROFILE         resource profile: default or small. Default default
 #   RDE_NO_BROWSER=1    do not open a browser
 #   RDE_DRY_RUN=1       print the docker commands, run nothing, create nothing
@@ -63,6 +65,7 @@ Settings are environment variables, see docs/configuration.md. Among them:
   RDE_HTTPS=1          serve https and open https://localhost:<port>
   RDE_PUBLISH_ADDRESS  host address the port is published on, default 127.0.0.1. RDE has no login:
                        publishing it on another address shows every session to whoever reaches it
+  RDE_ALLOWED_HOSTS    names and addresses other machines use for this one, comma separated
 USAGE
 }
 
@@ -84,6 +87,8 @@ run_docker() {
     for v in RDE_DATA_DIR RDE_CACHE_DIR RDE_PORT RDE_PROFILE RDE_UID RDE_GID RDE_PUBLISH_ADDRESS RDE_TLS__ENABLED; do
       if [ -n "${!v:-}" ]; then printf '%s=%q ' "$v" "${!v}"; fi
     done
+    # Set and empty counts: it empties the list of rde.toml.
+    if [ -n "${RDE_ALLOWED_HOSTS+set}" ]; then printf 'RDE_ALLOWED_HOSTS=%q ' "$RDE_ALLOWED_HOSTS"; fi
     printf 'docker'
     printf ' %q' "$@"
     echo
@@ -150,6 +155,10 @@ case "$RDE_PUBLISH_ADDRESS" in
     URL_HOST="$RDE_PUBLISH_ADDRESS"
     PROBE_HOST="${RDE_PUBLISH_ADDRESS#[}"
     PROBE_HOST="${PROBE_HOST%]}"
+    # Never added for the user: allowed_hosts guards against DNS rebinding.
+    if [ "$verb" = start ] || [ "$verb" = demo ]; then
+      echo "$RDE_PUBLISH_ADDRESS must be in allowed_hosts, else the server answers 403: set RDE_ALLOWED_HOSTS or allowed_hosts in docker/rde.toml." >&2
+    fi
     ;;
 esac
 # Only RDE_HTTPS decides here, so the printed address matches what the server speaks.

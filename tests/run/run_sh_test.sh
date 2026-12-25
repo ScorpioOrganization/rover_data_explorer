@@ -74,7 +74,7 @@ new_case() {
   mkdir -p "$RDE_DATA_DIR"
   RDE_PORT="$(free_port)"
   export RDE_PORT
-  unset RDE_DRY_RUN RDE_PROFILE RDE_HEALTH_TIMEOUT RDE_HTTPS RDE_PUBLISH_ADDRESS RDE_TLS__ENABLED
+  unset RDE_DRY_RUN RDE_PROFILE RDE_HEALTH_TIMEOUT RDE_HTTPS RDE_PUBLISH_ADDRESS RDE_TLS__ENABLED RDE_ALLOWED_HOSTS
 }
 
 # assert_not_contains <text> <file>: the file does not contain the text (fixed string).
@@ -568,6 +568,29 @@ test_help_says_there_is_no_login() {
   assert_contains "RDE_PUBLISH_ADDRESS" -
   assert_contains "RDE has no login" -
   assert_contains "shows every session to whoever reaches it" -
+}
+
+test_allowed_hosts_passed_through() {
+  new_case
+  assert_exit 0 "$P/run.sh"
+  # Unset stays unset (the list of rde.toml holds) and nothing is added for the user.
+  assert_not_contains "ENV RDE_ALLOWED_HOSTS" "$STUB_LOG"
+  assert_not_contains "allowed_hosts" <(printf '%s' "$LAST_OUTPUT")
+  export RDE_ALLOWED_HOSTS=rde.lan,192.0.2.7
+  assert_exit 0 "$P/run.sh"
+  assert_contains "ENV RDE_ALLOWED_HOSTS=rde.lan,192.0.2.7" "$STUB_LOG"
+  assert_exit 0 env RDE_DRY_RUN=1 "$P/run.sh"
+  assert_contains "RDE_ALLOWED_HOSTS=rde.lan" -
+  # One address of this machine: the server refuses it until it is in the list.
+  new_case
+  export RDE_PUBLISH_ADDRESS=192.0.2.7
+  assert_exit 0 "$P/run.sh"
+  assert_contains "192.0.2.7 must be in allowed_hosts" -
+  assert_not_contains "ENV RDE_ALLOWED_HOSTS" "$STUB_LOG"
+  assert_exit 0 "$P/run.sh" help
+  assert_contains "RDE_ALLOWED_HOSTS" -
+  # compose.yml passes it on only when it is set (no value).
+  assert_exit 0 grep -qE '^      RDE_ALLOWED_HOSTS: +(#.*)?$' "$REPO_ROOT/docker/compose.yml"
 }
 
 run_tests

@@ -41,6 +41,7 @@ A `git clone` does not set the mark. Everywhere below, `./run.ps1` stands for th
 | `RDE_CACHE_DIR` | Folder for RDE's own cache (converted data, indexes); the only place RDE writes. Not used by `demo` (it uses `.rde_demo/cache`). Created by the script as you, so the files belong to you. A relative path is relative to where you start the script. It also holds your saved workspaces, and deleting it deletes them: the converted data is made again from the sessions, the workspaces are not. To free space keep `sessions/<key>/workspaces/`, or save each workspace first with Export menu, "Export workspace (JSON)". | `./.rde_cache` (in the repository) |
 | `RDE_PORT` | Port on your machine. | `8080` |
 | `RDE_PUBLISH_ADDRESS` | Address of your machine the port is published on: an IPv4 address, or IPv6 in brackets (`[::]`). With the default other machines cannot reach RDE. **RDE has no login: publishing it on another address shows every session to whoever reaches it.** Another machine also needs its name for you in `allowed_hosts` (see "Https"). | `127.0.0.1` |
+| `RDE_ALLOWED_HOSTS` | Host names and addresses the server accepts in the `Host` header besides `localhost`, comma separated (`rde.lan,192.0.2.20`); the key `allowed_hosts`. Set, even to nothing, it **replaces** the list of `rde.toml`, it does not add to it. With https a changed list makes a new self signed certificate, so the browsers warn again. The script never adds an address itself. | unset (`rde.toml` decides) |
 | `RDE_HTTPS` | `1`: serve https instead of http (it sets `RDE_TLS__ENABLED=true`) and open `https://localhost:<port>`. See "Https". | unset (http) |
 | `RDE_PROFILE` | Resource profile, `default` or `small` (see "Profiles"). Use `small` on a Raspberry Pi. | `default` |
 | `RDE_NO_BROWSER` | `1`: do not open a browser after the start. | unset (open it) |
@@ -89,7 +90,7 @@ is the environment variable of a key in "`rde.toml`" (the table there lists all 
 
 The run scripts pass only the variables of "Run script variables" on to the container (`RDE_HTTPS`
 as `RDE_TLS__ENABLED`). Any other
-server variable set in your shell, for example `RDE_ALLOWED_HOSTS=rde.lan ./run.sh`, has no effect;
+server variable set in your shell, for example `RDE_INGEST_THREADS=2 ./run.sh`, has no effect;
 see "Changing a key" below.
 
 | Variable | Meaning | Value in the image |
@@ -198,8 +199,11 @@ RDE_HTTPS=1 ./run.sh        # https://localhost:8080
 `rde.toml` instead, the server speaks https, but the script still prints `http://`: open
 `https://` yourself.
 
-With https on the port answers https only, with HTTP/1.1. The image's health check
+With https on the port answers https only, and offers HTTP/1.1. The image's health check
 (`rde-server healthcheck`) follows the setting. Dev mode (`./run.sh dev`) is always plain http.
+
+Without https the port also accepts HTTP/2 with prior knowledge (h2c), besides HTTP/1.1: the https
+server library turns on HTTP/2 support for the whole build. Browsers do not use it over plain http.
 
 ### The certificate
 
@@ -207,7 +211,8 @@ Without `tls.cert_file` and `tls.key_file` the server makes a self signed certif
 start and keeps it in `<cache_dir>/tls/` (`cert.pem`, `key.pem` readable by you only, and
 `meta.json`). Later starts use it again, so the exception you make in a browser stays. It is made
 for `localhost`, `127.0.0.1`, `::1` and every `allowed_hosts` item, is valid for 825 days (the
-longest Apple platforms accept), and is made again when that list changed or it has expired;
+longest Apple platforms accept), and is made again when that list changed, it has expired, or the
+clock is before its start (it was made while the clock was ahead);
 deleting the folder also makes a new one. The browser then warns once more.
 
 The browser warns about a self signed certificate. Before you accept it, compare the SHA-256
@@ -218,8 +223,9 @@ https: certificate SHA-256 fingerprint AB:CD:...
 ```
 
 For your own certificate set both `tls.cert_file` (PEM chain) and `tls.key_file` (PEM, without a
-passphrase) to paths inside the container, for example files you put into the cache folder
-(`/cache/...`). A file that cannot be read stops the server at start with the name of the key.
+passphrase) to paths inside the container, for example files in a folder of your own in the cache
+folder (`/cache/my-certificate/`). Not in `/cache/tls/`: that folder belongs to RDE, which
+overwrites the files there when it makes its own certificate. A file that cannot be read stops the server at start with the name of the key.
 It is read at start only: restart after you renew it.
 
 ### From another machine
@@ -227,11 +233,14 @@ It is read at start only: restart after you renew it.
 https is not a login. Whoever reaches the port sees every session, so do this only in a network
 you trust.
 
-1. Add the name or address the other machine will use to `allowed_hosts` in `docker/rde.toml`, for
-   example `allowed_hosts = ["192.0.2.20"]`, and rebuild the image ("Changing a key"). Without
-   it the server answers `403 forbidden_host`.
-2. Start with `RDE_HTTPS=1 RDE_PUBLISH_ADDRESS=0.0.0.0 ./run.sh`.
-3. Open `https://192.0.2.20:8080` on the other machine and accept the certificate.
+1. Start with the name or address the other machine will use in `RDE_ALLOWED_HOSTS`:
+   `RDE_HTTPS=1 RDE_PUBLISH_ADDRESS=0.0.0.0 RDE_ALLOWED_HOSTS=192.0.2.20 ./run.sh`.
+   Without it the server answers `403 forbidden_host`.
+2. Open `https://192.0.2.20:8080` on the other machine and accept the certificate.
+
+Give the same `RDE_ALLOWED_HOSTS` at every start: a start with another list, or without it, makes
+a new certificate. To keep the list in the image set `allowed_hosts` in `docker/rde.toml` instead
+("Changing a key").
 
 ### What was checked in browsers
 
@@ -281,6 +290,7 @@ Every line has a comment in the file; this is the summary.
 | `build.args.GIT_REV` | The commit the image is built from; becomes the label `rde.git_rev`. |
 | `user: RDE_UID:RDE_GID` | The container runs as you, so cache files belong to you. |
 | `ports: RDE_PUBLISH_ADDRESS:RDE_PORT:8080` | Published on `127.0.0.1` (this machine only) unless `RDE_PUBLISH_ADDRESS` says else. |
+| `environment: RDE_ALLOWED_HOSTS` | Passed on when it is set; unset, `rde.toml` decides. |
 | `environment: RDE_TLS__ENABLED` | Passed on when it is set (the script sets it for `RDE_HTTPS=1`); unset, `rde.toml` decides. |
 | `volumes` | `RDE_DATA_DIR` read only at `/data` (a missing folder is an error, not created by Docker); `RDE_CACHE_DIR` writable at `/cache`. |
 | `restart: "no"` | A crash stays visible; start again with the script. |

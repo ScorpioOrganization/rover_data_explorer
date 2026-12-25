@@ -18,6 +18,8 @@
 #                       127.0.0.1 (this machine only). RDE has no login: publishing it on another
 #                       address shows every session to whoever reaches it
 #   RDE_HTTPS=1         serve https with a self signed certificate kept in the cache folder
+#   RDE_ALLOWED_HOSTS   host names and addresses the server accepts besides localhost, comma
+#                       separated. Set, it replaces the allowed_hosts list of rde.toml
 #   RDE_PROFILE         resource profile: default or small. Default default
 #   RDE_NO_BROWSER=1    do not open a browser
 #   RDE_DRY_RUN=1       print the docker commands, run nothing, create nothing
@@ -55,6 +57,7 @@ Settings are environment variables, see docs/configuration.md. Among them:
   RDE_HTTPS=1          serve https and open https://localhost:<port>
   RDE_PUBLISH_ADDRESS  host address the port is published on, default 127.0.0.1. RDE has no login:
                        publishing it on another address shows every session to whoever reaches it
+  RDE_ALLOWED_HOSTS    names and addresses other machines use for this one, comma separated
 '@)
 }
 
@@ -69,7 +72,7 @@ function Get-AbsPath([string]$Path) {
 function Invoke-Docker([string[]]$DockerArgs) {
     if ($DryRun) {
         $text = ($DockerArgs | ForEach-Object { if ($_ -match '\s') { '"' + $_ + '"' } else { $_ } }) -join ' '
-        $vars = foreach ($name in 'RDE_DATA_DIR', 'RDE_CACHE_DIR', 'RDE_PORT', 'RDE_PROFILE', 'RDE_UID', 'RDE_GID', 'RDE_PUBLISH_ADDRESS', 'RDE_TLS__ENABLED') {
+        $vars = foreach ($name in 'RDE_DATA_DIR', 'RDE_CACHE_DIR', 'RDE_PORT', 'RDE_PROFILE', 'RDE_UID', 'RDE_GID', 'RDE_PUBLISH_ADDRESS', 'RDE_TLS__ENABLED', 'RDE_ALLOWED_HOSTS') {
             $value = [Environment]::GetEnvironmentVariable($name)
             if (-not $value) { continue }
             if ($value -match '\s') { $value = '"' + $value + '"' }
@@ -176,6 +179,10 @@ if ($publish -eq '[::1]') {
     }
     $UrlHost = $publish
     $ProbeHost = $publish.Trim('[', ']')
+    # Never added for the user: allowed_hosts guards against DNS rebinding.
+    if (@('start', 'demo') -contains $Verb) {
+        [Console]::Error.WriteLine("$publish must be in allowed_hosts, else the server answers 403: set RDE_ALLOWED_HOSTS or allowed_hosts in docker/rde.toml.")
+    }
 }
 # Only RDE_HTTPS decides here, so the printed address matches what the server speaks.
 if (Test-Flag "$env:RDE_HTTPS") {

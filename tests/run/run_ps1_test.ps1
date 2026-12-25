@@ -73,7 +73,7 @@ function Test-Case([string]$Name, [scriptblock]$Body) {
     }
 }
 
-$dry = @{ RDE_DRY_RUN = '1'; RDE_NO_BROWSER = '1'; RDE_PORT = '8080'; RDE_DATA_DIR = ''; RDE_CACHE_DIR = ''; RDE_PROFILE = ''; RDE_HTTPS = ''; RDE_PUBLISH_ADDRESS = ''; RDE_TLS__ENABLED = '' }
+$dry = @{ RDE_DRY_RUN = '1'; RDE_NO_BROWSER = '1'; RDE_PORT = '8080'; RDE_DATA_DIR = ''; RDE_CACHE_DIR = ''; RDE_PROFILE = ''; RDE_HTTPS = ''; RDE_PUBLISH_ADDRESS = ''; RDE_TLS__ENABLED = ''; RDE_ALLOWED_HOSTS = '' }
 
 Test-Case 'parses_without_errors' {
     $tokens = $null
@@ -135,6 +135,20 @@ Test-Case 'help_says_there_is_no_login' {
     $r = Invoke-Run $dry @('help')
     Assert-Run $r 0 'RDE has no login'
     Assert-True ($r.Out.Contains('shows every session to whoever reaches it')) "no warning: $($r.Out)"
+}
+
+Test-Case 'allowed_hosts_passed_through' {
+    $r = Invoke-Run $dry
+    Assert-True (-not $r.Out.Contains('allowed_hosts') -and -not $r.Out.Contains('RDE_ALLOWED_HOSTS')) "added without being set: $($r.Out)"
+    $env1 = $dry.Clone()
+    $env1['RDE_ALLOWED_HOSTS'] = 'rde.lan,192.0.2.7'
+    Assert-Run (Invoke-Run $env1) 0 'RDE_ALLOWED_HOSTS=rde.lan,192.0.2.7'
+    $env1 = $dry.Clone()
+    $env1['RDE_PUBLISH_ADDRESS'] = '192.0.2.7'
+    $r = Invoke-Run $env1
+    Assert-Run $r 0 '192.0.2.7 must be in allowed_hosts'
+    Assert-True (-not $r.Out.Contains('RDE_ALLOWED_HOSTS=')) "address added silently: $($r.Out)"
+    Assert-Run (Invoke-Run $dry @('help')) 0 'RDE_ALLOWED_HOSTS'
 }
 
 Test-Case 'dev_dry_run_prints_vite_url' {
