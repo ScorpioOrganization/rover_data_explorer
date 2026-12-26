@@ -4,11 +4,12 @@ An app for exploring what the Scorpio rover records with rover_data_manager: tim
 with the rover's path and heatmaps, a 3D voxel map with a timeline, tables, condition filters and
 exports, for novices and experts.
 
-**Status: version 0.2.0 (milestone M3).** Time series, tables, events and states, 2D maps with the
+**Status: version 0.3.0 (milestone M6).** Time series, tables, events and states, 2D maps with the
 driven path and heatmaps, scatter, bar, histogram and summary views, conditions, a global timeline,
 saved workspaces and exports work. Templates (health check, radio coverage, drive and power,
-autonomy run, blind spots), a guided setup, a tour and a help sheet get a new user started. The 3D
-view follows in version 0.3 (M6). What changed and the known limits are in
+autonomy run, blind spots, 3D map), a guided setup, a tour and a help sheet get a new user started.
+New in 0.3 is the 3D view: the voxel map over time with the robot and its path, for sessions recorded
+with voxels, in a browser with WebGPU. What changed and the known limits are in
 [CHANGELOG.md](CHANGELOG.md). The design and the development plan (milestones M0 to M7) are in
 
 ## Quick start

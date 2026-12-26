@@ -2,18 +2,154 @@
 
 Versions of Rover Data Explorer (RDE). The plan of each milestone is in
 
-## Unreleased
+## 0.3.0 (2026-12-26)
+
+Third release (milestone M6): the 3D view with the voxel map over time, the robot and its path.
+
+Every session has to be ingested again with this version (click Ingest once per session): the
+ingest builds the voxel map, its levels of detail and the coverage table, and uses the session
+manifest (`INGEST_VERSION` 4 became 7). Saved workspaces are kept. They live in the cache folder,
+so do not delete it.
+
+The 3D view needs a session recorded with voxels (the entry `r3v_voxels_recording`). That part of the
+recorder is not merged into the rover software yet and is off in its config until its load is measured on the
+rover's Orin, so sessions recorded on the rover so far have no 3D view.
 
 ### Added
 
+- 3D scene, a new view: the voxel map at the playhead or at the end of the session, coarse for the
+  whole area and at full detail in a box around the robot. It plays along the timeline. Colours by
+  height or by the time first seen. Drag or the arrow keys turn the camera, the wheel or `+` and
+  `-` zoom. It needs a browser with WebGPU; without it the view says why and offers Map 2D.
+- 3D scene: the robot model with its joints, the driven path coloured by any field, planned paths
+  and goals.
+- 3D scene: a click on a voxel (or Enter for the one in the middle) shows its position, when it was
+  first seen, the nearest pose of the robot and the time of the map.
+- 3D scene: compare mode lays the map of the end of the session over the map of the playhead.
+- 3D scene: export as PNG.
+- A voxel map with a hole in its history is never drawn: the view says why there is no map and
+  offers the nearest time with one. The timeline has a lane "Voxel map" with these stretches.
+- Templates: 3D map (at the playhead, and at the end of the session in a second tab). Blind spots
+  has a map of the voxel coverage. Guided setup offers the 3D map.
+- Voxel coverage as a topic of its own, `<entry>_coverage`: occupied voxels, lowest and highest
+  point per ground cell, usable in every view.
+- Sessions of recorder format v4: types, timing of latched topics and facts about the recorder come
+  from the session manifest. The format is not merged into the rover software yet.
 - Optional https, off by default: `RDE_HTTPS=1 ./run.sh`, or the keys `tls.enabled`,
   `tls.cert_file` and `tls.key_file`. Without a certificate the server makes a self signed one and
   keeps it in the cache folder. `RDE_PUBLISH_ADDRESS` publishes the port on another address than
-  `127.0.0.1`; RDE has no login, so read "Https" in `docs/configuration.md` first.
+  `127.0.0.1`, and `RDE_ALLOWED_HOSTS` names the addresses other machines use. RDE has no login, so
+  read "Https" in `docs/configuration.md` first.
+- Configuration: `voxels.keyframe_period_s`, `voxels.keyframe_changed_blocks`, `voxels.lod_levels`,
+  `voxels.coverage_cell_m` and `voxels.max_delta_bytes`. A change of one of the first four makes the
+  cache of every session with voxels out of date.
+- API: `info`, `state`, `deltas` and `probe` under `/sessions/{key}/voxels/{entry}`; `pose`,
+  `joints` and `overlays` under `/sessions/{key}/scene`; the error code `voxels_invalid`.
+- Session warnings: a manifest that cannot be read, a voxel cache that could not be built, a level
+  of detail left out.
 
 ### Changed
 
 - The health check of the image is now `rde-server healthcheck`.
+- The image holds r3v-renderer as a prebuilt wasm with its license notices, made from commit
+  `fa4bbdfb89542aa70eabf8866e2a7eea3bcb9591` (its pull request 19, not merged yet on 2026-12-26), and
+  the robot model of the rover software.
+
+### Fixed
+
+- Session picker: a row could stay at "Ingesting 0 %" although the ingest had finished (seen in
+  Firefox). The list is loaded again when the connection opens and while an ingest runs.
+
+### Known limits
+
+Voxel map:
+
+- The defaults of the voxel settings (`voxels.*`: keyframes and levels of detail) are not tuned on
+  recorded data; they are the start values of the design. The owner accepted this for 0.3.
+- Size of the map: a map above 1 GiB of uncompressed voxel groups is not stored. That is 32,752
+  cubes of 1.28 m with at least one voxel, about 53,000 m2 of flat ground at 0.02 m, less with
+  slopes and walls. The map then ends there with the reason "the voxel map got too large to be
+  stored" and starts again with the next whole map that fits; what was recorded before stays. A
+  map of more than 33 million blocks of 4x4x2 voxels ends the same way, but the view then says
+  that a message could not be read.
+- Memory of the ingest: a map that grows while driving takes about 140 to 190 MiB per million blocks
+  of 4x4x2 voxels, whatever `ingest_memory_budget_mib` says. About 4 million blocks, the largest size
+  measured, fit the budget of the profile `small`; about 20 million the default one, which is only
+  estimated. Both are without the rest of the ingest.
+- The colours "Time first seen" are slow on a large map: about 25 s for each new time of a 5 hour
+  session on a loaded machine. While playing the picture is not refreshed. They have 8 steps and no
+  full detail box, and voxels first seen later than about 18 hours after the start of a map are
+  missing from the picture. The colours by height are not affected.
+- When a voxel was first seen is known only at full detail, so not for the coarse voxels outside the
+  box around the robot.
+- Browser memory: on the synthetic 5 hour history one 3D view used up to 1491 MiB (1419 MiB without
+  compare mode), the largest sum over all browser processes at one moment. The peaks of the
+  processes, which are not of the same moment, add up to 1612 MiB in some runs. Larger maps and the
+  colours "Time first seen" were not measured. Two 3D views side by side need more; of tabs in one
+  group only the one in front holds a map.
+- Compare mode: on a map too large for full detail everywhere, the whole detail box looks veiled,
+  also where nothing was mapped later.
+- After a whole map that is too large to be stored, the coverage table can describe that map while
+  the 3D view shows the one before it.
+
+3D view:
+
+- A browser offers WebGPU only over https or on `localhost`. Opened from another machine, the 3D view
+  needs https turned on or an ssh tunnel.
+- It is offered only for sessions with a voxel stream; one with poses alone cannot show the robot.
+- It ignores a time window pinned to the view: the driven path is that of the whole session.
+- Faces of the robot turned away from the light are nearly black.
+- After ingesting a session again while it is open, reload the page: the robot's track and the details
+  of a voxel can still be the old ones.
+
+https:
+
+- Not checked from a second machine: accepting the self signed certificate by hand and the 3D view
+  over https are untested there. The automated check used headless browsers on one machine.
+- The run scripts do not pass `tls.cert_file` and `tls.key_file` on; set them in `docker/rde.toml`.
+  With `tls.enabled` set there instead of `RDE_HTTPS=1` the scripts still print an `http://` address.
+
+Not measured or tried on real hardware:
+
+- The 3D view on a graphics card: speed, memory and the picture on the screen. The checks ran with a
+  software renderer in headless Chromium, on a loaded laptop.
+- Other browsers than that Chromium: the 3D view was not seen running in Edge, Firefox or Safari.
+- A voxel recording of the driving rover. The 5 hour numbers below come from a synthetic history;
+  the size of a real map and the load of the recording on the Orin are open.
+- The small profile on a Raspberry Pi 5; the procedure is in
+  [docs/measurements.md](docs/measurements.md).
+
+Still there from 0.2:
+
+- Exported images of a map have no scale bar.
+- List fields: the field picker of a shelf adds only element `[0]`; the data tree has a box for the
+  element. Fields of a list nested in a list are not queryable.
+- Autonomy run shows no goals and no path follower state on the sample session, which has neither.
+- An area condition fails in a session without its position topic.
+- Short state bands in the Events view (for example a one minute HALT in a 10 minute window) are
+  too narrow for their label.
+- Times in the browser are exact to 256 ns (JSON numbers); the server keeps nanoseconds.
+- The session picker shows the start in the rover's local time; the workspace shows times in the
+  browser's time zone or UTC.
+
+### Performance
+
+A synthetic 5 hour voxel history (9.8 million voxels of 0.02 m at the end) on a loaded laptop with
+software rendering (`docs/measurements.md`, "3D scene, 5 h synthetic"):
+
+| What | Measured | Target |
+|---|---|---|
+| Browser memory, one 3D view | 1419 MiB, with compare mode 1491 MiB | under 1536 MiB |
+| Ingest, peak memory | 174 MiB | at most 4096 MiB |
+| Whole map at the coarsest level, in the server (p95) | 7 to 22 ms | under 300 ms |
+| 12 m box at full detail, in the server (p95) | 409, 460 and 514 ms | under 500 ms |
+| The same box over HTTP (p95) | 624 ms | none |
+| Details of a voxel over HTTP (p95) | 1323 ms | none |
+| Click on the timeline until the map is drawn | 3.5 to 4.2 s (median), 6 to 7 s at most | none |
+
+The box missed its target in one of three runs; it was not run again on an idle machine. Only the two
+HTTP rows were measured with the code of this release: browser memory, ingest, the two rows "in the
+server" and the click are from before the last fixes of the final review and were not repeated.
 
 ## 0.2.0 (2026-12-21)
 
