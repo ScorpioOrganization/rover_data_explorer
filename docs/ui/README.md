@@ -203,8 +203,15 @@ The export is `<view title>.png` of the picture, with characters outside `[A-Za-
 
 **Templates.** "3D map" (`map_3d`) is a 3D view of the map at the playhead and, in a second tab, one
 of the final map; a session without a voxel stream skips both. Only the tab in front is drawn: the
-other one gives its memory back and loads its map again, with the camera it had, when it is opened. "Blind spots" has a Map 2D of the
-voxel coverage (occupied voxels per 0.5 m cell, topic `<entry>_coverage`), skipped without voxels.
+other one gives its memory back and loads its map again, with the camera it had, when it is opened.
+"Blind spots" has a Map 2D of the voxel coverage (occupied voxels per 0.5 m cell, topic
+`<entry>_coverage`), skipped without voxels. Its cells and its title assume the default
+`voxels.coverage_cell_m` of 0.5 ([configuration.md](../configuration.md)).
+
+**Memory.** The settings keep one 3D view of a 5 h session below 1.5 GB of browser memory
+([measurements.md](../measurements.md)). Every 3D view that is on the screen has a renderer and maps
+of its own and nothing limits their number, so two of them side by side can need more than that. As
+tabs of one group they do not: only the one in front is drawn.
 
 **Picking.** A click on a voxel opens a tooltip with the position of its centre in the ROS map
 frame, when it was first seen, its edge, the pose of the robot that came closest to it up to the
@@ -249,7 +256,9 @@ also so while playing.
 **Compare mode.** With `compareFinal` the map of the end of the session lies over the map of the
 playhead as a translucent layer, in the colours by height, so what was mapped later shows faintly.
 It is fetched once, at the finest level that keeps to `coarseBudgetVoxels` for the whole area (it
-has no detail box), and clicks do not pick it. It is hidden while there is no map of the playhead,
+has no detail box), and clicks do not pick it. On a map so large that this is not the full detail,
+its larger voxels enclose the small ones of the detail box: the whole box then looks veiled, also
+where nothing was mapped later. It is hidden while there is no map of the playhead,
 and there is none without a playhead or with `mapTime` `final`, where the switch is off limits.
 The map of the playhead comes first: when the two do not fit the GPU together, compare mode is
 turned off with a note and the map of the playhead stays. A note also says when the final map is

@@ -115,7 +115,7 @@ describe("voxel layers of the page", () => {
     w.tell({ type: "compare", problem: "invalid" });
     expect(screen.getByText(off).textContent).toContain("incomplete");
     w.tell({ type: "compare", problem: "internal" });
-    expect(screen.getByText(off)).toBeTruthy();
+    expect(screen.getByText(off).textContent).toContain("Turn the comparison off and on");
     w.tell({ type: "compare", problem: null });
     expect(screen.queryByText(off)).toBeNull();
   });
