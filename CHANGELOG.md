@@ -73,17 +73,20 @@ Voxel map:
   map of more than 33 million blocks of 4x4x2 voxels ends the same way, but the view then says
   that a message could not be read.
 - Memory of the ingest: a map that grows while driving takes about 140 to 190 MiB per million blocks
-  of 4x4x2 voxels, whatever `ingest_memory_budget_mib` says. Estimated from smaller maps, 5 million
-  blocks fit the budget of the profile `small` and 20 million the default one, without the rest of
-  the ingest.
+  of 4x4x2 voxels, whatever `ingest_memory_budget_mib` says. About 4 million blocks, the largest size
+  measured, fit the budget of the profile `small`; about 20 million the default one, which is only
+  estimated. Both are without the rest of the ingest.
 - The colours "Time first seen" are slow on a large map: about 25 s for each new time of a 5 hour
   session on a loaded machine. While playing the picture is not refreshed. They have 8 steps and no
-  full detail box, and times later than 18 hours after the start of a map count as 18 hours. The
-  colours by height are not affected.
+  full detail box, and voxels first seen later than about 18 hours after the start of a map are
+  missing from the picture. The colours by height are not affected.
 - When a voxel was first seen is known only at full detail, so not for the coarse voxels outside the
   box around the robot.
-- One 3D view keeps below 1.5 GB of browser memory. Two of them side by side can need more; as tabs
-  of one group they do not.
+- Browser memory: on the synthetic 5 hour history one 3D view used up to 1491 MiB (1419 MiB without
+  compare mode), the largest sum over all browser processes at one moment. The peaks of the
+  processes, which are not of the same moment, add up to 1612 MiB in some runs. Larger maps and the
+  colours "Time first seen" were not measured. Two 3D views side by side need more; of tabs in one
+  group only the one in front holds a map.
 - Compare mode: on a map too large for full detail everywhere, the whole detail box looks veiled,
   also where nothing was mapped later.
 - After a whole map that is too large to be stored, the coverage table can describe that map while
@@ -142,8 +145,11 @@ software rendering (`docs/measurements.md`, "3D scene, 5 h synthetic"):
 | 12 m box at full detail, in the server (p95) | 409, 460 and 514 ms | under 500 ms |
 | The same box over HTTP (p95) | 624 ms | none |
 | Details of a voxel over HTTP (p95) | 1323 ms | none |
+| Click on the timeline until the map is drawn | 3.5 to 4.2 s (median), 6 to 7 s at most | none |
 
-The box missed its target in one of three runs; it was not run again on an idle machine.
+The box missed its target in one of three runs; it was not run again on an idle machine. Only the two
+HTTP rows were measured with the code of this release: browser memory, ingest, the two rows "in the
+server" and the click are from before the last fixes of the final review and were not repeated.
 
 ## 0.2.0 (2026-12-21)
 
