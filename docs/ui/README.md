@@ -161,7 +161,7 @@ Layout and builder decisions: [0010](../decisions/0010-docking-layout-shelves-bu
 | Summary | tiles with min, max, mean, count, time in state, for chosen fields, over the window |
 | Map 2D | ground plane x and y of `map` (metres, equal scale): path coloured by any field, heatmap bins with aggregation and cell size, goals, planned paths, base, robot at playhead, colour bar, scale bar, area brush |
 | Scatter, bar, histogram | any fields including Time; binning and aggregation; split by field: the 15 values with the most samples and one group Other for the rest; the legend of a scatter hides and shows split values and the view keeps the choice, the legend of bars only names them |
-| 3D scene | voxel map at playhead or final, coarse level for the whole area and full detail in a crop box, colour by height or time first seen, robot, path, markers, click a voxel for details, play along the timeline. Needs WebGPU; otherwise explains why and offers Map 2D |
+| 3D scene | voxel map at playhead or final, coarse level for the whole area and full detail in a crop box, colour by height or time first seen, robot, path, markers, click a voxel for details, play along the timeline, compare with the end of the session, PNG export. Needs a session with voxels and WebGPU; without WebGPU it explains why and offers Map 2D |
 
 #### 3D scene settings
 

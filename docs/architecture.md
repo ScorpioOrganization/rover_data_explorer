@@ -182,7 +182,7 @@ most 1 GiB; above that an update or an answer is refused, and a keyframe ends th
   with a new resolution starts a new segment. The UI shows invalid intervals on the timeline and
   does not draw a map there.
 - Settings are `VoxelConfig`, the `voxels.*` keys of [configuration.md](configuration.md); the
-  start values are tuned by M6.3.
+  defaults of v0.3 are start values, not tuned on recorded data (M6.3 is open).
 
 - Voxel cache: at ingest a FULL group keyframe (zstd) at every FULL, every `keyframe_period_s`
   or every `keyframe_changed_blocks` changed blocks, plus the deltas in between with a time index
@@ -337,7 +337,8 @@ no registry line and no change elsewhere.
   kept; the map is fetched again when the tab comes back.
 - Voxels: a coarse LOD for the whole area plus full 0.02 m inside a crop box, both fetched as FULL
   bytes for the playhead time. They are drawn as two geometry layers (each with its own tint and
-  visibility), the r3v-renderer feature of M5.3. Two `replace_input_bytes` calls on one
+  visibility), the r3v-renderer feature of M5.3; compare mode adds the final map as a translucent one
+  (M5.7). Two `replace_input_bytes` calls on one
   tesselator would overwrite each other, because the renderer keys chunks by index only. Playback
   applies deltas.
 - Robot: the URDF and the visual meshes of the rover description package are committed under
@@ -354,7 +355,7 @@ no registry line and no change elsewhere.
   `(x, z, -y)`. The hold of the pose topic is that of Map 2D (`views/map2d/hold.ts`). URDF colours
   are sRGB and are converted to the linear RGB of `set_asset_color`.
 - Paths and the outline of the crop box: line strips (M5.4) with a colour per vertex. Goals:
-  instanced meshes until the batched markers of M5.6.
+  one batch of markers (M5.6).
 - Picking: CPU ray march through the voxel blocks the worker already holds (no renderer support
   needed); tooltip with position, time first seen, nearest pose sample.
 - Export: `render_rgba` to PNG.

@@ -22,4 +22,5 @@ Raspberry Pi 5 with 8 GB, but the Pi may be deferred or dropped if it costs too 
 - Defaults (ingest memory budget, parallel entries, query limits) come from the profile.
 - Ingest streams Parquet row groups to disk instead of holding a whole topic in RAM.
 - The Pi check did not run at v0.2 for want of a device (owner, 2026-12-11) and is carried to a later
-  release; the Pi stays a best effort target (docs/measurements.md, "Raspberry Pi 5").
+  release; the Pi stays a best effort target (docs/measurements.md, "Raspberry Pi 5"). It did not run
+  at v0.3 either.
