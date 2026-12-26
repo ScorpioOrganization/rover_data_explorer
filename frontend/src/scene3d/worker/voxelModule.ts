@@ -8,6 +8,7 @@ import {
   ApiError,
   fetchVoxelDeltas,
   fetchVoxelState,
+  isTransient,
   type VoxelState,
   type VoxelStateRequest,
 } from "../../data/api";
@@ -89,8 +90,6 @@ interface Drawn {
   lod: number;
   /** The crop box is left out because it did not fit. */
   isPartial: boolean;
-  /** performance.now() when it was fetched. */
-  fetchedAt: number;
 }
 
 /** Why there is no map to draw although the time has one. */
@@ -104,6 +103,19 @@ async function live<T>(signal: AbortSignal, request: Promise<T>): Promise<T> {
   const answer = await request;
   if (signal.aborted) throw new Aborted();
   return answer;
+}
+
+/** The answer of a request that is sent again after a failure that may pass. */
+async function retried<T>(signal: AbortSignal, send: () => Promise<T>): Promise<T> {
+  for (let left = SETTINGS.requestRetries; ; left--) {
+    try {
+      return await send();
+    } catch (e) {
+      if (left <= 0 || signal.aborted || !isTransient(e)) throw e;
+    }
+    await new Promise((resolve) => setTimeout(resolve, SETTINGS.requestRetryMs));
+    if (signal.aborted) throw new Aborted();
+  }
 }
 
 const isTooLarge = (e: unknown) => e instanceof Refused && e.code === "layer_too_large";
@@ -231,18 +243,16 @@ class VoxelMap {
         // what still runs beside the failed request must not touch the layers any more
         work.abort();
         this.work = this.settled = null;
-        if (e instanceof ApiError) {
-          const { drawn, map } = this;
-          this.tell({
-            state: "failed",
-            code: e.code,
-            mapNs: drawn?.tNs ?? null,
-            ...(drawn && { map }),
-          });
-          if (this.want !== this.begun) this.start();
-        } else {
-          this.api.report(e);
-        }
+        const isKnown = e instanceof ApiError;
+        if (!isKnown) this.api.report(e);
+        const { drawn, map } = this;
+        this.tell({
+          state: "failed",
+          code: isKnown ? e.code : "unknown",
+          mapNs: drawn?.tNs ?? null,
+          ...(drawn && { map }),
+        });
+        if (this.want !== this.begun) this.start();
         this.api.invalidate();
       },
     );
@@ -262,6 +272,7 @@ class VoxelMap {
         this.invalid(source, String(reason), Number(t0_ns ?? t), Number(t1_ns ?? t));
       }
       this.settled = want;
+      this.api.recovered();
     }
     this.work = null;
   }
@@ -333,7 +344,7 @@ class VoxelMap {
     request: VoxelStateRequest,
     signal: AbortSignal,
   ): Promise<VoxelState> {
-    return fetchVoxelState(sessionKey, entry, request, signal);
+    return retried(signal, () => fetchVoxelState(sessionKey, entry, request, signal));
   }
 
   /** Whether the layers are the ones the view asks for, whatever their time is. */
@@ -348,18 +359,14 @@ class VoxelMap {
 
   /**
    * Whether the buckets of an older time stay for now. Deltas do not tell which bucket a voxel
-   * belongs to, so in the time mode they are fetched again now and then.
+   * belongs to, and fetching them all takes the server too long to do it while playing.
    */
   private isKept({ info }: Source, want: VoxelShow, at: bigint | "final"): boolean {
     const { drawn } = this;
     if (!drawn || want.colorMode !== "time" || !want.playing) return false;
     if (at === "final" || drawn.at === "final") return false;
     const [from, to] = [Number(drawn.at), Number(at)];
-    return (
-      from <= to &&
-      performance.now() - drawn.fetchedAt < SETTINGS.timeModeRefreshMs &&
-      info.segments.some((s) => s.t0_ns <= from && to < s.t1_ns)
-    );
+    return from <= to && info.segments.some((s) => s.t0_ns <= from && to < s.t1_ns);
   }
 
   /** Brings the layers forward with deltas; false when the map has to be fetched instead. */
@@ -426,7 +433,7 @@ class VoxelMap {
     for (let t0 = from; t0 < to;) {
       const { bytes, truncated } = await live(
         signal,
-        fetchVoxelDeltas(sessionKey, entry, { t0, t1: to, lod }, signal),
+        retried(signal, () => fetchVoxelDeltas(sessionKey, entry, { t0, t1: to, lod }, signal)),
       );
       const records = parseDeltas(bytes);
       for (const { blocks } of records) {
@@ -517,7 +524,6 @@ class VoxelMap {
           edgeM,
           lod: plan.coarse.lod,
           isPartial: edgeM === 0 && askedM > 0,
-          fetchedAt: performance.now(),
         };
       });
       if (problem === null) return null;
@@ -727,7 +733,6 @@ class VoxelMap {
         edgeM: 0,
         lod,
         isPartial: false,
-        fetchedAt: performance.now(),
       };
       this.compare.show(true);
       return null;

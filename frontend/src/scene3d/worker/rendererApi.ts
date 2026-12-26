@@ -167,6 +167,8 @@ export interface RendererApi {
    * trap of the wasm module stops the scene, anything else is a note beside the picture.
    */
   report(e: unknown): void;
+  /** Work of this module was done without an error: its "request_failed" note goes away. */
+  recovered(): void;
 }
 
 export interface SceneModule {

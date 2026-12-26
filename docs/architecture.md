@@ -170,14 +170,15 @@ Source -> StreamDecoder -> RecordFormat -> flatten (rde-model + rde-schema) -> A
 Reads the voxel table of the ingest (`tables/<entry>.parquet` plus the payloads in
 `voxels/<entry>/updates.bin`), decodes the `VoxelMapUpdate` payloads (zstd per message, at most
 1 GiB decoded) and replays them. A map holds at most 2^25 blocks and FULL bytes written from it at
-most 1 GiB; above that the update or the answer is refused.
+most 1 GiB; above that an update or an answer is refused, and a keyframe ends the valid stretch.
 
 - The store keeps one 32 bit occupancy mask per 4x4x2 block and no empty block. It takes DELTA
   blocks and FULL groups and writes FULL groups, optionally cut to a crop box in meters (voxels
   whose center is inside it, or the others).
 - Validity: the history is valid from a FULL on, and a DELTA is never applied to a map that is
   not valid. A sequence gap, a new voxelizer session, a DELTA with another resolution or an
-  undecodable payload make it invalid from the last applied message until the next FULL. A FULL
+  undecodable payload make it invalid from the last applied message until the next FULL. So does a
+  map that is too large for a keyframe, from the update the keyframe was due at. A FULL
   with a new resolution starts a new segment. The UI shows invalid intervals on the timeline and
   does not draw a map there.
 - Settings are `VoxelConfig`, the `voxels.*` keys of [configuration.md](configuration.md); the
@@ -330,6 +331,10 @@ no registry line and no change elsewhere.
   `docker/VERSIONS.md`.
 - A Web Worker owns r3v-renderer (wasm) on an `OffscreenCanvas`, like web_app's Rover
   Visualization Lite (`web_app/widgets/roverVisualizationLite/roverVisualizationLiteWorker.js`).
+- Only a 3D view that can be seen has a worker. dockview keeps the component of a panel behind
+  another tab mounted, so the docking area passes on whether the panel is visible
+  (`app/workspace/panelVisible.ts`) and `SceneHost` ends the worker of a hidden one. The camera is
+  kept; the map is fetched again when the tab comes back.
 - Voxels: a coarse LOD for the whole area plus full 0.02 m inside a crop box, both fetched as FULL
   bytes for the playhead time. They are drawn as two geometry layers (each with its own tint and
   visibility), the r3v-renderer feature of M5.3. Two `replace_input_bytes` calls on one

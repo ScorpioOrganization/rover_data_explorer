@@ -179,9 +179,10 @@ Fixed settings of the scene (`frontend/src/scene3d/config.ts`):
 | `staleNoteDelayMs` | 500 | how long the map of another time is shown before a note says so, in ms |
 | `maxDeltaSpanS` | 120 | longest stretch of recorded time that is caught up with deltas, in s; beyond it the map is fetched whole |
 | `compareOpacity` | 0.35 | how much the final map of compare mode covers what is behind it, from 0 to 1 |
-| `timeBuckets` | 32 | colours (and layers) of the voxels by the time first seen; at most 61 |
+| `timeBuckets` | 8 | colours (and layers) of the voxels by the time first seen; at most 61; each is a request the server works on for seconds when the map is large |
 | `timeBucketRequests` | 2 | how many of them are fetched at the same time; the server reads voxels for `query.pool_size` requests at once |
-| `timeModeRefreshMs` | 5000 | while playing with these colours the map is fetched again at most this often, in ms |
+| `requestRetries` | 2 | how often a request for voxels is sent again after the connection was lost or the server failed (5xx) |
+| `requestRetryMs` | 500 | how long to wait before that, in ms |
 | `maxPathPoints` | 20 000 | most points of the driven path; a longer path is thinned |
 
 Settings a view keeps (`style` of a `scene3d` ViewSpec):
@@ -201,8 +202,16 @@ the full detail box (0 draws none).
 The export is `<view title>.png` of the picture, with characters outside `[A-Za-z0-9._-]` as `_`.
 
 **Templates.** "3D map" (`map_3d`) is a 3D view of the map at the playhead and, in a second tab, one
-of the final map; a session without a voxel stream skips both. "Blind spots" has a Map 2D of the
-voxel coverage (occupied voxels per 0.5 m cell, topic `<entry>_coverage`), skipped without voxels.
+of the final map; a session without a voxel stream skips both. Only the tab in front is drawn: the
+other one gives its memory back and loads its map again, with the camera it had, when it is opened.
+"Blind spots" has a Map 2D of the voxel coverage (occupied voxels per 0.5 m cell, topic
+`<entry>_coverage`), skipped without voxels. Its cells and its title assume the default
+`voxels.coverage_cell_m` of 0.5 ([configuration.md](../configuration.md)).
+
+**Memory.** The settings keep one 3D view of a 5 h session below 1.5 GB of browser memory
+([measurements.md](../measurements.md)). Every 3D view that is on the screen has a renderer and maps
+of its own and nothing limits their number, so two of them side by side can need more than that. As
+tabs of one group they do not: only the one in front is drawn.
 
 **Picking.** A click on a voxel opens a tooltip with the position of its centre in the ROS map
 frame, when it was first seen, its edge, the pose of the robot that came closest to it up to the
@@ -233,19 +242,23 @@ drawn without it and a note says that not everything is drawn; when the robot le
 of the box, the full edge is tried again. Without a playhead, or with `mapTime` `final`, the last
 map is shown. With `final` only the voxel map is of the end; robot, path, markers and the detail box
 still follow the playhead. While playing, only the changes of the map are fetched. In the `time` mode each colour
-is one stretch of the recording (dark is old, yellow is new) and there is no box; while playing it
-is fetched again every `timeModeRefreshMs`.
+is one stretch of the recording (dark is old, yellow is new) and there is no box. While playing it
+is not fetched again: the picture stays until the playhead rests. Known limit: on a large map these
+colours are slow, about 25 s for each new time of a 5 h session on a loaded machine
+([measurements.md](../measurements.md)), and that keeps two of the voxel readers of the server busy.
 
 Notes over the picture say when there is no map: it still loads, the map is too large even at the
 coarsest level, the recording had another resolution then and may lack the coarser levels, or the
 voxel map of the session was not built (the session information says why). While the map of the playhead is on its
 way the older one stays; a note then says of what time the picture is. In the `time` mode this is
-also so between two fetches while playing.
+also so while playing.
 
 **Compare mode.** With `compareFinal` the map of the end of the session lies over the map of the
 playhead as a translucent layer, in the colours by height, so what was mapped later shows faintly.
 It is fetched once, at the finest level that keeps to `coarseBudgetVoxels` for the whole area (it
-has no detail box), and clicks do not pick it. It is hidden while there is no map of the playhead,
+has no detail box), and clicks do not pick it. On a map so large that this is not the full detail,
+its larger voxels enclose the small ones of the detail box: the whole box then looks veiled, also
+where nothing was mapped later. It is hidden while there is no map of the playhead,
 and there is none without a playhead or with `mapTime` `final`, where the switch is off limits.
 The map of the playhead comes first: when the two do not fit the GPU together, compare mode is
 turned off with a note and the map of the playhead stays. A note also says when the final map is

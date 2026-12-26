@@ -12,6 +12,7 @@ import {
 import { useTranslation } from "react-i18next";
 import { Button } from "../../app/ui/Button";
 import { Icon } from "../../app/ui/icons";
+import { usePanelVisible } from "../../app/workspace/panelVisible";
 import { i18nKey } from "../../i18n/keys";
 import type { ViewSpec } from "../../model/generated/ViewSpec";
 import type { SchemaContext } from "../../model/schemaContext";
@@ -45,10 +46,18 @@ export interface Click {
  */
 export type OnClick = (listener: (at: Click | null) => boolean) => () => void;
 
+/** Where the camera is. */
+interface KeptCamera {
+  get(): OrbitState;
+  set(next: OrbitState): void;
+}
+
 interface PanelProps {
   viewId: string;
   width: number;
   height: number;
+  /** Where the camera is, kept by the parent when it outlives this panel. */
+  camera?: KeptCamera;
   /** The parts of the scene: they talk to their module in the worker and show their notes. */
   children?: (scene: RenderWorker, onClick: OnClick) => ReactNode;
 }
@@ -92,6 +101,8 @@ export function SceneHost(p: {
 }) {
   const { t } = useTranslation();
   const [gpu, setGpu] = useState<WebGpuStatus | null>(null);
+  const isVisible = usePanelVisible();
+  const [camera] = useState(keepCamera);
   useEffect(() => {
     let live = true;
     void detectWebGpu().then((status) => live && setGpu(status));
@@ -107,8 +118,10 @@ export function SceneHost(p: {
     );
   }
   if (!gpu.ok) return <NoWebGpu viewId={p.spec.id} reason={gpu.reason} />;
+  // a scene takes hundreds of MB: one behind another tab is given up and made again
+  if (!isVisible) return null;
   return (
-    <RenderPanel viewId={p.spec.id} width={p.width} height={p.height}>
+    <RenderPanel viewId={p.spec.id} width={p.width} height={p.height} camera={camera}>
       {(scene, onClick) => (
         <>
           <VoxelLayers spec={p.spec} ctx={p.ctx} scene={scene} />
@@ -119,6 +132,11 @@ export function SceneHost(p: {
       )}
     </RenderPanel>
   );
+}
+
+function keepCamera(): KeptCamera {
+  let state = DEFAULT_CAMERA;
+  return { get: () => state, set: (next) => void (state = next) };
 }
 
 /** The one listener of the clicks on a picture. */
@@ -139,12 +157,13 @@ function createClicks() {
  * The canvas of the worker; drag or arrow keys turn the camera, the wheel or + and - zoom. A click,
  * or Enter for the middle of the picture, is given to the children.
  */
-export function RenderPanel({ viewId, width, height, children }: PanelProps) {
+export function RenderPanel({ viewId, width, height, camera: kept, children }: PanelProps) {
   const { t } = useTranslation();
+  const [own] = useState(keepCamera);
+  const camera = kept ?? own;
   const surface = useRef<HTMLDivElement>(null);
   const scene = useRenderWorker(surface, width, height);
   const { status, error, post, ready, reload } = scene;
-  const camera = useRef<OrbitState>(DEFAULT_CAMERA);
   const drag = useRef<{ x: number; y: number; isDrag: boolean } | null>(null);
   const [{ onClick, tell, dismiss }] = useState(createClicks);
 
@@ -161,15 +180,16 @@ export function RenderPanel({ viewId, width, height, children }: PanelProps) {
   useRegisterViewHandle(viewId, handle);
 
   const move = (next: OrbitState) => {
-    camera.current = next;
+    camera.set(next);
     dismiss();
     post({ type: "camera", ...next });
   };
 
-  // a new worker starts at the default camera
+  // a new worker starts at the default camera: it gets the one of the worker before it
   useEffect(() => {
-    if (status === "loading") camera.current = DEFAULT_CAMERA;
-  }, [status]);
+    const state = camera.get();
+    if (status === "loading" && state !== DEFAULT_CAMERA) post({ type: "camera", ...state });
+  }, [status, post, camera]);
 
   // not onWheel: React's wheel listener is passive, so the page would scroll as well
   useEffect(() => {
@@ -177,13 +197,13 @@ export function RenderPanel({ viewId, width, height, children }: PanelProps) {
     if (!el) return;
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
-      camera.current = zoom(camera.current, WHEEL_FACTOR ** (e.deltaY / 100));
+      camera.set(zoom(camera.get(), WHEEL_FACTOR ** (e.deltaY / 100)));
       dismiss();
-      post({ type: "camera", ...camera.current });
+      post({ type: "camera", ...camera.get() });
     };
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => el.removeEventListener("wheel", onWheel);
-  }, [post, dismiss]);
+  }, [post, dismiss, camera]);
 
   // a point of the old size is elsewhere in the new picture
   useEffect(() => void dismiss(), [dismiss, width, height]);
@@ -200,8 +220,8 @@ export function RenderPanel({ viewId, width, height, children }: PanelProps) {
       tell({ ndc: [0, 0], x: width / 2, y: height / 2, surface });
     } else if (e.key === "Escape") {
       if (!dismiss()) return;
-    } else if (arrow) move(orbit(camera.current, ...arrow));
-    else if (factor !== undefined) move(zoom(camera.current, factor));
+    } else if (arrow) move(orbit(camera.get(), ...arrow));
+    else if (factor !== undefined) move(zoom(camera.get(), factor));
     else return;
     // the page does not scroll and the timeline does not step
     e.preventDefault();
@@ -223,7 +243,7 @@ export function RenderPanel({ viewId, width, height, children }: PanelProps) {
     // until then x and y stay where the press was
     if (!from.isDrag && Math.hypot(dx, dy) <= DRAG_PX) return;
     drag.current = { x: e.clientX, y: e.clientY, isDrag: true };
-    move(orbit(camera.current, dx, dy));
+    move(orbit(camera.get(), dx, dy));
   };
   const onPointerUp = (e: PointerEvent<HTMLDivElement>) => {
     const from = drag.current;

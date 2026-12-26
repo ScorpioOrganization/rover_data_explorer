@@ -93,6 +93,9 @@ export function useVoxelState(
   const { data: info, error } = useQuery({
     queryKey: ["voxel-info", sessionKey, entry],
     queryFn: ({ signal }) => fetchVoxelInfo(sessionKey as string, entry as string, signal),
+    // it is asked for again after an ingest: a new object then, also when it says the same, so that
+    // the source is sent again and the map of the new cache is fetched
+    structuralSharing: false,
     enabled: sessionKey !== null && entry !== null,
   });
   const { track, isWaiting } = useTrack(ctx);

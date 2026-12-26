@@ -127,6 +127,12 @@ describe("scene incomplete handling", () => {
     expect(screen.getAllByRole("status")).toEqual([banner()]);
   });
 
+  it("says that the map got too large to be stored", async () => {
+    await setup([]);
+    tell({ state: "invalid", reason: "map_too_large", t0Ns: at(4), t1Ns: at(6) });
+    expect(banner()).toHaveTextContent("the voxel map got too large to be stored");
+  });
+
   it("forgets the 409 of a stretch the playhead left", async () => {
     await setup();
     seek(15);

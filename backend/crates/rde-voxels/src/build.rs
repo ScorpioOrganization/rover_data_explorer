@@ -18,7 +18,9 @@ use crate::index::{
 use crate::lod::{Level, effective_levels, voxels_of};
 use crate::replay::{Replay, ReplayObserver, Segment, ValidityInterval};
 use crate::store::{BlockStore, FullGroups};
-use crate::wire::{BlockKey, UpdateKind, VoxelError, VoxelUpdate, WIRE_BLOCK_BYTES};
+use crate::wire::{
+    BlockKey, MAX_PAYLOAD_BYTES, UpdateKind, VoxelError, VoxelUpdate, WIRE_BLOCK_BYTES,
+};
 
 /// zstd level of the keyframes.
 const KEYFRAME_LEVEL: i32 = 3;
@@ -142,6 +144,8 @@ impl Seen {
 struct Writer<'a> {
     dir: &'a Path,
     config: &'a VoxelConfig,
+    /// Most bytes of a keyframe, uncompressed.
+    max_keyframe_bytes: usize,
     deltas: Deltas,
     /// The `deltas.bin` of the coarser levels, by level.
     lod_deltas: BTreeMap<u8, Deltas>,
@@ -155,6 +159,8 @@ struct Writer<'a> {
     last_keyframe: Option<(Vec<usize>, i64)>,
     /// The latest keyframe is older than the map of its time and is written again.
     pending: Option<Stamp>,
+    /// A keyframe was due that the map does not fit; the replay has to break there.
+    too_large: bool,
     /// Keyframe files written, rewrites included.
     writes: u64,
     /// Changed blocks since the latest keyframe.
@@ -246,8 +252,24 @@ impl Writer<'_> {
         }
     }
 
-    /// Writes the keyframe of every level.
+    /// Writes the keyframe of every level, or none and sets `too_large`.
     fn write_keyframe(&mut self, stamp: Stamp, store: &BlockStore) -> Result<(), VoxelError> {
+        let coarse = self
+            .levels
+            .iter()
+            .map(|(lod, level)| (*lod, level.coarse()));
+        let maps: Result<Vec<_>, VoxelError> = std::iter::once((0, store))
+            .chain(coarse)
+            .map(|(lod, map)| Ok((lod, map.full_groups(self.max_keyframe_bytes)?)))
+            .collect();
+        let maps = match maps {
+            Err(VoxelError::TooBig(bytes)) => {
+                tracing::warn!("the voxel map is too large for a keyframe: {bytes} bytes");
+                self.too_large = true;
+                return Ok(());
+            }
+            maps => maps?,
+        };
         // A keyframe of the same time is replaced, files and rows.
         match self.last_keyframe.take() {
             Some((rows, t_ns)) if t_ns == stamp.t_ns => {
@@ -258,14 +280,8 @@ impl Writer<'_> {
             _ => self.keyframes += 1,
         }
         self.writes += 1;
-        let coarse = self
-            .levels
-            .iter()
-            .map(|(lod, level)| (*lod, level.coarse()));
-        let maps = std::iter::once((0, store)).chain(coarse);
         let mut rows = Vec::new();
-        for (lod, map) in maps {
-            let groups = map.full_groups()?;
+        for (lod, groups) in maps {
             let path = keyframe_path(self.dir, lod, stamp.t_ns);
             let len = write_compressed(&path, &groups).map_err(|e| cache_error(&path, e))?;
             rows.push(self.rows.len());
@@ -275,7 +291,7 @@ impl Writer<'_> {
                 sequence: stamp.sequence,
                 session: stamp.session,
                 len,
-                blocks: map.len_blocks() as u32,
+                blocks: groups.len_blocks() as u32,
                 segment: stamp.segment,
             }));
         }
@@ -376,6 +392,8 @@ impl ReplayObserver for Writer<'_> {
         {
             self.error = Some(e);
         }
+        // the history breaks here in any case
+        self.too_large = false;
     }
 
     fn segment_started(&mut self, segment: &Segment) {
@@ -411,15 +429,16 @@ pub fn build(
     entry: &str,
     config: &VoxelConfig,
 ) -> Result<BuildReport, VoxelError> {
-    build_counting(updates, session_dir, entry, config).map(|(report, _)| report)
+    build_counting(updates, session_dir, entry, config, MAX_PAYLOAD_BYTES).map(|(report, _)| report)
 }
 
-/// [`build`], also counting the keyframe files written.
+/// [`build`] with another limit of the keyframes, also counting the keyframe files written.
 fn build_counting(
     updates: impl Iterator<Item = Result<VoxelUpdate, VoxelError>>,
     session_dir: &Path,
     entry: &str,
     config: &VoxelConfig,
+    max_keyframe_bytes: usize,
 ) -> Result<(BuildReport, u64), VoxelError> {
     let dir = voxel_dir(session_dir, entry);
     let keyframes = dir.join(KEYFRAMES_DIR);
@@ -435,6 +454,7 @@ fn build_counting(
     let mut writer = Writer {
         dir: &dir,
         config,
+        max_keyframe_bytes,
         deltas: Deltas::create(&dir)?,
         lod_deltas: BTreeMap::new(),
         levels: Vec::new(),
@@ -444,6 +464,7 @@ fn build_counting(
         rows: Vec::new(),
         last_keyframe: None,
         pending: None,
+        too_large: false,
         writes: 0,
         changed: 0,
         segments: 0,
@@ -462,8 +483,10 @@ fn build_counting(
                 last_ns = Some(update.t_ns);
                 if writer.pending.is_some_and(|p| p.t_ns < update.t_ns) {
                     writer.flush(replay.store())?;
+                    break_if_too_large(&mut replay, &mut writer);
                 }
                 replay.push(&update, &mut writer);
+                break_if_too_large(&mut replay, &mut writer);
             }
             Err(e) => {
                 if unreadable.is_none() {
@@ -482,6 +505,7 @@ fn build_counting(
         return Err(e);
     }
     writer.flush(replay.store())?;
+    break_if_too_large(&mut replay, &mut writer);
     writer.deltas.flush()?;
     for deltas in writer.lod_deltas.values_mut() {
         deltas.flush()?;
@@ -530,6 +554,13 @@ fn build_counting(
     Ok((report, writer.writes))
 }
 
+/// Ends the valid stretch at the last update when the map does not fit its keyframe.
+fn break_if_too_large(replay: &mut Replay, writer: &mut Writer) {
+    if std::mem::take(&mut writer.too_large) {
+        replay.map_too_large(writer);
+    }
+}
+
 /// Voxel counts per level and extent of the final map `store` with the coarser maps `coarse`.
 fn final_map(
     store: &BlockStore,
@@ -573,7 +604,10 @@ fn final_map(
 mod tests {
     use super::*;
     use crate::VoxelIndex;
+    use crate::reader::{StateError, VoxelReader};
+    use crate::replay::InvalidReason;
     use crate::testing::HistoryBuilder;
+    use crate::wire::WIRE_GROUP_BYTES;
 
     fn state(index: &VoxelIndex, t_ns: i64) -> BlockStore {
         let keyframe = index.keyframe_at(0, t_ns).expect("valid");
@@ -624,8 +658,9 @@ mod tests {
     fn counted(history: &HistoryBuilder) -> (tempfile::TempDir, u64, VoxelIndex) {
         let dir = tempfile::tempdir().unwrap();
         let updates = history.build().into_iter().map(Ok);
+        let config = VoxelConfig::default();
         let (_, writes) =
-            build_counting(updates, dir.path(), "v", &VoxelConfig::default()).unwrap();
+            build_counting(updates, dir.path(), "v", &config, MAX_PAYLOAD_BYTES).unwrap();
         let index = VoxelIndex::open(&voxel_dir(dir.path(), "v")).unwrap();
         (dir, writes, index)
     }
@@ -660,6 +695,99 @@ mod tests {
         assert_eq!(index.keyframe_at(0, 40).unwrap().blocks, 0);
         let first = index.all_keyframes()[0].clone();
         assert_eq!((first.t_ns, first.blocks), (20, 100));
+    }
+
+    /// Builds `history` with a keyframe after every DELTA, none of them over two FULL groups, and
+    /// gives the stretches of the validity as `(t0_ns, t1_ns, reason)`.
+    #[allow(clippy::type_complexity)]
+    fn limited(
+        history: &HistoryBuilder,
+    ) -> (
+        tempfile::TempDir,
+        Vec<(i64, i64, Option<InvalidReason>)>,
+        VoxelIndex,
+    ) {
+        let dir = tempfile::tempdir().unwrap();
+        let config = VoxelConfig {
+            keyframe_changed_blocks: 1,
+            ..VoxelConfig::default()
+        };
+        let updates = history.build().into_iter().map(Ok);
+        let (report, _) =
+            build_counting(updates, dir.path(), "v", &config, 2 * WIRE_GROUP_BYTES).unwrap();
+        let index = VoxelIndex::open(&voxel_dir(dir.path(), "v")).unwrap();
+        assert_eq!(index.validity(), report.validity);
+        let stretches = report
+            .validity
+            .iter()
+            .map(|v| (v.t0_ns, v.t1_ns, v.reason))
+            .collect();
+        (dir, stretches, index)
+    }
+
+    #[test]
+    fn a_map_over_the_limit_ends_the_valid_stretch_and_keeps_what_is_there() {
+        let mut h = HistoryBuilder::new();
+        // every one of the first four blocks is in a group of its own
+        h.full(10, 0, &[(0, 0, 0, 1)])
+            .delta(20, 1, &[(64, 0, 0, 1)])
+            .delta(30, 2, &[(128, 0, 0, 1)])
+            .delta(40, 3, &[(192, 0, 0, 1)])
+            .full(50, 4, &[(0, 0, 0, 1)])
+            .delta(60, 5, &[(4, 0, 0, 1)]);
+        let (_dir, stretches, index) = limited(&h);
+        assert_eq!(
+            stretches,
+            [
+                (10, 30, None),
+                (30, 50, Some(InvalidReason::MapTooLarge)),
+                (50, 61, None),
+            ]
+        );
+        assert_eq!(state(&index, 10).len_blocks(), 1);
+        assert_eq!(state(&index, 29).len_blocks(), 2);
+        assert!(index.keyframe_at(0, 30).is_none());
+        assert_eq!(state(&index, 60).len_blocks(), 2);
+    }
+
+    #[test]
+    fn a_noted_keyframe_over_the_limit_ends_the_valid_stretch_too() {
+        let mut h = HistoryBuilder::new();
+        // the keyframe of time 20 is written again once the last update of that time is known
+        h.full(10, 0, &[(0, 0, 0, 1)])
+            .delta(20, 1, &[(64, 0, 0, 1)])
+            .delta(20, 2, &[(128, 0, 0, 1)]);
+        let too_large = Some(InvalidReason::MapTooLarge);
+        // at the end of the history
+        let (_dir, stretches, index) = limited(&h);
+        assert_eq!(stretches, [(10, 20, None), (20, 21, too_large)]);
+        assert_eq!(state(&index, 19).len_blocks(), 1);
+        // before the next update
+        h.delta(30, 3, &[(0, 4, 0, 1)]);
+        let (_dir, stretches, _) = limited(&h);
+        assert_eq!(stretches, [(10, 20, None), (20, 31, too_large)]);
+        // when the history breaks: the break is told, and the map after it is good
+        let mut h = HistoryBuilder::new();
+        h.full(10, 0, &[(0, 0, 0, 1)])
+            .delta(20, 1, &[(64, 0, 0, 1)])
+            .delta(20, 2, &[(128, 0, 0, 1)])
+            .session(2)
+            .full(20, 0, &[(0, 0, 0, 1)])
+            .delta(40, 1, &[(4, 0, 0, 1)]);
+        let (_dir, stretches, index) = limited(&h);
+        assert_eq!(stretches, [(10, 20, None), (20, 41, None)]);
+        assert_eq!(state(&index, 40).len_blocks(), 2);
+    }
+
+    #[test]
+    fn a_first_map_over_the_limit_has_no_state() {
+        let mut h = HistoryBuilder::new();
+        h.full(10, 0, &[(0, 0, 0, 1), (64, 0, 0, 1), (128, 0, 0, 1)])
+            .delta(20, 1, &[(0, 4, 0, 1)]);
+        let (dir, stretches, _) = limited(&h);
+        assert_eq!(stretches, [(10, 21, Some(InvalidReason::MapTooLarge))]);
+        let reader = VoxelReader::open(dir.path(), "v").unwrap();
+        assert_eq!(reader.final_state(0, None), Err(StateError::NoData));
     }
 
     #[test]

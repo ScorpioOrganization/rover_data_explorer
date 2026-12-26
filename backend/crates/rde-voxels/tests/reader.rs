@@ -318,6 +318,33 @@ fn probe_reports_presence_and_first_seen() {
 }
 
 #[test]
+fn a_probe_finds_what_the_map_holds() {
+    let mut h = HistoryBuilder::new();
+    // blocks at both sides of 0, each with its first and its last voxel
+    let ends = 1 | 1 << 31;
+    h.full(0, 0, &[(0, 0, 0, ends), (-4, -4, -2, ends)]).delta(
+        S,
+        1,
+        &[(4, 0, 0, ends), (-4, 0, 0, ends)],
+    );
+    let (_dir, reader) = reader(&h);
+    let map = voxels(&reader.state_at(&query(S)).unwrap().full_bytes);
+    assert_eq!(map.len(), 8);
+    for x in -6..10 {
+        for y in -6..6 {
+            for z in -4..4 {
+                // near both ends of the voxel
+                for inside in [0.05, 0.95] {
+                    let at = [x, y, z].map(|c| (f64::from(c) + inside) * 0.02);
+                    let probe = reader.probe(S, at).unwrap();
+                    assert_eq!(probe.present, map.contains(&[x, y, z]), "{at:?}");
+                }
+            }
+        }
+    }
+}
+
+#[test]
 fn voxels_of_the_first_map_of_a_segment_are_seen_at_its_start() {
     let mut h = HistoryBuilder::new();
     h.full(10 * S, 0, &[(0, 0, 0, 1), (4, 0, 0, 1)])

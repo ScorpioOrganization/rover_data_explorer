@@ -22,7 +22,7 @@
     "compare": {
       "too_large": "Compare mode is off: the map of the end of the session does not fit beside the map of the playhead. Turn the comparison off and on to try again.",
       "invalid": "Compare mode is off: the voxel map at the end of the session is incomplete.",
-      "failed": "Compare mode is off: {{reason}}"
+      "failed": "Compare mode is off: {{reason}} Turn the comparison off and on to try again."
     },
     "refuse": {
       "color": "The driven path is coloured by a number or by Time"
@@ -89,6 +89,7 @@
         "new_session": "the voxel mapper was restarted and has not sent the whole map yet",
         "resolution_mismatch": "the voxel edge changed and the whole map has not been sent yet",
         "decode_error": "a message of the voxel map could not be read",
+        "map_too_large": "the voxel map got too large to be stored",
         "no_data": "it is after the last voxel message of the session"
       }
     }

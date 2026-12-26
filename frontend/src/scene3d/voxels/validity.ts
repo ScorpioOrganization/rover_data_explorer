@@ -28,6 +28,7 @@ export const REASON_KEYS: Partial<Record<string, string>> = {
   new_session: i18nKey.t("scene3d.incomplete.reason.new_session"),
   resolution_mismatch: i18nKey.t("scene3d.incomplete.reason.resolution_mismatch"),
   decode_error: i18nKey.t("scene3d.incomplete.reason.decode_error"),
+  map_too_large: i18nKey.t("scene3d.incomplete.reason.map_too_large"),
   no_data: i18nKey.t("scene3d.incomplete.reason.no_data"),
 };
 

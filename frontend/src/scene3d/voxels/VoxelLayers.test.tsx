@@ -1,13 +1,15 @@
+import { QueryClientProvider } from "@tanstack/react-query";
 import { act, render, screen } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useSessionStore } from "../../app/stores/sessionStore";
 import { useTimeStore } from "../../app/stores/timeStore";
+import { createQueryClient } from "../../data/queryClient";
 import type { ViewSpec } from "../../model/generated/ViewSpec";
 import type { VoxelInfo } from "../../model/generated/VoxelInfo";
 import { arrowResponse, arrowTable, f64, i64 } from "../../test/arrow";
 import { apiErrorResponse, mockFetch, type FetchCall } from "../../test/fetchMock";
 import { voxelCtx } from "../../test/voxels";
-import { withQueryClient } from "../../test/withQueryClient";
 import { scene3dDefaults } from "../../views/scene3d/mark3d";
 import { SCENE3D_SETTINGS } from "../config";
 import type { ErrorCode, WorkerRequest } from "../protocol";
@@ -57,7 +59,11 @@ function setup(
   const node = (s: ViewSpec, status: "loading" | "ready" = "ready") => (
     <VoxelLayers spec={s} ctx={ctx} scene={{ status, post, onModule, clearError }} />
   );
-  const view = render(withQueryClient(node(spec, "loading")));
+  const client = createQueryClient();
+  const inClient = (child: ReactNode) => (
+    <QueryClientProvider client={client}>{child}</QueryClientProvider>
+  );
+  const view = render(inClient(node(spec, "loading")));
   const requests = () =>
     posted.map((r) => {
       if (r.type !== "module" || r.name !== "voxels") throw new Error(`odd message ${r.type}`);
@@ -65,11 +71,12 @@ function setup(
     });
   return {
     calls,
+    client,
     clearError,
     spec,
     requests,
     shows: () => requests().filter((r): r is VoxelShow => r.type === "show"),
-    ready: () => view.rerender(withQueryClient(node(spec))),
+    ready: () => view.rerender(inClient(node(spec))),
     tell: (s: VoxelStatus | VoxelCompare) => act(() => listeners.forEach((l) => l(s))),
     unmount: view.unmount,
   };
@@ -108,7 +115,7 @@ describe("voxel layers of the page", () => {
     w.tell({ type: "compare", problem: "invalid" });
     expect(screen.getByText(off).textContent).toContain("incomplete");
     w.tell({ type: "compare", problem: "internal" });
-    expect(screen.getByText(off)).toBeTruthy();
+    expect(screen.getByText(off).textContent).toContain("Turn the comparison off and on");
     w.tell({ type: "compare", problem: null });
     expect(screen.queryByText(off)).toBeNull();
   });
@@ -132,6 +139,19 @@ describe("voxel layers of the page", () => {
         compareFinal: false,
       },
     ]);
+  });
+
+  it("sends the source again after a re-ingest, also when the map info is the same", async () => {
+    // what is cached for good is loaded again when the ingest of the session finishes
+    const w = await started();
+    const sources = () => w.requests().filter((r) => r.type === "source");
+    expect(sources()).toHaveLength(1);
+    await act(() => w.client.invalidateQueries({ queryKey: ["voxel-info", "k"] }));
+    await settle();
+    expect(w.calls.filter((c) => c.path === `${VOXELS}/info`)).toHaveLength(2);
+    expect(sources()).toEqual(Array(2).fill(sources()[0]));
+    // followed by the map to draw
+    expect(w.requests().at(-1)).toMatchObject({ type: "show", tNs: T0 + 3 * S });
   });
 
   it("asks for the poses of the whole session, the last record included", async () => {

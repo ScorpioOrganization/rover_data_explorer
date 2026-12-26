@@ -25,13 +25,16 @@ export const SCENE3D_SETTINGS = {
   maxDeltaSpanS: 120,
   /** How much the final map of compare mode covers what is behind it, from 0 to 1. */
   compareOpacity: 0.35,
-  /** Colours (and layers) of the voxels by the time first seen; at most 61. */
-  timeBuckets: 32,
+  /** Colours (and layers) of the voxels by the time first seen; at most 61. Each is a request the
+   * server works on for seconds when the map is large (docs/measurements.md). */
+  timeBuckets: 8,
   /** How many of them are fetched at the same time. The server reads voxels for query.pool_size
    * requests at once, all sessions and tabs together: 4, or 2 with little memory. */
   timeBucketRequests: 2,
-  /** While playing with these colours the map is fetched again at most this often, in ms. */
-  timeModeRefreshMs: 5_000,
+  /** How often a request for voxels is sent again after the connection was lost or the server failed. */
+  requestRetries: 2,
+  /** How long to wait before that, in ms. */
+  requestRetryMs: 500,
   /** Most points of the driven path line; a longer path is thinned. */
   maxPathPoints: 20_000,
 } as const;

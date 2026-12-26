@@ -27,7 +27,8 @@ impl IngestError {
     /// (a table could not be written), `ingest_cancelled`, else `internal`.
     ///
     /// A voxel cache that cannot be written is none of these: the ingest succeeds and the entry
-    /// has the warning `voxel_cache_failed`. Ingesting the session again rebuilds it.
+    /// has the warning `voxel_cache_failed`. Ingest in the UI (`POST /sessions/{key}/ingest`)
+    /// builds it again; `rde ingest` does not, it answers `cache hit` for such a session.
     pub fn code(&self) -> &'static str {
         use rde_formats::FormatError;
         match self {

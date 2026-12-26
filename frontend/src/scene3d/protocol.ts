@@ -41,8 +41,20 @@ export type ErrorCode =
 
 export type WorkerEvent =
   | { type: "ready" }
-  /** detail: the text of the exception, for the console only; id: of the export that failed. */
-  | { type: "error"; code: ErrorCode; fatal: boolean; detail?: string; id?: number }
+  /**
+   * detail: the text of the exception, for the console only; id: of the export that failed; module:
+   * the scene module that failed.
+   */
+  | {
+      type: "error";
+      code: ErrorCode;
+      fatal: boolean;
+      detail?: string;
+      id?: number;
+      module?: string;
+    }
+  /** The module works again after its "request_failed". */
+  | { type: "recovered"; module: string }
   /**
    * uploadedChunks: chunks uploaded to layers 0 (coarse) and 1 (detail) since their last replace;
    * a chunk that a delta uploads again counts again.

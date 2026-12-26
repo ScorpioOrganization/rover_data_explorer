@@ -322,6 +322,7 @@ class Robot {
     this.watch();
     this.api.invalidate();
     this.tell({ state: "shown", tNs, position });
+    this.api.recovered();
   }
 
   private hide(): void {

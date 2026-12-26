@@ -21,6 +21,8 @@ pub enum InvalidReason {
     ResolutionMismatch,
     /// A payload that cannot be decoded.
     DecodeError,
+    /// The map does not fit a keyframe.
+    MapTooLarge,
 }
 
 impl InvalidReason {
@@ -32,6 +34,7 @@ impl InvalidReason {
             Self::NewSession => "new_session",
             Self::ResolutionMismatch => "resolution_mismatch",
             Self::DecodeError => "decode_error",
+            Self::MapTooLarge => "map_too_large",
         }
     }
 }
@@ -189,6 +192,15 @@ impl Replay {
         if let Some(open) = &self.open {
             let (session, resolution) = (open.session, open.resolution);
             self.invalidate(session, resolution, InvalidReason::DecodeError, observer);
+        }
+    }
+
+    /// Tells the replay that the map after the last applied message is too large to be kept: the
+    /// history is broken from that message on.
+    pub(crate) fn map_too_large(&mut self, observer: &mut dyn ReplayObserver) {
+        if let Some(open) = &self.open {
+            let (session, resolution) = (open.session, open.resolution);
+            self.invalidate(session, resolution, InvalidReason::MapTooLarge, observer);
         }
     }
 

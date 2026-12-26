@@ -291,7 +291,7 @@ test("time first seen colours the same voxels by their age", async ({ page, requ
   await seek(page, 15.5);
   await shownAfter(page, "final");
   const seen = asked("state").filter((u) => u.searchParams.has("seen_from"));
-  expect(seen.length).toBeGreaterThan(10);
+  expect(seen.length).toBeGreaterThan(2);
   await exportAs(page, "time");
   const time = await picture(page, "time");
 
@@ -303,8 +303,9 @@ test("time first seen colours the same voxels by their age", async ({ page, requ
   // each colour has a mesh of its own, so single pixels on the seams of large faces differ; a
   // voxel covers about 50 pixels
   expect(a.filter((v, i) => v !== b[i]).length).toBeLessThan(30);
-  // one tint for each second something new was seen in, shaded by the side of the voxel
-  expect(new Set(time).size).toBeGreaterThan(20);
+  // the background, and a tint for each of the four stretches that began (`timeBuckets`), shaded by
+  // the three sides in view
+  expect(new Set(time).size).toBeGreaterThan(1 + 3 * 3);
   expect(errors).toEqual([]);
 });
 
