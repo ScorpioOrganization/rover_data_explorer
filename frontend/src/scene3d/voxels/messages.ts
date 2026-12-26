@@ -6,7 +6,7 @@ import type { CropBox } from "./lod";
 
 export const VOXEL_MODULE = "voxels";
 
-export type ColorMode = "height" | "time";
+export type ColorMode = "height" | "distance" | "time";
 
 /** The map to draw. */
 export interface VoxelShow {

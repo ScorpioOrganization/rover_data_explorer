@@ -153,48 +153,53 @@ Layout and builder decisions: [0010](../decisions/0010-docking-layout-shelves-bu
 
 ### Views
 
-| View | Behaviour |
-|---|---|
-| Time series | several fields, each drawn at its own topic's times, up to four Y axes (left, right, second left, second right): a field added to Y goes to the axis of its unit, the chip menu moves it, an axis with one line has its colour, and outer axes that would leave the plot less than half of the width are left out with a note; legend toggles, crosshair tooltip with the previous sample of every topic within its hold (with time bins the value of the bin; a count has no unit), condition bands, drag to zoom; the margins grow with the axis labels, and two fields with the same split values get different colours while the palette lasts |
-| Table | one topic, virtual scrolling, sort, per column filters (`<-80`, text), click a row for the raw record drawer (indented tree as recorded) |
-| Events and states | shelves Y, Tooltip (several fields; the hover tooltip shows the value each had at the start of the event, or "no sample" beyond its hold) and Filter; one lane per field (enum, bool, text, integer; fields of message arrays have no events), its name in a label column of at most about 40 % of the view width (a longer name is cut at its start, the hover tooltip shows it whole): state fields as coloured bands with names, counters and errors as markers (errors red, warnings amber), click to move the playhead; arrow keys choose an item and Enter moves the playhead to it; Style hides and orders lanes (a removed field forgets its lane settings; a hidden lane is not requested and not exported; with every lane hidden the view says so) |
-| Summary | tiles with min, max, mean, count, time in state, for chosen fields, over the window |
-| Map 2D | ground plane x and y of `map` (metres, equal scale): path coloured by any field, heatmap bins with aggregation and cell size, goals, planned paths, base, robot at playhead, colour bar, scale bar, area brush |
-| Scatter, bar, histogram | any fields including Time; binning and aggregation; split by field: the 15 values with the most samples and one group Other for the rest; the legend of a scatter hides and shows split values and the view keeps the choice, the legend of bars only names them |
-| 3D scene | voxel map at playhead or final, coarse level for the whole area and full detail in a crop box, colour by height or time first seen, robot, path, markers, click a voxel for details, play along the timeline, compare with the end of the session, PNG export. Needs a session with voxels and WebGPU; without WebGPU it explains why and offers Map 2D |
+| View                    | Behaviour                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Time series             | several fields, each drawn at its own topic's times, up to four Y axes (left, right, second left, second right): a field added to Y goes to the axis of its unit, the chip menu moves it, an axis with one line has its colour, and outer axes that would leave the plot less than half of the width are left out with a note; legend toggles, crosshair tooltip with the previous sample of every topic within its hold (with time bins the value of the bin; a count has no unit), condition bands, drag to zoom; the margins grow with the axis labels, and two fields with the same split values get different colours while the palette lasts                                                                                                            |
+| Table                   | one topic, virtual scrolling, sort, per column filters (`<-80`, text), click a row for the raw record drawer (indented tree as recorded)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| Events and states       | shelves Y, Tooltip (several fields; the hover tooltip shows the value each had at the start of the event, or "no sample" beyond its hold) and Filter; one lane per field (enum, bool, text, integer; fields of message arrays have no events), its name in a label column of at most about 40 % of the view width (a longer name is cut at its start, the hover tooltip shows it whole): state fields as coloured bands with names, counters and errors as markers (errors red, warnings amber), click to move the playhead; arrow keys choose an item and Enter moves the playhead to it; Style hides and orders lanes (a removed field forgets its lane settings; a hidden lane is not requested and not exported; with every lane hidden the view says so) |
+| Summary                 | tiles with min, max, mean, count, time in state, for chosen fields, over the window                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| Map 2D                  | ground plane x and y of `map` (metres, equal scale): path coloured by any field, heatmap bins with aggregation and cell size, goals, planned paths, base, robot at playhead, colour bar, scale bar, area brush                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| Scatter, bar, histogram | any fields including Time; binning and aggregation; split by field: the 15 values with the most samples and one group Other for the rest; the legend of a scatter hides and shows split values and the view keeps the choice, the legend of bars only names them                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| 3D scene                | voxel map at playhead or final, coarse level for the whole area and full detail in a crop box, colour by height or time first seen, robot, path, markers, click a voxel for details, play along the timeline, compare with the end of the session, PNG export. Needs a session with voxels and WebGPU; without WebGPU it explains why and offers Map 2D                                                                                                                                                                                                                                                                                                                                                                                                       |
 
 #### 3D scene settings
 
 Fixed settings of the scene (`frontend/src/scene3d/config.ts`):
 
-| Setting | Value | Meaning |
-|---|---|---|
-| `coarseBudgetVoxels` | 3 000 000 | most voxels of the coarse map of the whole area |
-| `detailBudgetVoxels` | 8 000 000 | most voxels of the full detail crop box; the box shrinks to keep to it |
-| `cropEdgeM` | 12 | edge of the crop box in metres that a new view starts with |
-| `cropRefetchMargin` | 0.25 | outer part of the crop box; the box is fetched again around the robot when the robot leaves the inner 75 percent of its edges |
-| `scrubDebounceMs` | 150 | how long the playhead rests before the map of its time is fetched, in ms |
-| `playbackStepMs` | 250 | while playing, the map follows the playhead at most this often, in ms |
-| `playbackLagS` | 1 | while playing, a map this much recorded time behind the playhead counts as current, in s |
-| `staleNoteDelayMs` | 500 | how long the map of another time is shown before a note says so, in ms |
-| `maxDeltaSpanS` | 120 | longest stretch of recorded time that is caught up with deltas, in s; beyond it the map is fetched whole |
-| `compareOpacity` | 0.35 | how much the final map of compare mode covers what is behind it, from 0 to 1 |
-| `timeBuckets` | 8 | colours (and layers) of the voxels by the time first seen; at most 61; each is a request the server works on for seconds when the map is large |
-| `timeBucketRequests` | 2 | how many of them are fetched at the same time; the server reads voxels for `query.pool_size` requests at once |
-| `requestRetries` | 2 | how often a request for voxels is sent again after the connection was lost or the server failed (5xx) |
-| `requestRetryMs` | 500 | how long to wait before that, in ms |
-| `maxPathPoints` | 20 000 | most points of the driven path; a longer path is thinned |
+| Setting              | Value     | Meaning                                                                                                                                        |
+| -------------------- | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `coarseBudgetVoxels` | 3 000 000 | most voxels of the coarse map of the whole area                                                                                                |
+| `detailBudgetVoxels` | 8 000 000 | most voxels of the full detail crop box; the box shrinks to keep to it                                                                         |
+| `cropEdgeM`          | 12        | edge of the crop box in metres that a new view starts with                                                                                     |
+| `cropRefetchMargin`  | 0.25      | outer part of the crop box; the box is fetched again around the robot when the robot leaves the inner 75 percent of its edges                  |
+| `scrubDebounceMs`    | 150       | how long the playhead rests before the map of its time is fetched, in ms                                                                       |
+| `playbackStepMs`     | 250       | while playing, the map follows the playhead at most this often, in ms                                                                          |
+| `playbackLagS`       | 1         | while playing, a map this much recorded time behind the playhead counts as current, in s                                                       |
+| `playbackHoldMs`     | 3000      | while playing, a robot that lags and was not drawn again for this long is taken away, in ms                                                    |
+| `staleNoteDelayMs`   | 500       | how long the map of another time is shown before a note says so, in ms                                                                         |
+| `maxDeltaSpanS`      | 120       | longest stretch of recorded time that is caught up with deltas, in s; beyond it the map is fetched whole                                       |
+| `compareOpacity`     | 0.35      | how much the final map of compare mode covers what is behind it, from 0 to 1                                                                   |
+| `timeBuckets`        | 8         | colours (and layers) of the voxels by the time first seen; at most 61; each is a request the server works on for seconds when the map is large |
+| `timeBucketRequests` | 2         | how many of them are fetched at the same time; the server reads voxels for `query.pool_size` requests at once                                  |
+| `requestRetries`     | 2         | how often a request for voxels is sent again after the connection was lost or the server failed (5xx)                                          |
+| `requestRetryMs`     | 500       | how long to wait before that, in ms                                                                                                            |
+| `maxPathPoints`      | 20 000    | most points of the driven path; a longer path is thinned                                                                                       |
 
 Settings a view keeps (`style` of a `scene3d` ViewSpec):
 
-| Key | Values (new view) | Meaning |
-|---|---|---|
-| `colorMode` | `height` (default), `time` | voxel colour by height or by the time first seen |
-| `mapTime` | `playhead` (default), `final` | the map at the playhead or at the end of the session |
-| `compareFinal` | `false` (default), `true` | compare mode: the final map translucent over the map of the playhead |
-| `showRobot`, `showPath`, `showMarkers` | `true` | what is drawn over the map |
-| `cropEdgeM` | 12 | edge of the full detail crop box in metres |
-| `tabOf` | id of another view (not set) | the template layout puts this view behind that one as a tab; read only when a template is applied ([templates.md](../templates.md)) |
+| Key                                    | Values (new view)                      | Meaning                                                                                                                             |
+| -------------------------------------- | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `colorMode`                            | `height` (default), `distance`, `time` | voxel colour by height, by the distance from the camera or by the time first seen                                                   |
+| `mapTime`                              | `playhead` (default), `final`          | the map at the playhead or at the end of the session                                                                                |
+| `compareFinal`                         | `false` (default), `true`              | compare mode: the final map translucent over the map of the playhead                                                                |
+| `showRobot`, `showPath`, `showMarkers` | `true`                                 | what is drawn over the map                                                                                                          |
+| `cropEdgeM`                            | 12                                     | edge of the full detail crop box in metres                                                                                          |
+| `tabOf`                                | id of another view (not set)           | the template layout puts this view behind that one as a tab; read only when a template is applied ([templates.md](../templates.md)) |
+
+**Camera.** A drag turns the view around the pivot and the wheel zooms. A drag with the right or
+middle button, or with Shift, moves the pivot, as do Shift and the arrow keys. Home goes back to the
+starting view.
 
 **Inspector.** The section "3D view" sets the keys above: map time (playhead or end of the
 session), compare with the end of the session, colour, show robot, path and markers, and the edge of
@@ -327,8 +332,8 @@ excluded by conditions, alignment tolerance too small) and offers the fix.
 
 ## Mockups
 
-| Version | Content | Status |
-|---|---|---|
+| Version                             | Content                                                                                                                                                | Status           |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------- |
 | [mockups/v2](mockups/v2/index.html) | docking layout, shelves builder with wizard behind "New view", built-in Time field, open questions for the team; dashboard and notebook as later ideas | discussion draft |
 
 Open `index.html` directly from disk (no server needed). All data is fake.

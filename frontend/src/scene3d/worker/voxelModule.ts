@@ -156,6 +156,8 @@ class VoxelMap {
     if (request.type === "show") {
       const before = this.want;
       this.want = request;
+      // the time mode tints its layers, so either will do there
+      this.api.setHeightColoring(request.colorMode !== "distance");
       this.compareWith(request);
       // what is drawn may be the map of another time until this one is here
       if (this.toldState === "shown") this.tellShown();

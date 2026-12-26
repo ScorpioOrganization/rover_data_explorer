@@ -42,6 +42,23 @@ interface Scene {
   canvas: OffscreenCanvas;
   width: number;
   height: number;
+  /** Untinted voxels by height, else by distance. */
+  byHeight: boolean;
+}
+
+/** The whole configuration: what is left out goes back to the renderer's default. */
+function configure({
+  renderer,
+  width,
+  height,
+  byHeight,
+}: Omit<Scene, "r3v" | "layers" | "camera" | "canvas">) {
+  renderer.configure({
+    width,
+    height,
+    background_color: BACKGROUND,
+    terrain_coloring: { height_coloring_enabled: byHeight },
+  });
 }
 
 const detail = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -116,7 +133,7 @@ export function createRenderWorker(deps: WorkerDeps): (request: WorkerRequest) =
     const r3v = await deps.load(request.glueUrl, request.wasmUrl);
     deps.watchDeviceLoss(() => fail("device_lost"));
     const renderer = await r3v.WgpuRenderer.create_for_canvas(canvas);
-    renderer.configure({ width, height, background_color: BACKGROUND });
+    configure({ renderer, width, height, byHeight: true });
     renderer.set_frame_transform("map", ROS_TO_WORLD);
     renderer.create_grid({
       size: [GRID_SIZE_M, GRID_SIZE_M, 0],
@@ -139,7 +156,7 @@ export function createRenderWorker(deps: WorkerDeps): (request: WorkerRequest) =
       2 * MAX_DISTANCE,
     );
     const layers = new VoxelLayers(r3v, renderer);
-    scene = { r3v, renderer, layers, camera, canvas, width, height };
+    scene = { r3v, renderer, layers, camera, canvas, width, height, byHeight: true };
     deps.post({ type: "ready" });
     invalidate();
     queue.splice(0).forEach(handle);
@@ -150,6 +167,12 @@ export function createRenderWorker(deps: WorkerDeps): (request: WorkerRequest) =
     r3v: s.r3v,
     renderer: s.renderer,
     layers: s.layers,
+    setHeightColoring: (on) => {
+      if (s.byHeight === on) return;
+      s.byHeight = on;
+      configure(s);
+      invalidate();
+    },
     invalidate,
     viewProj: () => s.camera.get_state(s.width / s.height).view_proj,
     send: (payload) => deps.post({ type: "module", name, payload }),
@@ -160,18 +183,14 @@ export function createRenderWorker(deps: WorkerDeps): (request: WorkerRequest) =
   });
 
   function apply(s: Scene, request: WorkerRequest): void {
-    const { renderer, layers } = s;
+    const { layers } = s;
     switch (request.type) {
       case "init":
         return;
       case "resize":
         s.width = request.width;
         s.height = request.height;
-        renderer.configure({
-          width: s.width,
-          height: s.height,
-          background_color: BACKGROUND,
-        });
+        configure(s);
         break;
       case "camera":
         s.camera.look_at(request.target, request.distance, request.yawDeg, request.pitchDeg);

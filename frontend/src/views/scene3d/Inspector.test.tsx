@@ -75,6 +75,7 @@ function setup() {
     r3v: fake.r3v,
     renderer: fake.renderer,
     layers: new Layers(fake.r3v, fake.renderer),
+    setHeightColoring: vi.fn(),
     invalidate: () => {},
     send: () => {},
     report: (e) => {

@@ -40,3 +40,20 @@ export function orbit(s: OrbitState, dx: number, dy: number): OrbitState {
 export function zoom(s: OrbitState, factor: number): OrbitState {
   return { ...s, distance: clamp(s.distance * factor, MIN_DISTANCE, MAX_DISTANCE) };
 }
+
+/** The renderer's vertical field of view. */
+const FOV_Y_DEG = 45;
+
+/**
+ * The camera after its target was dragged by (dx, dy) screen pixels in a picture `heightPx` high:
+ * what is at the target's distance follows the pointer.
+ */
+export function pan(s: OrbitState, dx: number, dy: number, heightPx: number): OrbitState {
+  const perPx = (2 * s.distance * Math.tan((FOV_Y_DEG * Math.PI) / 360)) / heightPx;
+  const [yaw, pitch] = [(s.yawDeg * Math.PI) / 180, (s.pitchDeg * Math.PI) / 180];
+  // the camera's right and up in the world
+  const right = [Math.cos(yaw), 0, -Math.sin(yaw)];
+  const up = [-Math.sin(pitch) * Math.sin(yaw), Math.cos(pitch), -Math.sin(pitch) * Math.cos(yaw)];
+  const target = s.target.map((c, i) => c + (up[i]! * dy - right[i]! * dx) * perPx) as Vec3;
+  return { ...s, target };
+}

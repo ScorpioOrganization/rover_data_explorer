@@ -18,6 +18,8 @@ export const SCENE3D_SETTINGS = {
   playbackStepMs: 250,
   /** While playing, a map this much recorded time behind the playhead counts as current, in s. */
   playbackLagS: 1,
+  /** While playing, a robot that lags and was not drawn again for this long is taken away, in ms. */
+  playbackHoldMs: 3000,
   /** How long the map of another time is shown before a note says so, in ms. */
   staleNoteDelayMs: 500,
   /** Longest stretch of recorded time that is caught up with deltas, in s; beyond it the map is

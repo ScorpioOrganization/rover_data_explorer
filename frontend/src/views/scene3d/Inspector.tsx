@@ -56,6 +56,7 @@ export function Scene3dInspector({ spec, onChange }: InspectorProps<ViewSpec>) {
             value={colorMode}
             options={[
               { value: "height", label: t("scene3d.inspector.colorHeight") },
+              { value: "distance", label: t("scene3d.inspector.colorDistance") },
               { value: "time", label: t("scene3d.inspector.colorTime") },
             ]}
             onChange={(next) => set({ colorMode: next })}

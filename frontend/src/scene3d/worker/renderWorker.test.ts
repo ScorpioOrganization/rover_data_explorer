@@ -98,6 +98,23 @@ describe("render worker", () => {
     );
   });
 
+  it("colors by height until told otherwise, also after a resize", async () => {
+    let api: RendererApi | undefined;
+    const w = setup({ modules: { m: (a) => ((api = a), { handle: () => {} }) } });
+    const height = { terrain_coloring: { height_coloring_enabled: true } };
+    const distance = { terrain_coloring: { height_coloring_enabled: false } };
+    await w.start({ type: "module", name: "m", payload: null });
+    expect(w.renderer.configure).toHaveBeenLastCalledWith(expect.objectContaining(height));
+    api?.setHeightColoring(false);
+    expect(w.renderer.configure).toHaveBeenLastCalledWith(
+      expect.objectContaining({ ...distance, width: 320, height: 200 }),
+    );
+    w.send({ type: "resize", width: 100, height: 50 });
+    expect(w.renderer.configure).toHaveBeenLastCalledWith(
+      expect.objectContaining({ ...distance, width: 100, height: 50 }),
+    );
+  });
+
   it("moves the camera", async () => {
     const w = setup();
     await w.start();

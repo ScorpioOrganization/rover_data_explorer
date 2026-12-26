@@ -40,7 +40,7 @@ export function readVoxelStyle(style: ViewSpec["style"]): VoxelStyle {
   const s = (style ?? {}) as Record<string, unknown>;
   const edge = s.cropEdgeM;
   return {
-    colorMode: s.colorMode === "time" ? "time" : "height",
+    colorMode: s.colorMode === "time" || s.colorMode === "distance" ? s.colorMode : "height",
     isFinal: s.mapTime === "final",
     cropEdgeM:
       typeof edge === "number" && Number.isFinite(edge) && edge >= 0

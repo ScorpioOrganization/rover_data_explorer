@@ -84,7 +84,9 @@ function setup(routes: { state?: Answer; deltas?: Answer } = {}, of = info()) {
     "GET /api/v1/sessions/k/voxels/v/deltas":
       routes.deltas ?? (() => new Response(new Uint8Array())),
   });
+  const setHeightColoring = vi.fn();
   const module = voxelModule({
+    setHeightColoring,
     r3v: fake.r3v,
     renderer: fake.renderer,
     layers,
@@ -118,6 +120,7 @@ function setup(routes: { state?: Answer; deltas?: Answer } = {}, of = info()) {
   /** The layer numbers of the uploads. */
   const uploads = () => fake.renderer.update_geometry_layer.mock.calls.map((c) => c[0] as number);
   return {
+    setHeightColoring,
     ...fake,
     statuses,
     picks,
@@ -1027,6 +1030,16 @@ describe("voxel module", () => {
     });
     w.show(5 * S);
     await vi.waitFor(() => expect(w.report).toHaveBeenCalledWith(trap));
+  });
+});
+
+describe("voxel module, height and distance colors", () => {
+  it("tells the renderer which of the two to use", async () => {
+    const w = setup();
+    w.show(5 * S, { colorMode: "distance" });
+    expect(w.setHeightColoring).toHaveBeenLastCalledWith(false);
+    w.show(5 * S, { colorMode: "height" });
+    expect(w.setHeightColoring).toHaveBeenLastCalledWith(true);
   });
 });
 

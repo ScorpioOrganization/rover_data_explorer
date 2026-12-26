@@ -107,7 +107,13 @@ export interface Mesh {
 }
 
 export interface Renderer {
-  configure(configuration: { width: number; height: number; background_color?: Vec3 }): void;
+  configure(configuration: {
+    width: number;
+    height: number;
+    background_color?: Vec3;
+    /** Left out, the voxels are colored by the distance from the camera. */
+    terrain_coloring?: { height_coloring_enabled: boolean };
+  }): void;
   set_frame_transform(frame: string, transform: Pose): void;
   create_grid(description: GridDescription): number;
   create_line_strip(description: LineDescription): number;
@@ -157,6 +163,8 @@ export interface RendererApi {
   /** The voxel layers; the layer.* messages change the same ones. */
   layers: VoxelLayers;
   /** Draws a frame soon; call it after a change made outside of handle(). */
+  /** Colors untinted voxels by height, or else by the distance from the camera. */
+  setHeightColoring(on: boolean): void;
   invalidate(): void;
   /** The view projection of the picture, by columns (CameraState.view_proj). */
   viewProj(): ArrayLike<number>[];

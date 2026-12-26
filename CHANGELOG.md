@@ -2,6 +2,16 @@
 
 Versions of Rover Data Explorer (RDE). The plan of each milestone is in
 
+## Unreleased
+
+### Fixed
+
+- 3D scene: the point the camera turns around can be moved (drag with the right or middle button or
+  with Shift, Shift and the arrows; Home goes back).
+- 3D scene: the colour "Height" colours by height. It coloured by the distance from the camera,
+  which is now a choice of its own.
+- 3D scene: the robot no longer disappears while the session plays.
+
 ## 0.3.0 (2026-12-26)
 
 Third release (milestone M6): the 3D view with the voxel map over time, the robot and its path.

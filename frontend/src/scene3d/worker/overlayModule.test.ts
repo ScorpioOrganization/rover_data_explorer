@@ -73,6 +73,7 @@ function setup(
     r3v: fake.r3v,
     renderer: fake.renderer,
     layers: new VoxelLayers(fake.r3v, fake.renderer),
+    setHeightColoring: vi.fn(),
     invalidate,
     send: (s) => statuses.push(s as OverlayStatus),
     report,
