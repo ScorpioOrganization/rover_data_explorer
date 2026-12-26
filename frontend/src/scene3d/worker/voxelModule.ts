@@ -90,8 +90,6 @@ interface Drawn {
   lod: number;
   /** The crop box is left out because it did not fit. */
   isPartial: boolean;
-  /** performance.now() when it was fetched. */
-  fetchedAt: number;
 }
 
 /** Why there is no map to draw although the time has one. */
@@ -361,18 +359,14 @@ class VoxelMap {
 
   /**
    * Whether the buckets of an older time stay for now. Deltas do not tell which bucket a voxel
-   * belongs to, so in the time mode they are fetched again now and then.
+   * belongs to, and fetching them all takes the server too long to do it while playing.
    */
   private isKept({ info }: Source, want: VoxelShow, at: bigint | "final"): boolean {
     const { drawn } = this;
     if (!drawn || want.colorMode !== "time" || !want.playing) return false;
     if (at === "final" || drawn.at === "final") return false;
     const [from, to] = [Number(drawn.at), Number(at)];
-    return (
-      from <= to &&
-      performance.now() - drawn.fetchedAt < SETTINGS.timeModeRefreshMs &&
-      info.segments.some((s) => s.t0_ns <= from && to < s.t1_ns)
-    );
+    return from <= to && info.segments.some((s) => s.t0_ns <= from && to < s.t1_ns);
   }
 
   /** Brings the layers forward with deltas; false when the map has to be fetched instead. */
@@ -530,7 +524,6 @@ class VoxelMap {
           edgeM,
           lod: plan.coarse.lod,
           isPartial: edgeM === 0 && askedM > 0,
-          fetchedAt: performance.now(),
         };
       });
       if (problem === null) return null;
@@ -740,7 +733,6 @@ class VoxelMap {
         edgeM: 0,
         lod,
         isPartial: false,
-        fetchedAt: performance.now(),
       };
       this.compare.show(true);
       return null;

@@ -14,10 +14,10 @@ import type {
 import { VoxelLayers } from "./layers";
 import { voxelModule } from "./voxelModule";
 
-// a failed request is asked for again without a wait
+// a failed request is asked for again without a wait; the times below are made for 32 buckets
 vi.mock("../config", async (original) => {
   const { SCENE3D_SETTINGS: real } = await original<typeof import("../config")>();
-  return { SCENE3D_SETTINGS: { ...real, requestRetryMs: 0 } };
+  return { SCENE3D_SETTINGS: { ...real, requestRetryMs: 0, timeBuckets: 32 } };
 });
 
 const S = 1_000_000_000;
@@ -1129,30 +1129,27 @@ describe("voxel module, time color mode", () => {
     expect(w.report).not.toHaveBeenCalled();
   });
 
-  it("fetches the buckets again at intervals while playing, at once when it stops", async () => {
+  it("does not fetch the buckets again while playing, but once it stops", async () => {
     const w = setup({}, hour);
     w.show(3 * S, time);
     await w.shown(3 * S);
     const now = vi.spyOn(performance, "now");
     const start = performance.now();
-    now.mockReturnValue(start);
-    w.show(4 * S, { ...time, playing: true });
-    await pause();
+    // however long it plays
+    for (const at of [4, 6, 40]) {
+      now.mockReturnValue(start + at * 60_000);
+      w.show(at * S, { ...time, playing: true });
+      await pause();
+    }
     expect(w.states()).toHaveLength(2);
     expect(w.deltas()).toHaveLength(0);
     // the picture is still the one of 3 s
-    w.show(6 * S, { ...time, playing: true });
-    await pause();
-    expect(w.states()).toHaveLength(2);
     expect(w.statuses.at(-1)).toMatchObject({ tNs: 3 * S, isCurrent: false });
-    now.mockReturnValue(start + SCENE3D_SETTINGS.timeModeRefreshMs + 100);
-    w.show(6 * S + 1, { ...time, playing: true });
-    await w.shown(6 * S + 1);
+    w.show(6 * S, time);
+    await w.shown(6 * S);
     expect(w.statuses.at(-1)).toMatchObject({ isCurrent: true });
-    expect(w.states()).toHaveLength(5);
-    w.show(6 * S + 2, time);
-    await w.shown(6 * S + 2);
-    expect(w.states()).toHaveLength(8);
+    // the map is 5 s old: the buckets from 0, 2 and 4 s
+    expect(w.states()).toHaveLength(2 + 3);
   });
 });
 

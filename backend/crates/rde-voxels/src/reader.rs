@@ -9,7 +9,7 @@ use crate::index::{DeltaRef, KeyframeRef, VoxelIndex, cache_error};
 use crate::lod::{block_of, effective_levels, voxels_of};
 use crate::replay::{Segment, ValidityInterval};
 use crate::store::{BlockStore, CropBox, CropMode, reaches};
-use crate::wire::{VoxelError, WIRE_GROUP_BYTES};
+use crate::wire::{BlockKey, VoxelError, WIRE_GROUP_BYTES};
 
 /// `n` of a record of [`DeltaChunk::bytes`] that marks a history break.
 const BREAK_BLOCKS: u32 = u32::MAX;
@@ -209,8 +209,9 @@ impl VoxelReader {
         Ok((store, keyframe, deltas.last().cloned()))
     }
 
-    fn first_seen(&self, segment: u32) -> Result<FirstSeen, VoxelError> {
-        FirstSeen::read(&self.dir.join(FIRST_SEEN_FILE), segment)
+    /// With `only`, of that block alone.
+    fn first_seen(&self, segment: u32, only: Option<BlockKey>) -> Result<FirstSeen, VoxelError> {
+        FirstSeen::read(&self.dir.join(FIRST_SEEN_FILE), segment, only)
     }
 
     fn answer(
@@ -272,7 +273,7 @@ impl VoxelReader {
         from: u16,
         to: u16,
     ) -> Result<BlockStore, VoxelError> {
-        let seen = self.first_seen(segment)?;
+        let seen = self.first_seen(segment, None)?;
         // A coarse voxel is seen when its first fine voxel is, also one that is gone by now.
         let coarse = if size > 1 {
             let mut coarse = seen.coarsen(size);
@@ -400,10 +401,16 @@ impl VoxelReader {
     pub fn probe(&self, t_ns: i64, world_m: [f64; 3]) -> Result<Probe, StateError> {
         let segment = self.at(t_ns)?.segment;
         let (level, _) = self.level(segment, 0)?;
-        let (store, ..) = self.rebuild(segment, 0, t_ns, None)?;
         let voxel = world_m.map(|m| (m / level.edge).floor() as i32);
         let (key, bit) = block_of(voxel);
-        let seen = self.first_seen(segment)?;
+        // a box counts voxels by their centre
+        let centre = voxel.map(|v| (f64::from(v) + 0.5) * level.edge);
+        let area = CropBox {
+            min: centre,
+            max: centre,
+        };
+        let (store, ..) = self.rebuild(segment, 0, t_ns, Some((&area, level.edge)))?;
+        let seen = self.first_seen(segment, Some(key))?;
         let present = store.get(key) >> bit & 1 == 1;
         Ok(Probe {
             present,

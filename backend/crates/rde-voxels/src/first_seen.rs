@@ -164,8 +164,13 @@ impl FirstSeen {
         Ok(())
     }
 
-    /// Reads the section of `segment` from the file at `path`.
-    pub(crate) fn read(path: &Path, segment: u32) -> Result<Self, VoxelError> {
+    /// Reads the section of `segment` from the file at `path`; with `only`, no other block than
+    /// that one: the hash map of a large map takes much longer than the reading.
+    pub(crate) fn read(
+        path: &Path,
+        segment: u32,
+        only: Option<BlockKey>,
+    ) -> Result<Self, VoxelError> {
         let error = |e: io::Error| cache_error(path, e);
         let file = File::open(path).map_err(error)?;
         let mut input = BufReader::new(zstd::stream::read::Decoder::new(file).map_err(error)?);
@@ -182,8 +187,10 @@ impl FirstSeen {
             }
             let mut seen = Self::new(start_ns);
             // A segment can see more blocks than a map holds at one time.
-            seen.blocks
-                .reserve(usize::try_from(blocks).map_or(0, |n| n.min(MAX_STORE_BLOCKS)));
+            if only.is_none() {
+                seen.blocks
+                    .reserve(usize::try_from(blocks).map_or(0, |n| n.min(MAX_STORE_BLOCKS)));
+            }
             for _ in 0..blocks {
                 let mut bytes = [0; BLOCK_BYTES];
                 input.read_exact(&mut bytes).map_err(error)?;
@@ -194,6 +201,9 @@ impl FirstSeen {
                     y: int(4),
                     z: int(8),
                 };
+                if only.is_some_and(|only| only != key) {
+                    continue;
+                }
                 let mask = int(12) as u32;
                 let each: [u16; 32] = std::array::from_fn(|bit| {
                     u16::from_le_bytes([bytes[16 + 2 * bit], bytes[17 + 2 * bit]])
@@ -206,6 +216,9 @@ impl FirstSeen {
                     each: (!same).then(|| Box::new(each)),
                 };
                 seen.blocks.insert(key, entry);
+                if only.is_some() {
+                    break;
+                }
             }
             return Ok(seen);
         }

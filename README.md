@@ -43,6 +43,10 @@ view needs when RDE is opened from another machine; see "Https" in
 [docs/configuration.md](docs/configuration.md) before you publish the port with
 `RDE_PUBLISH_ADDRESS`.
 
+Known limit of the 3D view: the colours "Time first seen" are slow on a large map. A session of 5 h
+took about 25 s for each new time on a loaded machine, so the picture is not refreshed while playing
+([docs/measurements.md](docs/measurements.md)). The colours by height are not affected.
+
 ## Documentation
 
 | Document | What it is |
