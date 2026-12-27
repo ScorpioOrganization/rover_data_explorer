@@ -63,4 +63,8 @@ export const SCENE3D_SETTINGS = {
   requestRetryMs: 500,
   /** Most points of the driven path line; a longer path is thinned. */
   maxPathPoints: 20_000,
+  /** Link whose height is level 0 of the colors when that follows the rover. */
+  levelLink: "base_footprint",
+  /** Fastest change of the map colors that can be set, times the usual one. */
+  maxColorSpeed: 100,
 } as const;

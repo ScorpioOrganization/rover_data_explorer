@@ -24,6 +24,8 @@ export type WorkerRequest =
     }
   | { type: "layer.delta"; layer: number; blocks: ArrayBuffer }
   | { type: "layer.clear"; layer: number }
+  /** How the map is coloured: the level of the height colours and how fast they change. */
+  | { type: "coloring"; followsRover: boolean; offsetM: number; speed: number }
   /** Extension point: robot, overlays and picking register a module by name (worker/modules.ts). */
   | { type: "module"; name: string; payload: unknown }
   | { type: "export.png"; id: number; width: number; height: number };

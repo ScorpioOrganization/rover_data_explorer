@@ -65,10 +65,13 @@ function setup(
   );
   const view = render(inClient(node(spec, "loading")));
   const requests = () =>
-    posted.map((r) => {
-      if (r.type !== "module" || r.name !== "voxels") throw new Error(`odd message ${r.type}`);
-      return r.payload as VoxelRequest;
-    });
+    // the colouring has its own message (coloring.test.tsx)
+    posted
+      .filter((r) => r.type !== "coloring")
+      .map((r) => {
+        if (r.type !== "module" || r.name !== "voxels") throw new Error(`odd message ${r.type}`);
+        return r.payload as VoxelRequest;
+      });
   return {
     calls,
     client,

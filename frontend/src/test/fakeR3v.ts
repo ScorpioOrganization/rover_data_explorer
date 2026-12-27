@@ -71,7 +71,15 @@ export function fakeR3v() {
             link.visuals.map((_, i) => ({ linear: [i, 0, n], rotational: [0, 0, 0, 1] })),
           ]),
         );
-        const robot = { feed_sensor_input: vi.fn(() => ({ visuals, free: vi.fn() })) };
+        // the origin of link number n lies at x = n, z = n
+        const origins = new Map(description.links.map((link, n) => [link.name, [n, 0, n]]));
+        const robot = {
+          feed_sensor_input: vi.fn(() => ({
+            visuals,
+            get_link_origin: (link: string) => origins.get(link),
+            free: vi.fn(),
+          })),
+        };
         robots.push(robot);
         return robot;
       }),

@@ -61,6 +61,7 @@ function setup(
   const report = vi.fn();
   const recovered = vi.fn();
   const invalidate = vi.fn();
+  const setLevelHeight = vi.fn<(height: number | null) => void>();
   const { calls } = mockFetch({
     [URDF]: routes.urdf ?? (() => new Response("<robot/>")),
     "GET /robot/meshes/a.stl": () => new Response(new Uint8Array(4)),
@@ -74,6 +75,7 @@ function setup(
     renderer: fake.renderer,
     layers: new VoxelLayers(fake.r3v, fake.renderer),
     setHeightColoring: vi.fn(),
+    setLevelHeight,
     invalidate,
     send: (s) => statuses.push(s as RobotStatus),
     report,
@@ -91,7 +93,13 @@ function setup(
       holdNs: topics.holdNs === undefined ? S : topics.holdNs,
     });
   source();
-  const show = (tNs: number | null, playing = false) => send({ type: "show", tNs, playing });
+  const show = (
+    tNs: number | null,
+    playing = false,
+    level: { visible?: boolean; levelLink?: string | null } = {},
+  ) => send({ type: "show", tNs, playing, visible: true, levelLink: null, ...level });
+  /** The height of the level that was last said. */
+  const level = () => setLevelHeight.mock.lastCall?.[0];
   const told = (status: Partial<RobotStatus>) =>
     vi.waitFor(() => expect(statuses.at(-1)).toMatchObject(status));
   /** The visibility each instance was last given. */
@@ -122,6 +130,7 @@ function setup(
     visible,
     transforms,
     of_,
+    level,
   };
 }
 
@@ -398,5 +407,88 @@ describe("robot module", () => {
     await pause();
     expect(w.renderer.upload_asset).not.toHaveBeenCalled();
     expect(w.report).not.toHaveBeenCalled();
+  });
+});
+
+describe("robot module, level of the map colors", () => {
+  /** Poses at 1 s, 2 m up, rolled by 90 degrees: the y axis of the rover points up. */
+  const rolled = () =>
+    arrowResponse(
+      arrowTable({
+        t_ns: i64([S]),
+        x: f64([1]),
+        y: f64([2]),
+        z: f64([2]),
+        qx: f64([Math.SQRT1_2]),
+        qy: f64([0]),
+        qz: f64([0]),
+        qw: f64([Math.SQRT1_2]),
+        segment: u32([0]),
+      }),
+    );
+
+  it("is the height of the link in the world", async () => {
+    const w = setup();
+    w.show(S, false, { levelLink: "arm" });
+    await w.told({ state: "shown" });
+    // link 2 lies at x 2, z 2 on the rover, which is level at height 0
+    expect(w.level()).toBeCloseTo(2);
+  });
+
+  it("takes the height and not the tilt of the link", async () => {
+    const w = setup({ pose: rolled });
+    w.show(S, false, { levelLink: "arm" });
+    await w.told({ state: "shown" });
+    // rolled, the z of the link points sideways: it is as high as the rover
+    expect(w.level()).toBeCloseTo(2);
+  });
+
+  it("is the height of the rover for a link the model does not have", async () => {
+    const w = setup({ pose: rolled });
+    w.show(S, false, { levelLink: "no_such_link" });
+    await w.told({ state: "shown" });
+    expect(w.level()).toBeCloseTo(2);
+  });
+
+  it("is followed with the model hidden, which stays hidden", async () => {
+    const w = setup();
+    w.show(S, false, { visible: false, levelLink: "arm" });
+    await w.told({ state: "shown" });
+    expect(w.visible()).toEqual(HIDDEN);
+    expect(w.level()).toBeCloseTo(2);
+  });
+
+  it("is none when the level does not follow the rover", async () => {
+    const w = setup();
+    w.show(S);
+    await w.told({ state: "shown" });
+    expect(w.level()).toBeNull();
+  });
+
+  it("is none before the first pose, without a playhead and after the view closed", async () => {
+    for (const leave of [
+      (w: ReturnType<typeof setup>) => w.show(S / 2, false, { levelLink: "arm" }),
+      (w: ReturnType<typeof setup>) => w.show(null, false, { levelLink: "arm" }),
+      (w: ReturnType<typeof setup>) => w.send({ type: "hide" }),
+    ]) {
+      const w = setup();
+      w.show(S, false, { levelLink: "arm" });
+      await w.told({ state: "shown" });
+      leave(w);
+      await vi.waitFor(() => expect(w.level()).toBeNull());
+    }
+  });
+
+  it("stays while the pose of a new time cannot be fetched", async () => {
+    let calls = 0;
+    const w = setup({
+      joints: () =>
+        ++calls > 1 ? apiErrorResponse(500, "internal") : Response.json({ t_ns: S, positions: {} }),
+    });
+    w.show(S, false, { levelLink: "arm" });
+    await w.told({ state: "shown" });
+    w.show(2 * S, false, { levelLink: "arm" });
+    await w.told({ state: "failed" });
+    expect(w.level()).toBeCloseTo(2);
   });
 });

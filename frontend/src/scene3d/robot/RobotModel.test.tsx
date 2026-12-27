@@ -79,7 +79,7 @@ describe("robot of the page", () => {
         window: { t0_ns: T0, t1_ns: ctx.endNs + 1024 },
         holdNs: 2.5 * S,
       },
-      { type: "show", tNs: T0 + 3 * S, playing: false },
+      { type: "show", tNs: T0 + 3 * S, playing: false, visible: true, levelLink: null },
     ]);
   });
 
@@ -89,7 +89,7 @@ describe("robot of the page", () => {
     act(() => useTimeStore.getState().setPlayhead(T0 + 5 * S));
     expect(w.requests()).toHaveLength(2);
     await act(() => vi.advanceTimersByTimeAsync(SCENE3D_SETTINGS.scrubDebounceMs));
-    expect(w.requests().at(-1)).toEqual({ type: "show", tNs: T0 + 5 * S, playing: false });
+    expect(w.requests().at(-1)).toMatchObject({ type: "show", tNs: T0 + 5 * S });
   });
 
   it("hides the robot when the view turns it off or is closed", () => {
@@ -110,5 +110,23 @@ describe("robot of the page", () => {
     expect(screen.getByTestId("scene3d-robot").dataset.state).toBe("shown");
     w.tell({ state: "failed", code: "internal" });
     expect(screen.getByRole("status").textContent).toContain("The robot is not shown");
+  });
+
+  it("asks for the level of the link when the colors follow the rover", () => {
+    const w = setup({ levelMode: "rover", levelLink: "gps_link" });
+    w.ready();
+    expect(w.requests().at(-1)).toMatchObject({ visible: true, levelLink: "gps_link" });
+  });
+
+  it("asks for the level also with the robot off, and shows nothing of it", () => {
+    const w = setup({ showRobot: false, levelMode: "rover" });
+    w.ready();
+    expect(w.requests().at(-1)).toMatchObject({
+      type: "show",
+      visible: false,
+      levelLink: "base_footprint",
+    });
+    w.tell({ state: "shown", tNs: T0, position: [1, 0, 0] });
+    expect(screen.getByTestId("scene3d-robot").dataset.state).toBe("none");
   });
 });

@@ -87,6 +87,7 @@ function setup(routes: { state?: Answer; deltas?: Answer } = {}, of = info()) {
   const setHeightColoring = vi.fn();
   const module = voxelModule({
     setHeightColoring,
+    setLevelHeight: vi.fn(),
     r3v: fake.r3v,
     renderer: fake.renderer,
     layers,
