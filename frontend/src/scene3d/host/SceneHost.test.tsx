@@ -105,3 +105,49 @@ describe("a 3D view behind a tab", () => {
     ).toEqual([turned]);
   });
 });
+
+describe("moving the pivot of a 3D view", () => {
+  const cameras = () =>
+    running()[0]
+      ?.of("camera")
+      .map((p) => p.message as CameraRequest) ?? [];
+  const surface = () => screen.getByTestId("scene3d-surface");
+  const drag = (button: number, shiftKey = false) => {
+    const at = { button, shiftKey, pointerId: 1 };
+    fireEvent.pointerDown(surface(), { ...at, clientX: 100, clientY: 100 });
+    fireEvent.pointerMove(surface(), { ...at, clientX: 160, clientY: 100 });
+    fireEvent.pointerUp(surface(), { ...at, clientX: 160, clientY: 100 });
+  };
+
+  it.each([
+    ["the right button", 2, false],
+    ["the middle button", 1, false],
+    ["Shift and the left button", 0, true],
+  ])("pans with %s and leaves the angles", async (_, button, shift) => {
+    await twoTabs();
+    drag(button, shift);
+    const last = cameras().at(-1);
+    expect(last?.target).not.toEqual([0, 0, 0]);
+    expect([last?.yawDeg, last?.pitchDeg]).toEqual([45, 35]);
+  });
+
+  it("orbits with the left button", async () => {
+    await twoTabs();
+    drag(0);
+    expect(cameras().at(-1)?.target).toEqual([0, 0, 0]);
+    expect(cameras().at(-1)?.yawDeg).not.toBe(45);
+  });
+
+  it("pans with Shift and the arrows, and Home goes back to the start", async () => {
+    await twoTabs();
+    fireEvent.keyDown(surface(), { key: "ArrowLeft", shiftKey: true });
+    expect(cameras().at(-1)?.target).not.toEqual([0, 0, 0]);
+    fireEvent.keyDown(surface(), { key: "Home" });
+    expect(cameras().at(-1)).toMatchObject({ target: [0, 0, 0], yawDeg: 45, distance: 15 });
+  });
+
+  it("opens no context menu over the picture", async () => {
+    await twoTabs();
+    expect(fireEvent.contextMenu(surface())).toBe(false);
+  });
+});

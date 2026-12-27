@@ -7,16 +7,24 @@ import type { SerializedDockview } from "dockview-react";
  */
 const SIZE = 1000;
 
+/** `row` in pieces of at most `n`; none for an empty row. */
+function wrap(row: string[], n: number): string[][] {
+  const out: string[][] = [];
+  for (let i = 0; i < row.length; i += n) out.push(row.slice(i, i + n));
+  return out;
+}
+
 /**
  * A serialized dockview layout (as DockingArea writes it with api.toJSON()): the rows below each
  * other with equal heights, the views of a row side by side with equal widths, each in a group of
  * its own. A view that `tabs` names another view of the rows for is a tab behind that view instead.
- * Null without views.
+ * A row with more than `perRow` views side by side wraps into several rows. Null without views.
  */
 export function applyRows(
   rows: string[][],
   titles: Record<string, string>,
   tabs: Record<string, string> = {},
+  perRow: number = Number.POSITIVE_INFINITY,
 ): SerializedDockview | null {
   const ids = rows.flat();
   // the view a tab is behind: one of the rows that has a place of its own
@@ -26,7 +34,7 @@ export function applyRows(
   };
   const filled = rows
     .map((row) => row.filter((id) => hostOf(id) === null))
-    .filter((row) => row.length > 0);
+    .flatMap((row) => wrap(row, perRow));
   if (filled.length === 0) return null;
   const height = SIZE / filled.length;
   const leaf = (id: string, size: number) => ({
@@ -42,11 +50,17 @@ export function applyRows(
     grid: {
       root: {
         type: "branch" as const,
-        data: filled.map((row) => ({
-          type: "branch" as const,
-          data: row.map((id) => leaf(id, SIZE / row.length)),
-          size: height,
-        })),
+        // A row of one view is its leaf: a branch around a single leaf stays behind, empty, when
+        // the view is moved away, and then keeps space from a maximized group.
+        data: filled.map((row) =>
+          row.length === 1
+            ? leaf(row[0]!, height)
+            : {
+                type: "branch" as const,
+                data: row.map((id) => leaf(id, SIZE / row.length)),
+                size: height,
+              },
+        ),
         size: SIZE,
       },
       width: SIZE,

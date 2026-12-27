@@ -26,7 +26,7 @@
     },
     "view_scene3d": {
       "title": "3D scene",
-      "body": "The voxel map of the rover in three dimensions. Drag to turn the camera and scroll to zoom; with the view focused the arrow keys turn it and + and - zoom. Click a voxel, or press Enter for the one in the middle, to see where it is and when it was first seen. It needs WebGPU, which a browser offers only over https or on localhost; where it cannot run, the view says why and offers Map 2D. Export gives a PNG of the picture."
+      "body": "The voxel map of the rover in three dimensions. Drag to turn the camera and scroll to zoom; with the view focused the arrow keys turn it and + and - zoom. Drag with the right or middle button, or with Shift, to move the point the camera turns around, and press Home to go back. Click a voxel, or press Enter for the one in the middle, to see where it is and when it was first seen. It needs WebGPU, which a browser offers only over https or on localhost; where it cannot run, the view says why and offers Map 2D. Export gives a PNG of the picture."
     },
     "view_table": {
       "title": "Table",

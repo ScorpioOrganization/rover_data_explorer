@@ -492,9 +492,12 @@ pub struct ProbeParams {
     x: f64,
     y: f64,
     z: f64,
+    /// Level of detail, 0 (the recorded resolution) when left out.
+    #[serde(default)]
+    lod: u8,
 }
 
-/// `GET .../probe?t&x&y&z` -> `VoxelProbe`: the voxel at a point.
+/// `GET .../probe?t&x&y&z[&lod]` -> `VoxelProbe`: the voxel at a point.
 pub async fn probe(
     _principal: Principal,
     State(state): State<AppState>,
@@ -516,7 +519,7 @@ pub async fn probe(
     let probe = voxels
         .read(move |reader| {
             let probe = reader
-                .probe(p.t, at)
+                .probe(p.t, at, p.lod)
                 .map_err(|e| state_error(reader, p.t, e))?;
             Ok(VoxelProbe {
                 present: probe.present,

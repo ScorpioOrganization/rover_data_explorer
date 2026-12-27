@@ -17,7 +17,7 @@ import { i18nKey } from "../../i18n/keys";
 import type { ViewSpec } from "../../model/generated/ViewSpec";
 import type { SchemaContext } from "../../model/schemaContext";
 import { NothingDrawnError, useRegisterViewHandle } from "../../views/viewHandles";
-import { DEFAULT_CAMERA, orbit, zoom, type OrbitState } from "../camera";
+import { DEFAULT_CAMERA, orbit, pan, zoom, type OrbitState } from "../camera";
 import { exportPng } from "../export";
 import { Overlays } from "../overlays/Overlays";
 import { Picking } from "../picking/Tooltip";
@@ -154,8 +154,10 @@ function createClicks() {
 }
 
 /**
- * The canvas of the worker; drag or arrow keys turn the camera, the wheel or + and - zoom. A click,
- * or Enter for the middle of the picture, is given to the children.
+ * The canvas of the worker; drag or arrow keys turn the camera, the wheel or + and - zoom. A drag
+ * with the right or middle button, or with Shift, and Shift with the arrows, move the pivot; Home
+ * goes back to the starting view. A click, or Enter for the middle of the picture, is given to the
+ * children.
  */
 export function RenderPanel({ viewId, width, height, camera: kept, children }: PanelProps) {
   const { t } = useTranslation();
@@ -163,19 +165,19 @@ export function RenderPanel({ viewId, width, height, camera: kept, children }: P
   const camera = kept ?? own;
   const surface = useRef<HTMLDivElement>(null);
   const scene = useRenderWorker(surface, width, height);
-  const { status, error, post, ready, reload } = scene;
-  const drag = useRef<{ x: number; y: number; isDrag: boolean } | null>(null);
+  const { status, error, exportSize, post, ready, reload } = scene;
+  const drag = useRef<{ x: number; y: number; isDrag: boolean; isPan: boolean } | null>(null);
   const [{ onClick, tell, dismiss }] = useState(createClicks);
 
   const handle = useMemo(
     () => ({
       toPng: () => {
         const worker = ready();
-        return worker ? exportPng(worker) : Promise.reject(new NothingDrawnError());
+        return worker ? exportPng(worker, exportSize()) : Promise.reject(new NothingDrawnError());
       },
       toSvg: () => Promise.reject(new Error("a 3D view has no SVG")),
     }),
-    [ready],
+    [ready, exportSize],
   );
   useRegisterViewHandle(viewId, handle);
 
@@ -184,6 +186,8 @@ export function RenderPanel({ viewId, width, height, camera: kept, children }: P
     dismiss();
     post({ type: "camera", ...next });
   };
+
+  const panned = (dx: number, dy: number) => pan(camera.get(), dx, dy, Math.max(1, height));
 
   // a new worker starts at the default camera: it gets the one of the worker before it
   useEffect(() => {
@@ -220,7 +224,8 @@ export function RenderPanel({ viewId, width, height, camera: kept, children }: P
       tell({ ndc: [0, 0], x: width / 2, y: height / 2, surface });
     } else if (e.key === "Escape") {
       if (!dismiss()) return;
-    } else if (arrow) move(orbit(camera.get(), ...arrow));
+    } else if (e.key === "Home") move(DEFAULT_CAMERA);
+    else if (arrow) move(e.shiftKey ? panned(...arrow) : orbit(camera.get(), ...arrow));
     else if (factor !== undefined) move(zoom(camera.get(), factor));
     else return;
     // the page does not scroll and the timeline does not step
@@ -232,8 +237,11 @@ export function RenderPanel({ viewId, width, height, camera: kept, children }: P
     drag.current = null;
   };
   const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
-    if (e.button !== 0) return;
-    drag.current = { x: e.clientX, y: e.clientY, isDrag: false };
+    if (e.button > 2) return;
+    // the middle button would start the browser's scrolling
+    if (e.button === 1) e.preventDefault();
+    const isPan = e.button !== 0 || e.shiftKey;
+    drag.current = { x: e.clientX, y: e.clientY, isDrag: false, isPan };
     e.currentTarget.setPointerCapture?.(e.pointerId);
   };
   const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
@@ -242,13 +250,13 @@ export function RenderPanel({ viewId, width, height, camera: kept, children }: P
     const [dx, dy] = [e.clientX - from.x, e.clientY - from.y];
     // until then x and y stay where the press was
     if (!from.isDrag && Math.hypot(dx, dy) <= DRAG_PX) return;
-    drag.current = { x: e.clientX, y: e.clientY, isDrag: true };
-    move(orbit(camera.get(), dx, dy));
+    drag.current = { x: e.clientX, y: e.clientY, isDrag: true, isPan: from.isPan };
+    move(from.isPan ? panned(dx, dy) : orbit(camera.get(), dx, dy));
   };
   const onPointerUp = (e: PointerEvent<HTMLDivElement>) => {
     const from = drag.current;
     endDrag();
-    if (!from || from.isDrag) return;
+    if (!from || from.isDrag || from.isPan) return;
     if (Math.hypot(e.clientX - from.x, e.clientY - from.y) > DRAG_PX) return;
     const box = e.currentTarget.getBoundingClientRect();
     const [x, y] = [e.clientX - box.left, e.clientY - box.top];
@@ -271,6 +279,7 @@ export function RenderPanel({ viewId, width, height, camera: kept, children }: P
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
         onPointerCancel={endDrag}
+        onContextMenu={(e) => e.preventDefault()}
       />
       {status === "loading" && (
         <div className="rde-scene3d-over rde-empty-state" role="status">

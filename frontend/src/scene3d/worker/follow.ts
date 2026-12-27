@@ -33,15 +33,19 @@ export class StaleTimer {
   constructor(private readonly drop: () => void) {}
 
   /** To be called after every change of what is drawn or asked for. */
-  watch(isStale: boolean): void {
-    if (!isStale) {
-      clearTimeout(this.timer);
-      this.timer = undefined;
-    } else {
+  watch(isStale: boolean, delayMs: number = SETTINGS.staleNoteDelayMs): void {
+    if (!isStale) this.restart();
+    else {
       this.timer ??= setTimeout(() => {
         this.timer = undefined;
         this.drop();
-      }, SETTINGS.staleNoteDelayMs);
+      }, delayMs);
     }
+  }
+
+  /** Ends the running wait: what is drawn was just replaced, or is current. */
+  restart(): void {
+    clearTimeout(this.timer);
+    this.timer = undefined;
   }
 }

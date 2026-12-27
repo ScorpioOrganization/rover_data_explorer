@@ -319,6 +319,8 @@ class Robot {
       renderer.set_asset_visibility(id, !!local);
     }
     this.drawnNs = tNs;
+    // a robot that keeps being drawn may lag, the wait is for one that stopped
+    this.stale.restart();
     this.watch();
     this.api.invalidate();
     this.tell({ state: "shown", tNs, position });
@@ -335,7 +337,10 @@ class Robot {
   /** Starts or stops the wait after which the robot of another time than the asked one goes. */
   private watch(): void {
     const { drawnNs, want } = this;
-    this.stale.watch(drawnNs !== null && !(want && isTimeOf(drawnNs, want)));
+    this.stale.watch(
+      drawnNs !== null && !(want && isTimeOf(drawnNs, want)),
+      want?.playing ? SETTINGS.playbackHoldMs : SETTINGS.staleNoteDelayMs,
+    );
   }
 
   /** Tells the page what changed. */

@@ -20,3 +20,7 @@ record that supersedes the old one (the old one stays, marked "Superseded by NNN
 | [0016](0016-synthetic-sample-session.md) | Sample session is synthetic, labelled so in the UI | Accepted 2026-11-30 |
 | [0017](0017-host-allowlist.md) | Host allowlist against DNS rebinding, extra names through `RDE_ALLOWED_HOSTS` | Accepted 2026-11-30 |
 | [0018](0018-optional-https.md) | https is optional: off by default, given or self signed certificate | Accepted 2026-12-21 |
+| [0019](0019-downsampled-voxels-by-default.md) | The 3D view draws a downsampled voxel map by default | Proposed 2026-12-26 |
+| [0020](0020-minimum-panel-size.md) | Panels have a minimum size; the docking area scrolls | Proposed 2026-12-26 |
+| [0021](0021-playhead-rate.md) | The playhead updates at most ten times a second | Proposed 2026-12-27 |
+| [0022](0022-firefox-render-resolution.md) | Firefox draws the 3D view at one canvas pixel per CSS pixel | Proposed 2026-12-27 |

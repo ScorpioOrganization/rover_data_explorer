@@ -2,6 +2,32 @@
 
 Versions of Rover Data Explorer (RDE). The plan of each milestone is in
 
+## Unreleased
+
+### Fixed
+
+- 3D scene: the point the camera turns around can be moved (drag with the right or middle button or
+  with Shift, Shift and the arrows; Home goes back).
+- 3D scene: the colour "Height" colours by height. It coloured by the distance from the camera,
+  which is now a choice of its own.
+- 3D scene: the robot no longer disappears while the session plays.
+- The page stays responsive during playback and while the playhead is dragged: the views follow it
+  at most ten times a second.
+- 3D scene: the picture no longer lags behind the camera on a slow GPU.
+
+### Changed
+
+- View panels are at least 320 px high; the docking area scrolls down when they need more room, and
+  a template wraps rows whose views would be narrower than 360 px.
+- A view can be maximized and restored from its tab bar.
+- The timeline takes at most `min(25vh, 12rem)`.
+- The 3D view draws the voxel map downsampled (0.08 m) by default, also when the full map would fit.
+  "Voxel detail" in the inspector adds full detail around the robot or everywhere. The recording
+  stays at 0.02 m and nothing has to be ingested again.
+- A click on a voxel of a coarser level tells when that voxel was first seen (`probe` takes `lod`).
+- 3D scene: Firefox draws the view at one canvas pixel per CSS pixel, which is softer on a high
+  resolution screen and much faster; a PNG export keeps the screen's resolution.
+
 ## 0.3.0 (2026-12-26)
 
 Third release (milestone M6): the 3D view with the voxel map over time, the robot and its path.

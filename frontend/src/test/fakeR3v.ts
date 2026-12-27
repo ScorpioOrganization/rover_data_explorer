@@ -14,6 +14,7 @@ export function fakeR3v() {
     update_line_strip: vi.fn(),
     remove_line_strip: vi.fn(),
     present: vi.fn(() => true),
+    frame_done: vi.fn(() => Promise.resolve()),
     update_geometry_layer: vi.fn(),
     clear_geometry_layer: vi.fn(),
     set_geometry_layer_color: vi.fn(),

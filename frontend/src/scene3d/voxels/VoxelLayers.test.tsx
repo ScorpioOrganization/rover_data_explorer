@@ -136,6 +136,7 @@ describe("voxel layers of the page", () => {
         // the last pose at the playhead, in the renderer's world
         center: [1, 0, -2],
         cropEdgeM: 12,
+        detail: "downsampled",
         compareFinal: false,
       },
     ]);

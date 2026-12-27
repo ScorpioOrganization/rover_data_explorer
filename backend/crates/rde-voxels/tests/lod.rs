@@ -138,3 +138,27 @@ fn a_level_that_is_no_multiple_of_the_native_edge_is_refused() {
     let reader = VoxelReader::open(dir.path(), "v").unwrap();
     assert_eq!(reader.levels(0), [0.05]);
 }
+
+#[test]
+fn probe_of_a_coarse_level_answers_for_the_coarse_voxel() {
+    // At 0 s the fine voxel (0, 0, 0), at 5 s also (3, 3, 0): both in the 0.08 m voxel (0, 0, 0),
+    // whose centre (0.04 m) holds neither.
+    let mut h = HistoryBuilder::new();
+    h.full(0, 0, &[(0, 0, 0, 1)]);
+    h.delta(5 * S, 1, &[(0, 0, 0, 1 | 1 << 15), (4, 0, 0, 1)]);
+    let (_dir, reader) = reader(&h, &VoxelConfig::default());
+    let centre = [0.04, 0.04, 0.04];
+    assert!(!reader.probe(5 * S, centre, 0).unwrap().present);
+    let coarse = reader.probe(5 * S, centre, 1).unwrap();
+    assert_eq!(
+        (coarse.present, coarse.first_seen_ns, coarse.resolution),
+        (true, Some(0), 0.08)
+    );
+    // The next coarse voxel was first set at 5 s.
+    let next = [0.12, 0.04, 0.04];
+    let later = reader.probe(5 * S, next, 1).unwrap();
+    assert_eq!((later.present, later.first_seen_ns), (true, Some(5 * S)));
+    let before = reader.probe(4 * S, next, 1).unwrap();
+    assert_eq!((before.present, before.first_seen_ns), (false, None));
+    assert!(reader.probe(5 * S, centre, 7).is_err());
+}

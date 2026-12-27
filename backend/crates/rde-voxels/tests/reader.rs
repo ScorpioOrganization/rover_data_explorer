@@ -208,7 +208,7 @@ fn timed() -> HistoryBuilder {
 fn first_seen_is_the_earliest_time_and_survives_removal() {
     let (_dir, reader) = reader(&timed());
     for (t, present) in [(6, true), (10, false), (20, true)] {
-        let probe = reader.probe(t * S, [0.01, 0.01, 0.01]).unwrap();
+        let probe = reader.probe(t * S, [0.01, 0.01, 0.01], 0).unwrap();
         assert_eq!(
             (probe.present, probe.first_seen_ns),
             (present, Some(5 * S)),
@@ -302,7 +302,7 @@ fn final_state_is_the_end_of_the_last_valid_segment() {
 #[test]
 fn probe_reports_presence_and_first_seen() {
     let (_dir, reader) = reader(&timed());
-    let at = |t: i64, x: f64| reader.probe(t * S, [x, 0.0, 0.0]).unwrap();
+    let at = |t: i64, x: f64| reader.probe(t * S, [x, 0.0, 0.0], 0).unwrap();
     let probe = at(20, 0.09);
     assert_eq!(
         (probe.present, probe.first_seen_ns, probe.resolution),
@@ -312,7 +312,7 @@ fn probe_reports_presence_and_first_seen() {
     assert_eq!(at(10, 0.09).first_seen_ns, None);
     assert!(!at(20, 1.0).present);
     assert!(matches!(
-        reader.probe(-S, [0.0; 3]),
+        reader.probe(-S, [0.0; 3], 0),
         Err(StateError::NoData)
     ));
 }
@@ -336,7 +336,7 @@ fn a_probe_finds_what_the_map_holds() {
                 // near both ends of the voxel
                 for inside in [0.05, 0.95] {
                     let at = [x, y, z].map(|c| (f64::from(c) + inside) * 0.02);
-                    let probe = reader.probe(S, at).unwrap();
+                    let probe = reader.probe(S, at, 0).unwrap();
                     assert_eq!(probe.present, map.contains(&[x, y, z]), "{at:?}");
                 }
             }
@@ -353,7 +353,12 @@ fn voxels_of_the_first_map_of_a_segment_are_seen_at_its_start() {
         .full(15 * S, 2, &[(8, 0, 0, 1)])
         .delta(20 * S, 3, &[(4, 0, 0, 1)]);
     let (_dir, reader) = reader(&h);
-    let first = |x: f64| reader.probe(20 * S, [x, 0.0, 0.0]).unwrap().first_seen_ns;
+    let first = |x: f64| {
+        reader
+            .probe(20 * S, [x, 0.0, 0.0], 0)
+            .unwrap()
+            .first_seen_ns
+    };
     assert_eq!(first(0.01), Some(10 * S));
     assert_eq!(first(0.09), Some(10 * S));
     assert_eq!(first(0.17), Some(15 * S));

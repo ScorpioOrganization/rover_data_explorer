@@ -409,6 +409,18 @@ describe("Timeline", () => {
     expect(useTimeStore.getState().window).toEqual({ t0_ns: S0, t1_ns: at(600) });
   });
 
+  it("resets the window on a double click on the playhead", async () => {
+    routes({ events: STATE_ROWS });
+    act(() => {
+      useTimeStore.getState().setWindow({ t0_ns: at(100), t1_ns: at(200) });
+      useTimeStore.getState().setPlayhead(at(150));
+    });
+    renderTimeline();
+    const handle = (await screen.findByTestId("timeline-playhead")).querySelector("path");
+    fireEvent.doubleClick(handle as Element);
+    expect(useTimeStore.getState().window).toEqual({ t0_ns: S0, t1_ns: at(600) });
+  });
+
   it("leaves order 50 free for the voxel lane", () => {
     const { result } = renderHook(() => useTimelineLanes());
     const orders = result.current.map((l) => l.order);

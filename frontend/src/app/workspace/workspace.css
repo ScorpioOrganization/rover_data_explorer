@@ -5,6 +5,18 @@
   width: 100%;
 }
 
+/* Scrolls when the panels need more than the area has (their minimum is on the canvas). */
+.rde-docking-scroll {
+  height: 100%;
+  width: 100%;
+  overflow: auto;
+}
+
+.rde-docking-canvas {
+  height: 100%;
+  width: 100%;
+}
+
 .rde-view-frame {
   display: flex;
   flex-direction: column;

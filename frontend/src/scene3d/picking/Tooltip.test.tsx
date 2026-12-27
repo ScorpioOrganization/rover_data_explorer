@@ -35,6 +35,7 @@ const track = () =>
 const HIT: PickedVoxel = {
   center: [2.01, 0.51, 1.01],
   resolution: 0.02,
+  lod: 0,
   atNs: BigInt(T0) + 5_000_000_001n,
   mapNs: T0 + 5 * S,
   map: 1,
@@ -151,6 +152,7 @@ describe("tooltip", () => {
       x: "2.01",
       y: "0.51",
       z: "1.01",
+      lod: "0",
     });
     expect(tooltip()).toHaveStyle({ left: "30px", top: "40px" });
   });
@@ -164,12 +166,13 @@ describe("tooltip", () => {
     expect(tooltip()?.textContent).not.toMatch(/First seen|Voxel edge|Nearest|Map of/);
   });
 
-  it("does not take the time of a finer voxel for a coarse one", async () => {
-    const w = setup();
+  it("asks the server about the voxel of the level that is drawn", async () => {
+    const w = setup(() => probe({ resolution: 0.08 }));
     w.click();
-    w.answer({ ...HIT, resolution: 0.32 });
-    expect(await screen.findByText(/First seen: only known at full detail/)).toBeInTheDocument();
-    expect(tooltip()?.textContent).toContain("Voxel edge 0.32 m");
+    w.answer({ ...HIT, resolution: 0.08, lod: 1 });
+    expect(await screen.findByText(`First seen ${time(3)}`)).toBeInTheDocument();
+    expect(tooltip()?.textContent).toContain("Voxel edge 0.08 m");
+    expect(w.calls.find((c) => c.path.endsWith("/probe"))?.query.get("lod")).toBe("1");
   });
 
   it("says when the first time is not known and when the map is the final one", async () => {

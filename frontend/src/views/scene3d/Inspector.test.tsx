@@ -75,6 +75,7 @@ function setup() {
     r3v: fake.r3v,
     renderer: fake.renderer,
     layers: new Layers(fake.r3v, fake.renderer),
+    setHeightColoring: vi.fn(),
     invalidate: () => {},
     send: () => {},
     report: (e) => {
@@ -160,8 +161,26 @@ describe("scene3d inspector", () => {
     }
   });
 
+  it("shows the downsampled map until another voxel detail is chosen", async () => {
+    const w = setup();
+    const control = screen.getByRole("combobox", { name: "Voxel detail" });
+    expect((control as HTMLSelectElement).value).toBe("downsampled");
+    expect([...(control as HTMLSelectElement).options].map((o) => o.textContent)).toEqual([
+      "Downsampled (8 cm)",
+      "Full near the robot (2 cm)",
+      "Full everywhere (2 cm)",
+    ]);
+    // there is no box to set
+    expect(screen.queryByRole("spinbutton", { name: "Full detail box edge (m)" })).toBeNull();
+    await waitFor(() => expect(w.states().length).toBe(1));
+    choose("Voxel detail", "full");
+    expect(w.style().voxelDetail).toBe("full");
+    await waitFor(() => expect(w.states().length).toBe(2));
+  });
+
   it("takes a crop edge of zero or more", () => {
     const w = setup();
+    choose("Voxel detail", "near");
     const edge = screen.getByRole("spinbutton", { name: "Full detail box edge (m)" });
     expect((edge as HTMLInputElement).value).toBe("12");
     fireEvent.change(edge, { target: { value: "6" } });

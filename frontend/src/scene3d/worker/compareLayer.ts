@@ -21,11 +21,18 @@ export class CompareLayer {
   private isSeen = false;
   /** Why compare mode is off, until it is turned off and on again. */
   private problem: string | null = null;
+  /** The smallest voxel edge the map was asked for with. */
+  private minEdge = 0;
 
   constructor(private readonly api: RendererApi) {}
 
   /** Fetches and draws the final map, unless that was done or failed before. */
-  start(info: VoxelInfo, state: Fetch): void {
+  start(info: VoxelInfo, state: Fetch, minEdge: number): void {
+    if (minEdge !== this.minEdge) {
+      // another detail: another final map, which may fit where the last one did not
+      this.stop();
+      this.minEdge = minEdge;
+    }
     if (this.work || this.isUploaded || this.problem !== null) return;
     const work = new AbortController();
     this.work = work;
@@ -95,6 +102,7 @@ export class CompareLayer {
       voxelsPerLevel: voxels_per_level,
       crop: null,
       budgets: { coarse: budget, detail: 0 },
+      minEdge: this.minEdge,
     }).coarse.lod;
     for (; ; lod++) {
       const isLast = lod >= levels.length - 1;

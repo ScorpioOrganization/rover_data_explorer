@@ -73,6 +73,7 @@ function setup(
     r3v: fake.r3v,
     renderer: fake.renderer,
     layers: new VoxelLayers(fake.r3v, fake.renderer),
+    setHeightColoring: vi.fn(),
     invalidate,
     send: (s) => statuses.push(s as RobotStatus),
     report,
@@ -278,6 +279,25 @@ describe("robot module", () => {
     await pause(SCENE3D_SETTINGS.staleNoteDelayMs + 50);
     expect(w.visible()).toEqual(HIDDEN);
     expect(w.statuses.at(-1)).toEqual({ state: "loading" });
+  });
+
+  it("keeps a robot that lags while playing but is drawn again and again", async () => {
+    const held: ((r: Response) => void)[] = [];
+    const w = setup({ joints: () => new Promise((r) => held.push(r)) }, true, {
+      t1_ns: 100 * S,
+      holdNs: null,
+    });
+    w.show(2 * S, true);
+    await vi.waitFor(() => expect(held).toHaveLength(1));
+    // the playhead runs away: every answer is more than playbackLagS behind
+    for (let i = 0; i < 4; i++) {
+      w.show((10 + 5 * i) * S, true);
+      held[i]?.(Response.json(null));
+      await vi.waitFor(() => expect(held).toHaveLength(i + 2));
+      await pause(SCENE3D_SETTINGS.staleNoteDelayMs / 2);
+    }
+    expect(w.visible()).toEqual(SHOWN);
+    expect(w.statuses.every((s) => s.state === "shown")).toBe(true);
   });
 
   it("hides the robot and says so when a request fails, and tries again later", async () => {

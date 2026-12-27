@@ -30,7 +30,11 @@ const encodePng: Encode = (rgba, width, height) =>
 let lastId = 0;
 
 /** Asks the worker for its picture (export.png) and returns it as an image/png Blob. */
-export function exportPng(worker: ExportPort, encode: Encode = encodePng): Promise<Blob> {
+export function exportPng(
+  worker: ExportPort,
+  size: { width: number; height: number },
+  encode: Encode = encodePng,
+): Promise<Blob> {
   const id = ++lastId;
   return new Promise((resolve, reject) => {
     const done = () => {
@@ -56,6 +60,6 @@ export function exportPng(worker: ExportPort, encode: Encode = encodePng): Promi
     const timer = setTimeout(() => fail("the render worker did not answer the export"), TIMEOUT_MS);
     worker.addEventListener("message", onMessage);
     worker.addEventListener("error", onError);
-    worker.postMessage({ type: "export.png", id });
+    worker.postMessage({ type: "export.png", id, ...size });
   });
 }

@@ -171,6 +171,18 @@ impl FirstSeen {
         segment: u32,
         only: Option<BlockKey>,
     ) -> Result<Self, VoxelError> {
+        match only {
+            Some(only) => Self::read_where(path, segment, Some(&|key| key == only)),
+            None => Self::read_where(path, segment, None),
+        }
+    }
+
+    /// The same with the blocks `keep` takes, all of them without it.
+    pub(crate) fn read_where(
+        path: &Path,
+        segment: u32,
+        keep: Option<&dyn Fn(BlockKey) -> bool>,
+    ) -> Result<Self, VoxelError> {
         let error = |e: io::Error| cache_error(path, e);
         let file = File::open(path).map_err(error)?;
         let mut input = BufReader::new(zstd::stream::read::Decoder::new(file).map_err(error)?);
@@ -187,7 +199,7 @@ impl FirstSeen {
             }
             let mut seen = Self::new(start_ns);
             // A segment can see more blocks than a map holds at one time.
-            if only.is_none() {
+            if keep.is_none() {
                 seen.blocks
                     .reserve(usize::try_from(blocks).map_or(0, |n| n.min(MAX_STORE_BLOCKS)));
             }
@@ -201,7 +213,7 @@ impl FirstSeen {
                     y: int(4),
                     z: int(8),
                 };
-                if only.is_some_and(|only| only != key) {
+                if keep.is_some_and(|keep| !keep(key)) {
                     continue;
                 }
                 let mask = int(12) as u32;
@@ -216,9 +228,6 @@ impl FirstSeen {
                     each: (!same).then(|| Box::new(each)),
                 };
                 seen.blocks.insert(key, entry);
-                if only.is_some() {
-                    break;
-                }
             }
             return Ok(seen);
         }

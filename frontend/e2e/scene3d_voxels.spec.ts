@@ -254,6 +254,12 @@ test("a crop box at full detail follows the deltas too", async ({ page, request 
   await open3d(page);
   await seek(page, 4.5);
   await shownAfter(page, null);
+  // downsampled until the view asks for the box
+  await expect(voxels(page)).toHaveAttribute("data-lod", "1");
+  await expect(voxels(page)).toHaveAttribute("data-detail", "false");
+  await restyle(page, request, { voxelDetail: "near" });
+  await seek(page, 4.5);
+  await shownAfter(page, "final");
   await expect(voxels(page)).toHaveAttribute("data-detail", "true");
   await restyle(page, request, { cropEdgeM: 1 });
   await seek(page, 4.5);
@@ -278,7 +284,8 @@ test("time first seen colours the same voxels by their age", async ({ page, requ
   await open3d(page);
   // no playhead yet: the final map
   await expect(voxels(page)).toHaveAttribute("data-time-ns", "final");
-  await restyle(page, request, { colorMode: "height" });
+  // at full detail: the outlines below are compared pixel by pixel, which larger voxels do not keep
+  await restyle(page, request, { colorMode: "height", voxelDetail: "full" });
   await seek(page, 15.5);
   await shownAfter(page, "final");
   await exportAs(page, "height");
@@ -339,7 +346,7 @@ test("a click on a voxel shows its details, a drag does not", async ({ page }) =
   expect(found).toBeDefined();
   await expect(tooltip).toContainText(/Position x -?\d+\.\d\d, y -?\d+\.\d\d, z -?\d+\.\d\d m/);
   await expect(tooltip).toContainText("First seen ");
-  await expect(tooltip).toContainText("Voxel edge 0.02 m");
+  await expect(tooltip).toContainText("Voxel edge 0.08 m");
   await expect(tooltip).toContainText("Map of ");
   await test.info().attach("tooltip.png", {
     body: await page.screenshot(),

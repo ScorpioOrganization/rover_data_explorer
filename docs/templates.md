@@ -22,7 +22,7 @@ match it, and leaves out what the session cannot show. The code is
 | `id` | The file stem, e.g. `radio_coverage`. The bound workspace is named after it. |
 | `title_key`, `description_key` | i18n keys, `templates.<id>.title` and `templates.<id>.description`, with English text in `frontend/src/i18n/en/templates.json`. |
 | `placeholders` | The placeholders, see below. |
-| `rows` | View ids per layout row, top to bottom; each row is shown as one horizontal strip. |
+| `rows` | View ids per layout row, top to bottom; each row is shown as one horizontal strip, wrapped into several when the window is too narrow for its views at 360 px each. |
 
 A placeholder:
 

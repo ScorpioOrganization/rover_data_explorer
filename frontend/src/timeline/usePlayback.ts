@@ -9,12 +9,30 @@ import { useTimeStore } from "../app/stores/timeStore";
 const MAX_FRAME_MS = 250;
 
 /**
- * Runs playback with requestAnimationFrame while `useTimeStore.playing`: every frame moves the
- * playhead by `speed * elapsed real time` (speed and playhead read per frame, so a speed change or
- * a dragged playhead apply at once). When the playhead passes the window end, the window pages
- * forward by its width until it holds the playhead; at the session end playback pauses. Play
- * with the playhead at the session end starts again from the window start. A frame counts at most
- * MAX_FRAME_MS. Used once, by the timeline.
+ * Least real time between two playhead updates, in ms, during playback and while the handle is
+ * dragged. Every update renders each view that follows the playhead and repaints the page; at the
+ * display rate that leaves the page no time for anything else, the 3D view above all.
+ */
+export const PLAYBACK_UPDATE_MS = 100;
+
+/** Whether playback waits, though the time store plays: see holdPlayback. */
+let held = false;
+
+/**
+ * Makes playback wait (true) or go on (false) without pausing it, while the playhead handle is
+ * dragged: the playhead then stays where the pointer puts it. Time spent waiting does not count.
+ */
+export function holdPlayback(hold: boolean): void {
+  held = hold;
+}
+
+/**
+ * Runs playback with requestAnimationFrame while `useTimeStore.playing`: at most every
+ * PLAYBACK_UPDATE_MS the playhead moves by `speed * elapsed real time` (speed and playhead read
+ * per update, so a speed change or a moved playhead apply with the next one). When the playhead
+ * passes the window end, the window pages forward by its width until it holds the playhead; at
+ * the session end playback pauses. Play with the playhead at the session end starts again from
+ * the window start. A frame counts at most MAX_FRAME_MS. Used once, by the timeline.
  */
 export function usePlayback(): void {
   const playing = useTimeStore((s) => s.playing);
@@ -25,12 +43,20 @@ export function usePlayback(): void {
       start.setPlayhead(start.window?.t0_ns ?? start.session.t0_ns);
     }
     let last: number | null = null;
+    // time of the frames since the last update
+    let elapsed = 0;
     let id = requestAnimationFrame(tick);
 
     function tick(now: number) {
       const prev = last;
       last = now;
-      if (prev !== null && advance(now - prev)) return;
+      if (prev !== null) elapsed += Math.min(MAX_FRAME_MS, Math.max(0, now - prev));
+      if (held) elapsed = 0;
+      if (elapsed >= PLAYBACK_UPDATE_MS) {
+        const stopped = advance(elapsed);
+        elapsed = 0;
+        if (stopped) return;
+      }
       id = requestAnimationFrame(tick);
     }
 
@@ -47,7 +73,7 @@ function advance(elapsedMs: number): boolean {
     return true;
   }
   const from = s.playheadNs ?? s.window?.t0_ns ?? s.session.t0_ns;
-  const next = from + Math.min(MAX_FRAME_MS, Math.max(0, elapsedMs)) * 1e6 * s.speed;
+  const next = from + elapsedMs * 1e6 * s.speed;
   const end = s.session.t1_ns;
   s.setPlayhead(Math.min(next, end));
   const w = s.window;

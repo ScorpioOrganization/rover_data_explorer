@@ -345,12 +345,14 @@ export async function fetchVoxelDeltas(
 export function fetchVoxelProbe(
   key: string,
   entry: string,
-  r: { t: bigint; point: readonly [number, number, number] },
+  r: { t: bigint; point: readonly [number, number, number]; lod?: number },
   signal?: AbortSignal,
 ): Promise<VoxelProbe> {
   const [x, y, z] = r.point.map(String) as [string, string, string];
   // as texts: numbers are rounded
-  const q = query({ t: String(r.t), x, y, z });
+  const params: Record<string, string> = { t: String(r.t), x, y, z };
+  if (r.lod !== undefined) params.lod = String(r.lod);
+  const q = query(params);
   return json<VoxelProbe>(`${voxels(key, entry)}/probe${q}`, { signal });
 }
 

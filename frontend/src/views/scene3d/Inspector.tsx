@@ -6,6 +6,8 @@ import { Select } from "../../app/ui/Select";
 import { Switch } from "../../app/ui/Switch";
 import { i18nKey } from "../../i18n/keys";
 import type { ViewSpec } from "../../model/generated/ViewSpec";
+import { SCENE3D_SETTINGS } from "../../scene3d/config";
+import type { VoxelDetail } from "../../scene3d/voxels/lod";
 import type { ColorMode } from "../../scene3d/voxels/messages";
 import { readVoxelStyle } from "../../scene3d/voxels/useVoxelState";
 import { NumberField } from "../common/formFields";
@@ -20,7 +22,8 @@ const SHOWN = [
 export function Scene3dInspector({ spec, onChange }: InspectorProps<ViewSpec>) {
   const { t } = useTranslation();
   const style = (spec.style ?? {}) as Record<string, unknown>;
-  const { colorMode, isFinal, cropEdgeM, compareFinal } = readVoxelStyle(spec.style);
+  const { colorMode, isFinal, cropEdgeM, detail, compareFinal } = readVoxelStyle(spec.style);
+  const size = Math.round(SCENE3D_SETTINGS.downsampledVoxelM * 100);
   const set = (patch: Record<string, unknown>) =>
     onChange({ ...spec, style: { ...style, ...patch } as ViewSpec["style"] });
   return (
@@ -56,9 +59,23 @@ export function Scene3dInspector({ spec, onChange }: InspectorProps<ViewSpec>) {
             value={colorMode}
             options={[
               { value: "height", label: t("scene3d.inspector.colorHeight") },
+              { value: "distance", label: t("scene3d.inspector.colorDistance") },
               { value: "time", label: t("scene3d.inspector.colorTime") },
             ]}
             onChange={(next) => set({ colorMode: next })}
+          />
+        </label>
+        <label className="rde-form-row">
+          <span>{t("scene3d.inspector.detail")}</span>
+          <Select<VoxelDetail>
+            label={t("scene3d.inspector.detail")}
+            value={detail}
+            options={[
+              { value: "downsampled", label: t("scene3d.inspector.detailDownsampled", { size }) },
+              { value: "near", label: t("scene3d.inspector.detailNear") },
+              { value: "full", label: t("scene3d.inspector.detailFull") },
+            ]}
+            onChange={(voxelDetail) => set({ voxelDetail })}
           />
         </label>
         {SHOWN.map(([key, label]) => (
@@ -69,16 +86,20 @@ export function Scene3dInspector({ spec, onChange }: InspectorProps<ViewSpec>) {
             onChange={(on) => set({ [key]: on })}
           />
         ))}
-        <label className="rde-form-row">
-          <span>{t("scene3d.inspector.cropEdge")}</span>
-          <NumberField
-            label={t("scene3d.inspector.cropEdge")}
-            value={cropEdgeM}
-            valid={(n) => n >= 0}
-            onChange={(next) => set({ cropEdgeM: next })}
-          />
-        </label>
-        <p className="rde-form-hint">{t("scene3d.inspector.cropHint")}</p>
+        {detail !== "downsampled" && (
+          <>
+            <label className="rde-form-row">
+              <span>{t("scene3d.inspector.cropEdge")}</span>
+              <NumberField
+                label={t("scene3d.inspector.cropEdge")}
+                value={cropEdgeM}
+                valid={(n) => n >= 0}
+                onChange={(next) => set({ cropEdgeM: next })}
+              />
+            </label>
+            <p className="rde-form-hint">{t("scene3d.inspector.cropHint")}</p>
+          </>
+        )}
       </div>
     </InspectorSection>
   );
