@@ -24,12 +24,17 @@ describe("colouring settings of a view", () => {
   });
 
   it("takes the default for a value that is none", () => {
-    for (const colorSpeed of [0, -1, 101, "2", Number.NaN]) {
+    for (const colorSpeed of [0, -1, 0.001, 101, "2", Number.NaN]) {
       expect(readColoringStyle(style({ colorSpeed })).colorSpeed).toBe(1);
     }
     expect(
       readColoringStyle(style({ levelMode: "x", levelLink: "", levelOffsetM: Number.NaN })),
     ).toEqual(DEFAULTS);
+  });
+
+  it("takes no offset that the renderer cannot hold", () => {
+    expect(readColoringStyle(style({ levelOffsetM: 1e39 })).levelOffsetM).toBe(0);
+    expect(readColoringStyle(style({ levelOffsetM: -10001 })).levelOffsetM).toBe(0);
   });
 
   it("is posted to the render worker once that is ready, and after a change", () => {

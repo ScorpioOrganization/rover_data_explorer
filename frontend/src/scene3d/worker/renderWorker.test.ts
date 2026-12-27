@@ -119,15 +119,31 @@ describe("colouring of the map", () => {
     });
   });
 
-  it("configures nothing for a height that hardly changed", async () => {
+  it("configures nothing for the same height", async () => {
     const w = await level();
     w.send(rover);
     w.api.setLevelHeight(1.2);
     w.renderer.configure.mockClear();
-    w.api.setLevelHeight(1.205);
+    w.api.setLevelHeight(1.2);
     expect(w.renderer.configure).not.toHaveBeenCalled();
-    w.api.setLevelHeight(1.22);
+    // fast colours show a few millimetres
+    w.api.setLevelHeight(1.205);
     expect(w.renderer.configure).toHaveBeenCalledOnce();
+  });
+
+  it("keeps it all in an export of another size", async () => {
+    const w = await level();
+    w.send(rover);
+    w.api.setLevelHeight(1.2);
+    w.renderer.configure.mockClear();
+    w.send({ type: "export.png", id: 1, width: 640, height: 400 });
+    expect(w.renderer.configure.mock.calls.length).toBeGreaterThan(0);
+    for (const [configuration] of w.renderer.configure.mock.calls) {
+      expect(configuration).toMatchObject({
+        color_depth_range: 25,
+        terrain_coloring: { relative_to_robot: true, robot_height: 1.2, height_offset: 0.5 },
+      });
+    }
   });
 });
 

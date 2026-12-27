@@ -131,6 +131,7 @@ function setup(
     transforms,
     of_,
     level,
+    setLevelHeight,
   };
 }
 
@@ -490,5 +491,39 @@ describe("robot module, level of the map colors", () => {
     w.show(2 * S, false, { levelLink: "arm" });
     await w.told({ state: "failed" });
     expect(w.level()).toBeCloseTo(2);
+  });
+
+  it("changes the link and the visibility without another upload or a level of the map", async () => {
+    const w = setup();
+    w.show(S, false, { levelLink: "arm" });
+    await w.told({ state: "shown" });
+    const uploads = w.renderer.upload_asset.mock.calls.length;
+    w.setLevelHeight.mockClear();
+    w.show(S, false, { visible: false, levelLink: "base_link" });
+    // at once, without waiting for the pose
+    expect(w.visible()).toEqual(HIDDEN);
+    await vi.waitFor(() => expect(w.setLevelHeight).toHaveBeenCalled());
+    expect(w.setLevelHeight).not.toHaveBeenCalledWith(null);
+    expect(w.renderer.upload_asset.mock.calls).toHaveLength(uploads);
+    expect(w.renderer.remove_asset).not.toHaveBeenCalled();
+  });
+
+  it("draws with the settings asked for last, also for work that was on its way", async () => {
+    let answer: (r: Response) => void = () => {};
+    const w = setup({ joints: () => new Promise<Response>((done) => (answer = done)) });
+    w.show(S, false, { levelLink: "arm" });
+    await vi.waitFor(() => expect(w.of_("joints")).toHaveLength(1));
+    w.show(S, false, { visible: false });
+    answer(Response.json({ t_ns: S, positions: {} }));
+    await w.told({ state: "shown" });
+    expect(w.renderer.set_asset_visibility.mock.calls.filter(([, is]) => is === true)).toEqual([]);
+    expect(w.setLevelHeight).not.toHaveBeenCalledWith(expect.any(Number));
+  });
+
+  it("is none with a model that cannot be loaded", async () => {
+    const w = setup({ urdf: () => apiErrorResponse(404, "not_found") });
+    w.show(S, false, { levelLink: "arm" });
+    await w.told({ state: "failed" });
+    expect(w.level()).toBeNull();
   });
 });

@@ -6,6 +6,7 @@ import { useTimeStore } from "../../app/stores/timeStore";
 import type { ViewSpec } from "../../model/generated/ViewSpec";
 import type { SchemaContext } from "../../model/schemaContext";
 import { readColoringStyle } from "../voxels/coloring";
+import { readVoxelStyle } from "../voxels/useVoxelState";
 import { followPlayhead } from "../host/followPlayhead";
 import type { RenderWorker } from "../host/useRenderWorker";
 import { ROBOT_MODULE, type RobotRequest, type RobotStatus } from "./messages";
@@ -24,8 +25,9 @@ export function useRobotState(
   const sessionKey = useSessionStore((s) => s.key);
   const isShown = (spec.style as Record<string, unknown> | null)?.showRobot !== false;
   const { levelMode, levelLink: link } = readColoringStyle(spec.style);
+  const { colorMode } = readVoxelStyle(spec.style);
   // the module also runs for the level of the map colors, with the model hidden
-  const levelLink = levelMode === "rover" ? link : null;
+  const levelLink = levelMode === "rover" && colorMode === "height" ? link : null;
   const isNeeded = isShown || levelLink !== null;
   const pose = poseEntry(ctx) ?? null;
   const joints = jointEntry(ctx) ?? null;
@@ -50,21 +52,27 @@ export function useRobotState(
       window: { t0_ns: startNs, t1_ns: endNs + AFTER_END_NS },
       holdNs,
     });
-    const stop = followPlayhead(() => {
+    return () => {
+      send({ type: "hide" });
+      setStatus(null);
+    };
+  }, [post, isReady, isNeeded, sessionKey, pose, joints, holdNs, startNs, endNs]);
+
+  // Apart from the source: a change of these settings must not load the model again. It runs after
+  // the effect above, and again whenever that one sends another source.
+  useEffect(() => {
+    if (!isReady || !isNeeded || sessionKey === null || pose === null) return;
+    return followPlayhead(() => {
       const { playheadNs, playing } = useTimeStore.getState();
-      send({
+      const payload: RobotRequest = {
         type: "show",
         tNs: playheadNs,
         playing: playing && playheadNs !== null,
         visible: isShown,
         levelLink,
-      });
+      };
+      post({ type: "module", name: ROBOT_MODULE, payload });
     });
-    return () => {
-      stop();
-      send({ type: "hide" });
-      setStatus(null);
-    };
   }, [
     post,
     isReady,
@@ -79,5 +87,6 @@ export function useRobotState(
     endNs,
   ]);
 
-  return isShown ? status : null;
+  // with the model off, only a failure is worth a note: the level of the colors comes from it
+  return isShown || (levelLink !== null && status?.state === "failed") ? status : null;
 }

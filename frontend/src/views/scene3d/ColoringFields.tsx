@@ -5,7 +5,12 @@ import { useTranslation } from "react-i18next";
 import { Select } from "../../app/ui/Select";
 import { SCENE3D_SETTINGS } from "../../scene3d/config";
 import { linkNames, URDF_URL } from "../../scene3d/robot/urdf";
-import { readColoringStyle, type ColoringStyle } from "../../scene3d/voxels/coloring";
+import {
+  isOffset,
+  isSpeed,
+  readColoringStyle,
+  type ColoringStyle,
+} from "../../scene3d/voxels/coloring";
 import type { ViewSpec } from "../../model/generated/ViewSpec";
 import { NumberField } from "../common/formFields";
 
@@ -63,6 +68,7 @@ export function ColoringFields(p: {
         <NumberField
           label={t("scene3d.inspector.levelOffset")}
           value={levelOffsetM}
+          valid={isOffset}
           onChange={(next) => p.set({ levelOffsetM: next })}
         />
       </label>
@@ -71,7 +77,7 @@ export function ColoringFields(p: {
         <NumberField
           label={t("scene3d.inspector.colorSpeed")}
           value={colorSpeed}
-          valid={(n) => n > 0 && n <= SCENE3D_SETTINGS.maxColorSpeed}
+          valid={isSpeed}
           onChange={(next) => p.set({ colorSpeed: next })}
         />
       </label>

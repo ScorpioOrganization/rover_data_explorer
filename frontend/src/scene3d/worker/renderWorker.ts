@@ -37,8 +37,6 @@ const MAX_MISSED_FRAMES = 100;
 /** The renderer's own values of the colors by height and by distance, at speed 1. */
 const HEIGHT_GAIN = 0.35;
 const DEPTH_RANGE_M = 50;
-/** A change of the rover's height below this is not worth a configuration. */
-const LEVEL_STEP_M = 0.01;
 
 interface Scene {
   r3v: R3vModule;
@@ -221,9 +219,7 @@ export function createRenderWorker(deps: WorkerDeps): (request: WorkerRequest) =
       invalidate();
     },
     setLevelHeight: (height) => {
-      const before = s.levelHeight;
-      if (height === before) return;
-      if (height !== null && before !== null && Math.abs(height - before) < LEVEL_STEP_M) return;
+      if (height === s.levelHeight) return;
       s.levelHeight = height;
       if (!s.followsRover) return;
       configure(s);

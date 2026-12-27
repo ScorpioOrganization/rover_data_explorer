@@ -16,6 +16,11 @@ export interface ColoringStyle {
   colorSpeed: number;
 }
 
+/** Bounds the renderer can hold: a number beyond them would fail its configuration. */
+export const isOffset = (m: number) => Math.abs(m) <= SCENE3D_SETTINGS.maxLevelOffsetM;
+export const isSpeed = (speed: number) =>
+  speed >= SCENE3D_SETTINGS.minColorSpeed && speed <= SCENE3D_SETTINGS.maxColorSpeed;
+
 /** The colouring settings of a view (docs/ui/README.md); the default for a value that is none. */
 export function readColoringStyle(style: ViewSpec["style"]): ColoringStyle {
   const s = (style ?? {}) as Record<string, unknown>;
@@ -24,9 +29,8 @@ export function readColoringStyle(style: ViewSpec["style"]): ColoringStyle {
     levelMode: s.levelMode === "rover" ? "rover" : "map",
     levelLink:
       typeof levelLink === "string" && levelLink !== "" ? levelLink : SCENE3D_SETTINGS.levelLink,
-    levelOffsetM: typeof offset === "number" && Number.isFinite(offset) ? offset : 0,
-    colorSpeed:
-      typeof speed === "number" && speed > 0 && speed <= SCENE3D_SETTINGS.maxColorSpeed ? speed : 1,
+    levelOffsetM: typeof offset === "number" && isOffset(offset) ? offset : 0,
+    colorSpeed: typeof speed === "number" && isSpeed(speed) ? speed : 1,
   };
 }
 

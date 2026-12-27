@@ -95,6 +95,8 @@ class Robot {
   handle(request: RobotRequest): void {
     if (request.type === "show") {
       this.want = request;
+      // a model switched off goes at once, without waiting for its pose
+      if (!request.visible) this.hideParts();
       // known without a request: this time has no pose, so no robot stays for it
       if (this.lacksPose(request)) this.lose();
       if (this.work && this.begun && !goesOn(this.begun, request)) this.stop();
@@ -311,8 +313,10 @@ class Robot {
     pose: Pose,
     positions: Record<string, number>,
     tNs: number,
-    { visible, levelLink }: Show,
+    asked: Show,
   ): void {
+    // the settings asked for last, which may be newer than the work that gets here
+    const { visible, levelLink } = this.want ?? asked;
     const { renderer } = this.api;
     const transforms = robot.feed_sensor_input(positions);
     const { visuals } = transforms;
@@ -347,6 +351,10 @@ class Robot {
   private hide(): void {
     this.drawnNs = null;
     this.watch();
+    this.hideParts();
+  }
+
+  private hideParts(): void {
     this.parts.forEach(({ id }) => this.api.renderer.set_asset_visibility(id, false));
     this.api.invalidate();
   }
