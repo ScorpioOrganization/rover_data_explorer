@@ -111,6 +111,7 @@ function setup(routes: { state?: Answer; deltas?: Answer } = {}, of = info()) {
       colorMode: "height",
       center: [0, 0, 0],
       cropEdgeM: 12,
+      detail: "full",
       compareFinal: false,
       ...more,
     });
@@ -1166,6 +1167,78 @@ describe("voxel module, time color mode", () => {
   });
 });
 
+describe("voxel module, voxel detail", () => {
+  const asked = (w: ReturnType<typeof setup>, from = 0) =>
+    w
+      .states()
+      .slice(from)
+      .map((c) => [c.query.get("lod"), c.query.get("crop_mode")])
+      .sort();
+  const last = (w: ReturnType<typeof setup>) => w.statuses.at(-1);
+
+  it("draws the downsampled map without a box, also when the full one fits", async () => {
+    const w = setup();
+    w.show(5 * S, { detail: "downsampled" });
+    await w.shown(5 * S);
+    expect(asked(w)).toEqual([["1", null]]);
+    expect(last(w)).toMatchObject({ lod: 1, crop: null, isPartial: false });
+  });
+
+  it("adds the box of full detail around the robot when asked", async () => {
+    const w = setup();
+    w.show(5 * S, { detail: "near" });
+    await w.shown(5 * S);
+    expect(asked(w)).toEqual([
+      ["0", "inside"],
+      ["1", "outside"],
+    ]);
+  });
+
+  it("fetches the map again when the detail changes", async () => {
+    const w = setup();
+    w.show(5 * S, { detail: "downsampled" });
+    await w.shown(5 * S);
+    w.show(5 * S, { detail: "full" });
+    await vi.waitFor(() => expect(last(w)).toMatchObject({ state: "shown", lod: 0 }));
+    expect(asked(w, 1)).toEqual([["0", null]]);
+  });
+
+  it("asks for downsampled time buckets", async () => {
+    const w = setup();
+    w.show(50 * S, { detail: "near", colorMode: "time" });
+    await w.shown(50 * S);
+    expect(new Set(w.states().map((c) => c.query.get("lod")))).toEqual(new Set(["1"]));
+  });
+
+  it("compares with the final map of the same detail", async () => {
+    const w = setup();
+    const finals = () =>
+      w
+        .states()
+        .filter((c) => c.query.get("t") === "final")
+        .map((c) => c.query.get("lod"));
+    w.show(5 * S, { detail: "downsampled", compareFinal: true });
+    await w.shown(5 * S);
+    await vi.waitFor(() => expect(finals()).toEqual(["1"]));
+    w.show(5 * S, { detail: "full", compareFinal: true });
+    await vi.waitFor(() => expect(finals()).toEqual(["1", "0"]));
+  });
+
+  it("tells the level of a picked voxel", async () => {
+    const w = setup({
+      state: (c) =>
+        new Response(fullBytes([0, 0, 0, 1]).buffer as ArrayBuffer, {
+          headers: stateResponse(c).headers,
+        }),
+    });
+    w.show(5 * S, { detail: "downsampled" });
+    await w.shown(5 * S);
+    w.send({ type: "pick", id: 1, ndc: [0.04, 0.04] });
+    await vi.waitFor(() => expect(w.picks).toHaveLength(1));
+    expect(w.picks[0]?.hit).toMatchObject({ resolution: 0.08, lod: 1 });
+  });
+});
+
 describe("voxel module, picking", () => {
   /** A map with the voxel at the origin, at full detail. */
   const state = (c: FetchCall) => {
@@ -1201,6 +1274,7 @@ describe("voxel module, picking", () => {
       hit: {
         center: [0.01, 0.01, 0.01],
         resolution: 0.02,
+        lod: 0,
         atNs: 5_000_000_000n,
         mapNs: 5 * S,
         map: mapOf(w),

@@ -111,7 +111,7 @@ be saved.
 | `GET /sessions/{key}/voxels/{entry}/info` | | `200 VoxelInfo` | see "Voxel endpoints" |
 | `GET /sessions/{key}/voxels/{entry}/state?t&lod[&crop&crop_mode][&seen_from&seen_to]` | | `200` FULL groups | see "Voxel endpoints" |
 | `GET /sessions/{key}/voxels/{entry}/deltas?t0&t1&lod` | | `200` delta records | see "Voxel endpoints" |
-| `GET /sessions/{key}/voxels/{entry}/probe?t&x&y&z` | | `200 VoxelProbe` | see "Voxel endpoints" |
+| `GET /sessions/{key}/voxels/{entry}/probe?t&x&y&z[&lod]` | | `200 VoxelProbe` | see "Voxel endpoints" |
 | `GET /sessions/{key}/scene/pose?entry&t0&t1&max_points[&color]` | | `200` Arrow IPC stream | see "Scene endpoints" |
 | `GET /sessions/{key}/scene/joints?entry&t` | | `200 SceneJoints` or `null` | see "Scene endpoints" |
 | `GET /sessions/{key}/scene/overlays?t&pose_entry` | | `200 SceneOverlays` | see "Scene endpoints" |
@@ -289,7 +289,7 @@ delta blocks are those of [data-formats.md](data-formats.md), "Voxel stream".
 | `GET .../info` | | JSON `VoxelInfo`: `levels` (voxel edge per level of detail, of the last segment), `voxels_per_level` and `extent` `{ min, max }` of the final map, `segments` and `validity` |
 | `GET .../state` | `t` (ns, or `final` for the final map), `lod` (0 is the recorded resolution), `crop` (`x0,y0,z0,x1,y1,z1`), `crop_mode` (`inside`, the default, or `outside`), `seen_from` and `seen_to` (only voxels first seen in these seconds of their segment, `from <= s < to`, both or neither, at most 65535, not with `t=final`) | the map as uncompressed FULL groups of 32784 bytes, with the headers `x-rde-t-ns`, `x-rde-session` and `x-rde-sequence` (the last update the map holds), `x-rde-resolution`, `x-rde-lod` and `x-rde-voxels` |
 | `GET .../deltas` | `t0`, `t1` (`t1 > t0`), `lod` | records `i64 t_ns, u32 n, n * 16 bytes` with `t0 < t_ns <= t1`. `n == 4294967295` has no blocks and means "history break at `t_ns`, fetch `/state` again". At most `voxels.max_delta_bytes`: then `x-rde-truncated: true` and the client continues from the time of the last record (records of one time are never split, so the first time of an answer can be longer than the limit) |
-| `GET .../probe` | `t`, `x`, `y`, `z` | JSON `VoxelProbe`: `present`, `first_seen_ns` (`null` when the voxel was not seen by `t`) and `resolution` |
+| `GET .../probe` | `t`, `x`, `y`, `z`, `lod` (0 when left out) | JSON `VoxelProbe` of the voxel of level `lod` at the point: `present`, `first_seen_ns` (`null` when the voxel was not seen by `t`; a coarse voxel is first seen when its first recorded voxel is) and `resolution` |
 
 Errors: the session is checked as everywhere (`404 session_not_found`, `409 not_ingested`,
 `409 stale`), then the entry: `400 unknown_entry` when the session does not have it,

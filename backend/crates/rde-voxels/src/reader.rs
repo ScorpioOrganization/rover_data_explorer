@@ -397,10 +397,11 @@ impl VoxelReader {
         })
     }
 
-    /// The voxel at `world_m`, meters in the r3v world, at `t_ns`.
-    pub fn probe(&self, t_ns: i64, world_m: [f64; 3]) -> Result<Probe, StateError> {
+    /// The voxel of level `lod` at `world_m`, meters in the r3v world, at `t_ns`. A coarse voxel
+    /// is first seen when its first fine voxel is.
+    pub fn probe(&self, t_ns: i64, world_m: [f64; 3], lod: u8) -> Result<Probe, StateError> {
         let segment = self.at(t_ns)?.segment;
-        let (level, _) = self.level(segment, 0)?;
+        let (level, _) = self.level(segment, lod)?;
         let voxel = world_m.map(|m| (m / level.edge).floor() as i32);
         let (key, bit) = block_of(voxel);
         // a box counts voxels by their centre
@@ -409,18 +410,57 @@ impl VoxelReader {
             min: centre,
             max: centre,
         };
-        let (store, ..) = self.rebuild(segment, 0, t_ns, Some((&area, level.edge)))?;
-        let seen = self.first_seen(segment, Some(key))?;
+        let (store, ..) = self.rebuild(segment, level.stored, t_ns, Some((&area, level.edge)))?;
         let present = store.get(key) >> bit & 1 == 1;
+        let second = if level.size == 1 {
+            let seen = self.first_seen(segment, Some(key))?;
+            seen.second(voxel)
+                .or(present.then_some(0))
+                .map(|s| (s, seen))
+        } else {
+            self.coarse_second(segment, t_ns, voxel, level.size)?
+        };
         Ok(Probe {
             present,
-            first_seen_ns: seen
-                .second(voxel)
-                .or(present.then_some(0))
-                .map(|s| seen.time_ns(s))
+            first_seen_ns: second
+                .map(|(s, seen)| seen.time_ns(s))
                 .filter(|&first| first <= t_ns),
             resolution: level.edge,
         })
+    }
+
+    /// When the first fine voxel of the coarse `voxel` was seen, with what tells its time.
+    fn coarse_second(
+        &self,
+        segment: u32,
+        t_ns: i64,
+        voxel: [i32; 3],
+        size: u32,
+    ) -> Result<Option<(u16, FirstSeen)>, VoxelError> {
+        let (native, _) = self.level(segment, 0)?;
+        let edge = native.edge * f64::from(size);
+        let area = CropBox {
+            min: voxel.map(|v| f64::from(v) * edge),
+            max: voxel.map(|v| f64::from(v + 1) * edge),
+        };
+        let seen = FirstSeen::read_where(
+            &self.dir.join(FIRST_SEEN_FILE),
+            segment,
+            Some(&|key| reaches(key, native.edge, &area)),
+        )?;
+        let size = i32::try_from(size).unwrap_or(i32::MAX);
+        let inside = |fine: [i32; 3]| fine.map(|c| c.div_euclid(size)) == voxel;
+        let recorded = seen
+            .voxels()
+            .filter(|&(fine, _)| inside(fine))
+            .map(|(_, second)| second)
+            .min();
+        // Not recorded: there from the start of the segment.
+        let (fine, ..) = self.rebuild(segment, 0, t_ns, Some((&area, native.edge)))?;
+        let is_initial = fine.blocks().any(|(key, mask)| {
+            voxels_of(key, mask & !seen.mask(key)).any(|(fine, _)| inside(fine))
+        });
+        Ok(if is_initial { Some(0) } else { recorded }.map(|s| (s, seen)))
     }
 
     pub fn info(&self) -> VoxelInfo {

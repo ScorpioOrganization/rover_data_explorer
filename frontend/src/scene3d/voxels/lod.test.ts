@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cropAround, planLod } from "./lod";
+import { cropAround, minEdgeOf, planLod } from "./lod";
 
 const budgets = { coarse: 3e6, detail: 8e6 };
 const levels = [0.02, 0.08, 0.32];
@@ -43,6 +43,35 @@ describe("planLod", () => {
     const plan = planLod({ levels, voxelsPerLevel: [9e6, 7e5, 5e4], crop, budgets: none });
     expect(plan.detail).toBeNull();
     expect(plan.coarse.mode).toBe("all");
+  });
+});
+
+describe("planLod with a smallest edge", () => {
+  const small = { levels, voxelsPerLevel: [1e6, 1e5, 1e4], budgets, crop: null };
+
+  it("takes no level finer than that, also when a finer one fits", () => {
+    expect(planLod({ ...small, minEdge: 0.08 }).coarse.lod).toBe(1);
+    const boxed = planLod({ ...small, crop, minEdge: 0.08 });
+    expect(boxed).toEqual({
+      coarse: { lod: 1, crop, mode: "outside" },
+      detail: { lod: 0, crop },
+    });
+  });
+
+  it("still keeps to the budget", () => {
+    const big = { ...small, voxelsPerLevel: [9e8, 9e7, 1e4] };
+    expect(planLod({ ...big, minEdge: 0.08 }).coarse.lod).toBe(2);
+  });
+
+  it("takes the coarsest level when the map has none that coarse", () => {
+    const one = { levels: [0.02], voxelsPerLevel: [10], budgets, crop, minEdge: 0.08 };
+    expect(planLod(one)).toEqual({ coarse: { lod: 0, crop: null, mode: "all" }, detail: null });
+  });
+
+  it("is 0.08 m unless the full detail is asked for everywhere", () => {
+    expect(minEdgeOf("downsampled")).toBe(0.08);
+    expect(minEdgeOf("near")).toBe(0.08);
+    expect(minEdgeOf("full")).toBe(0);
   });
 });
 

@@ -93,7 +93,7 @@ async function open3d(page: Page, compareFinal: boolean): Promise<void> {
   await expect.poll(views).toBeGreaterThan(0);
   const saved = await savedWorkspace(request, key);
   const styled = (saved?.views ?? []) as { style: Record<string, unknown> }[];
-  for (const v of styled) v.style = { ...v.style, compareFinal };
+  for (const v of styled) v.style = { ...v.style, compareFinal, voxelDetail: "full" };
   const url = `/api/v1/sessions/${encodeURIComponent(key)}/workspaces/default`;
   expect((await request.put(url, { data: { ...saved, views: styled } })).ok()).toBeTruthy();
   await page.goto("/");

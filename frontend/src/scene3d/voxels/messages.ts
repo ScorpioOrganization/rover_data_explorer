@@ -2,7 +2,7 @@
 // as payloads of { type: "module", name: VOXEL_MODULE }.
 import type { VoxelInfo } from "../../model/generated/VoxelInfo";
 import type { Vec3 } from "../protocol";
-import type { CropBox } from "./lod";
+import type { CropBox, VoxelDetail } from "./lod";
 
 export const VOXEL_MODULE = "voxels";
 
@@ -20,6 +20,8 @@ export interface VoxelShow {
   center: Vec3;
   /** Edge of the crop box in meters, 0 for none. */
   cropEdgeM: number;
+  /** How much of the map is downsampled. */
+  detail: VoxelDetail;
   /** Compare mode: the map of the end of the session lies translucent over the one of tNs. */
   compareFinal: boolean;
 }
@@ -39,6 +41,8 @@ export interface PickedVoxel {
   center: Vec3;
   /** Voxel edge in meters, of the level that is drawn there. */
   resolution: number;
+  /** That level, for /probe. */
+  lod: number;
   /** The exact time of the drawn map, for /probe. */
   atNs: bigint;
   /** The same as the page asked for it; null for the map at the end of the session. */

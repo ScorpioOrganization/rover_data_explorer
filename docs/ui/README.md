@@ -172,8 +172,9 @@ Fixed settings of the scene (`frontend/src/scene3d/config.ts`):
 | Setting              | Value     | Meaning                                                                                                                                        |
 | -------------------- | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
 | `coarseBudgetVoxels` | 3 000 000 | most voxels of the coarse map of the whole area                                                                                                |
+| `downsampledVoxelM` | 0.08 | smallest voxel edge in metres drawn unless the view asks for full detail; a map without such a level is drawn at its coarsest one |
 | `detailBudgetVoxels` | 8 000 000 | most voxels of the full detail crop box; the box shrinks to keep to it                                                                         |
-| `cropEdgeM`          | 12        | edge of the crop box in metres that a new view starts with                                                                                     |
+| `cropEdgeM` | 12 | edge of the crop box in metres that a new view starts with |
 | `cropRefetchMargin`  | 0.25      | outer part of the crop box; the box is fetched again around the robot when the robot leaves the inner 75 percent of its edges                  |
 | `scrubDebounceMs`    | 150       | how long the playhead rests before the map of its time is fetched, in ms                                                                       |
 | `playbackStepMs`     | 250       | while playing, the map follows the playhead at most this often, in ms                                                                          |
@@ -199,7 +200,8 @@ Settings a view keeps (`style` of a `scene3d` ViewSpec):
 | `mapTime`                              | `playhead` (default), `final`          | the map at the playhead or at the end of the session                                                                                |
 | `compareFinal`                         | `false` (default), `true`              | compare mode: the final map translucent over the map of the playhead                                                                |
 | `showRobot`, `showPath`, `showMarkers` | `true`                                 | what is drawn over the map                                                                                                          |
-| `cropEdgeM`                            | 12                                     | edge of the full detail crop box in metres                                                                                          |
+| `voxelDetail` | `downsampled` (default), `near`, `full` | the whole map at `downsampledVoxelM` or coarser; the same with full detail in the crop box around the robot; or the finest level within `coarseBudgetVoxels` |
+| `cropEdgeM` | 12 | edge of the full detail crop box in metres (not used when `downsampled`) |
 | `tabOf`                                | id of another view (not set)           | the template layout puts this view behind that one as a tab; read only when a template is applied ([templates.md](../templates.md)) |
 
 **Camera.** A drag turns the view around the pivot and the wheel zooms. A drag with the right or
@@ -207,8 +209,8 @@ middle button, or with Shift, moves the pivot, as do Shift and the arrow keys. H
 starting view.
 
 **Inspector.** The section "3D view" sets the keys above: map time (playhead or end of the
-session), compare with the end of the session, colour, show robot, path and markers, and the edge of
-the full detail box (0 draws none).
+session), compare with the end of the session, colour, voxel detail, show robot, path and markers, and the edge of
+the full detail box (0 draws none; hidden while the detail is `downsampled`).
 The export is `<view title>.png` of the picture, with characters outside `[A-Za-z0-9._-]` as `_`.
 
 **Templates.** "3D map" (`map_3d`) is a 3D view of the map at the playhead and, in a second tab, one
@@ -243,8 +245,9 @@ zoom; the arrows then do not step the timeline. Without WebGPU the view says why
 no WebGPU in the browser, no adapter, no OffscreenCanvas) and offers Map 2D. When the GPU device
 is lost or the renderer fails, a button reloads the 3D view.
 
-**Voxel map.** The finest level that keeps to `coarseBudgetVoxels` is drawn for the whole area.
-When that is not the full detail, a box with yellow edges around the robot shows the full detail.
+**Voxel map.** The whole area is drawn at the finest level that keeps to `coarseBudgetVoxels` and,
+unless "Voxel detail" is `full`, is at least `downsampledVoxelM` (0.08 m). The default,
+`downsampled`, has no box. With `near`, and with `full` when that level is not the full detail, a box with yellow edges around the robot shows the full detail.
 The box follows the last robot pose at or before the playhead; a session without poses has the box
 at the centre of the map. A box that does not fit is halved up to three times, then the map is
 drawn without it and a note says that not everything is drawn; when the robot leaves the inner part
@@ -263,7 +266,7 @@ also so while playing.
 
 **Compare mode.** With `compareFinal` the map of the end of the session lies over the map of the
 playhead as a translucent layer, in the colours by height, so what was mapped later shows faintly.
-It is fetched once, at the finest level that keeps to `coarseBudgetVoxels` for the whole area (it
+It is fetched once, at the level the whole area would have at this voxel detail (it
 has no detail box), and clicks do not pick it. On a map so large that this is not the full detail,
 its larger voxels enclose the small ones of the detail box: the whole box then looks veiled, also
 where nothing was mapped later. It is hidden while there is no map of the playhead,

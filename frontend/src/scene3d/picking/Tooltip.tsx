@@ -61,11 +61,11 @@ function Tooltip(p: {
   const sessionKey = useSessionStore((s) => s.key);
   const mode = useTimeStore((s) => s.timeMode);
   const utc = useTimeStore((s) => s.utc);
-  const { center, resolution, atNs, mapNs, click } = p.picked;
+  const { center, resolution, lod, atNs, mapNs, click } = p.picked;
   const probe = useQuery({
-    queryKey: ["voxel-probe", sessionKey, p.entry, String(atNs), center],
+    queryKey: ["voxel-probe", sessionKey, p.entry, String(atNs), center, lod],
     queryFn: ({ signal }) =>
-      fetchVoxelProbe(sessionKey as string, p.entry, { t: atNs, point: center }, signal),
+      fetchVoxelProbe(sessionKey as string, p.entry, { t: atNs, point: center, lod }, signal),
     enabled: sessionKey !== null,
     retry: false,
   });
@@ -77,10 +77,8 @@ function Tooltip(p: {
 
   let firstSeen: string | null = null;
   if (probe.data) {
-    const { resolution: native, first_seen_ns } = probe.data;
-    // probe looks at one voxel of the recorded size, which says nothing of a coarser one
-    if (native < resolution * (1 - 1e-6)) firstSeen = t("scene3d.pick.firstSeenCoarse");
-    else if (first_seen_ns === null) firstSeen = t("scene3d.pick.firstSeenUnknown");
+    const { first_seen_ns } = probe.data;
+    if (first_seen_ns === null) firstSeen = t("scene3d.pick.firstSeenUnknown");
     else firstSeen = t("scene3d.pick.firstSeen", { time: time(first_seen_ns) });
   }
   const pose = probe.data && p.track ? nearestPose(p.track, ros, mapNs) : null;

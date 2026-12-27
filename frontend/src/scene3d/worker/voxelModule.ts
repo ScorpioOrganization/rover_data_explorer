@@ -21,7 +21,7 @@ import type { Vec3 } from "../protocol";
 import { needsRefetch } from "../voxels/cropFollow";
 import { timeBucketTints, timeBuckets } from "../voxels/colorModes";
 import { countVoxels, cropBlocks, parseDeltas } from "../voxels/deltas";
-import { cropAround, planLod, type CropBox, type LodPlan } from "../voxels/lod";
+import { cropAround, minEdgeOf, planLod, type CropBox, type LodPlan } from "../voxels/lod";
 import type {
   PickedVoxel,
   VoxelPicked,
@@ -187,13 +187,15 @@ class VoxelMap {
   }
 
   /** Starts or ends compare mode: it needs a playhead, else the map is the final one itself. */
-  private compareWith({ compareFinal, tNs }: VoxelShow): void {
+  private compareWith({ compareFinal, tNs, detail }: VoxelShow): void {
     const { source } = this;
     if (!compareFinal || tNs === null || !source) {
       this.compare.stop();
       return;
     }
-    this.compare.start(source.info, (request, signal) => this.state(source, request, signal));
+    const state = (request: VoxelStateRequest, signal: AbortSignal) =>
+      this.state(source, request, signal);
+    this.compare.start(source.info, state, minEdgeOf(detail));
   }
 
   /**
@@ -225,7 +227,10 @@ class VoxelMap {
     const center = hit.voxel.map((v) => (v + 0.5) * hit.resolution) as Vec3;
     const { at, lastNs, tNs: mapNs } = drawn;
     const atNs = at === "final" ? lastNs : at;
-    send({ center, resolution: hit.resolution, atNs, mapNs, map });
+    // the box of full detail has another level than the rest
+    const layer = drawn.followed?.find((f) => f.voxelSize === hit.resolution);
+    const lod = layer?.lod ?? drawn.lod;
+    send({ center, resolution: hit.resolution, lod, atNs, mapNs, map });
   }
 
   private stop(): void {
@@ -354,6 +359,7 @@ class VoxelMap {
     const { drawn } = this;
     if (!drawn || drawn.show.colorMode !== want.colorMode) return false;
     if ((drawn.at === "final") !== (at === "final")) return false;
+    if (drawn.show.detail !== want.detail) return false;
     if (want.colorMode === "time") return true;
     if (drawn.show.cropEdgeM !== want.cropEdgeM) return false;
     return !drawn.box || !hasLeft(drawn.box, want.center);
@@ -498,7 +504,8 @@ class VoxelMap {
   ): Promise<Problem | null> {
     const { levels, voxels_per_level } = source.info;
     const voxelsPerLevel = [...voxels_per_level];
-    const askedM = want.cropEdgeM;
+    // the downsampled map has no box
+    const askedM = want.detail === "downsampled" ? 0 : want.cropEdgeM;
     const { shrunk } = this;
     // a box at another place may fit with the asked edge
     if (shrunk && (shrunk.askedM !== askedM || hasLeft(shrunk.box, want.center))) {
@@ -513,6 +520,7 @@ class VoxelMap {
         voxelsPerLevel,
         crop,
         budgets: { coarse: SETTINGS.coarseBudgetVoxels, detail: SETTINGS.detailBudgetVoxels },
+        minEdge: minEdgeOf(want.detail),
       });
       const problem = await this.draw(source, plan, at, signal, (followed, tNs) => {
         this.drawn = {
@@ -698,6 +706,7 @@ class VoxelMap {
       voxelsPerLevel: voxels_per_level,
       crop: null,
       budgets: { coarse: SETTINGS.coarseBudgetVoxels, detail: 0 },
+      minEdge: minEdgeOf(want.detail),
     }).coarse.lod;
     for (let lod = first; lod < Math.max(1, levels.length); lod++) {
       const isLast = lod >= levels.length - 1;
@@ -805,6 +814,7 @@ const hasLeft = (box: CropBox, robot: Vec3) => needsRefetch(box, robot, SETTINGS
 /** Whether work on `before` is on the way to `next` too: the same view, going forward in time. */
 function goesOn(before: VoxelShow, next: VoxelShow): boolean {
   if (before.colorMode !== next.colorMode || before.cropEdgeM !== next.cropEdgeM) return false;
+  if (before.detail !== next.detail) return false;
   if (before.tNs === null || next.tNs === null) return before.tNs === next.tNs;
   if (before.tNs === next.tNs) return true;
   return (before.playing || next.playing) && next.tNs > before.tNs;

@@ -187,7 +187,7 @@ fn probe_of_one_voxel() {
         .map(|t_ns| (t_ns, scanned_at(&reader, t_ns)))
         .collect();
     measure_each("probe", &places, |&(t_ns, at)| {
-        u64::from(reader.probe(t_ns, at).unwrap().present)
+        u64::from(reader.probe(t_ns, at, 0).unwrap().present)
     });
 }
 

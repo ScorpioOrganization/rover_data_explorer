@@ -5,6 +5,11 @@ export const SCENE3D_SETTINGS = {
   coarseBudgetVoxels: 3_000_000,
   /** Most voxels of the full detail crop box; the box shrinks to keep to it. */
   detailBudgetVoxels: 8_000_000,
+  /**
+   * Smallest voxel edge drawn unless the view asks for full detail, in meters. Change this to
+   * change the default size; a map without such a level is drawn at its coarsest one.
+   */
+  downsampledVoxelM: 0.08,
   /** Edge of the full detail crop box in meters (the view's style.cropEdgeM starts with it). */
   cropEdgeM: 12,
   /**

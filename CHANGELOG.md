@@ -17,6 +17,10 @@ Versions of Rover Data Explorer (RDE). The plan of each milestone is in
 
 ### Changed
 
+- The 3D view draws the voxel map downsampled (0.08 m) by default, also when the full map would fit.
+  "Voxel detail" in the inspector adds full detail around the robot or everywhere. The recording
+  stays at 0.02 m and nothing has to be ingested again.
+- A click on a voxel of a coarser level tells when that voxel was first seen (`probe` takes `lod`).
 - 3D scene: Firefox draws the view at one canvas pixel per CSS pixel, which is softer on a high
   resolution screen and much faster; a PNG export keeps the screen's resolution.
 

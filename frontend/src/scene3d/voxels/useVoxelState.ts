@@ -16,6 +16,7 @@ import type { Vec3 } from "../protocol";
 import { AFTER_END_NS } from "../robot/pose";
 import { poseEntry } from "../robot/topics";
 import { positionAt } from "./cropFollow";
+import type { VoxelDetail } from "./lod";
 import {
   VOXEL_MODULE,
   type ColorMode,
@@ -32,6 +33,7 @@ interface VoxelStyle {
   colorMode: ColorMode;
   isFinal: boolean;
   cropEdgeM: number;
+  detail: VoxelDetail;
   compareFinal: boolean;
 }
 
@@ -46,6 +48,7 @@ export function readVoxelStyle(style: ViewSpec["style"]): VoxelStyle {
       typeof edge === "number" && Number.isFinite(edge) && edge >= 0
         ? edge
         : SCENE3D_SETTINGS.cropEdgeM,
+    detail: s.voxelDetail === "near" || s.voxelDetail === "full" ? s.voxelDetail : "downsampled",
     compareFinal: s.compareFinal === true,
   };
 }
@@ -99,7 +102,7 @@ export function useVoxelState(
     enabled: sessionKey !== null && entry !== null,
   });
   const { track, isWaiting } = useTrack(ctx);
-  const { colorMode, isFinal, cropEdgeM, compareFinal } = useMemo(
+  const { colorMode, isFinal, cropEdgeM, detail, compareFinal } = useMemo(
     () => readVoxelStyle(spec.style),
     [spec.style],
   );
@@ -144,11 +147,24 @@ export function useVoxelState(
         colorMode,
         center: (track && positionAt(track, playheadNs)) ?? middle(info.extent),
         cropEdgeM,
+        detail,
         compareFinal,
       };
       post({ type: "module", name: VOXEL_MODULE, payload });
     });
-  }, [post, isOn, sessionKey, entry, info, track, colorMode, isFinal, cropEdgeM, compareFinal]);
+  }, [
+    post,
+    isOn,
+    sessionKey,
+    entry,
+    info,
+    track,
+    colorMode,
+    isFinal,
+    cropEdgeM,
+    detail,
+    compareFinal,
+  ]);
 
   const failure = useMemo(() => asApiError(error), [error]);
   const compareProblem = compareFinal && !isFinal ? problem : null;

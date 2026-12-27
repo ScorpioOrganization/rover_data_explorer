@@ -17,6 +17,10 @@
       "robot": "Show robot",
       "path": "Show path",
       "markers": "Show markers",
+      "detail": "Voxel detail",
+      "detailDownsampled": "Downsampled ({{size}} cm)",
+      "detailNear": "Full near the robot (2 cm)",
+      "detailFull": "Full everywhere (2 cm)",
       "cropEdge": "Full detail box edge (m)",
       "cropHint": "0 for no box. The colors by time have none."
     },
@@ -66,7 +70,6 @@
       "loading": "Loading the details",
       "firstSeen": "First seen {{time}}",
       "firstSeenUnknown": "First seen: not known",
-      "firstSeenCoarse": "First seen: only known at full detail, which is drawn around the robot",
       "resolution": "Voxel edge {{size}} m",
       "pose": "Nearest robot pose at {{time}}, {{distance}} m away",
       "mapOf": "Map of {{time}}",
