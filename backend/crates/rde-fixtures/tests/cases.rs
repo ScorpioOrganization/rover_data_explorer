@@ -86,6 +86,7 @@ fn case_names_are_the_ones_of_the_plan() {
         "voxels_basic",
         "voxels_gap",
         "voxels_no_initial_full",
+        "voxels_rover",
         "rdm_v4_complete",
         "rdm_v4_cut",
         "rdm_v4_manifest",

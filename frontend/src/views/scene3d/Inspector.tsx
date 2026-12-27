@@ -12,6 +12,7 @@ import type { ColorMode } from "../../scene3d/voxels/messages";
 import { readVoxelStyle } from "../../scene3d/voxels/useVoxelState";
 import { NumberField } from "../common/formFields";
 import type { InspectorProps } from "../types";
+import { ColoringFields } from "./ColoringFields";
 
 const SHOWN = [
   ["showRobot", i18nKey.t("scene3d.inspector.robot")],
@@ -65,6 +66,7 @@ export function Scene3dInspector({ spec, onChange }: InspectorProps<ViewSpec>) {
             onChange={(next) => set({ colorMode: next })}
           />
         </label>
+        <ColoringFields style={spec.style} set={set} />
         <label className="rde-form-row">
           <span>{t("scene3d.inspector.detail")}</span>
           <Select<VoxelDetail>

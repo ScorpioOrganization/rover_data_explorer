@@ -40,6 +40,7 @@ mod voxels;
 mod voxels_basic;
 mod voxels_gap;
 mod voxels_no_initial_full;
+mod voxels_rover;
 
 /// Defines `case_names()`, `extra_case_names()` and `build_case()` from two lists of case
 /// modules. The first list is the generated fixtures of `fixtures/generated/` (what `generate`
@@ -102,6 +103,7 @@ registry! {
         voxels_basic,
         voxels_gap,
         voxels_no_initial_full,
+        voxels_rover,
     ],
     extra: [sample],
 }

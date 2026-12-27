@@ -202,6 +202,10 @@ Settings a view keeps (`style` of a `scene3d` ViewSpec):
 | Key                                    | Values (new view)                      | Meaning                                                                                                                             |
 | -------------------------------------- | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
 | `colorMode`                            | `height` (default), `distance`, `time` | voxel colour by height, by the distance from the camera or by the time first seen                                                   |
+| `levelMode` | `map` (default), `rover` | level 0 of the colours by height: height 0 of the map, or the height of a part of the rover at the playhead |
+| `levelLink` | a link of the robot model (`base_footprint`) | the part of the rover for `levelMode` `rover` |
+| `levelOffsetM` | 0 | metres added to level 0 |
+| `colorSpeed` | 1, above 0 and at most 100 | how fast the colours by height and by distance change |
 | `mapTime`                              | `playhead` (default), `final`          | the map at the playhead or at the end of the session                                                                                |
 | `compareFinal`                         | `false` (default), `true`              | compare mode: the final map translucent over the map of the playhead                                                                |
 | `showRobot`, `showPath`, `showMarkers` | `true`                                 | what is drawn over the map                                                                                                          |
@@ -213,8 +217,18 @@ Settings a view keeps (`style` of a `scene3d` ViewSpec):
 middle button, or with Shift, moves the pivot, as do Shift and the arrow keys. Home goes back to the
 starting view.
 
+**Level and speed of the colours.** With "Level 0" on "Rover" the colours by height start from
+the height of the chosen part of the rover, also with the model hidden and on the final map. Only the
+height of the part counts, not its tilt. Without a pose at the playhead, without a pose topic or
+when the robot model cannot be loaded, level 0 is that of the map; a part that the model does not
+have counts as the base of the rover. While the pose of a new time is on its way the last level
+stays. "Color change speed" 1 is the usual look, a higher one changes the colours over a smaller
+difference of height or distance; the colours by time are not affected. The map of compare mode has
+the same level and speed.
+
 **Inspector.** The section "3D view" sets the keys above: map time (playhead or end of the
-session), compare with the end of the session, colour, voxel detail, show robot, path and markers, and the edge of
+session), compare with the end of the session, colour, level 0, its offset and the colour change
+speed, voxel detail, show robot, path and markers, and the edge of
 the full detail box (0 draws none; hidden while the detail is `downsampled`).
 The export is `<view title>.png` of the picture, with characters outside `[A-Za-z0-9._-]` as `_`.
 

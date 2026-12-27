@@ -146,6 +146,10 @@ The spec of the voxel lane and of the incomplete map (`frontend/e2e/scene3d_gap.
 `voxels_gap` ([`cases/voxels_gap.rs`](../backend/crates/rde-fixtures/src/cases/voxels_gap.rs)):
 a sequence gap, a new voxelizer session and a change of the voxel edge.
 
+The spec of the colours of the map (`frontend/e2e/scene3d_coloring.spec.ts`) uses `voxels_rover`
+([`cases/voxels_rover.rs`](../backend/crates/rde-fixtures/src/cases/voxels_rover.rs)): a voxel map
+with poses of the rover at a height of 0.5 m.
+
 ## The sample session
 
 `fixtures/sample/` holds the sample of the tutorial: one archive,

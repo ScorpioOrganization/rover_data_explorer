@@ -4,6 +4,11 @@ Versions of Rover Data Explorer (RDE). The plan of each milestone is in
 
 ## Unreleased
 
+### Added
+
+- 3D scene: level 0 of the colours by height can follow a part of the rover and be shifted by some
+  metres, and the colours can be set to change faster.
+
 ### Fixed
 
 - 3D scene: the point the camera turns around can be moved (drag with the right or middle button or

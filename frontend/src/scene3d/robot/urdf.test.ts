@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { linearColor, meshUrl, visualColor } from "./urdf";
+import { linearColor, linkNames, meshUrl, visualColor } from "./urdf";
+
+describe("urdf link names", () => {
+  it("lists the links of the robot, and not the ones a joint names", () => {
+    const xml = `<robot name="r"><link name="base_footprint"/><link name="arm"/>
+      <joint name="j"><parent link="base_footprint"/><child link="arm"/></joint></robot>`;
+    expect(linkNames(xml)).toEqual(["base_footprint", "arm"]);
+    expect(linkNames("not xml <")).toEqual([]);
+  });
+});
 
 describe("urdf mesh urls", () => {
   it("resolves relative mesh names against /robot/", () => {

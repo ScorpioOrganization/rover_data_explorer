@@ -204,3 +204,45 @@ describe("png export", () => {
     expect(downloadBlob).toHaveBeenCalledWith(expect.any(Blob), "Final_map.png");
   });
 });
+
+describe("colouring settings in the inspector", () => {
+  const URDF = '<robot name="r"><link name="base_footprint"/><link name="gps_link"/></robot>';
+
+  function inspector(style: Record<string, unknown> = {}) {
+    mockFetch({ "GET /robot/rover.urdf": () => new Response(URDF) });
+    let spec = { ...scene3dDefaults(ctx), style: style as ViewSpec["style"] } as ViewSpec;
+    const onChange = vi.fn((next: ViewSpec) => {
+      spec = next;
+      view.rerender(node());
+    });
+    const node = () => <Scene3dInspector spec={spec} ctx={ctx} onChange={onChange} />;
+    const view = render(node());
+    return { style: () => spec.style as Record<string, unknown> };
+  }
+  const select = (name: string) => screen.getByRole<HTMLSelectElement>("combobox", { name });
+  const number = (name: string) => screen.getByRole("spinbutton", { name });
+
+  it("sets the offset and the speed, and no speed of 0", () => {
+    const w = inspector();
+    fireEvent.change(number("Level 0 offset (m)"), { target: { value: "-1.5" } });
+    fireEvent.change(number("Color change speed"), { target: { value: "4" } });
+    fireEvent.change(number("Color change speed"), { target: { value: "0" } });
+    expect(w.style()).toMatchObject({ levelOffsetM: -1.5, colorSpeed: 4 });
+  });
+
+  it("offers the links of the model once level 0 follows the rover", async () => {
+    const w = inspector();
+    expect(screen.queryByRole("combobox", { name: "Rover part" })).toBeNull();
+    fireEvent.change(select("Level 0"), { target: { value: "rover" } });
+    expect(w.style()).toMatchObject({ levelMode: "rover" });
+    await waitFor(() => expect(select("Rover part").options).toHaveLength(2));
+    expect(select("Rover part").value).toBe("base_footprint");
+    fireEvent.change(select("Rover part"), { target: { value: "gps_link" } });
+    expect(w.style()).toMatchObject({ levelLink: "gps_link" });
+  });
+
+  it("keeps a saved link that the model does not have", () => {
+    inspector({ levelMode: "rover", levelLink: "gone_link" });
+    expect(select("Rover part").value).toBe("gone_link");
+  });
+});
