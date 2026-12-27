@@ -7,7 +7,9 @@
     "view": {
       "conditionsFailed_one": "{{count}} condition failed",
       "conditionsFailed_other": "{{count}} conditions failed",
-      "conditionsFailedHint": "Failed conditions are not applied, so this view may show more than you asked for. The reason is on the red condition or filter."
+      "conditionsFailedHint": "Failed conditions are not applied, so this view may show more than you asked for. The reason is on the red condition or filter.",
+      "maximize": "Maximize view",
+      "restore": "Restore view"
     },
     "emptyHint": "No views yet. Choose a way to start, or double click a field in the data tree."
   }

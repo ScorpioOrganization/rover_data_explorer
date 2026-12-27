@@ -17,6 +17,10 @@ Versions of Rover Data Explorer (RDE). The plan of each milestone is in
 
 ### Changed
 
+- View panels are at least 320 px high; the docking area scrolls down when they need more room, and
+  a template wraps rows whose views would be narrower than 360 px.
+- A view can be maximized and restored from its tab bar.
+- The timeline takes at most `min(25vh, 12rem)`.
 - The 3D view draws the voxel map downsampled (0.08 m) by default, also when the full map would fit.
   "Voxel detail" in the inspector adds full detail around the robot or everywhere. The recording
   stays at 0.02 m and nothing has to be ingested again.

@@ -2,6 +2,7 @@ import { workspaceLoaded } from "../../app/persistence/loadState";
 import { turnSavingOn } from "../../app/persistence/useWorkspacePersistence";
 import { useSessionStore } from "../../app/stores/sessionStore";
 import { DEFAULT_WORKSPACE, useWorkspaceStore } from "../../app/stores/workspaceStore";
+import { maxPerRow } from "../../app/workspace/panelSize";
 import type { BindResult } from "../../model/generated/BindResult";
 import { applyRows } from "./applyRows";
 
@@ -24,7 +25,7 @@ export function applyTemplate(key: string, result: BindResult): boolean {
   const ws = {
     ...result.workspace,
     name: DEFAULT_WORKSPACE,
-    layout: applyRows(result.rows, titles, tabs),
+    layout: applyRows(result.rows, titles, tabs, maxPerRow()),
   };
   useWorkspaceStore.getState().load(ws);
   turnSavingOn(key);

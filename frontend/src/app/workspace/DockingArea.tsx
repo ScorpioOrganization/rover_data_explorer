@@ -6,12 +6,14 @@ import {
   type SerializedDockview,
 } from "dockview-react";
 import "dockview-react/dist/styles/dockview.css";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useWorkspaceLoaded } from "../persistence/loadState";
 import { useSessionStore } from "../stores/sessionStore";
 import { useWorkspaceStore } from "../stores/workspaceStore";
 import { Still } from "../ui/Still";
+import { MaximizeButton } from "./MaximizeButton";
+import { MIN_GROUP_HEIGHT, reportDockWidth } from "./panelSize";
 import { PanelVisibleContext, useIsVisible } from "./panelVisible";
 import { StartPanel } from "./StartPanel";
 import { ViewFrame, useViewTitle } from "./ViewFrame";
@@ -40,6 +42,32 @@ function ViewPanel(p: IDockviewPanelProps<ViewPanelParams>) {
 
 const COMPONENTS = { view: ViewPanel };
 
+type GridNode = { type: "leaf" | "branch"; data: unknown; size?: number };
+
+/** The node without empty branches and branches around one leaf; null when nothing is left. */
+function tidyNode(node: GridNode): GridNode | null {
+  if (node.type !== "branch") return node;
+  const data = (node.data as GridNode[]).map(tidyNode).filter((n) => n !== null);
+  const [only] = data;
+  if (only === undefined) return null;
+  if (data.length === 1 && only.type === "leaf") return { ...only, size: node.size };
+  return { ...node, data };
+}
+
+/**
+ * A saved layout as dockview would have made it itself. Template layouts saved before had a branch
+ * around the view of a one view row, which outlives the view when it is moved away.
+ */
+function tidy(layout: SerializedDockview): SerializedDockview {
+  const root = layout.grid?.root as unknown as GridNode | undefined;
+  if (root?.type !== "branch") return layout;
+  const data = (root.data as GridNode[]).map(tidyNode).filter((n) => n !== null);
+  return {
+    ...layout,
+    grid: { ...layout.grid, root: { ...root, data } as unknown as typeof layout.grid.root },
+  };
+}
+
 /** Two size proportions closer than this (of the parent's size) are the same layout. */
 const PROPORTION_TOLERANCE = 0.01;
 
@@ -48,8 +76,10 @@ type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
 /**
  * What of a dockview layout (api.toJSON()) the user edits: the panels, groups and splits, with
  * each split's sizes as proportions of its parent. The active group and each group's active panel
- * are dropped (selecting is not an edit), and so are the pixel sizes of the grid, which follow the
- * window. A resize keeps the proportions (dockview lays out proportionally), a sash drag does not.
+ * are dropped (selecting is not an edit), so are the minimum sizes and the maximized group
+ * (neither is one), and so are the pixel sizes of the grid, which follow the window. A resize
+ * keeps the proportions (dockview lays out proportionally) unless panels reach their minimum size;
+ * a sash drag does not.
  */
 function layoutShape(layout: unknown): Json {
   const walk = (v: unknown): Json => {
@@ -57,11 +87,15 @@ function layoutShape(layout: unknown): Json {
     if (v === null || typeof v !== "object") return (v ?? null) as Json;
     const o = { ...(v as Record<string, unknown>) };
     delete o.activeGroup; // the layout
+    delete o.constraints; // a group: its minimum size
+    delete o.minimumWidth; // a panel or group: the same
+    delete o.minimumHeight;
     if (Array.isArray(o.views)) delete o.activeView; // a group
     if (o.root && typeof o.orientation === "string") {
       // a grid: its pixel size and the size across its root branch
       delete o.width;
       delete o.height;
+      delete o.maximizedNode;
       o.root = { ...(o.root as Record<string, unknown>), size: 1 };
     }
     if (o.type === "branch" && Array.isArray(o.data)) {
@@ -74,6 +108,17 @@ function layoutShape(layout: unknown): Json {
     return out;
   };
   return walk(layout);
+}
+
+/** A shape without the sizes of its splits: what is left changes only by moving panels. */
+function withoutSizes(v: Json): Json {
+  if (Array.isArray(v)) return v.map(withoutSizes);
+  if (v === null || typeof v !== "object") return v;
+  return Object.fromEntries(
+    Object.entries(v)
+      .filter(([k]) => k !== "size")
+      .map(([k, x]) => [k, withoutSizes(x)]),
+  );
 }
 
 /** Equal layout shapes; numbers may differ by PROPORTION_TOLERANCE (pixel rounding). */
@@ -110,11 +155,20 @@ function useDockSync(api: DockviewApi | null): void {
     let written: unknown = undefined;
     // The shape of the layout last hydrated or written: the same shape is not a user change.
     let shape: Json = null;
+    // The size of the area then, or when the user last pressed a pointer. New proportions that
+    // come with another size are not the user's: a smaller window pushes panels to their minimum.
+    // (dockview reports no resize, so a press says that what follows is the user's.)
+    let area = "";
+    const areaNow = () => `${api.width}x${api.height}`;
+    const onPress = () => {
+      area = areaNow();
+    };
+    document.addEventListener("pointerdown", onPress, true);
 
     const hydrate = (layout: unknown) => {
       busy = true;
       try {
-        if (layout) api.fromJSON(layout as SerializedDockview);
+        if (layout) api.fromJSON(tidy(layout as SerializedDockview));
         else api.clear();
       } catch {
         api.clear(); // a layout this version cannot read: start from the views alone
@@ -122,6 +176,7 @@ function useDockSync(api: DockviewApi | null): void {
         busy = false;
       }
       shape = layoutShape(api.toJSON());
+      area = areaNow();
     };
 
     // A loaded workspace has no selected view: select the active panel's, else the first.
@@ -162,6 +217,7 @@ function useDockSync(api: DockviewApi | null): void {
     if (initial) hydrate(initial);
     else shape = layoutShape(api.toJSON());
     written = initial;
+    area = areaNow();
     syncPanels();
     if (initial) selectAfterLoad();
 
@@ -175,11 +231,17 @@ function useDockSync(api: DockviewApi | null): void {
         if (store.getState().selectedViewId !== e.panel.id) store.getState().selectView(e.panel.id);
       }),
       api.onDidLayoutChange(() => {
+        // Maximizing is not saved, and the small area it has can change the proportions.
+        if (api.hasMaximizedGroup()) return;
         // an activation or a resize keeps the shape: no write, so no dirty workspace
         const layout = api.toJSON();
         const next = layoutShape(layout);
+        const resized = areaNow() !== area;
+        area = areaNow();
         if (sameShape(next, shape)) return;
+        const sizesOnly = sameShape(withoutSizes(next), withoutSizes(shape));
         shape = next;
+        if (resized && sizesOnly) return;
         written = layout;
         store.getState().setLayout(layout);
       }),
@@ -195,10 +257,74 @@ function useDockSync(api: DockviewApi | null): void {
       }
     });
     return () => {
+      document.removeEventListener("pointerdown", onPress, true);
       unsubscribe();
       for (const d of subscriptions) d.dispose();
     };
   }, [api]);
+}
+
+/**
+ * Holds every group at its minimum height and keeps the canvas, which the dockview fills, at least
+ * as high as dockview says all of them need: the scroll container around it then scrolls. There is
+ * no minimum width, so views side by side get narrower and nothing scrolls sideways. While a
+ * group is maximized the canvas is the visible area, and restoring returns to the scroll position.
+ */
+function usePanelSizes(api: DockviewApi | null) {
+  const scroll = useRef<HTMLDivElement>(null);
+  const [minHeight, setMinHeight] = useState(0);
+  const [maximized, setMaximized] = useState(false);
+  const scrolled = useRef(0);
+
+  useEffect(() => {
+    if (!api) return;
+    const update = () => {
+      for (const { api: group, minimumHeight: height } of api.groups) {
+        if (height !== MIN_GROUP_HEIGHT) group.setConstraints({ minimumHeight: MIN_GROUP_HEIGHT });
+      }
+      const max = api.hasMaximizedGroup();
+      setMaximized(max);
+      // dockview counts hidden groups as 0, so keep the last sizes while maximized
+      if (max) return;
+      setMinHeight(api.groups.length > 0 ? api.minimumHeight : 0);
+    };
+    update();
+    const subscriptions = [
+      api.onDidAddGroup(update),
+      api.onDidRemoveGroup(update),
+      api.onDidLayoutChange(update),
+      api.onDidLayoutFromJSON(update),
+      api.onDidMaximizedGroupChange(() => {
+        const el = scroll.current;
+        if (el && api.hasMaximizedGroup()) {
+          scrolled.current = el.scrollTop;
+        }
+        update();
+      }),
+    ];
+    return () => {
+      for (const d of subscriptions) d.dispose();
+    };
+  }, [api]);
+
+  useLayoutEffect(() => {
+    const el = scroll.current;
+    if (!el) return;
+    el.scrollTop = maximized ? 0 : scrolled.current;
+  }, [maximized]);
+
+  useEffect(() => {
+    const el = scroll.current;
+    if (!el) return;
+    const measure = () => reportDockWidth(el.clientWidth);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  const style = maximized ? undefined : { minHeight };
+  return { scroll, style };
 }
 
 /**
@@ -212,18 +338,24 @@ export function DockingArea(p: { onReady?(api: DockviewApi): void }) {
   const loaded = useWorkspaceLoaded(useSessionStore((s) => s.key));
   const hasViews = useWorkspaceStore((s) => s.viewOrder.length > 0);
   useDockSync(api);
+  const { scroll, style } = usePanelSizes(api);
   const { onReady } = p;
   return (
     <div className="rde-docking" data-panel="workspace">
       <Still when={!loaded}>
-        <DockviewReact
-          components={COMPONENTS}
-          theme={themeDark}
-          onReady={(e) => {
-            setApi(e.api);
-            onReady?.(e.api);
-          }}
-        />
+        <div className="rde-docking-scroll" ref={scroll}>
+          <div className="rde-docking-canvas" style={style}>
+            <DockviewReact
+              components={COMPONENTS}
+              rightHeaderActionsComponent={MaximizeButton}
+              theme={themeDark}
+              onReady={(e) => {
+                setApi(e.api);
+                onReady?.(e.api);
+              }}
+            />
+          </div>
+        </div>
       </Still>
       {!loaded && (
         <p className="rde-empty-hint" role="status" data-testid="empty-hint">

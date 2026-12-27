@@ -2,7 +2,8 @@
 .rde-timeline {
   display: flex;
   flex-direction: column;
-  max-height: 40vh;
+  /* the views need the height more: more lanes than this scroll */
+  max-height: min(25vh, 12rem);
   background: var(--rde-panel);
   border-top: 1px solid var(--rde-border);
   font-size: 0.8rem;

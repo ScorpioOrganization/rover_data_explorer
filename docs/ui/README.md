@@ -47,6 +47,11 @@ Layout and builder decisions: [0010](../decisions/0010-docking-layout-shelves-bu
 
 - Panes are resizable; views can be tabbed, split, moved, duplicated, closed. The arrangement is
   part of the workspace and is saved with it.
+- A group of panes is at least 320 px high. When they need more room than the docking area has,
+  it scrolls down ([0020](../decisions/0020-minimum-panel-size.md)).
+- With more than one group, each has "Maximize view" at the end of its tab bar: it fills the
+  docking area until "Restore view". This is not saved and alone does not change the workspace.
+- The timeline is at most `min(25vh, 12rem)` high; more lanes scroll.
 - The workspace (views, layout, conditions, window and playhead) is saved one second after the last
   change; an edit of views, layout or conditions waits five seconds at most, so it is saved during
   playback too. When another tab or window saved the same session's workspace meanwhile, the save is

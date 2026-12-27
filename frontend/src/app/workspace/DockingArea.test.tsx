@@ -24,6 +24,7 @@ import { useSessionStore } from "../stores/sessionStore";
 import { useTimeStore } from "../stores/timeStore";
 import { useWorkspaceStore } from "../stores/workspaceStore";
 import { useLoadState } from "../persistence/loadState";
+import { applyRows } from "../../builder/templates/applyRows";
 import { DockingArea } from "./DockingArea";
 import { registerNewViewItems } from "./newView";
 
@@ -283,5 +284,178 @@ describe("new view menu", () => {
     expect(ids).toHaveLength(1);
     expect(ws().views[ids[0] as string]).toMatchObject({ kind: "timeseries", title: "" });
     expect(ws().selectedViewId).toBe(ids[0]);
+  });
+});
+
+describe("panel sizes", () => {
+  /** A docking area with the views "a" and "b", one above the other. */
+  async function twoRows(): Promise<DockviewApi> {
+    useWorkspaceStore.setState({
+      views: { a: { ...view("a"), id: "a" }, b: { ...view("b"), id: "b" } },
+      viewOrder: ["a", "b"],
+      layout: applyRows([["a"], ["b"]], { a: "a", b: "b" }),
+    });
+    let api: DockviewApi | null = null;
+    show((a) => {
+      api = a;
+    });
+    await waitFor(() => expect(api).not.toBeNull());
+    const ready = api as unknown as DockviewApi;
+    act(() => ready.layout(1000, 900, true));
+    return ready;
+  }
+
+  const canvas = () => document.querySelector<HTMLElement>(".rde-docking-canvas")!;
+
+  it("gives every group a minimum height and the canvas the sum of them", async () => {
+    const api = await twoRows();
+    expect(api.groups.map((g) => g.minimumHeight)).toEqual([320, 320]);
+    await waitFor(() => expect(canvas().style.minHeight).toBe("640px"));
+  });
+
+  // a sideways scroll would hide half of a view as soon as a few stand side by side
+  it("narrows views side by side instead of scrolling sideways", async () => {
+    const titles = { a: "a", b: "b", c: "c" };
+    useWorkspaceStore.setState({
+      views: {
+        a: { ...view("a"), id: "a" },
+        b: { ...view("b"), id: "b" },
+        c: { ...view("c"), id: "c" },
+      },
+      viewOrder: ["a", "b", "c"],
+      layout: applyRows([["a", "b", "c"]], titles),
+    });
+    let api: DockviewApi | null = null;
+    show((x) => {
+      api = x;
+    });
+    await waitFor(() => expect(api).not.toBeNull());
+    const dock = api as unknown as DockviewApi;
+    act(() => dock.layout(900, 900, true));
+    await act(() => new Promise((r) => setTimeout(r, 20)));
+    expect(canvas().style.minWidth).toBe("");
+    expect(dock.groups.map((g) => g.width).reduce((sum, w) => sum + w, 0)).toBeLessThanOrEqual(900);
+  });
+
+  it("does not write the layout for the minimum sizes alone", async () => {
+    const before = applyRows([["a"], ["b"]], { a: "a", b: "b" });
+    await twoRows();
+    await act(() => new Promise((r) => setTimeout(r, 20)));
+    expect(ws().layout).toEqual(before);
+  });
+
+  it("maximizes a group and restores it without editing the workspace", async () => {
+    const api = await twoRows();
+    const layout = ws().layout;
+    fireEvent.click(screen.getAllByRole("button", { name: "Maximize view" })[0]!);
+    expect(api.hasMaximizedGroup()).toBe(true);
+    await waitFor(() => expect(canvas().style.minHeight).toBe(""));
+    fireEvent.click(screen.getByRole("button", { name: "Restore view" }));
+    expect(api.hasMaximizedGroup()).toBe(false);
+    await waitFor(() => expect(canvas().style.minHeight).toBe("640px"));
+    expect(ws().layout).toBe(layout);
+  });
+
+  // the dock shrinks to the visible area then, which can change proportions
+  it("writes nothing while a view is maximized, whatever its size does", async () => {
+    const api = await twoRows();
+    // uneven rows, which a small area cannot keep at their minimum heights
+    act(() => api.layout(1000, 1200, true));
+    act(() => api.getPanel("a")!.group.api.setSize({ height: 800 }));
+    await act(() => new Promise((r) => setTimeout(r, 20)));
+    const layout = ws().layout;
+    fireEvent.click(screen.getAllByRole("button", { name: "Maximize view" })[0]!);
+    act(() => api.layout(1000, 500, true));
+    await act(() => new Promise((r) => setTimeout(r, 20)));
+    expect(ws().layout).toBe(layout);
+  });
+
+  /** Two rows of 800 and 400 px in a dock of 1000x1200. */
+  async function unevenRows(): Promise<DockviewApi> {
+    const api = await twoRows();
+    act(() => api.layout(1000, 1200, true));
+    fireEvent.pointerDown(document.querySelector(".rde-docking")!); // as a sash drag starts
+    const before = ws().layout;
+    act(() => api.getPanel("a")!.group.api.setSize({ height: 800 }));
+    await act(() => new Promise((r) => setTimeout(r, 20)));
+    expect(ws().layout).not.toBe(before);
+    return api;
+  }
+
+  it("keeps uneven sizes when restoring after the dock shrank", async () => {
+    const api = await unevenRows();
+    const layout = ws().layout;
+    fireEvent.click(screen.getAllByRole("button", { name: "Maximize view" })[0]!);
+    act(() => api.layout(1000, 500, true));
+    fireEvent.click(screen.getByRole("button", { name: "Restore view" }));
+    await act(() => new Promise((r) => setTimeout(r, 20)));
+    expect(Math.abs(api.getPanel("a")!.group.height - 800)).toBeLessThan(20);
+    expect(ws().layout).toBe(layout);
+  });
+
+  it("does not write sizes a smaller window forced on it", async () => {
+    const api = await unevenRows();
+    const layout = ws().layout;
+    act(() => api.layout(1000, 640, true));
+    await act(() => new Promise((r) => setTimeout(r, 20)));
+    act(() => api.getPanel("b")!.api.setActive());
+    await act(() => new Promise((r) => setTimeout(r, 20)));
+    expect(ws().layout).toBe(layout);
+  });
+
+  // a row of one view as older template layouts saved it: a branch around the leaf
+  const oldRow = (id: string) => ({
+    type: "branch",
+    data: [{ type: "leaf", data: { id: `group-${id}`, views: [id], activeView: id }, size: 1000 }],
+    size: 333,
+  });
+
+  it.each(["a template layout", "a layout saved before"])(
+    "fills the area with a maximized group after a row was emptied: %s",
+    async (from) => {
+      const titles = { a: "a", b: "b", c: "c" };
+      const layout = applyRows([["a"], ["b"], ["c"]], titles)!;
+      if (from === "a layout saved before") {
+        (layout.grid.root as unknown as { data: unknown[] }).data = ["a", "b", "c"].map(oldRow);
+      }
+      useWorkspaceStore.setState({
+        views: {
+          a: { ...view("a"), id: "a" },
+          b: { ...view("b"), id: "b" },
+          c: { ...view("c"), id: "c" },
+        },
+        viewOrder: ["a", "b", "c"],
+        layout,
+      });
+      let api: DockviewApi | null = null;
+      show((x) => {
+        api = x;
+      });
+      await waitFor(() => expect(api).not.toBeNull());
+      const dock = api as unknown as DockviewApi;
+      act(() => dock.layout(1000, 1200, true));
+      act(() => dock.getPanel("a")!.api.moveTo({ group: dock.getPanel("b")!.group }));
+      act(() => dock.getPanel("c")!.api.maximize());
+      expect(dock.getPanel("c")!.group.height).toBe(1200);
+    },
+  );
+
+  it("scrolls again when the maximized view is closed", async () => {
+    const api = await twoRows();
+    fireEvent.click(screen.getAllByRole("button", { name: "Maximize view" })[0]!);
+    act(() => ws().removeView("a"));
+    expect(api.hasMaximizedGroup()).toBe(false);
+    await waitFor(() => expect(canvas().style.minHeight).toBe("320px"));
+    expect(screen.queryByRole("button", { name: "Maximize view" })).toBeNull();
+  });
+
+  it("drops the maximized state when another workspace is loaded", async () => {
+    const api = await twoRows();
+    fireEvent.click(screen.getAllByRole("button", { name: "Maximize view" })[0]!);
+    act(() =>
+      useWorkspaceStore.setState({ layout: applyRows([["b"], ["a"]], { a: "a", b: "b" }) }),
+    );
+    expect(api.hasMaximizedGroup()).toBe(false);
+    await waitFor(() => expect(canvas().style.minHeight).toBe("640px"));
   });
 });

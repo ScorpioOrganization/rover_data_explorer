@@ -16,6 +16,8 @@ import {
   Funnel,
   Grid3x3,
   GripVertical,
+  Maximize2,
+  Minimize2,
   Pause,
   Pin,
   PinOff,
@@ -62,7 +64,9 @@ export type IconName =
   | "drag"
   | "filter"
   | "eye"
-  | "eye-off";
+  | "eye-off"
+  | "maximize"
+  | "restore";
 
 const ICONS: Record<IconName, LucideIcon> = {
   add: Plus,
@@ -71,6 +75,8 @@ const ICONS: Record<IconName, LucideIcon> = {
   help: CircleHelp,
   pin: Pin,
   unpin: PinOff,
+  maximize: Maximize2,
+  restore: Minimize2,
   play: Play,
   pause: Pause,
   search: Search,

@@ -61,17 +61,25 @@ function size(api: DockviewApi, id: string) {
   return { width: group?.width ?? 0, height: group?.height ?? 0 };
 }
 
+type GridLeaf = { type: "leaf"; data: { views: string[] } };
+type GridRow = GridLeaf | { type: "branch"; data: GridLeaf[] };
+
+/** The leaves of a row: a row of one view is its leaf. */
+const leaves = (row: GridRow): GridLeaf[] => (row.type === "leaf" ? [row] : row.data);
+
 /** The view ids of each group in the layout of `rows`, row by row. */
-function groupsOf(rows: string[][], tabs: Record<string, string>): string[][] {
-  const root = applyRows(rows, {}, tabs)?.grid.root as unknown as {
-    data: { data: { data: { views: string[] } }[] }[];
+function groupsOf(rows: string[][], tabs: Record<string, string>, perRow?: number): string[][] {
+  const root = applyRows(rows, {}, tabs, perRow)?.grid.root as unknown as {
+    data: GridRow[];
   };
-  return root.data.flatMap((row) => row.data.map((leaf) => leaf.data.views));
+  return root.data.flatMap((row) => leaves(row).map((leaf) => leaf.data.views));
 }
 
 describe("applyRows", () => {
   it("puts views of a row side by side and rows below each other", async () => {
     const api = await dock([["a"], ["b", "c"], ["d"]]);
+    // three rows at their minimum height need more than the 900 of dock()
+    act(() => api.layout(1000, 1200, true));
     expect(api.panels.map((p) => p.id).sort()).toEqual(["a", "b", "c", "d"]);
     // every view has a group of its own: nothing hides behind a tab
     expect(api.groups).toHaveLength(4);
@@ -81,7 +89,7 @@ describe("applyRows", () => {
       expect(Math.abs(size(api, id).width - 500)).toBeLessThan(20);
     }
     for (const id of ["a", "b", "c", "d"]) {
-      expect(Math.abs(size(api, id).height - 300)).toBeLessThan(20);
+      expect(Math.abs(size(api, id).height - 400)).toBeLessThan(20);
     }
   });
 
@@ -129,6 +137,21 @@ describe("applyRows", () => {
     expect(screen.queryByTestId("view-b")).toBeNull();
     act(() => api.getPanel("b")?.api.setActive());
     await waitFor(() => expect(screen.queryByTestId("view-b")).not.toBeNull());
+  });
+
+  it("wraps a row that has more views than fit side by side", () => {
+    expect(groupsOf([["a", "b", "c"], ["d"]], {}, 2)).toEqual([["a"], ["b"], ["c"], ["d"]]);
+    const root = applyRows([["a", "b", "c"], ["d"]], {}, {}, 2)?.grid.root as unknown as {
+      data: GridRow[];
+    };
+    expect(root.data.map((row) => leaves(row).length)).toEqual([2, 1, 1]);
+  });
+
+  it("does not count a tab view as one of a row", () => {
+    const root = applyRows([["a", "b", "c"]], {}, { b: "a" }, 2)?.grid.root as unknown as {
+      data: GridRow[];
+    };
+    expect(root.data.map((row) => leaves(row).length)).toEqual([2]);
   });
 
   it("gives null without views", () => {
