@@ -174,47 +174,62 @@ Layout and builder decisions: [0010](../decisions/0010-docking-layout-shelves-bu
 
 Fixed settings of the scene (`frontend/src/scene3d/config.ts`):
 
-| Setting              | Value     | Meaning                                                                                                                                        |
-| -------------------- | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `coarseBudgetVoxels` | 3 000 000 | most voxels of the coarse map of the whole area                                                                                                |
-| `downsampledVoxelM` | 0.08 | smallest voxel edge in metres drawn unless the view asks for full detail; a map without such a level is drawn at its coarsest one |
-| `detailBudgetVoxels` | 8 000 000 | most voxels of the full detail crop box; the box shrinks to keep to it                                                                         |
-| `cropEdgeM` | 12 | edge of the crop box in metres that a new view starts with |
-| `cropRefetchMargin`  | 0.25      | outer part of the crop box; the box is fetched again around the robot when the robot leaves the inner 75 percent of its edges                  |
-| `scrubDebounceMs`    | 150       | how long the playhead rests before the map of its time is fetched, in ms                                                                       |
-| `playbackStepMs`     | 250       | while playing, the map follows the playhead at most this often, in ms                                                                          |
-| `playbackLagS`       | 1         | while playing, a map this much recorded time behind the playhead counts as current, in s                                                       |
-| `playbackHoldMs`     | 3000      | while playing, a robot that lags and was not drawn again for this long is taken away, in ms                                                    |
-| `maxFramesInFlight`  | 2         | most frames the GPU may have unfinished; no new frame is presented until one is done, so the picture stays close to the input                  |
-| `frameWaitMs`        | 250       | a frame is presented this long after the one before even at that limit, in ms: the notice of a finished frame can come late while the map uploads |
-| `maxPixelRatioFirefox` | 1       | most canvas pixels per CSS pixel in Firefox, which reads a larger canvas back at a high cost; a PNG export keeps the screen's resolution      |
-| `staleNoteDelayMs`   | 500       | how long the map of another time is shown before a note says so, in ms                                                                         |
-| `maxDeltaSpanS`      | 120       | longest stretch of recorded time that is caught up with deltas, in s; beyond it the map is fetched whole                                       |
-| `compareOpacity`     | 0.35      | how much the final map of compare mode covers what is behind it, from 0 to 1                                                                   |
-| `timeBuckets`        | 8         | colours (and layers) of the voxels by the time first seen; at most 61; each is a request the server works on for seconds when the map is large |
-| `timeBucketRequests` | 2         | how many of them are fetched at the same time; the server reads voxels for `query.pool_size` requests at once                                  |
-| `requestRetries`     | 2         | how often a request for voxels is sent again after the connection was lost or the server failed (5xx)                                          |
-| `requestRetryMs`     | 500       | how long to wait before that, in ms                                                                                                            |
-| `maxPathPoints`      | 20 000    | most points of the driven path; a longer path is thinned                                                                                       |
+| Setting                | Value     | Meaning                                                                                                                                           |
+| ---------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `coarseBudgetVoxels`   | 3 000 000 | most voxels of the coarse map of the whole area                                                                                                   |
+| `downsampledVoxelM`    | 0.08      | smallest voxel edge in metres drawn unless the view asks for full detail; a map without such a level is drawn at its coarsest one                 |
+| `detailBudgetVoxels`   | 8 000 000 | most voxels of the full detail crop box; the box shrinks to keep to it                                                                            |
+| `cropEdgeM`            | 12        | edge of the crop box in metres that a new view starts with                                                                                        |
+| `cropRefetchMargin`    | 0.25      | outer part of the crop box; the box is fetched again around the robot when the robot leaves the inner 75 percent of its edges                     |
+| `scrubDebounceMs`      | 150       | how long the playhead rests before the map of its time is fetched, in ms                                                                          |
+| `playbackStepMs`       | 250       | while playing, the map follows the playhead at most this often, in ms                                                                             |
+| `playbackLagS`         | 1         | while playing, a map this much recorded time behind the playhead counts as current, in s                                                          |
+| `playbackHoldMs`       | 3000      | while playing, a robot that lags and was not drawn again for this long is taken away, in ms                                                       |
+| `maxFramesInFlight`    | 2         | most frames the GPU may have unfinished; no new frame is presented until one is done, so the picture stays close to the input                     |
+| `frameWaitMs`          | 250       | a frame is presented this long after the one before even at that limit, in ms: the notice of a finished frame can come late while the map uploads |
+| `maxPixelRatioFirefox` | 1         | most canvas pixels per CSS pixel in Firefox, which reads a larger canvas back at a high cost; a PNG export keeps the screen's resolution          |
+| `staleNoteDelayMs`     | 500       | how long the map of another time is shown before a note says so, in ms                                                                            |
+| `maxDeltaSpanS`        | 120       | longest stretch of recorded time that is caught up with deltas, in s; beyond it the map is fetched whole                                          |
+| `compareOpacity`       | 0.35      | how much the final map of compare mode covers what is behind it, from 0 to 1                                                                      |
+| `timeBuckets`          | 8         | colours (and layers) of the voxels by the time first seen; at most 61; each is a request the server works on for seconds when the map is large    |
+| `timeBucketRequests`   | 2         | how many of them are fetched at the same time; the server reads voxels for `query.pool_size` requests at once                                     |
+| `requestRetries`       | 2         | how often a request for voxels is sent again after the connection was lost or the server failed (5xx)                                             |
+| `requestRetryMs`       | 500       | how long to wait before that, in ms                                                                                                               |
+| `maxPathPoints`        | 20 000    | most points of the driven path; a longer path is thinned                                                                                          |
 
 Settings a view keeps (`style` of a `scene3d` ViewSpec):
 
-| Key                                    | Values (new view)                      | Meaning                                                                                                                             |
-| -------------------------------------- | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `colorMode`                            | `height` (default), `distance`, `time` | voxel colour by height, by the distance from the camera or by the time first seen                                                   |
-| `mapTime`                              | `playhead` (default), `final`          | the map at the playhead or at the end of the session                                                                                |
-| `compareFinal`                         | `false` (default), `true`              | compare mode: the final map translucent over the map of the playhead                                                                |
-| `showRobot`, `showPath`, `showMarkers` | `true`                                 | what is drawn over the map                                                                                                          |
-| `voxelDetail` | `downsampled` (default), `near`, `full` | the whole map at `downsampledVoxelM` or coarser; the same with full detail in the crop box around the robot; or the finest level within `coarseBudgetVoxels` |
-| `cropEdgeM` | 12 | edge of the full detail crop box in metres (not used when `downsampled`) |
-| `tabOf`                                | id of another view (not set)           | the template layout puts this view behind that one as a tab; read only when a template is applied ([templates.md](../templates.md)) |
+| Key                                    | Values (new view)                            | Meaning                                                                                                                                                      |
+| -------------------------------------- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `colorMode`                            | `height` (default), `distance`, `time`       | voxel colour by height, by the distance from the camera or by the time first seen                                                                            |
+| `levelMode`                            | `map` (default), `rover`                     | level 0 of the colours by height: height 0 of the map, or the height of a part of the rover at the playhead                                                  |
+| `levelLink`                            | a link of the robot model (`base_footprint`) | the part of the rover for `levelMode` `rover`                                                                                                                |
+| `levelOffsetM`                         | 0                                            | metres added to level 0, from -10000 to 10000                                                                                                                |
+| `colorSpeed`                           | 1, from 0.01 to 100                          | how fast the colours by height and by distance change                                                                                                        |
+| `mapTime`                              | `playhead` (default), `final`                | the map at the playhead or at the end of the session                                                                                                         |
+| `compareFinal`                         | `false` (default), `true`                    | compare mode: the final map translucent over the map of the playhead                                                                                         |
+| `showRobot`, `showPath`, `showMarkers` | `true`                                       | what is drawn over the map                                                                                                                                   |
+| `voxelDetail`                          | `downsampled` (default), `near`, `full`      | the whole map at `downsampledVoxelM` or coarser; the same with full detail in the crop box around the robot; or the finest level within `coarseBudgetVoxels` |
+| `cropEdgeM`                            | 12                                           | edge of the full detail crop box in metres (not used when `downsampled`)                                                                                     |
+| `tabOf`                                | id of another view (not set)                 | the template layout puts this view behind that one as a tab; read only when a template is applied ([templates.md](../templates.md))                          |
 
 **Camera.** A drag turns the view around the pivot and the wheel zooms. A drag with the right or
 middle button, or with Shift, moves the pivot, as do Shift and the arrow keys. Home goes back to the
 starting view.
 
+**Level and speed of the colours.** With "Level 0" on "Rover" the colours by height start from
+the height of the chosen part of the rover, also with the model hidden and on the final map. Only the
+height of the part counts, not its tilt. Without a pose at the playhead, without a pose topic or
+when the robot model cannot be loaded, level 0 is that of the map; a part that the model does not
+have counts as the base of the rover. While the pose of a new time is on its way the last level
+stays. "Color change speed" 1 is the usual look, a higher one changes the colours over a smaller
+difference of height or distance; the colours by time are not affected. The rover is followed only
+while the colours are by height. The map of compare mode has
+the same level and speed.
+
 **Inspector.** The section "3D view" sets the keys above: map time (playhead or end of the
-session), compare with the end of the session, colour, voxel detail, show robot, path and markers, and the edge of
+session), compare with the end of the session, colour, level 0, its offset and the colour change
+speed, voxel detail, show robot, path and markers, and the edge of
 the full detail box (0 draws none; hidden while the detail is `downsampled`).
 The export is `<view title>.png` of the picture, with characters outside `[A-Za-z0-9._-]` as `_`.
 

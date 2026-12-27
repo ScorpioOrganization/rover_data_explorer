@@ -82,7 +82,7 @@ pub fn build(style: NameStyle) -> Case {
 
 /// `geometry_msgs/PoseStamped` in frame `map` with identity orientation, stamped with the receive
 /// time.
-fn pose_stamped(recv_ns: i64, position: Val) -> Val {
+pub(super) fn pose_stamped(recv_ns: i64, position: Val) -> Val {
     msg([
         ("header", header_val(recv_ns, "map")),
         (

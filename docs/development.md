@@ -235,7 +235,7 @@ step, because the dev containers have no Docker socket; CI runs it in the job `e
 `./dev pnpm install --frozen-lockfile`, builds `docker/Dockerfile` as `rde:e2e`, starts the stack of
 `docker/compose.e2e.yml` (project `rde-e2e`, no published port, so it does not clash with `./run.sh`
 or `./run.sh dev`) and stops it again; the exit code is Playwright's. The app gets
-the generated cases `drive_short_v3`, `m3_pose_gap`, `m3_v1_no_pose`, `voxels_basic`, `voxels_gap` and `rover_scene` as its read
+the generated cases `drive_short_v3`, `m3_pose_gap`, `m3_v1_no_pose`, `voxels_basic`, `voxels_gap`, `voxels_rover` and `rover_scene` as its read
 only data folder ([fixtures.md](fixtures.md), "The e2e sessions"), the sample session, the
 templates of the checkout and a fresh cache on a tmpfs. The tests start by removing the cache of
 the session they use, so each browser starts from "not ingested". Failures leave a screenshot, the

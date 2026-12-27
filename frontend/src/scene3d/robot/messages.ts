@@ -16,8 +16,17 @@ export type RobotRequest =
       /** How long a pose holds, as on Map 2D; null for no limit. */
       holdNs: number | null;
     }
-  /** tNs: the playhead, null without one. */
-  | { type: "show"; tNs: number | null; playing: boolean }
+  /**
+   * tNs: the playhead, null without one; visible: the model is drawn; levelLink: the link whose
+   * height the map colors start from, null when they do not follow the rover.
+   */
+  | {
+      type: "show";
+      tNs: number | null;
+      playing: boolean;
+      visible: boolean;
+      levelLink: string | null;
+    }
   | { type: "hide" };
 
 export type RobotStatus =

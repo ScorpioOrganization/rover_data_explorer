@@ -35,3 +35,11 @@ export function visualColor(material: UrdfMaterial | null, named: UrdfMaterial[]
   const color = material?.color ?? named.find((m) => m.name === material?.name)?.color;
   return linearColor(color?.rgba ?? DEFAULT_COLOR);
 }
+
+/** The names of the links of a URDF; none for a text that is not one. */
+export function linkNames(xml: string): string[] {
+  const document = new DOMParser().parseFromString(xml, "application/xml");
+  return [...document.querySelectorAll("robot > link")].flatMap(
+    (link) => link.getAttribute("name") ?? [],
+  );
+}

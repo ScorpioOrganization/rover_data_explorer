@@ -94,6 +94,8 @@ export interface UrdfDescription {
 export interface RobotTransforms {
   /** By link name, then visual index, relative to the root link, Z up. */
   visuals: Record<string, Pose[]>;
+  /** Where the link is relative to the root link; undefined without such a link. */
+  get_link_origin(link: string): number[] | undefined;
   free(): void;
 }
 
@@ -111,8 +113,19 @@ export interface Renderer {
     width: number;
     height: number;
     background_color?: Vec3;
+    /** Meters over which the colors by distance run; 50 when left out. */
+    color_depth_range?: number;
     /** Left out, the voxels are colored by the distance from the camera. */
-    terrain_coloring?: { height_coloring_enabled: boolean };
+    terrain_coloring?: {
+      height_coloring_enabled: boolean;
+      /** Level 0 of the colors is robot_height, not height 0. */
+      relative_to_robot: boolean;
+      robot_height: number;
+      /** Added to level 0. */
+      height_offset: number;
+      /** How quickly the colors reach the ends of the colormap. */
+      height_gain: number;
+    };
   }): void;
   set_frame_transform(frame: string, transform: Pose): void;
   create_grid(description: GridDescription): number;
@@ -167,6 +180,8 @@ export interface RendererApi {
   /** Draws a frame soon; call it after a change made outside of handle(). */
   /** Colors untinted voxels by height, or else by the distance from the camera. */
   setHeightColoring(on: boolean): void;
+  /** The height of the rover in the renderer's world, meters; null when it is not known. */
+  setLevelHeight(height: number | null): void;
   invalidate(): void;
   /** The view projection of the picture, by columns (CameraState.view_proj). */
   viewProj(): ArrayLike<number>[];

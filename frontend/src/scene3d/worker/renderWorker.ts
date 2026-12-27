@@ -34,6 +34,9 @@ const AXIS_WIDTH_PX = 3;
 const NEAR_M = 0.1;
 /** Frames in a row without a canvas texture after which the GPU device counts as lost. */
 const MAX_MISSED_FRAMES = 100;
+/** The renderer's own values of the colors by height and by distance, at speed 1. */
+const HEIGHT_GAIN = 0.35;
+const DEPTH_RANGE_M = 50;
 
 interface Scene {
   r3v: R3vModule;
@@ -45,6 +48,11 @@ interface Scene {
   height: number;
   /** Untinted voxels by height, else by distance. */
   byHeight: boolean;
+  /** Level 0 of the colors by height follows the rover, at levelHeight. */
+  followsRover: boolean;
+  levelHeight: number | null;
+  offsetM: number;
+  speed: number;
 }
 
 /** The whole configuration: what is left out goes back to the renderer's default. */
@@ -53,12 +61,23 @@ function configure({
   width,
   height,
   byHeight,
+  followsRover,
+  levelHeight,
+  offsetM,
+  speed,
 }: Omit<Scene, "r3v" | "layers" | "camera" | "canvas">) {
   renderer.configure({
     width,
     height,
     background_color: BACKGROUND,
-    terrain_coloring: { height_coloring_enabled: byHeight },
+    color_depth_range: DEPTH_RANGE_M / speed,
+    terrain_coloring: {
+      height_coloring_enabled: byHeight,
+      relative_to_robot: followsRover && levelHeight !== null,
+      robot_height: levelHeight ?? 0,
+      height_offset: offsetM,
+      height_gain: HEIGHT_GAIN * speed,
+    },
   });
 }
 
@@ -152,7 +171,14 @@ export function createRenderWorker(deps: WorkerDeps): (request: WorkerRequest) =
     const r3v = await deps.load(request.glueUrl, request.wasmUrl);
     deps.watchDeviceLoss(() => fail("device_lost"));
     const renderer = await r3v.WgpuRenderer.create_for_canvas(canvas);
-    configure({ renderer, width, height, byHeight: true });
+    const coloring = {
+      byHeight: true,
+      followsRover: false,
+      levelHeight: null,
+      offsetM: 0,
+      speed: 1,
+    };
+    configure({ renderer, width, height, ...coloring });
     renderer.set_frame_transform("map", ROS_TO_WORLD);
     renderer.create_grid({
       size: [GRID_SIZE_M, GRID_SIZE_M, 0],
@@ -175,7 +201,7 @@ export function createRenderWorker(deps: WorkerDeps): (request: WorkerRequest) =
       2 * MAX_DISTANCE,
     );
     const layers = new VoxelLayers(r3v, renderer);
-    scene = { r3v, renderer, layers, camera, canvas, width, height, byHeight: true };
+    scene = { r3v, renderer, layers, camera, canvas, width, height, ...coloring };
     deps.post({ type: "ready" });
     invalidate();
     queue.splice(0).forEach(handle);
@@ -189,6 +215,13 @@ export function createRenderWorker(deps: WorkerDeps): (request: WorkerRequest) =
     setHeightColoring: (on) => {
       if (s.byHeight === on) return;
       s.byHeight = on;
+      configure(s);
+      invalidate();
+    },
+    setLevelHeight: (height) => {
+      if (height === s.levelHeight) return;
+      s.levelHeight = height;
+      if (!s.followsRover) return;
       configure(s);
       invalidate();
     },
@@ -209,6 +242,12 @@ export function createRenderWorker(deps: WorkerDeps): (request: WorkerRequest) =
       case "resize":
         s.width = request.width;
         s.height = request.height;
+        configure(s);
+        break;
+      case "coloring":
+        s.followsRover = request.followsRover;
+        s.offsetM = request.offsetM;
+        s.speed = request.speed;
         configure(s);
         break;
       case "camera":

@@ -10,6 +10,7 @@ import type { SchemaContext } from "../../model/schemaContext";
 import { formatTime } from "../../model/time";
 import { SCENE3D_SETTINGS } from "../config";
 import { IncompleteBanner, useIncomplete } from "../host/IncompleteBanner";
+import { useColoring } from "./coloring";
 import { useVoxelState, type VoxelScene } from "./useVoxelState";
 
 /** Whether `is` has been true for `ms`. */
@@ -29,6 +30,7 @@ function useLasting(is: boolean, ms: number): boolean {
 export function VoxelLayers(p: { spec: ViewSpec; ctx: SchemaContext; scene: VoxelScene }) {
   const { t } = useTranslation();
   const { clearError } = p.scene;
+  useColoring(p.spec, p.scene);
   const { status, error, isFinal, compareProblem } = useVoxelState(p.spec, p.ctx, p.scene);
   const incomplete = useIncomplete(p.spec.align?.base ?? null, isFinal, status);
 

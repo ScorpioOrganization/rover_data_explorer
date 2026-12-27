@@ -24,3 +24,4 @@ record that supersedes the old one (the old one stays, marked "Superseded by NNN
 | [0020](0020-minimum-panel-size.md) | Panels have a minimum size; the docking area scrolls | Proposed 2026-12-26 |
 | [0021](0021-playhead-rate.md) | The playhead updates at most ten times a second | Proposed 2026-12-27 |
 | [0022](0022-firefox-render-resolution.md) | Firefox draws the 3D view at one canvas pixel per CSS pixel | Proposed 2026-12-27 |
+| [0023](0023-map-colour-level.md) | Level 0 and speed of the map colours are settings of a 3D view | Accepted 2026-12-27 |

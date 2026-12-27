@@ -1,0 +1,101 @@
+{
+  "case": "voxels_rover",
+  "generator_version": 1,
+  "sessions": {
+    "00000000000000000044_2026-11-29_10_00_00": {
+      "kind": "dir",
+      "listed": true,
+      "source_warnings": [],
+      "files": [
+        {
+          "path": "r3v_voxels_recording.backup.yaml.zst",
+          "size_bytes": 3574
+        },
+        {
+          "path": "r3v_voxels_recording.yaml.zst",
+          "size_bytes": 3574
+        },
+        {
+          "path": "robot_pose.backup.yaml",
+          "size_bytes": 7660
+        },
+        {
+          "path": "robot_pose.yaml",
+          "size_bytes": 7660
+        }
+      ],
+      "entries": {
+        "r3v_voxels_recording": {
+          "files": [
+            "r3v_voxels_recording.backup.yaml.zst",
+            "r3v_voxels_recording.yaml.zst"
+          ],
+          "picked": "r3v_voxels_recording.yaml.zst",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v3",
+          "type_name": "VoxelMapUpdate",
+          "full_type": "r3v_interfaces/VoxelMapUpdate",
+          "start_ns": 1795942800025187040,
+          "records_written": 21,
+          "records_read": 21,
+          "records_kept": 21,
+          "cut_tail": false,
+          "truncated_stream": false,
+          "unreadable": null,
+          "decoded_bytes": 14944,
+          "first_recv_ns": 1795942801025187040,
+          "last_recv_ns": 1795942821025187040,
+          "payload_sha256": [
+            "6d392b83f420286cf22579eae7134fe27f7cd691fa4e9cffb63fc716fd3f8ed6",
+            "95215c3849c0624c8d2093cf9e6bde29e937dd6a8b529ff336db2f32cd81abb2",
+            "72515b56dfde85e6841b82c3359411bea9fe429e453445a9a8aa868161fe2702",
+            "8e9af68b5e455ed3bf19615c71752367c14f15d13ea9f5671bd8ea4733b89f7a",
+            "f4dc7f5ad95395bc4a7824b1bcdb27316a9b7ea8e303ded00a1ca2d5afe1eab7",
+            "1ebd297cd8841836da78b29d783930a59714af32daa5d10a5bd819579dc9b4b0",
+            "724f386d652f18d735422ce3d6825f605d6d1ad28565dcebaee4427118c5b47f",
+            "2033e2911fac493fa3a623b77996ef577c2f19316bb6aed3729dee66cf7cdc7f",
+            "4727919ae2d4a49f3bd0457b219bf8c4f7b979dd9e15f94d0fe69699db8bf787",
+            "0ef6ad57d2dd952fd416a8560aa98dafe15ac891ba72d2ff4245c66bb0526211",
+            "fabcef3a3dde9dd4d95a0a328d07a8d784341eb71914b6bcc2b099d5545d77db",
+            "3151085af8c7abe7c26d637af3f05156c81b764766325f675f77b0cab1058f04",
+            "93602495a3631c0623d5238d3dd1a3eadd76148e213962d6c8656b408480fbfe",
+            "7fa8ddc5a694317f43d7727d125aae16191eeb9a27e6925409a46cb0fb79e630",
+            "c918c7329490a6f8cfe04a70716bd3e0ca5a535421f22d000c20ac86c08b31e1",
+            "ef089e83950ac56c004773679f2d86e77707fd0f9b25f1b312a3b5bf5b9ec0bc",
+            "f12d8884f2c05fdc8c139674ca6500b947e6c257dc509e1c82e8e93b355a4352",
+            "023203b2f411f24c51c123c458a876d8f614f52a3e0b769451ab515587714acb",
+            "b09d742f0be935726098caa051300b38480991bbfb348fd845f93815ee4d1b91",
+            "0c0d5bc792f216ea0e2a4438ed112da5d36d65df105cdba7806e03da630f6217",
+            "5cd05ca87bc617a424597d6146056b0929a9874d802eb73885b598f74d8a58e4"
+          ],
+          "expected_timing": null
+        },
+        "robot_pose": {
+          "files": [
+            "robot_pose.backup.yaml",
+            "robot_pose.yaml"
+          ],
+          "picked": "robot_pose.yaml",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v3",
+          "type_name": "PoseStamped",
+          "full_type": "geometry_msgs/PoseStamped",
+          "start_ns": 1795942800025187040,
+          "records_written": 21,
+          "records_read": 21,
+          "records_kept": 21,
+          "cut_tail": false,
+          "truncated_stream": false,
+          "unreadable": null,
+          "decoded_bytes": null,
+          "first_recv_ns": 1795942801025187040,
+          "last_recv_ns": 1795942821025187040,
+          "payload_sha256": null,
+          "expected_timing": null
+        }
+      }
+    }
+  }
+}

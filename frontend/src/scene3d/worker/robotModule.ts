@@ -6,6 +6,7 @@ import type { Table } from "apache-arrow";
 import { ApiError, fetchSceneJoints, fetchScenePose } from "../../data/api";
 import { SCENE3D_SETTINGS as SETTINGS } from "../config";
 import type { RobotRequest, RobotStatus } from "../robot/messages";
+import type { Vec3 } from "../protocol";
 import { AFTER_END_NS, poseAt, sampleNs } from "../robot/pose";
 import { poseInWorld } from "../robot/transform";
 import { meshUrl, URDF_URL, visualColor } from "../robot/urdf";
@@ -94,8 +95,10 @@ class Robot {
   handle(request: RobotRequest): void {
     if (request.type === "show") {
       this.want = request;
+      // a model switched off goes at once, without waiting for its pose
+      if (!request.visible) this.hideParts();
       // known without a request: this time has no pose, so no robot stays for it
-      if (this.lacksPose(request)) this.hide();
+      if (this.lacksPose(request)) this.lose();
       if (this.work && this.begun && !goesOn(this.begun, request)) this.stop();
       this.watch();
       if (!this.work) this.start();
@@ -103,6 +106,7 @@ class Robot {
     }
     this.stop();
     this.loaded?.left.abort();
+    this.api.setLevelHeight(null);
     this.remove();
     this.want = this.settled = this.begun = null;
     this.told = "";
@@ -149,6 +153,8 @@ class Robot {
         // the next "show" tries again
         this.settled = this.begun;
         this.hide();
+        // without a model there is no level; a failed request may pass, so the last one stays
+        if (e instanceof ModelFailed) this.api.setLevelHeight(null);
         if (e instanceof ApiError) {
           this.tell({ state: "failed", code: e.code });
         } else if (e instanceof ModelFailed) {
@@ -173,9 +179,10 @@ class Robot {
     this.work = null;
   }
 
-  private async show(loaded: Loaded, { tNs }: Show, signal: AbortSignal): Promise<void> {
+  private async show(loaded: Loaded, want: Show, signal: AbortSignal): Promise<void> {
+    const { tNs } = want;
     if (tNs === null) {
-      this.hide();
+      this.lose();
       this.tell({ state: "hidden", tNs });
       return;
     }
@@ -184,7 +191,7 @@ class Robot {
     const track = loaded.track ?? (await live(signal, this.trackOf(loaded)));
     const pose = poseAt(track, tNs, source.holdNs ?? Infinity);
     if (!pose) {
-      this.hide();
+      this.lose();
       this.tell({ state: "hidden", tNs });
       return;
     }
@@ -209,13 +216,13 @@ class Robot {
     );
     const exact = poseAt(stretch, tNs, source.holdNs ?? Infinity);
     if (!exact) {
-      this.hide();
+      this.lose();
       this.tell({ state: "hidden", tNs });
       return;
     }
     // a later request may have hidden the robot because its time has no pose
     if (this.want && this.lacksPose(this.want)) return;
-    this.draw(model, exact, joints?.positions ?? {}, tNs);
+    this.draw(model, exact, joints?.positions ?? {}, tNs, want);
   }
 
   private trackOf(loaded: Loaded): Promise<Table> {
@@ -306,18 +313,26 @@ class Robot {
     pose: Pose,
     positions: Record<string, number>,
     tNs: number,
+    asked: Show,
   ): void {
+    // the settings asked for last, which may be newer than the work that gets here
+    const { visible, levelLink } = this.want ?? asked;
     const { renderer } = this.api;
     const transforms = robot.feed_sensor_input(positions);
     const { visuals } = transforms;
+    // a link the model does not have is taken as the root of the rover
+    const origin =
+      levelLink === null ? null : (transforms.get_link_origin(levelLink) ?? IDENTITY.linear);
     transforms.free();
     const { linear: position } = poseInWorld(pose, IDENTITY);
     for (const { id, link, visual } of parts) {
       // a link that no joint connects to the root has no place
       const local = visuals[link]?.[visual];
       if (local) renderer.set_asset_transform(id, poseInWorld(pose, local));
-      renderer.set_asset_visibility(id, !!local);
+      renderer.set_asset_visibility(id, visible && !!local);
     }
+    const link = origin && { linear: origin as Vec3, rotational: IDENTITY.rotational };
+    this.api.setLevelHeight(link && poseInWorld(pose, link).linear[1]);
     this.drawnNs = tNs;
     // a robot that keeps being drawn may lag, the wait is for one that stopped
     this.stale.restart();
@@ -327,9 +342,19 @@ class Robot {
     this.api.recovered();
   }
 
+  /** There is no pose for the asked time: no robot, and no level from it. */
+  private lose(): void {
+    this.hide();
+    this.api.setLevelHeight(null);
+  }
+
   private hide(): void {
     this.drawnNs = null;
     this.watch();
+    this.hideParts();
+  }
+
+  private hideParts(): void {
     this.parts.forEach(({ id }) => this.api.renderer.set_asset_visibility(id, false));
     this.api.invalidate();
   }

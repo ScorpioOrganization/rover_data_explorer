@@ -39,8 +39,15 @@ function setup(style: Record<string, unknown> = {}, of = ctx) {
     ...defaults,
     style: { ...(defaults.style as Record<string, unknown>), ...style } as ViewSpec["style"],
   };
-  const node = (status: "loading" | "ready") => (
-    <RobotModel spec={spec} ctx={of} scene={{ status, post, onModule }} />
+  const node = (status: "loading" | "ready", more: Record<string, unknown> = {}) => (
+    <RobotModel
+      spec={{
+        ...spec,
+        style: { ...(spec.style as Record<string, unknown>), ...more } as ViewSpec["style"],
+      }}
+      ctx={of}
+      scene={{ status, post, onModule }}
+    />
   );
   const view = render(node("loading"));
   return {
@@ -50,6 +57,7 @@ function setup(style: Record<string, unknown> = {}, of = ctx) {
         return r.payload as RobotRequest;
       }),
     ready: () => view.rerender(node("ready")),
+    restyle: (more: Record<string, unknown>) => view.rerender(node("ready", more)),
     tell: (s: RobotStatus) => act(() => listeners.forEach((l) => l(s))),
     unmount: view.unmount,
   };
@@ -79,7 +87,7 @@ describe("robot of the page", () => {
         window: { t0_ns: T0, t1_ns: ctx.endNs + 1024 },
         holdNs: 2.5 * S,
       },
-      { type: "show", tNs: T0 + 3 * S, playing: false },
+      { type: "show", tNs: T0 + 3 * S, playing: false, visible: true, levelLink: null },
     ]);
   });
 
@@ -89,7 +97,7 @@ describe("robot of the page", () => {
     act(() => useTimeStore.getState().setPlayhead(T0 + 5 * S));
     expect(w.requests()).toHaveLength(2);
     await act(() => vi.advanceTimersByTimeAsync(SCENE3D_SETTINGS.scrubDebounceMs));
-    expect(w.requests().at(-1)).toEqual({ type: "show", tNs: T0 + 5 * S, playing: false });
+    expect(w.requests().at(-1)).toMatchObject({ type: "show", tNs: T0 + 5 * S });
   });
 
   it("hides the robot when the view turns it off or is closed", () => {
@@ -110,5 +118,55 @@ describe("robot of the page", () => {
     expect(screen.getByTestId("scene3d-robot").dataset.state).toBe("shown");
     w.tell({ state: "failed", code: "internal" });
     expect(screen.getByRole("status").textContent).toContain("The robot is not shown");
+  });
+
+  it("asks for the level of the link when the colors follow the rover", () => {
+    const w = setup({ levelMode: "rover", levelLink: "gps_link" });
+    w.ready();
+    expect(w.requests().at(-1)).toMatchObject({ visible: true, levelLink: "gps_link" });
+  });
+
+  it("asks for the level also with the robot off, and shows nothing of it", () => {
+    const w = setup({ showRobot: false, levelMode: "rover" });
+    w.ready();
+    expect(w.requests().at(-1)).toMatchObject({
+      type: "show",
+      visible: false,
+      levelLink: "base_footprint",
+    });
+    w.tell({ state: "shown", tNs: T0, position: [1, 0, 0] });
+    expect(screen.getByTestId("scene3d-robot").dataset.state).toBe("none");
+  });
+
+  it("keeps the source when the level, the link or the switch of the robot changes", () => {
+    const w = setup();
+    w.ready();
+    const sources = () => w.requests().filter((r) => r.type !== "show");
+    for (const [style, show] of [
+      [{ levelMode: "rover" }, { visible: true, levelLink: "base_footprint" }],
+      [
+        { levelMode: "rover", levelLink: "gps_link" },
+        { visible: true, levelLink: "gps_link" },
+      ],
+      [{ levelMode: "rover", showRobot: false }, { visible: false }],
+      [{ levelMode: "map" }, { visible: true, levelLink: null }],
+    ] as const) {
+      w.restyle(style);
+      expect(w.requests().at(-1)).toMatchObject({ type: "show", ...show });
+      expect(sources()).toHaveLength(1);
+    }
+  });
+
+  it("does not run for a level that no colour shows", () => {
+    const w = setup({ showRobot: false, levelMode: "rover", colorMode: "distance" });
+    w.ready();
+    expect(w.requests()).toEqual([]);
+  });
+
+  it("says when the level cannot be fetched with the robot off", () => {
+    const w = setup({ showRobot: false, levelMode: "rover" });
+    w.ready();
+    w.tell({ state: "failed", code: "internal" });
+    expect(screen.getByRole("status")).toBeTruthy();
   });
 });

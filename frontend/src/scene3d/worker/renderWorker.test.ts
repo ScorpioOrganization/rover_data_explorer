@@ -47,6 +47,106 @@ const replace = (layer: number, voxelSize = 0.1): WorkerRequest => ({
   visible: true,
 });
 
+describe("colouring of the map", () => {
+  /** A started worker with a module that hands out its api. */
+  async function level() {
+    let api: RendererApi | undefined;
+    const w = setup({
+      modules: {
+        level: (a) => {
+          api = a;
+          return { handle: () => {} };
+        },
+      },
+    });
+    await w.start({ type: "module", name: "level", payload: null });
+    const last = () => w.renderer.configure.mock.calls.at(-1)?.[0] as Record<string, unknown>;
+    return { ...w, api: api as RendererApi, last };
+  }
+  const rover: WorkerRequest = { type: "coloring", followsRover: true, offsetM: 0.5, speed: 2 };
+
+  it("starts with level 0 of the map and the speed of before", async () => {
+    const w = await level();
+    expect(w.last()).toMatchObject({
+      color_depth_range: 50,
+      terrain_coloring: {
+        height_coloring_enabled: true,
+        relative_to_robot: false,
+        height_offset: 0,
+        height_gain: 0.35,
+      },
+    });
+  });
+
+  it("colours from the level of the rover, shifted and faster", async () => {
+    const w = await level();
+    w.send(rover);
+    w.api.setLevelHeight(1.2);
+    expect(w.last()).toMatchObject({
+      color_depth_range: 25,
+      terrain_coloring: {
+        height_coloring_enabled: true,
+        relative_to_robot: true,
+        robot_height: 1.2,
+        height_offset: 0.5,
+        height_gain: 0.7,
+      },
+    });
+  });
+
+  it("uses the level of the map without a height of the rover or when not following it", async () => {
+    const w = await level();
+    w.send(rover);
+    w.api.setLevelHeight(1.2);
+    w.api.setLevelHeight(null);
+    expect(w.last()).toMatchObject({ terrain_coloring: { relative_to_robot: false } });
+    w.api.setLevelHeight(1.2);
+    w.send({ ...rover, followsRover: false });
+    expect(w.last()).toMatchObject({
+      terrain_coloring: { relative_to_robot: false, height_offset: 0.5 },
+    });
+  });
+
+  it("keeps it all over a resize", async () => {
+    const w = await level();
+    w.send(rover);
+    w.api.setLevelHeight(1.2);
+    w.send({ type: "resize", width: 100, height: 50 });
+    expect(w.last()).toMatchObject({
+      width: 100,
+      color_depth_range: 25,
+      terrain_coloring: { relative_to_robot: true, robot_height: 1.2, height_offset: 0.5 },
+    });
+  });
+
+  it("configures nothing for the same height", async () => {
+    const w = await level();
+    w.send(rover);
+    w.api.setLevelHeight(1.2);
+    w.renderer.configure.mockClear();
+    w.api.setLevelHeight(1.2);
+    expect(w.renderer.configure).not.toHaveBeenCalled();
+    // fast colours show a few millimetres
+    w.api.setLevelHeight(1.205);
+    expect(w.renderer.configure).toHaveBeenCalledOnce();
+  });
+
+  it("keeps it all in an export of another size", async () => {
+    const w = await level();
+    w.send(rover);
+    w.api.setLevelHeight(1.2);
+    w.renderer.configure.mockClear();
+    w.send({ type: "export.png", id: 1, width: 640, height: 400 });
+    expect(w.renderer.configure.mock.calls.length).toBeGreaterThan(0);
+    for (const [configuration] of w.renderer.configure.mock.calls) {
+      expect(configuration).toMatchObject({
+        color_depth_range: 25,
+        terrain_coloring: { relative_to_robot: true, robot_height: 1.2, height_offset: 0.5 },
+      });
+    }
+  });
+});
+
 describe("render worker", () => {
   afterEach(() => vi.restoreAllMocks());
 
@@ -215,8 +315,11 @@ describe("render worker", () => {
   it("colors by height until told otherwise, also after a resize", async () => {
     let api: RendererApi | undefined;
     const w = setup({ modules: { m: (a) => ((api = a), { handle: () => {} }) } });
-    const height = { terrain_coloring: { height_coloring_enabled: true } };
-    const distance = { terrain_coloring: { height_coloring_enabled: false } };
+    const by = (on: boolean) => ({
+      terrain_coloring: expect.objectContaining({ height_coloring_enabled: on }) as unknown,
+    });
+    const height = by(true);
+    const distance = by(false);
     await w.start({ type: "module", name: "m", payload: null });
     expect(w.renderer.configure).toHaveBeenLastCalledWith(expect.objectContaining(height));
     api?.setHeightColoring(false);

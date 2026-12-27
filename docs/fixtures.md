@@ -85,6 +85,9 @@ stream of the entry `r3v_voxels_recording`; their sessions have the numbers 40, 
 the e2e helpers find a session by its name and `voxels` has the name of the sample session. The
 payload encoders they share with `voxels` are in `src/voxel_payload.rs`.
 
+`voxels_rover` (session number 44) is a voxel map with poses of the rover, for the colours that
+start at its height.
+
 `rover_scene` (M6.7, session number 43) holds the data of the 3D scene: three poses of
 `robot_pose`, one `joint_states` message, one goal and one planned path. The e2e stack serves it
 (`docker/compose.e2e.yml`) for `frontend/e2e/scene3d_robot.spec.ts`; it has no voxel stream, so the
@@ -145,6 +148,10 @@ the first FULL comes 1 s after the session start, then one DELTA per second, and
 The spec of the voxel lane and of the incomplete map (`frontend/e2e/scene3d_gap.spec.ts`) uses
 `voxels_gap` ([`cases/voxels_gap.rs`](../backend/crates/rde-fixtures/src/cases/voxels_gap.rs)):
 a sequence gap, a new voxelizer session and a change of the voxel edge.
+
+The spec of the colours of the map (`frontend/e2e/scene3d_coloring.spec.ts`) uses `voxels_rover`
+([`cases/voxels_rover.rs`](../backend/crates/rde-fixtures/src/cases/voxels_rover.rs)): a voxel map
+with poses of the rover at a height of 0.5 m.
 
 ## The sample session
 
