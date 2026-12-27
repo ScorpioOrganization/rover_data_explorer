@@ -166,13 +166,10 @@ export function Timeline() {
             </div>
           ))}
         </div>
-        <div className="rde-timeline-plot" ref={plotRef}>
-          <svg
-            width={width}
-            height={height}
-            className="rde-timeline-svg"
-            onDoubleClick={() => time().resetWindow()}
-          >
+        {/* on the plot, not the SVG: the playhead handle lies over the SVG, and a double click on
+            the axis row ends on it, as the first click moves the playhead there */}
+        <div className="rde-timeline-plot" ref={plotRef} onDoubleClick={() => time().resetWindow()}>
+          <svg width={width} height={height} className="rde-timeline-svg">
             <Axis
               scale={scale}
               axisHeight={AXIS_PX}
@@ -202,8 +199,8 @@ export function Timeline() {
               </g>
             )}
             <Brush scale={scale} height={AXIS_PX} />
-            <Playhead scale={scale} axisHeight={AXIS_PX} height={height} />
           </svg>
+          <Playhead scale={scale} axisHeight={AXIS_PX} height={height} />
         </div>
       </div>
     </section>

@@ -149,7 +149,9 @@ Layout and builder decisions: [0010](../decisions/0010-docking-layout-shelves-bu
 - Time window: a brush that can be moved, resized or drawn anew; every view follows it. Dragging
   inside a time series zooms the window; double click resets.
 - Playhead: draggable; play and pause with speed (1x to 60x); moves the robot on maps and in 3D and
-  the crosshair in time series.
+  the crosshair in time series. While playing and while dragged the views follow it at most every
+  100 ms (`PLAYBACK_UPDATE_MS` in `frontend/src/timeline/usePlayback.ts`), the line in the timeline
+  too. Playback waits while the handle is dragged.
 
 ### Views
 
@@ -177,6 +179,9 @@ Fixed settings of the scene (`frontend/src/scene3d/config.ts`):
 | `playbackStepMs`     | 250       | while playing, the map follows the playhead at most this often, in ms                                                                          |
 | `playbackLagS`       | 1         | while playing, a map this much recorded time behind the playhead counts as current, in s                                                       |
 | `playbackHoldMs`     | 3000      | while playing, a robot that lags and was not drawn again for this long is taken away, in ms                                                    |
+| `maxFramesInFlight`  | 2         | most frames the GPU may have unfinished; no new frame is presented until one is done, so the picture stays close to the input                  |
+| `frameWaitMs`        | 250       | a frame is presented this long after the one before even at that limit, in ms: the notice of a finished frame can come late while the map uploads |
+| `maxPixelRatioFirefox` | 1       | most canvas pixels per CSS pixel in Firefox, which reads a larger canvas back at a high cost; a PNG export keeps the screen's resolution      |
 | `staleNoteDelayMs`   | 500       | how long the map of another time is shown before a note says so, in ms                                                                         |
 | `maxDeltaSpanS`      | 120       | longest stretch of recorded time that is caught up with deltas, in s; beyond it the map is fetched whole                                       |
 | `compareOpacity`     | 0.35      | how much the final map of compare mode covers what is behind it, from 0 to 1                                                                   |

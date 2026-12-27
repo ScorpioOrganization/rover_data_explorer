@@ -165,7 +165,7 @@ export function RenderPanel({ viewId, width, height, camera: kept, children }: P
   const camera = kept ?? own;
   const surface = useRef<HTMLDivElement>(null);
   const scene = useRenderWorker(surface, width, height);
-  const { status, error, post, ready, reload } = scene;
+  const { status, error, exportSize, post, ready, reload } = scene;
   const drag = useRef<{ x: number; y: number; isDrag: boolean; isPan: boolean } | null>(null);
   const [{ onClick, tell, dismiss }] = useState(createClicks);
 
@@ -173,11 +173,11 @@ export function RenderPanel({ viewId, width, height, camera: kept, children }: P
     () => ({
       toPng: () => {
         const worker = ready();
-        return worker ? exportPng(worker) : Promise.reject(new NothingDrawnError());
+        return worker ? exportPng(worker, exportSize()) : Promise.reject(new NothingDrawnError());
       },
       toSvg: () => Promise.reject(new Error("a 3D view has no SVG")),
     }),
-    [ready],
+    [ready, exportSize],
   );
   useRegisterViewHandle(viewId, handle);
 

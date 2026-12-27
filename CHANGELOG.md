@@ -11,6 +11,14 @@ Versions of Rover Data Explorer (RDE). The plan of each milestone is in
 - 3D scene: the colour "Height" colours by height. It coloured by the distance from the camera,
   which is now a choice of its own.
 - 3D scene: the robot no longer disappears while the session plays.
+- The page stays responsive during playback and while the playhead is dragged: the views follow it
+  at most ten times a second.
+- 3D scene: the picture no longer lags behind the camera on a slow GPU.
+
+### Changed
+
+- 3D scene: Firefox draws the view at one canvas pixel per CSS pixel, which is softer on a high
+  resolution screen and much faster; a PNG export keeps the screen's resolution.
 
 ## 0.3.0 (2026-12-26)
 

@@ -1,6 +1,7 @@
 // The render worker of the 3D view: it owns r3v-renderer (wasm) and the OffscreenCanvas. Messages
 // are in ../protocol.ts. createRenderWorker holds the logic, so tests run it without a worker.
 import { DEFAULT_CAMERA, MAX_DISTANCE } from "../camera";
+import { SCENE3D_SETTINGS } from "../config";
 import { ROS_TO_WORLD } from "../robot/transform";
 import type { ErrorCode, Vec3, WorkerEvent, WorkerRequest } from "../protocol";
 import { watchDeviceLoss } from "./deviceLoss";
@@ -74,6 +75,10 @@ export function createRenderWorker(deps: WorkerDeps): (request: WorkerRequest) =
   let scheduled = false;
   let failed = false;
   let missed = 0;
+  /** Frames presented that the GPU has not finished. */
+  let unfinished = 0;
+  /** performance.now() of the last presented frame. */
+  let presentedAt = 0;
 
   /** The scene stops; only the first cause is reported. */
   const fail = (code: ErrorCode, e?: unknown) => {
@@ -108,12 +113,26 @@ export function createRenderWorker(deps: WorkerDeps): (request: WorkerRequest) =
   const present = ({ renderer, camera, width, height }: Scene) =>
     renderer.present(camera.get_state(width / height));
 
+  /** A presented frame is finished, or waiting for it failed (a lost device). */
+  const settled = () => {
+    unfinished--;
+  };
+
   function draw(): void {
     scheduled = false;
     if (!scene || failed) return;
+    // a GPU slower than the requests would queue frames, and the picture would lag behind
+    const { maxFramesInFlight, frameWaitMs } = SCENE3D_SETTINGS;
+    if (unfinished >= maxFramesInFlight && performance.now() - presentedAt < frameWaitMs) {
+      invalidate(); // look again at the next frame
+      return;
+    }
     try {
       if (present(scene)) {
         missed = 0;
+        unfinished++;
+        presentedAt = performance.now();
+        scene.renderer.frame_done().then(settled, settled);
         deps.post({
           type: "frame",
           uploadedChunks: [scene.layers.chunks(0), scene.layers.chunks(1)],
@@ -220,15 +239,37 @@ export function createRenderWorker(deps: WorkerDeps): (request: WorkerRequest) =
       case "export.png": {
         // The canvas keeps its picture only until the frame is shown: nothing may be awaited
         // between present and the convertToBlob call in readFrame.
-        if (!present(s)) throw new Error("no frame to export");
-        const { width, height } = s;
-        deps.readFrame(s.canvas, width, height).then(
-          (pixels) => {
-            const rgba = pixels.buffer as ArrayBuffer;
-            deps.post({ type: "exported", id: request.id, rgba, width, height }, [rgba]);
-          },
-          (e) => report("export_failed", e, { id: request.id }),
-        );
+        const { width, height } = request;
+        const shown = { width: s.width, height: s.height };
+        const isResized = width !== shown.width || height !== shown.height;
+        const resize = (size: typeof shown) => {
+          Object.assign(s, size);
+          configure(s);
+        };
+        let isTrapped = false;
+        try {
+          if (isResized) resize({ width, height });
+          if (!present(s)) throw new Error("no frame to export");
+          deps.readFrame(s.canvas, width, height).then(
+            (pixels) => {
+              const rgba = pixels.buffer as ArrayBuffer;
+              deps.post({ type: "exported", id: request.id, rgba, width, height }, [rgba]);
+            },
+            (e) => report("export_failed", e, { id: request.id }),
+          );
+        } catch (e) {
+          isTrapped = e instanceof WebAssembly.RuntimeError;
+          throw e;
+        } finally {
+          // A resize clears the canvas: it is drawn again at its own size, without waiting for
+          // unfinished frames. A renderer that trapped takes no further call, and calling it would
+          // replace the error.
+          if (isResized && !isTrapped) {
+            resize(shown);
+            presentedAt = -Infinity;
+            invalidate();
+          }
+        }
         return;
       }
     }

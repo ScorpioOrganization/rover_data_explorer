@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { fakeR3v } from "../../test/fakeR3v";
 import type { WorkerEvent, WorkerRequest } from "../protocol";
 import { Refused } from "./layers";
@@ -48,6 +48,120 @@ const replace = (layer: number, voxelSize = 0.1): WorkerRequest => ({
 });
 
 describe("render worker", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  /** A renderer whose frames finish when the test says so. */
+  function slowGpu() {
+    const w = setup();
+    // the clock stands still unless a test moves it
+    const now = vi.spyOn(performance, "now").mockReturnValue(1000);
+    const unfinished: { done: () => void; fail: () => void }[] = [];
+    w.renderer.frame_done.mockImplementation(
+      () =>
+        new Promise<void>((done, reject) =>
+          unfinished.push({ done, fail: () => reject(new Error("lost")) }),
+        ),
+    );
+    const move: WorkerRequest = {
+      type: "camera",
+      target: [1, 2, 3],
+      distance: 7,
+      yawDeg: 10,
+      pitchDeg: 20,
+    };
+    /** Asks for two frames and leaves both unfinished. */
+    const fill = async () => {
+      await w.start();
+      w.draw();
+      w.send(move);
+      w.draw();
+      expect(w.renderer.present).toHaveBeenCalledTimes(2);
+      w.renderer.present.mockClear();
+    };
+    const settled = () => new Promise((r) => setTimeout(r));
+    return { ...w, now, unfinished, move, fill, settled };
+  }
+
+  it("presents no new frame while two are unfinished and draws when one finishes", async () => {
+    const w = slowGpu();
+    await w.fill();
+    w.send(w.move);
+    w.draw();
+    w.send(w.move);
+    w.draw();
+    expect(w.renderer.present).not.toHaveBeenCalled();
+    w.unfinished[0]?.done();
+    await w.settled();
+    w.draw();
+    expect(w.renderer.present).toHaveBeenCalledOnce();
+    // nothing is held back any more: a finished frame asks for no other one
+    w.unfinished[1]?.done();
+    w.unfinished[2]?.done();
+    await w.settled();
+    expect(w.frames).toHaveLength(0);
+  });
+
+  it("presents anyway when the notice of a finished frame is overdue", async () => {
+    const w = slowGpu();
+    await w.fill();
+    w.send(w.move);
+    w.draw();
+    w.now.mockReturnValue(1249);
+    w.draw();
+    expect(w.renderer.present).not.toHaveBeenCalled();
+    w.now.mockReturnValue(1250);
+    w.draw();
+    expect(w.renderer.present).toHaveBeenCalledOnce();
+  });
+
+  it("draws the latest camera and size once a held frame can go", async () => {
+    const w = slowGpu();
+    await w.fill();
+    w.send(w.move);
+    w.draw();
+    w.send({ ...w.move, distance: 9 });
+    w.send({ type: "resize", width: 640, height: 200 });
+    w.draw();
+    w.unfinished[0]?.done();
+    await w.settled();
+    w.draw();
+    expect(w.cameras[0]?.look_at).toHaveBeenLastCalledWith([1, 2, 3], 9, 10, 20);
+    expect(w.renderer.configure).toHaveBeenLastCalledWith(
+      expect.objectContaining({ width: 640, height: 200 }),
+    );
+    expect(w.renderer.present).toHaveBeenCalledOnce();
+    expect(w.renderer.present).toHaveBeenCalledWith({ aspect: 3.2 });
+  });
+
+  it("goes on drawing when waiting for a frame fails", async () => {
+    const w = slowGpu();
+    await w.fill();
+    w.send(w.move);
+    w.draw();
+    w.unfinished[0]?.fail();
+    await w.settled();
+    w.draw();
+    expect(w.renderer.present).toHaveBeenCalledOnce();
+  });
+
+  it("exports a picture while frames are unfinished", async () => {
+    const w = slowGpu();
+    await w.fill();
+    w.send({ type: "export.png", id: 7, width: 320, height: 200 });
+    await w.settled();
+    expect(w.renderer.present).toHaveBeenCalledOnce();
+    expect(w.events).toContainEqual(expect.objectContaining({ type: "exported", id: 7 }));
+  });
+
+  it("draws the view again right after an export of another size, also at the limit", async () => {
+    const w = slowGpu();
+    await w.fill();
+    w.send({ type: "export.png", id: 7, width: 640, height: 400 });
+    w.renderer.present.mockClear();
+    w.draw();
+    expect(w.renderer.present).toHaveBeenCalledOnce();
+  });
+
   it("loads the glue, draws the grid and reports ready and a frame", async () => {
     const w = setup();
     await w.start();
@@ -279,7 +393,7 @@ describe("render worker", () => {
     const w = setup({ readFrame });
     await w.start();
     w.renderer.present.mockClear();
-    w.send({ type: "export.png", id: 7 });
+    w.send({ type: "export.png", id: 7, width: 320, height: 200 });
     // the canvas is read in the same task as the frame is drawn
     expect(w.renderer.present).toHaveBeenCalledOnce();
     expect(readFrame).toHaveBeenCalledOnce();
@@ -288,10 +402,60 @@ describe("render worker", () => {
     );
   });
 
+  it("exports at the size asked for and goes back to the size of the canvas", async () => {
+    const readFrame = vi.fn(() => Promise.resolve(new Uint8ClampedArray(4)));
+    const w = setup({ readFrame });
+    await w.start();
+    w.draw();
+    w.renderer.configure.mockClear();
+    w.renderer.present.mockClear();
+    w.send({ type: "export.png", id: 7, width: 640, height: 400 });
+    expect(w.renderer.configure.mock.calls.map(([c]) => [c.width, c.height])).toEqual([
+      [640, 400],
+      [320, 200],
+    ]);
+    const [large, small] = w.renderer.configure.mock.invocationCallOrder;
+    const [presented] = w.renderer.present.mock.invocationCallOrder;
+    expect(large).toBeLessThan(presented ?? 0);
+    expect(presented).toBeLessThan(small ?? 0);
+    expect(readFrame).toHaveBeenCalledWith(expect.anything(), 640, 400);
+    await vi.waitFor(() =>
+      expect(w.events.at(-1)).toMatchObject({ type: "exported", id: 7, width: 640, height: 400 }),
+    );
+    // the canvas was cleared by the resize: it is drawn again
+    w.renderer.present.mockClear();
+    w.draw();
+    expect(w.renderer.present).toHaveBeenCalledOnce();
+  });
+
+  it("goes back to the size of the canvas when the export cannot be drawn", async () => {
+    const w = setup();
+    await w.start();
+    w.renderer.configure.mockClear();
+    w.renderer.present.mockReturnValueOnce(false);
+    w.send({ type: "export.png", id: 7, width: 640, height: 400 });
+    expect(w.renderer.configure.mock.calls.map(([c]) => c.width)).toEqual([640, 320]);
+    expect(w.events.at(-1)).toMatchObject({ type: "error", code: "export_failed", id: 7 });
+  });
+
+  it("keeps a crash of the renderer during an export fatal", async () => {
+    const w = setup();
+    await w.start();
+    w.renderer.present.mockImplementationOnce(() => {
+      // a renderer that trapped refuses every later call
+      w.renderer.configure.mockImplementation(() => {
+        throw new Error("renderer is gone");
+      });
+      throw new WebAssembly.RuntimeError("unreachable");
+    });
+    w.send({ type: "export.png", id: 7, width: 640, height: 400 });
+    expect(w.events.at(-1)).toMatchObject({ type: "error", code: "renderer_failed", fatal: true });
+  });
+
   it("reports a picture that cannot be read without stopping", async () => {
     const w = setup({ readFrame: () => Promise.reject(new Error("no picture")) });
     await w.start();
-    w.send({ type: "export.png", id: 1 });
+    w.send({ type: "export.png", id: 1, width: 320, height: 200 });
     await vi.waitFor(() =>
       expect(w.events.at(-1)).toEqual({
         type: "error",

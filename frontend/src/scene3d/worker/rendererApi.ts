@@ -124,6 +124,8 @@ export interface Renderer {
   remove_markers(id: number): void;
   /** False when the canvas had no texture to draw into. */
   present(cameraState: CameraState): boolean;
+  /** Resolves when the GPU has finished what was submitted before the call. */
+  frame_done(): Promise<void>;
   /** Throws RangeError, changing nothing, when the chunks do not fit the GPU's largest buffer. */
   update_geometry_layer(layer: number, delta: GeometryDelta): void;
   clear_geometry_layer(layer: number): void;

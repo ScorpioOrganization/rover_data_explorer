@@ -12,6 +12,25 @@ export const SCENE3D_SETTINGS = {
    * inner 75 percent (1 - 0.25) of its edges.
    */
   cropRefetchMargin: 0.25,
+  /**
+   * Most frames of the 3D view the GPU may have unfinished; no new one is presented until one is
+   * done (a PNG export draws one more). A higher value lets the picture lag further behind the
+   * input on a slow GPU, 1 leaves a fast GPU idle between frames.
+   */
+  maxFramesInFlight: 2,
+  /**
+   * Most canvas pixels per CSS pixel the 3D view renders at in Firefox. Firefox reads the worker's
+   * WebGPU canvas back from the GPU on every repaint of the page that finds no new frame, and that
+   * costs more the larger the canvas is: a higher value gives a sharper picture on a high
+   * resolution screen and a slower view. A PNG export keeps the screen's full resolution.
+   */
+  maxPixelRatioFirefox: 1,
+  /**
+   * A frame is presented this long after the one before even when maxFramesInFlight are
+   * unfinished, in ms. While the map uploads, the notice that a frame is finished can come a
+   * second late, and playback would stall for it.
+   */
+  frameWaitMs: 250,
   /** How long the playhead rests before the map of its time is fetched, in ms. */
   scrubDebounceMs: 150,
   /** While playing, the map follows the playhead at most this often, in ms. */

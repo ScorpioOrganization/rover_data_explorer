@@ -51,6 +51,24 @@ describe("usePlayback", () => {
     expectNear(st().playheadNs, at(105));
   });
 
+  it("moves the playhead at most every 100 ms", () => {
+    st().init(session, null, at(100));
+    renderHook(() => usePlayback());
+    act(() => st().play());
+    let changes = 0;
+    const stop = useTimeStore.subscribe((now, before) => {
+      if (now.playheadNs !== before.playheadNs) changes++;
+    });
+    // 90 frames of 11 ms (a 90 Hz display): 990 ms
+    for (let ms = 0; ms <= 990; ms += 11) frame(ms);
+    stop();
+    expect(changes).toBeGreaterThan(0);
+    expect(changes).toBeLessThanOrEqual(10);
+    // no time is lost: at most one step behind the 990 ms
+    expect(st().playheadNs as number).toBeGreaterThanOrEqual(at(100.89) - 10_000);
+    expect(st().playheadNs as number).toBeLessThanOrEqual(at(100.99) + 10_000);
+  });
+
   it("follows a speed change and a playhead moved while playing", () => {
     st().init(session, null, at(100));
     renderHook(() => usePlayback());

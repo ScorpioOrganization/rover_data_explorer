@@ -1,9 +1,12 @@
 // Starts the render worker on a canvas of its own inside `container` and keeps its size.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { SCENE3D_SETTINGS } from "../config";
 import type { ErrorCode, WorkerEvent, WorkerRequest } from "../protocol";
 
 export interface RenderWorker {
   status: "loading" | "ready" | "failed";
+  /** The size a PNG export is drawn at now: the screen's full resolution. */
+  exportSize(): { width: number; height: number };
   /** The code of the last error of the worker, null without one. */
   error: ErrorCode | null;
   post(request: WorkerRequest): void;
@@ -19,8 +22,14 @@ export interface RenderWorker {
 
 /** Sides of the canvas the renderer takes. */
 const MAX_SIDE = 8192;
-const devicePixels = (css: number) =>
-  Math.min(MAX_SIDE, Math.max(1, Math.round(css * (window.devicePixelRatio || 1))));
+const pixels = (css: number, ratio: number) =>
+  Math.min(MAX_SIDE, Math.max(1, Math.round(css * ratio)));
+const screenRatio = () => window.devicePixelRatio || 1;
+/** Canvas pixels per CSS pixel of the view; less than the screen's in Firefox (config.ts). */
+const renderRatio = () =>
+  /\bFirefox\//.test(navigator.userAgent)
+    ? Math.min(screenRatio(), SCENE3D_SETTINGS.maxPixelRatioFirefox)
+    : screenRatio();
 
 export function useRenderWorker(
   container: RefObject<HTMLElement | null>,
@@ -34,7 +43,21 @@ export function useRenderWorker(
   const worker = useRef<Worker | null>(null);
   const isReady = useRef(false);
   const listeners = useRef(new Set<{ name: string; listener: (payload: unknown) => void }>());
-  const size = { width: devicePixels(width), height: devicePixels(height) };
+  const ratio = renderRatio();
+  const size = { width: pixels(width, ratio), height: pixels(height, ratio) };
+  /** The size of the view in CSS pixels. */
+  const shown = useRef({ width, height });
+  useLayoutEffect(() => {
+    shown.current = { width, height };
+  }, [width, height]);
+  // read when asked for: a move to another screen changes the ratio without a render
+  const exportSize = useCallback(
+    () => ({
+      width: pixels(shown.current.width, screenRatio()),
+      height: pixels(shown.current.height, screenRatio()),
+    }),
+    [],
+  );
   /** The size last told to the worker. */
   const sent = useRef(size);
   const wanted = useRef(size);
@@ -128,5 +151,14 @@ export function useRenderWorker(
     [],
   );
 
-  return { status, error: error?.code ?? null, post, ready, reload, onModule, clearError };
+  return {
+    status,
+    error: error?.code ?? null,
+    exportSize,
+    post,
+    ready,
+    reload,
+    onModule,
+    clearError,
+  };
 }

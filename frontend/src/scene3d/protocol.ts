@@ -26,7 +26,7 @@ export type WorkerRequest =
   | { type: "layer.clear"; layer: number }
   /** Extension point: robot, overlays and picking register a module by name (worker/modules.ts). */
   | { type: "module"; name: string; payload: unknown }
-  | { type: "export.png"; id: number };
+  | { type: "export.png"; id: number; width: number; height: number };
 
 /** What went wrong in the worker; the page has a text for each (scene3d.error.code.*). */
 export type ErrorCode =

@@ -1,7 +1,8 @@
 import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import { useEffect } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_CAMERA } from "../camera";
+import { getViewHandle } from "../../views/viewHandles";
 import type { WorkerRequest } from "../protocol";
 import { FakeWorker, installFakeWorker } from "../../test/fakeWorker";
 import { RenderPanel, type Click, type OnClick } from "./SceneHost";
@@ -11,6 +12,18 @@ let offscreen: object;
 beforeEach(() => {
   offscreen = installFakeWorker();
 });
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+/** A screen of `ratio` device pixels per CSS pixel, in a browser of that user agent. */
+const screenOf = (ratio: number, userAgent: string) => {
+  vi.stubGlobal("devicePixelRatio", ratio);
+  vi.spyOn(navigator, "userAgent", "get").mockReturnValue(userAgent);
+};
+const FIREFOX = "Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0";
+const CHROMIUM = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/150.0 Safari/537.36";
 
 const worker = (i = 0) => {
   const w = FakeWorker.all[i];
@@ -46,6 +59,34 @@ describe("useRenderWorker", () => {
         .of("resize")
         .map((p) => p.message),
     ).toEqual([{ type: "resize", width: 400, height: 100 }]);
+  });
+
+  it.each([
+    ["at most one canvas pixel per CSS pixel in Firefox", FIREFOX, 2, 300, 200],
+    ["a ratio under one as it is in Firefox", FIREFOX, 0.8, 240, 160],
+    ["at the screen's resolution elsewhere", CHROMIUM, 2, 600, 400],
+  ])("renders %s", (_, userAgent, ratio, width, height) => {
+    screenOf(ratio, userAgent);
+    render(panel(300, 200));
+    expect(worker().of("init")[0]?.message).toMatchObject({ width, height });
+  });
+
+  it("exports at the screen's resolution, also in Firefox", () => {
+    screenOf(2, FIREFOX);
+    const container = { current: document.createElement("div") };
+    const { result } = renderHook(() => useRenderWorker(container, 300, 200));
+    expect(result.current.exportSize()).toEqual({ width: 600, height: 400 });
+    // the window moved to another screen and nothing was drawn anew by React
+    vi.stubGlobal("devicePixelRatio", 3);
+    expect(result.current.exportSize()).toEqual({ width: 900, height: 600 });
+  });
+
+  it("asks a PNG export of the view for the screen's resolution", () => {
+    screenOf(2, FIREFOX);
+    render(panel(300, 200));
+    act(() => worker().emit({ type: "ready" }));
+    void getViewHandle("v1")?.toPng();
+    expect(worker().of("export.png")[0]?.message).toMatchObject({ width: 600, height: 400 });
   });
 
   it("shows loading until the worker is ready", () => {
