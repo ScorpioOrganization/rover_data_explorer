@@ -17,12 +17,16 @@ import {
   SESSION_S,
   timelinePoint,
   treeField,
+  HAS_DEFINITIONS,
   viewBodies,
   viewFrame,
   viewBoxes,
   viewOrder,
   sameBoxes,
 } from "./helpers";
+
+/** The HALT state as the UI shows it: its name, or its value without the definitions. */
+const HALT = HAS_DEFINITIONS ? "HALT" : "2";
 
 /** Session start in the UI's clock (UTC): 11:00:00 local at UTC+1 is 10:00:00 UTC. */
 const START_CLOCK_S = 10 * 3600;
@@ -127,10 +131,14 @@ test.describe.serial("v0.1: debug a drive", () => {
       .fill("autonomy_manager_state.state");
     await form.getByRole("option", { name: "autonomy_manager_state.state", exact: true }).click();
     await form.getByRole("combobox", { name: "Operator" }).selectOption({ label: "==" });
-    await form.getByRole("combobox", { name: "Value" }).selectOption("HALT");
+    if (HAS_DEFINITIONS) {
+      await form.getByRole("combobox", { name: "Value" }).selectOption(HALT);
+    } else {
+      await form.getByRole("textbox", { name: "Value" }).fill(HALT);
+    }
     await form.getByRole("button", { name: "Add" }).click();
     await expect(chip()).toHaveCount(1);
-    await expect(chip()).toContainText("autonomy_manager_state.state == HALT");
+    await expect(chip()).toContainText(`autonomy_manager_state.state == ${HALT}`);
     await expect(chip().getByTestId("interval-count")).toHaveText("1 interval, 1:00");
   });
 
@@ -202,12 +210,12 @@ test.describe.serial("v0.1: debug a drive", () => {
     let haltX: number | null = null;
     for (let x = box.x + 2; x < box.x + box.width; x += 4) {
       await page.mouse.move(x, y);
-      if ((await label.count()) > 0 && (await label.textContent()) === "HALT") {
+      if ((await label.count()) > 0 && (await label.textContent()) === HALT) {
         haltX = x;
         break;
       }
     }
-    expect(haltX, "a band labelled HALT").not.toBeNull();
+    expect(haltX, `a band labelled ${HALT}`).not.toBeNull();
     await page.mouse.click(haltX as number, y);
     const since = page.getByRole("switch", { name: "Since start" });
     if ((await since.getAttribute("aria-checked")) !== "true") await since.click();
@@ -315,7 +323,7 @@ test.describe.serial("v0.1: debug a drive", () => {
     await page.reload();
     await expect(viewBodies(page)).toHaveCount(3);
     await expect(chip()).toHaveCount(1);
-    await expect(chip()).toContainText("autonomy_manager_state.state == HALT");
+    await expect(chip()).toContainText(`autonomy_manager_state.state == ${HALT}`);
     await expect(chip().getByTestId("interval-count")).toHaveText("1 interval, 1:00");
     expect(await viewOrder(page)).toEqual(before);
     // the dock layout is back: same places and sizes (a few px for rounding)

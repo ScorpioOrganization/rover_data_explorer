@@ -1,12 +1,22 @@
 // Helpers of the end to end tests: the fixture's numbers, views, drag and drop of fields, the
 // timeline and the saved workspace.
 import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { FIELD_MIME } from "../src/datatree/drag";
 
 /** The session of fixtures/generated/drive_short_v3 (cases/drive_short_v3.rs), of the v0.1 specs. */
 export const SESSION_NAME = "00000000000000000001_2026-11-29_11_00_00";
 /** Length of the session in seconds (first to last record). */
 export const SESSION_S = 600;
+
+/**
+ * The scorpio_interfaces definitions are a local copy (docs/schemas.md). Without them the state
+ * of the autonomy manager is a plain number, not a name.
+ */
+export const HAS_DEFINITIONS = existsSync(
+  join(process.cwd(), "../schemas/msgs/scorpio_interfaces/msg"),
+);
 
 /** The session row of the picker. */
 export function sessionRow(page: Page): Locator {

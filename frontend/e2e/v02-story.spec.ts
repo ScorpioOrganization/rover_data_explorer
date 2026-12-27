@@ -6,6 +6,7 @@ import { readFile } from "node:fs/promises";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import {
   dropField,
+  HAS_DEFINITIONS,
   ingestAndOpen,
   newView,
   resetSessionNamed,
@@ -108,10 +109,13 @@ test.describe("v0.2: from templates", () => {
       titled(page, "Key figures").getByTestId("summary-tile").filter({ hasText: field });
     await expect(tile("Errors").getByTestId("summary-big")).toHaveText("3");
     await expect(tile(`${RADIO}.signal_dbm`).getByTestId("summary-big")).toHaveText("-90 dBm");
-    const cancel = tile("autonomy_manager_state.state")
-      .getByRole("listitem")
-      .filter({ hasText: "CANCEL" });
-    await expect(cancel).toContainText("1 min 20 s");
+    // time per state needs the state role, which the definitions' rules give
+    if (HAS_DEFINITIONS) {
+      const cancel = tile("autonomy_manager_state.state")
+        .getByRole("listitem")
+        .filter({ hasText: "CANCEL" });
+      await expect(cancel).toContainText("1 min 20 s");
+    }
     await expect(titled(page, "Temperatures")).toHaveCount(0);
   });
 
