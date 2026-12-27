@@ -373,7 +373,8 @@ test("compare mode draws the final map over the map of the playhead", async ({ p
   const states = collectRequests(page);
   await open3d(page);
   await seek(page, 3);
-  await shownAfter(page, null);
+  // not the final map that is on screen before the seek takes effect
+  await shownAfter(page, "final");
   await exportAs(page, "alone");
   const compare = page.getByRole("switch", { name: "Compare with end of session" });
   // before the seek there was no playhead, so the map itself was the final one
