@@ -1,4 +1,5 @@
 [package]
+build = "../../test-cfg.rs"
 name = "rde-formats"
 version.workspace = true
 edition.workspace = true

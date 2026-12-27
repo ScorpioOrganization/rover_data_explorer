@@ -1,0 +1,175 @@
+{
+  "case": "rdm_v4_values",
+  "generator_version": 1,
+  "sessions": {
+    "00000000000000000000_2026-11-29_10_00_00": {
+      "kind": "dir",
+      "listed": true,
+      "source_warnings": [],
+      "files": [
+        {
+          "path": "doubles.backup.yaml",
+          "size_bytes": 1118
+        },
+        {
+          "path": "doubles.yaml",
+          "size_bytes": 1118
+        },
+        {
+          "path": "float_lists.backup.yaml",
+          "size_bytes": 1051
+        },
+        {
+          "path": "float_lists.yaml",
+          "size_bytes": 1051
+        },
+        {
+          "path": "integers.backup.yaml",
+          "size_bytes": 641
+        },
+        {
+          "path": "integers.yaml",
+          "size_bytes": 641
+        },
+        {
+          "path": "singles.backup.yaml",
+          "size_bytes": 798
+        },
+        {
+          "path": "singles.yaml",
+          "size_bytes": 798
+        },
+        {
+          "path": "special_floats.backup.yaml",
+          "size_bytes": 818
+        },
+        {
+          "path": "special_floats.yaml",
+          "size_bytes": 818
+        }
+      ],
+      "entries": {
+        "doubles": {
+          "files": [
+            "doubles.backup.yaml",
+            "doubles.yaml"
+          ],
+          "picked": "doubles.yaml",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v4",
+          "type_name": "Doubles",
+          "full_type": "rde_test_msgs/Doubles",
+          "start_ns": 1795942800092053526,
+          "records_written": 3,
+          "records_read": 3,
+          "records_kept": 3,
+          "cut_tail": false,
+          "truncated_stream": false,
+          "unreadable": null,
+          "decoded_bytes": null,
+          "first_recv_ns": 1795942801092053526,
+          "last_recv_ns": 1795942803092053526,
+          "payload_sha256": null,
+          "expected_timing": null
+        },
+        "float_lists": {
+          "files": [
+            "float_lists.backup.yaml",
+            "float_lists.yaml"
+          ],
+          "picked": "float_lists.yaml",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v4",
+          "type_name": "FloatLists",
+          "full_type": "rde_test_msgs/FloatLists",
+          "start_ns": 1795942800092053526,
+          "records_written": 3,
+          "records_read": 3,
+          "records_kept": 3,
+          "cut_tail": false,
+          "truncated_stream": false,
+          "unreadable": null,
+          "decoded_bytes": null,
+          "first_recv_ns": 1795942801092053526,
+          "last_recv_ns": 1795942803092053526,
+          "payload_sha256": null,
+          "expected_timing": null
+        },
+        "integers": {
+          "files": [
+            "integers.backup.yaml",
+            "integers.yaml"
+          ],
+          "picked": "integers.yaml",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v4",
+          "type_name": "Integers",
+          "full_type": "rde_test_msgs/Integers",
+          "start_ns": 1795942800092053526,
+          "records_written": 3,
+          "records_read": 3,
+          "records_kept": 3,
+          "cut_tail": false,
+          "truncated_stream": false,
+          "unreadable": null,
+          "decoded_bytes": null,
+          "first_recv_ns": 1795942801092053526,
+          "last_recv_ns": 1795942803092053526,
+          "payload_sha256": null,
+          "expected_timing": null
+        },
+        "singles": {
+          "files": [
+            "singles.backup.yaml",
+            "singles.yaml"
+          ],
+          "picked": "singles.yaml",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v4",
+          "type_name": "Singles",
+          "full_type": "rde_test_msgs/Singles",
+          "start_ns": 1795942800092053526,
+          "records_written": 3,
+          "records_read": 3,
+          "records_kept": 3,
+          "cut_tail": false,
+          "truncated_stream": false,
+          "unreadable": null,
+          "decoded_bytes": null,
+          "first_recv_ns": 1795942801092053526,
+          "last_recv_ns": 1795942803092053526,
+          "payload_sha256": null,
+          "expected_timing": null
+        },
+        "special_floats": {
+          "files": [
+            "special_floats.backup.yaml",
+            "special_floats.yaml"
+          ],
+          "picked": "special_floats.yaml",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v4",
+          "type_name": "SpecialFloats",
+          "full_type": "rde_test_msgs/SpecialFloats",
+          "start_ns": 1795942800092053526,
+          "records_written": 3,
+          "records_read": 3,
+          "records_kept": 3,
+          "cut_tail": false,
+          "truncated_stream": false,
+          "unreadable": null,
+          "decoded_bytes": null,
+          "first_recv_ns": 1795942801092053526,
+          "last_recv_ns": 1795942803092053526,
+          "payload_sha256": null,
+          "expected_timing": null
+        }
+      }
+    }
+  }
+}

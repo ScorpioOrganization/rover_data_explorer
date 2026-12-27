@@ -1,25 +1,35 @@
 # Fixtures
 
 Test data of Rover Data Explorer. Every test of the data layer reads files that look exactly like
-rover_data_manager output ([data-formats.md](data-formats.md)). There are four families under
+rover_data_manager output ([data-formats.md](data-formats.md)). There are two families under
 `fixtures/`, plus the long session, which is generated on demand and never committed.
 
 | Family | Where | Made by | Budget | README |
 |---|---|---|---|---|
 | generated | `fixtures/generated/<case>/` and `<case>.expected.json` | `rde-fixtures generate` (M0.7) | 8 MB | [fixtures/generated/README.md](../fixtures/generated/README.md) |
-| real | `fixtures/real/` | trimmed excerpts of real sessions, `rde-fixtures trim` (M0.8) | 4 MB | [fixtures/real/README.md](../fixtures/real/README.md) |
-| golden | `fixtures/golden/<core-rev>/` | sessions recorded by the real recorder in simulation: v4 (M4.11); v3 still open (M0.9) | 4 MB | [fixtures/golden/README.md](../fixtures/golden/README.md) |
 | sample | `fixtures/sample/` and `fixtures/sample.expected.json` | the synthetic sample session of the app, `rde-fixtures generate --case sample` (M0.11) | 3 MB | [fixtures/sample/README.md](../fixtures/sample/README.md) |
 
 ## Size rules
 
 MB means 1,000,000 bytes. No committed file is above 2,000,000 bytes (unless
 `scripts/size_allowlist.txt` lists it) and everything below `fixtures/` together stays below
-20,000,000 bytes; `./dev check` runs `scripts/check_fixture_sizes.sh`. The family budgets above sum
-to 19 MB (generated 8, real 4, golden 4, sample 3; ruling R-M3-7). The generated family was raised from 6 to 8 MB by
-owner decision O6 (M3.1) and golden lowered from 6 to 4 MB, because M0.9 is
-deferred. The v4 session of M4.11 takes 2.2 MB of it; when M0.9 needs more, it raises the golden budget and lowers another family in the same change. The
-generated family also keeps every file below 1,000,000 bytes (test `fixture_budget`).
+20,000,000 bytes; `./dev check` runs `scripts/check_fixture_sizes.sh`. The generated family has a
+budget of 8 MB and keeps every file below 1,000,000 bytes (test `fixture_budget`), the sample 3 MB.
+
+## Real data
+
+The repository holds synthetic data only: no recordings of a real rover or of the simulator. Some
+tests read such recordings from your own folder and report as ignored without it. Point
+`RDE_DEV_DATA` at a folder that holds `local-v1/` with `local-v1.expected.json` (excerpts of real
+sessions, `rde-fixtures trim`) and `golden/session_v4/` (a v4 session of the recorder):
+
+```bash
+RDE_DEV_DATA=$HOME/rde-real-data ./dev cargo test --workspace
+```
+
+The robot model in `frontend/public/robot/` is a stand-in made of primitive shapes and one small
+mesh. `tools/sync_description.sh` writes the model of your own rover to the ignored folder
+`frontend/public/robot-local/`, which is then served in its place.
 
 ## Names: `_` instead of `:`
 
@@ -106,9 +116,8 @@ the rover software's recorder config (59 entries, revision `0000000`). Its keys:
 | `record_bytes` | bytes of one record in the plain file, measured on a generated session; `predicted_bytes(hours)` multiplies it with the record count |
 
 Initial values come from the reference recorder (the recorder config) and the record
-shapes of the first local session; M0.10 calibrated the periods against local session 0
-(provisional until the simulation session of M0.9, see [measurements.md](measurements.md)). After a template
-changes, refresh `record_bytes` with
+shapes of the first local session; the periods were calibrated against a recorded session.
+After a template changes, refresh `record_bytes` with
 `./dev cargo test -p rde-fixtures --release --test cases measure -- --ignored --nocapture`.
 The test `long_session_size_in_range` checks that a 0.1 hour session is within 10 percent of
 `predicted_bytes(0.1)`.

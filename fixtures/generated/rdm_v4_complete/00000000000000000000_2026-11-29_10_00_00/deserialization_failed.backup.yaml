@@ -1,0 +1,15 @@
+data:
+  start_timestamp: 1795942800011757884
+  type: "Sometimes"
+  format_version: 4
+  messages:
+  - timestamp: 1795942801011757884
+    message:
+      label: "x"
+      number: 1
+  - timestamp: 1795942802011757884
+    message: "Deserialization failed!"
+  - timestamp: 1795942803011757884
+    message:
+      label: "x"
+      number: 3

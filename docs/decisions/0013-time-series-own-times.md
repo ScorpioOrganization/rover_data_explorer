@@ -29,5 +29,3 @@ alignment settings only when a split comes from another topic.
   times; the UI shows the previous sample within that topic's hold at the crosshair.
 - CSV and JSON export of a time series is still the wide frame aligned on the default base topic,
   because a table needs one time column.
-- Interface details are in `interfaces.md` (rde-model, views and query result
-  layouts).

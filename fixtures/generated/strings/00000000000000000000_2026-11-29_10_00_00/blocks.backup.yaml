@@ -1,0 +1,51 @@
+data:
+  start_timestamp: 1795942800089537933
+  type: "Blocks"
+  messages:
+  - timestamp: 1795942801089537933
+    message:
+      two_lines: |
+          a
+          b
+      trailing_newline: |
+          end
+      fake_record: |
+          x
+            - timestamp: 1
+          y
+      blank_between: |
+          a
+          
+          b
+  - timestamp: 1795942802089537933
+    message:
+      two_lines: |
+          c
+          d
+          e
+      trailing_newline: |
+          last line
+      fake_record: |
+            - timestamp: 2
+              message:
+          z
+      blank_between: |
+          1
+          
+          
+          2
+  - timestamp: 1795942803089537933
+    message:
+      two_lines: |
+          a
+          b
+      trailing_newline: |
+          end
+      fake_record: |
+          x
+            - timestamp: 1
+          y
+      blank_between: |
+          a
+          
+          b

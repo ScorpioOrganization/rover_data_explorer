@@ -1,0 +1,89 @@
+data:
+  start_timestamp: 1795942800082750014
+  type: "PoseStamped"
+  messages:
+  - timestamp: 1795942801082750014
+    message:
+      header:
+        stamp:
+          nanosec: 81750014
+          sec: 1795942801
+        frame_id: "map"
+      pose:
+        position:
+          y: -0.002496
+          z: 0.003819
+          x: -0.000048
+        orientation:
+          y: -0.000651
+          z: 0.707107
+          w: 0.707107
+          x: 0.000651
+  - timestamp: 1795942802082750014
+    message:
+      header:
+        stamp:
+          nanosec: 2750014
+          sec: 1795942802
+        frame_id: "map"
+      pose:
+        position:
+          y: 0.001488
+          z: 0.003343
+          x: 0.198373
+        orientation:
+          y: 0.002336
+          z: 0.724562
+          w: 0.689210
+          x: -0.002336
+  - timestamp: 1795942803082750014
+    message:
+      header:
+        stamp:
+          nanosec: 999750014
+          sec: 1795942802
+        frame_id: "map"
+      pose:
+        position:
+          y: 0.017794
+          z: 0.002367
+          x: 0.399161
+        orientation:
+          y: -0.000405
+          z: 0.741564
+          w: 0.670882
+          x: 0.000405
+  - timestamp: 1795942804082750014
+    message:
+      header:
+        stamp:
+          nanosec: 47750014
+          sec: 1795942804
+        frame_id: "map"
+      pose:
+        position:
+          y: 0.047768
+          z: 0.002379
+          x: 0.595713
+        orientation:
+          y: -0.000275
+          z: 0.758102
+          w: 0.652136
+          x: 0.000275
+  - timestamp: 1795942805082750014
+    message:
+      header:
+        stamp:
+          nanosec: 56750014
+          sec: 1795942805
+        frame_id: "map"
+      pose:
+        position:
+          y: 0.081003
+          z: 0.002061
+          x: 0.796110
+        orientation:
+          y: -0.000330
+          z: 0.774167
+          w: 0.632981
+          x: 0.000330

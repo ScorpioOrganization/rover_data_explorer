@@ -332,10 +332,13 @@ fn registry_still_detects_v1_to_v3() {
         }
     }
     // the real sessions: v1 and v3 files
-    let real = expected_of("fixtures/real/local-v1.expected.json");
+    if !cfg!(has_real_data) {
+        return; // the generated cases above are the part every checkout can run
+    }
+    let real = expected_of(concat!(env!("RDE_REAL_DATA"), "/local-v1.expected.json"));
     let mut counts = std::collections::BTreeMap::new();
     for (name, session) in real["sessions"].as_object().unwrap() {
-        let dir = repo().join("fixtures/real/local-v1").join(name);
+        let dir = Path::new(env!("RDE_REAL_DATA")).join("local-v1").join(name);
         for (entry, result) in read_session(&dir) {
             let want = session["entries"][&entry.entry_name]["format"]
                 .as_str()

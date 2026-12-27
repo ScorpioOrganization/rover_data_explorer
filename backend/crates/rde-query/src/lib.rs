@@ -1,7 +1,7 @@
 //! DuckDB queries: ViewSpec to SQL, downsampling, alignment and conditions.
 //!
 //! A [`SessionQuery`] opens the Parquet cache of one ingested session as DuckDB views and answers
-//! the query kinds of `interfaces.md` ("rde-query") as Arrow record batches whose schema
+//! the query kinds (docs/query/) as Arrow record batches whose schema
 //! metadata keys are listed in [`meta`].
 
 mod align;

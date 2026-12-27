@@ -413,6 +413,10 @@ fn device_events(path: &Path) -> Vec<(String, String, String, i64)> {
 /// The whole pipeline on the sample session, where the board `mast` restarts once: with a
 /// budget small enough to hand the tables over in many batches the events are the same.
 #[test]
+#[cfg_attr(
+    not(has_scorpio),
+    ignore = "needs the scorpio_interfaces definitions, see docs/schemas.md"
+)]
 fn the_restart_of_a_device_in_the_sample_session_is_one_event_of_that_device() {
     let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
     let archive = std::fs::read_dir(repo.join("fixtures/sample"))

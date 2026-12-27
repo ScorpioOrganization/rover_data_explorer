@@ -325,9 +325,8 @@ test_dry_run_prints_commands_only() {
 
 # add_demo_fixtures: the fixtures `demo` copies, as small stand ins, in the project of new_case.
 add_demo_fixtures() {
-  mkdir -p "$P/fixtures/sample" "$P/fixtures/real/local-v1/00000000000000000002_2026-03-31_20_58_00"
+  mkdir -p "$P/fixtures/sample"
   echo archive >"$P/fixtures/sample/00000000000000000000_2026-11-29_10_00_00.tar.xz"
-  echo yaml >"$P/fixtures/real/local-v1/00000000000000000002_2026-03-31_20_58_00/robot_pose.yaml"
 }
 
 test_demo_dry_run_prints_copy_and_demo_dirs() {
@@ -336,7 +335,6 @@ test_demo_dry_run_prints_copy_and_demo_dirs() {
   assert_exit 0 env RDE_DRY_RUN=1 "$P/run.sh" demo
   assert_contains "demo: ignoring RDE_DATA_DIR and RDE_CACHE_DIR" -
   assert_contains "cp -R $P/fixtures/sample/00000000000000000000_2026-11-29_10_00_00.tar.xz $P/.rde_demo/data/" -
-  assert_contains "cp -R $P/fixtures/real/local-v1/. $P/.rde_demo/data/" -
   assert_contains "RDE_DATA_DIR=$P/.rde_demo/data RDE_CACHE_DIR=$P/.rde_demo/cache" -
   assert_contains "docker compose -p rde -f docker/compose.yml up -d" -
   [ ! -s "$STUB_LOG" ] || { echo "docker was called in a dry run" >&2; exit 1; }
@@ -348,11 +346,10 @@ test_demo_copies_fixtures_and_starts_on_demo_dirs() {
   new_case
   add_demo_fixtures
   assert_exit 0 "$P/run.sh" demo
-  assert_contains "demo data: $P/.rde_demo/data (synthetic sample + trimmed real sessions)" -
+  assert_contains "demo data: $P/.rde_demo/data (synthetic sample sessions)" -
   assert_contains "ENV RDE_DATA_DIR=$P/.rde_demo/data" "$STUB_LOG"
   assert_contains "ENV RDE_CACHE_DIR=$P/.rde_demo/cache" "$STUB_LOG"
   [ -f "$P/.rde_demo/data/00000000000000000000_2026-11-29_10_00_00.tar.xz" ] || { echo "sample archive not copied" >&2; exit 1; }
-  [ -f "$P/.rde_demo/data/00000000000000000002_2026-03-31_20_58_00/robot_pose.yaml" ] || { echo "local-v1 session not copied" >&2; exit 1; }
   [ -d "$P/.rde_demo/cache" ] || { echo "demo cache not created" >&2; exit 1; }
 }
 

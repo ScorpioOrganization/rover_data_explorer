@@ -1,5 +1,5 @@
 //! Header, record splitting, bad records and the cut tail rule (data-formats.md quirk 5,
-//! interfaces.md "Cut tail rule", decision 0015).
+//! decision 0015).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;

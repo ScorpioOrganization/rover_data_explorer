@@ -166,7 +166,7 @@ Test-Case 'demo_dry_run_prints_copy_and_demo_dirs' {
     Assert-Run $r 0 'demo: ignoring RDE_DATA_DIR and RDE_CACHE_DIR'
     Assert-True ($r.Out.Contains('Copy-Item -Recurse')) "no copy command: $($r.Out)"
     Assert-True ($r.Out.Contains('.tar.xz')) "the sample archive is not copied: $($r.Out)"
-    Assert-True ($r.Out.Contains('local-v1')) "local-v1 is not copied: $($r.Out)"
+    Assert-True ($r.Out.Contains('drive_short_v3')) "the synthetic drive is not copied: $($r.Out)"
     Assert-True ($r.Out.Contains("RDE_DATA_DIR=$(Join-Path $demo 'data') RDE_CACHE_DIR=$(Join-Path $demo 'cache')")) "demo dirs not passed to docker: $($r.Out)"
     Assert-True ($r.Out.Contains('docker compose -p rde -f docker/compose.yml up -d')) "no compose up: $($r.Out)"
     # A demo run of the developer may have left .rde_demo: the dry run must leave it as it was.

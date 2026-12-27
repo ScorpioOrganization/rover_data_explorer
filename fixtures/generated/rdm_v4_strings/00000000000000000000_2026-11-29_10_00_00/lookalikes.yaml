@@ -1,0 +1,35 @@
+data:
+  start_timestamp: 1795942800042015656
+  type: "Lookalikes"
+  format_version: 4
+  messages:
+  - timestamp: 1795942801042015656
+    message:
+      fake_key: "key: [1, 2]"
+      nested:
+        text: "[1, 2, 3]"
+        count: 1
+      hash_and_colon: "a: b # c"
+      fake_record: "x\n  - timestamp: 1\n    message:\ny"
+      flow_list: "[1, 2, 3]"
+      pipe: "|"
+  - timestamp: 1795942802042015656
+    message:
+      fake_key: "key: [1, 2]"
+      nested:
+        text: "- item"
+        count: 1
+      hash_and_colon: "a: b # c"
+      fake_record: "x\n  - timestamp: 1\n    message:\ny"
+      flow_list: "- item"
+      pipe: "|"
+  - timestamp: 1795942803042015656
+    message:
+      fake_key: "key: [1, 2]"
+      nested:
+        text: "[1, 2, 3]"
+        count: 1
+      hash_and_colon: "a: b # c"
+      fake_record: "x\n  - timestamp: 1\n    message:\ny"
+      flow_list: "[1, 2, 3]"
+      pipe: "|"

@@ -1,0 +1,31 @@
+data:
+  start_timestamp: 1795942800078585727
+  type: "PrimitiveArrays"
+  messages:
+  - timestamp: 1795942801078585727
+    message:
+      ints: [-3, 0, 40000]
+      flags: [true, false, true]
+      empty_bytes: []
+      chars: [0x41, 0x0, 0x7f]
+      octets: [0, 0, 128, 63]
+      floats: [0.500000, -0.250000, 0.000000]
+      bytes: [0, 0, 128, 63]
+  - timestamp: 1795942802078585727
+    message:
+      ints: [-3, 0, 40000]
+      flags: [true, false, true]
+      empty_bytes: []
+      chars: [0x0, 0x42]
+      octets: [255, 1]
+      floats: [0.500000, -0.250000, 0.000000]
+      bytes: [255, 1]
+  - timestamp: 1795942803078585727
+    message:
+      ints: [-3, 0, 40000]
+      flags: [true, false, true]
+      empty_bytes: []
+      chars: [0x41, 0x0, 0x7f]
+      octets: [0, 0, 128, 63]
+      floats: [0.500000, -0.250000, 0.000000]
+      bytes: [0, 0, 128, 63]

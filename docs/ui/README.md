@@ -208,8 +208,7 @@ other one gives its memory back and loads its map again, with the camera it had,
 `<entry>_coverage`), skipped without voxels. Its cells and its title assume the default
 `voxels.coverage_cell_m` of 0.5 ([configuration.md](../configuration.md)).
 
-**Memory.** The settings keep one 3D view of a 5 h session below 1.5 GB of browser memory
-([measurements.md](../measurements.md)). Every 3D view that is on the screen has a renderer and maps
+**Memory.** The settings keep one 3D view of a 5 h session below 1.5 GB of browser memory. Every 3D view that is on the screen has a renderer and maps
 of its own and nothing limits their number, so two of them side by side can need more than that. As
 tabs of one group they do not: only the one in front is drawn.
 
@@ -244,8 +243,7 @@ map is shown. With `final` only the voxel map is of the end; robot, path, marker
 still follow the playhead. While playing, only the changes of the map are fetched. In the `time` mode each colour
 is one stretch of the recording (dark is old, yellow is new) and there is no box. While playing it
 is not fetched again: the picture stays until the playhead rests. Known limit: on a large map these
-colours are slow, about 25 s for each new time of a 5 h session on a loaded machine
-([measurements.md](../measurements.md)), and that keeps two of the voxel readers of the server busy.
+colours are slow, about 25 s for each new time of a 5 h session on a loaded machine, and that keeps two of the voxel readers of the server busy.
 
 Notes over the picture say when there is no map: it still loads, the map is too large even at the
 coarsest level, the recording had another resolution then and may lack the coarser levels, or the

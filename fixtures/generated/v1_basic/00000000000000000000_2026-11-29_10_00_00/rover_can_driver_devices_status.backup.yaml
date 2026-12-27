@@ -1,0 +1,1183 @@
+data:
+  start_timestamp: 1795942800074848154
+  messages:
+  - timestamp: 1795942803074848154
+    message:
+      data:
+        -
+          device_name: "drive_wheel_1"
+          time_from_last_heartbeat: 0.000547
+          device_type: "vesc"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10000.000000
+          can_id: 1
+        -
+          device_name: "drive_wheel_2"
+          time_from_last_heartbeat: 0.001096
+          device_type: "vesc"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10000.000000
+          can_id: 2
+        -
+          device_name: "drive_wheel_3"
+          time_from_last_heartbeat: 0.001012
+          device_type: "vesc"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10000.000000
+          can_id: 3
+        -
+          device_name: "drive_wheel_4"
+          time_from_last_heartbeat: 0.000968
+          device_type: "vesc"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10000.000000
+          can_id: 4
+        -
+          device_name: "signaller"
+          time_from_last_heartbeat: 0.001489
+          device_type: "can_board"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10000.000000
+          can_id: 48
+        -
+          device_name: "mast"
+          time_from_last_heartbeat: 0.001405
+          device_type: "can_board"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10000.000000
+          can_id: 49
+        -
+          device_name: "science"
+          time_from_last_heartbeat: 0.001069
+          device_type: "can_board"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10000.000000
+          can_id: 50
+  - timestamp: 1795942806074848154
+    message:
+      data:
+        -
+          device_name: "drive_wheel_1"
+          time_from_last_heartbeat: 0.000553
+          device_type: "vesc"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10003.000000
+          can_id: 1
+        -
+          device_name: "drive_wheel_2"
+          time_from_last_heartbeat: 0.001360
+          device_type: "vesc"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10003.000000
+          can_id: 2
+        -
+          device_name: "drive_wheel_3"
+          time_from_last_heartbeat: 0.000751
+          device_type: "vesc"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10003.000000
+          can_id: 3
+        -
+          device_name: "drive_wheel_4"
+          time_from_last_heartbeat: 0.000652
+          device_type: "vesc"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10003.000000
+          can_id: 4
+        -
+          device_name: "signaller"
+          time_from_last_heartbeat: 0.000551
+          device_type: "can_board"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10003.000000
+          can_id: 48
+        -
+          device_name: "mast"
+          time_from_last_heartbeat: 0.001180
+          device_type: "can_board"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10003.000000
+          can_id: 49
+        -
+          device_name: "science"
+          time_from_last_heartbeat: 0.001500
+          device_type: "can_board"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10003.000000
+          can_id: 50
+  - timestamp: 1795942809074848154
+    message:
+      data:
+        -
+          device_name: "drive_wheel_1"
+          time_from_last_heartbeat: 0.000646
+          device_type: "vesc"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10006.000000
+          can_id: 1
+        -
+          device_name: "drive_wheel_2"
+          time_from_last_heartbeat: 0.001457
+          device_type: "vesc"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10006.000000
+          can_id: 2
+        -
+          device_name: "drive_wheel_3"
+          time_from_last_heartbeat: 0.000612
+          device_type: "vesc"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10006.000000
+          can_id: 3
+        -
+          device_name: "drive_wheel_4"
+          time_from_last_heartbeat: 0.000537
+          device_type: "vesc"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10006.000000
+          can_id: 4
+        -
+          device_name: "signaller"
+          time_from_last_heartbeat: 0.001065
+          device_type: "can_board"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10006.000000
+          can_id: 48
+        -
+          device_name: "mast"
+          time_from_last_heartbeat: 0.000795
+          device_type: "can_board"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10006.000000
+          can_id: 49
+        -
+          device_name: "science"
+          time_from_last_heartbeat: 0.001045
+          device_type: "can_board"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10006.000000
+          can_id: 50
+  - timestamp: 1795942812074848154
+    message:
+      data:
+        -
+          device_name: "drive_wheel_1"
+          time_from_last_heartbeat: 0.001086
+          device_type: "vesc"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10009.000000
+          can_id: 1
+        -
+          device_name: "drive_wheel_2"
+          time_from_last_heartbeat: 0.000943
+          device_type: "vesc"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10009.000000
+          can_id: 2
+        -
+          device_name: "drive_wheel_3"
+          time_from_last_heartbeat: 0.000686
+          device_type: "vesc"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10009.000000
+          can_id: 3
+        -
+          device_name: "drive_wheel_4"
+          time_from_last_heartbeat: 0.001348
+          device_type: "vesc"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10009.000000
+          can_id: 4
+        -
+          device_name: "signaller"
+          time_from_last_heartbeat: 0.000770
+          device_type: "can_board"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10009.000000
+          can_id: 48
+        -
+          device_name: "mast"
+          time_from_last_heartbeat: 0.000539
+          device_type: "can_board"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10009.000000
+          can_id: 49
+        -
+          device_name: "science"
+          time_from_last_heartbeat: 0.000853
+          device_type: "can_board"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10009.000000
+          can_id: 50
+  - timestamp: 1795942815074848154
+    message:
+      data:
+        -
+          device_name: "drive_wheel_1"
+          time_from_last_heartbeat: 0.000569
+          device_type: "vesc"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10012.000000
+          can_id: 1
+        -
+          device_name: "drive_wheel_2"
+          time_from_last_heartbeat: 0.000652
+          device_type: "vesc"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10012.000000
+          can_id: 2
+        -
+          device_name: "drive_wheel_3"
+          time_from_last_heartbeat: 0.000997
+          device_type: "vesc"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10012.000000
+          can_id: 3
+        -
+          device_name: "drive_wheel_4"
+          time_from_last_heartbeat: 0.000817
+          device_type: "vesc"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10012.000000
+          can_id: 4
+        -
+          device_name: "signaller"
+          time_from_last_heartbeat: 0.000830
+          device_type: "can_board"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10012.000000
+          can_id: 48
+        -
+          device_name: "mast"
+          time_from_last_heartbeat: 0.001315
+          device_type: "can_board"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10012.000000
+          can_id: 49
+        -
+          device_name: "science"
+          time_from_last_heartbeat: 0.000694
+          device_type: "can_board"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10012.000000
+          can_id: 50
+  - timestamp: 1795942818074848154
+    message:
+      data:
+        -
+          device_name: "drive_wheel_1"
+          time_from_last_heartbeat: 0.001161
+          device_type: "vesc"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10015.000000
+          can_id: 1
+        -
+          device_name: "drive_wheel_2"
+          time_from_last_heartbeat: 0.001405
+          device_type: "vesc"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10015.000000
+          can_id: 2
+        -
+          device_name: "drive_wheel_3"
+          time_from_last_heartbeat: 0.001375
+          device_type: "vesc"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10015.000000
+          can_id: 3
+        -
+          device_name: "drive_wheel_4"
+          time_from_last_heartbeat: 0.001015
+          device_type: "vesc"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10015.000000
+          can_id: 4
+        -
+          device_name: "signaller"
+          time_from_last_heartbeat: 0.001347
+          device_type: "can_board"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10015.000000
+          can_id: 48
+        -
+          device_name: "mast"
+          time_from_last_heartbeat: 0.001235
+          device_type: "can_board"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10015.000000
+          can_id: 49
+        -
+          device_name: "science"
+          time_from_last_heartbeat: 0.000505
+          device_type: "can_board"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10015.000000
+          can_id: 50
+  - timestamp: 1795942821074848154
+    message:
+      data:
+        -
+          device_name: "drive_wheel_1"
+          time_from_last_heartbeat: 0.000795
+          device_type: "vesc"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10018.000000
+          can_id: 1
+        -
+          device_name: "drive_wheel_2"
+          time_from_last_heartbeat: 0.000731
+          device_type: "vesc"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10018.000000
+          can_id: 2
+        -
+          device_name: "drive_wheel_3"
+          time_from_last_heartbeat: 0.001460
+          device_type: "vesc"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10018.000000
+          can_id: 3
+        -
+          device_name: "drive_wheel_4"
+          time_from_last_heartbeat: 0.001463
+          device_type: "vesc"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10018.000000
+          can_id: 4
+        -
+          device_name: "signaller"
+          time_from_last_heartbeat: 0.001150
+          device_type: "can_board"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10018.000000
+          can_id: 48
+        -
+          device_name: "mast"
+          time_from_last_heartbeat: 0.000629
+          device_type: "can_board"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10018.000000
+          can_id: 49
+        -
+          device_name: "science"
+          time_from_last_heartbeat: 0.000548
+          device_type: "can_board"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10018.000000
+          can_id: 50
+  - timestamp: 1795942824074848154
+    message:
+      data:
+        -
+          device_name: "drive_wheel_1"
+          time_from_last_heartbeat: 0.001404
+          device_type: "vesc"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10021.000000
+          can_id: 1
+        -
+          device_name: "drive_wheel_2"
+          time_from_last_heartbeat: 0.001001
+          device_type: "vesc"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10021.000000
+          can_id: 2
+        -
+          device_name: "drive_wheel_3"
+          time_from_last_heartbeat: 0.000992
+          device_type: "vesc"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10021.000000
+          can_id: 3
+        -
+          device_name: "drive_wheel_4"
+          time_from_last_heartbeat: 0.000680
+          device_type: "vesc"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10021.000000
+          can_id: 4
+        -
+          device_name: "signaller"
+          time_from_last_heartbeat: 0.000618
+          device_type: "can_board"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10021.000000
+          can_id: 48
+        -
+          device_name: "mast"
+          time_from_last_heartbeat: 0.000734
+          device_type: "can_board"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10021.000000
+          can_id: 49
+        -
+          device_name: "science"
+          time_from_last_heartbeat: 0.000849
+          device_type: "can_board"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10021.000000
+          can_id: 50
+  - timestamp: 1795942827074848154
+    message:
+      data:
+        -
+          device_name: "drive_wheel_1"
+          time_from_last_heartbeat: 0.001500
+          device_type: "vesc"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10024.000000
+          can_id: 1
+        -
+          device_name: "drive_wheel_2"
+          time_from_last_heartbeat: 0.001359
+          device_type: "vesc"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10024.000000
+          can_id: 2
+        -
+          device_name: "drive_wheel_3"
+          time_from_last_heartbeat: 0.001408
+          device_type: "vesc"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10024.000000
+          can_id: 3
+        -
+          device_name: "drive_wheel_4"
+          time_from_last_heartbeat: 0.001070
+          device_type: "vesc"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10024.000000
+          can_id: 4
+        -
+          device_name: "signaller"
+          time_from_last_heartbeat: 0.000622
+          device_type: "can_board"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10024.000000
+          can_id: 48
+        -
+          device_name: "mast"
+          time_from_last_heartbeat: 0.000945
+          device_type: "can_board"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10024.000000
+          can_id: 49
+        -
+          device_name: "science"
+          time_from_last_heartbeat: 0.001111
+          device_type: "can_board"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10024.000000
+          can_id: 50
+  - timestamp: 1795942830074848154
+    message:
+      data:
+        -
+          device_name: "drive_wheel_1"
+          time_from_last_heartbeat: 0.001022
+          device_type: "vesc"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10027.000000
+          can_id: 1
+        -
+          device_name: "drive_wheel_2"
+          time_from_last_heartbeat: 0.000582
+          device_type: "vesc"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10027.000000
+          can_id: 2
+        -
+          device_name: "drive_wheel_3"
+          time_from_last_heartbeat: 0.001476
+          device_type: "vesc"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10027.000000
+          can_id: 3
+        -
+          device_name: "drive_wheel_4"
+          time_from_last_heartbeat: 0.001426
+          device_type: "vesc"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10027.000000
+          can_id: 4
+        -
+          device_name: "signaller"
+          time_from_last_heartbeat: 0.001256
+          device_type: "can_board"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10027.000000
+          can_id: 48
+        -
+          device_name: "mast"
+          time_from_last_heartbeat: 0.000751
+          device_type: "can_board"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10027.000000
+          can_id: 49
+        -
+          device_name: "science"
+          time_from_last_heartbeat: 0.000670
+          device_type: "can_board"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10027.000000
+          can_id: 50
+  - timestamp: 1795942833074848154
+    message:
+      data:
+        -
+          device_name: "drive_wheel_1"
+          time_from_last_heartbeat: 0.001454
+          device_type: "vesc"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10030.000000
+          can_id: 1
+        -
+          device_name: "drive_wheel_2"
+          time_from_last_heartbeat: 0.000554
+          device_type: "vesc"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10030.000000
+          can_id: 2
+        -
+          device_name: "drive_wheel_3"
+          time_from_last_heartbeat: 0.000736
+          device_type: "vesc"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10030.000000
+          can_id: 3
+        -
+          device_name: "drive_wheel_4"
+          time_from_last_heartbeat: 0.000804
+          device_type: "vesc"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10030.000000
+          can_id: 4
+        -
+          device_name: "signaller"
+          time_from_last_heartbeat: 0.001442
+          device_type: "can_board"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10030.000000
+          can_id: 48
+        -
+          device_name: "mast"
+          time_from_last_heartbeat: 0.001349
+          device_type: "can_board"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10030.000000
+          can_id: 49
+        -
+          device_name: "science"
+          time_from_last_heartbeat: 0.000726
+          device_type: "can_board"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10030.000000
+          can_id: 50
+  - timestamp: 1795942836074848154
+    message:
+      data:
+        -
+          device_name: "drive_wheel_1"
+          time_from_last_heartbeat: 0.001245
+          device_type: "vesc"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10033.000000
+          can_id: 1
+        -
+          device_name: "drive_wheel_2"
+          time_from_last_heartbeat: 0.000623
+          device_type: "vesc"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10033.000000
+          can_id: 2
+        -
+          device_name: "drive_wheel_3"
+          time_from_last_heartbeat: 0.000629
+          device_type: "vesc"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10033.000000
+          can_id: 3
+        -
+          device_name: "drive_wheel_4"
+          time_from_last_heartbeat: 0.000640
+          device_type: "vesc"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10033.000000
+          can_id: 4
+        -
+          device_name: "signaller"
+          time_from_last_heartbeat: 0.000608
+          device_type: "can_board"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10033.000000
+          can_id: 48
+        -
+          device_name: "mast"
+          time_from_last_heartbeat: 0.001447
+          device_type: "can_board"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10033.000000
+          can_id: 49
+        -
+          device_name: "science"
+          time_from_last_heartbeat: 0.001278
+          device_type: "can_board"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10033.000000
+          can_id: 50
+  - timestamp: 1795942839074848154
+    message:
+      data:
+        -
+          device_name: "drive_wheel_1"
+          time_from_last_heartbeat: 0.001214
+          device_type: "vesc"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10036.000000
+          can_id: 1
+        -
+          device_name: "drive_wheel_2"
+          time_from_last_heartbeat: 0.001132
+          device_type: "vesc"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10036.000000
+          can_id: 2
+        -
+          device_name: "drive_wheel_3"
+          time_from_last_heartbeat: 0.000621
+          device_type: "vesc"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10036.000000
+          can_id: 3
+        -
+          device_name: "drive_wheel_4"
+          time_from_last_heartbeat: 0.001288
+          device_type: "vesc"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10036.000000
+          can_id: 4
+        -
+          device_name: "signaller"
+          time_from_last_heartbeat: 0.001315
+          device_type: "can_board"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10036.000000
+          can_id: 48
+        -
+          device_name: "mast"
+          time_from_last_heartbeat: 0.001065
+          device_type: "can_board"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10036.000000
+          can_id: 49
+        -
+          device_name: "science"
+          time_from_last_heartbeat: 0.000870
+          device_type: "can_board"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10036.000000
+          can_id: 50
+  - timestamp: 1795942842074848154
+    message:
+      data:
+        -
+          device_name: "drive_wheel_1"
+          time_from_last_heartbeat: 0.000746
+          device_type: "vesc"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10039.000000
+          can_id: 1
+        -
+          device_name: "drive_wheel_2"
+          time_from_last_heartbeat: 0.000585
+          device_type: "vesc"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10039.000000
+          can_id: 2
+        -
+          device_name: "drive_wheel_3"
+          time_from_last_heartbeat: 0.001195
+          device_type: "vesc"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10039.000000
+          can_id: 3
+        -
+          device_name: "drive_wheel_4"
+          time_from_last_heartbeat: 0.001109
+          device_type: "vesc"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10039.000000
+          can_id: 4
+        -
+          device_name: "signaller"
+          time_from_last_heartbeat: 0.000839
+          device_type: "can_board"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10039.000000
+          can_id: 48
+        -
+          device_name: "mast"
+          time_from_last_heartbeat: 0.000958
+          device_type: "can_board"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10039.000000
+          can_id: 49
+        -
+          device_name: "science"
+          time_from_last_heartbeat: 0.001170
+          device_type: "can_board"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10039.000000
+          can_id: 50
+  - timestamp: 1795942845074848154
+    message:
+      data:
+        -
+          device_name: "drive_wheel_1"
+          time_from_last_heartbeat: 0.001411
+          device_type: "vesc"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10042.000000
+          can_id: 1
+        -
+          device_name: "drive_wheel_2"
+          time_from_last_heartbeat: 0.000615
+          device_type: "vesc"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10042.000000
+          can_id: 2
+        -
+          device_name: "drive_wheel_3"
+          time_from_last_heartbeat: 0.000795
+          device_type: "vesc"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10042.000000
+          can_id: 3
+        -
+          device_name: "drive_wheel_4"
+          time_from_last_heartbeat: 0.000983
+          device_type: "vesc"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10042.000000
+          can_id: 4
+        -
+          device_name: "signaller"
+          time_from_last_heartbeat: 0.001137
+          device_type: "can_board"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10042.000000
+          can_id: 48
+        -
+          device_name: "mast"
+          time_from_last_heartbeat: 0.000568
+          device_type: "can_board"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10042.000000
+          can_id: 49
+        -
+          device_name: "science"
+          time_from_last_heartbeat: 0.000632
+          device_type: "can_board"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10042.000000
+          can_id: 50
+  - timestamp: 1795942848074848154
+    message:
+      data:
+        -
+          device_name: "drive_wheel_1"
+          time_from_last_heartbeat: 0.001225
+          device_type: "vesc"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10045.000000
+          can_id: 1
+        -
+          device_name: "drive_wheel_2"
+          time_from_last_heartbeat: 0.000928
+          device_type: "vesc"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10045.000000
+          can_id: 2
+        -
+          device_name: "drive_wheel_3"
+          time_from_last_heartbeat: 0.001461
+          device_type: "vesc"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10045.000000
+          can_id: 3
+        -
+          device_name: "drive_wheel_4"
+          time_from_last_heartbeat: 0.000563
+          device_type: "vesc"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10045.000000
+          can_id: 4
+        -
+          device_name: "signaller"
+          time_from_last_heartbeat: 0.001358
+          device_type: "can_board"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10045.000000
+          can_id: 48
+        -
+          device_name: "mast"
+          time_from_last_heartbeat: 0.000813
+          device_type: "can_board"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10045.000000
+          can_id: 49
+        -
+          device_name: "science"
+          time_from_last_heartbeat: 0.000622
+          device_type: "can_board"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10045.000000
+          can_id: 50
+  - timestamp: 1795942851074848154
+    message:
+      data:
+        -
+          device_name: "drive_wheel_1"
+          time_from_last_heartbeat: 0.001256
+          device_type: "vesc"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10048.000000
+          can_id: 1
+        -
+          device_name: "drive_wheel_2"
+          time_from_last_heartbeat: 0.000796
+          device_type: "vesc"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10048.000000
+          can_id: 2
+        -
+          device_name: "drive_wheel_3"
+          time_from_last_heartbeat: 0.000752
+          device_type: "vesc"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10048.000000
+          can_id: 3
+        -
+          device_name: "drive_wheel_4"
+          time_from_last_heartbeat: 0.000621
+          device_type: "vesc"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10048.000000
+          can_id: 4
+        -
+          device_name: "signaller"
+          time_from_last_heartbeat: 0.000981
+          device_type: "can_board"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10048.000000
+          can_id: 48
+        -
+          device_name: "mast"
+          time_from_last_heartbeat: 0.001241
+          device_type: "can_board"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10048.000000
+          can_id: 49
+        -
+          device_name: "science"
+          time_from_last_heartbeat: 0.001391
+          device_type: "can_board"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10048.000000
+          can_id: 50
+  - timestamp: 1795942854074848154
+    message:
+      data:
+        -
+          device_name: "drive_wheel_1"
+          time_from_last_heartbeat: 0.000592
+          device_type: "vesc"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10051.000000
+          can_id: 1
+        -
+          device_name: "drive_wheel_2"
+          time_from_last_heartbeat: 0.000586
+          device_type: "vesc"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10051.000000
+          can_id: 2
+        -
+          device_name: "drive_wheel_3"
+          time_from_last_heartbeat: 0.001396
+          device_type: "vesc"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10051.000000
+          can_id: 3
+        -
+          device_name: "drive_wheel_4"
+          time_from_last_heartbeat: 0.001115
+          device_type: "vesc"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10051.000000
+          can_id: 4
+        -
+          device_name: "signaller"
+          time_from_last_heartbeat: 0.001464
+          device_type: "can_board"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10051.000000
+          can_id: 48
+        -
+          device_name: "mast"
+          time_from_last_heartbeat: 0.001054
+          device_type: "can_board"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10051.000000
+          can_id: 49
+        -
+          device_name: "science"
+          time_from_last_heartbeat: 0.000931
+          device_type: "can_board"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10051.000000
+          can_id: 50
+  - timestamp: 1795942857074848154
+    message:
+      data:
+        -
+          device_name: "drive_wheel_1"
+          time_from_last_heartbeat: 0.001305
+          device_type: "vesc"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10054.000000
+          can_id: 1
+        -
+          device_name: "drive_wheel_2"
+          time_from_last_heartbeat: 0.000615
+          device_type: "vesc"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10054.000000
+          can_id: 2
+        -
+          device_name: "drive_wheel_3"
+          time_from_last_heartbeat: 0.001109
+          device_type: "vesc"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10054.000000
+          can_id: 3
+        -
+          device_name: "drive_wheel_4"
+          time_from_last_heartbeat: 0.001225
+          device_type: "vesc"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10054.000000
+          can_id: 4
+        -
+          device_name: "signaller"
+          time_from_last_heartbeat: 0.000604
+          device_type: "can_board"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10054.000000
+          can_id: 48
+        -
+          device_name: "mast"
+          time_from_last_heartbeat: 0.000505
+          device_type: "can_board"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10054.000000
+          can_id: 49
+        -
+          device_name: "science"
+          time_from_last_heartbeat: 0.001182
+          device_type: "can_board"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10054.000000
+          can_id: 50
+  - timestamp: 1795942860074848154
+    message:
+      data:
+        -
+          device_name: "drive_wheel_1"
+          time_from_last_heartbeat: 0.000942
+          device_type: "vesc"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10057.000000
+          can_id: 1
+        -
+          device_name: "drive_wheel_2"
+          time_from_last_heartbeat: 0.001320
+          device_type: "vesc"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10057.000000
+          can_id: 2
+        -
+          device_name: "drive_wheel_3"
+          time_from_last_heartbeat: 0.000544
+          device_type: "vesc"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10057.000000
+          can_id: 3
+        -
+          device_name: "drive_wheel_4"
+          time_from_last_heartbeat: 0.000852
+          device_type: "vesc"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10057.000000
+          can_id: 4
+        -
+          device_name: "signaller"
+          time_from_last_heartbeat: 0.001037
+          device_type: "can_board"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10057.000000
+          can_id: 48
+        -
+          device_name: "mast"
+          time_from_last_heartbeat: 0.000972
+          device_type: "can_board"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10057.000000
+          can_id: 49
+        -
+          device_name: "science"
+          time_from_last_heartbeat: 0.000716
+          device_type: "can_board"
+          restart_counter: 0
+          any_heartbeat_received: true
+          time_from_last_restart: 10057.000000
+          can_id: 50

@@ -1,0 +1,111 @@
+{
+  "case": "rdm_v4_strings",
+  "generator_version": 1,
+  "sessions": {
+    "00000000000000000000_2026-11-29_10_00_00": {
+      "kind": "dir",
+      "listed": true,
+      "source_warnings": [],
+      "files": [
+        {
+          "path": "escapes.backup.yaml",
+          "size_bytes": 1552
+        },
+        {
+          "path": "escapes.yaml",
+          "size_bytes": 1552
+        },
+        {
+          "path": "lookalikes.backup.yaml",
+          "size_bytes": 905
+        },
+        {
+          "path": "lookalikes.yaml",
+          "size_bytes": 905
+        },
+        {
+          "path": "string_arrays.backup.yaml",
+          "size_bytes": 721
+        },
+        {
+          "path": "string_arrays.yaml",
+          "size_bytes": 721
+        }
+      ],
+      "entries": {
+        "escapes": {
+          "files": [
+            "escapes.backup.yaml",
+            "escapes.yaml"
+          ],
+          "picked": "escapes.yaml",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v4",
+          "type_name": "Escapes",
+          "full_type": "rde_test_msgs/Escapes",
+          "start_ns": 1795942800042015656,
+          "records_written": 3,
+          "records_read": 3,
+          "records_kept": 3,
+          "cut_tail": false,
+          "truncated_stream": false,
+          "unreadable": null,
+          "decoded_bytes": null,
+          "first_recv_ns": 1795942801042015656,
+          "last_recv_ns": 1795942803042015656,
+          "payload_sha256": null,
+          "expected_timing": null
+        },
+        "lookalikes": {
+          "files": [
+            "lookalikes.backup.yaml",
+            "lookalikes.yaml"
+          ],
+          "picked": "lookalikes.yaml",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v4",
+          "type_name": "Lookalikes",
+          "full_type": "rde_test_msgs/Lookalikes",
+          "start_ns": 1795942800042015656,
+          "records_written": 3,
+          "records_read": 3,
+          "records_kept": 3,
+          "cut_tail": false,
+          "truncated_stream": false,
+          "unreadable": null,
+          "decoded_bytes": null,
+          "first_recv_ns": 1795942801042015656,
+          "last_recv_ns": 1795942803042015656,
+          "payload_sha256": null,
+          "expected_timing": null
+        },
+        "string_arrays": {
+          "files": [
+            "string_arrays.backup.yaml",
+            "string_arrays.yaml"
+          ],
+          "picked": "string_arrays.yaml",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v4",
+          "type_name": "StringArrays",
+          "full_type": "rde_test_msgs/StringArrays",
+          "start_ns": 1795942800042015656,
+          "records_written": 3,
+          "records_read": 3,
+          "records_kept": 3,
+          "cut_tail": false,
+          "truncated_stream": false,
+          "unreadable": null,
+          "decoded_bytes": null,
+          "first_recv_ns": 1795942801042015656,
+          "last_recv_ns": 1795942803042015656,
+          "payload_sha256": null,
+          "expected_timing": null
+        }
+      }
+    }
+  }
+}

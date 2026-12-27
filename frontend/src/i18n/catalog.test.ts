@@ -57,7 +57,7 @@ function indirectKeys(): Set<string> {
   return keys;
 }
 
-// Codes of interfaces.md "rde-server" Errors (M1.15, M2.7) and QueryError::code().
+// Error codes of the server (M1.15, M2.7) and QueryError::code().
 const API_ERROR_CODES = [
   "not_found",
   "session_not_found",

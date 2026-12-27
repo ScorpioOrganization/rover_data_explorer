@@ -218,8 +218,7 @@ integers in ns, `[t0, t1)` must not be empty.
 
 Arrow answers have the content type `application/vnd.apache.arrow.stream`: one IPC stream with one
 record batch whose schema metadata carries the `rde.*` keys of the result (`rde.kind`,
-`rde.rows_in_window`, ...). The columns of each kind are the "Query result layouts" of
-`interfaces.md` (rde-model).
+`rde.rows_in_window`, ...). The columns of each kind are described in [query/](query/README.md).
 
 | Endpoint | Parameters | Answer |
 |---|---|---|

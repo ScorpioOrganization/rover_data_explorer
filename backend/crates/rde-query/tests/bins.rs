@@ -238,6 +238,10 @@ fn heatmap_cells_raised_to_limit() {
 }
 
 #[test]
+#[cfg_attr(
+    not(has_scorpio),
+    ignore = "needs the scorpio_interfaces definitions, see docs/schemas.md"
+)]
 fn histogram_enum_bins_by_label() {
     let q = open_fixture("m3_bins");
     // The states are 0, 1, 2, 1, 5, 1.

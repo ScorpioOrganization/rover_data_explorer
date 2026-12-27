@@ -1,0 +1,3823 @@
+data:
+  start_timestamp: 1795946400015718792
+  type: "CbHeartbeatStatusArray"
+  messages:
+  - timestamp: 1795946400015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 500.000000
+          time_from_last_heartbeat: 0.000986
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 500.000000
+          time_from_last_heartbeat: 0.001364
+          any_heartbeat_received: true
+  - timestamp: 1795946403015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 503.000000
+          time_from_last_heartbeat: 0.001406
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 503.000000
+          time_from_last_heartbeat: 0.000870
+          any_heartbeat_received: true
+  - timestamp: 1795946406015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 506.000000
+          time_from_last_heartbeat: 0.001273
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 506.000000
+          time_from_last_heartbeat: 0.000960
+          any_heartbeat_received: true
+  - timestamp: 1795946409015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 509.000000
+          time_from_last_heartbeat: 0.000854
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 509.000000
+          time_from_last_heartbeat: 0.001464
+          any_heartbeat_received: true
+  - timestamp: 1795946412015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 512.000000
+          time_from_last_heartbeat: 0.000785
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 512.000000
+          time_from_last_heartbeat: 0.000795
+          any_heartbeat_received: true
+  - timestamp: 1795946415015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 515.000000
+          time_from_last_heartbeat: 0.001434
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 515.000000
+          time_from_last_heartbeat: 0.000894
+          any_heartbeat_received: true
+  - timestamp: 1795946418015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 518.000000
+          time_from_last_heartbeat: 0.001448
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 518.000000
+          time_from_last_heartbeat: 0.000781
+          any_heartbeat_received: true
+  - timestamp: 1795946421015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 521.000000
+          time_from_last_heartbeat: 0.001171
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 521.000000
+          time_from_last_heartbeat: 0.000772
+          any_heartbeat_received: true
+  - timestamp: 1795946424015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 524.000000
+          time_from_last_heartbeat: 0.000820
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 524.000000
+          time_from_last_heartbeat: 0.001013
+          any_heartbeat_received: true
+  - timestamp: 1795946427015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 527.000000
+          time_from_last_heartbeat: 0.001377
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 527.000000
+          time_from_last_heartbeat: 0.000958
+          any_heartbeat_received: true
+  - timestamp: 1795946430015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 530.000000
+          time_from_last_heartbeat: 0.000826
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 530.000000
+          time_from_last_heartbeat: 0.000763
+          any_heartbeat_received: true
+  - timestamp: 1795946433015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 533.000000
+          time_from_last_heartbeat: 0.000881
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 533.000000
+          time_from_last_heartbeat: 0.000680
+          any_heartbeat_received: true
+  - timestamp: 1795946436015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 536.000000
+          time_from_last_heartbeat: 0.000647
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 536.000000
+          time_from_last_heartbeat: 0.001062
+          any_heartbeat_received: true
+  - timestamp: 1795946439015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 539.000000
+          time_from_last_heartbeat: 0.000696
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 539.000000
+          time_from_last_heartbeat: 0.000625
+          any_heartbeat_received: true
+  - timestamp: 1795946442015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 542.000000
+          time_from_last_heartbeat: 0.001404
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 542.000000
+          time_from_last_heartbeat: 0.001457
+          any_heartbeat_received: true
+  - timestamp: 1795946445015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 545.000000
+          time_from_last_heartbeat: 0.001051
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 545.000000
+          time_from_last_heartbeat: 0.000720
+          any_heartbeat_received: true
+  - timestamp: 1795946448015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 548.000000
+          time_from_last_heartbeat: 0.000960
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 548.000000
+          time_from_last_heartbeat: 0.000925
+          any_heartbeat_received: true
+  - timestamp: 1795946451015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 551.000000
+          time_from_last_heartbeat: 0.000899
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 551.000000
+          time_from_last_heartbeat: 0.000676
+          any_heartbeat_received: true
+  - timestamp: 1795946454015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 554.000000
+          time_from_last_heartbeat: 0.000830
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 554.000000
+          time_from_last_heartbeat: 0.001163
+          any_heartbeat_received: true
+  - timestamp: 1795946457015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 557.000000
+          time_from_last_heartbeat: 0.000986
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 557.000000
+          time_from_last_heartbeat: 0.000537
+          any_heartbeat_received: true
+  - timestamp: 1795946460015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 560.000000
+          time_from_last_heartbeat: 0.000861
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 560.000000
+          time_from_last_heartbeat: 0.000508
+          any_heartbeat_received: true
+  - timestamp: 1795946463015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 563.000000
+          time_from_last_heartbeat: 0.000875
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 563.000000
+          time_from_last_heartbeat: 0.001486
+          any_heartbeat_received: true
+  - timestamp: 1795946466015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 566.000000
+          time_from_last_heartbeat: 0.001348
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 566.000000
+          time_from_last_heartbeat: 0.001382
+          any_heartbeat_received: true
+  - timestamp: 1795946469015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 569.000000
+          time_from_last_heartbeat: 0.000806
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 569.000000
+          time_from_last_heartbeat: 0.000727
+          any_heartbeat_received: true
+  - timestamp: 1795946472015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 572.000000
+          time_from_last_heartbeat: 0.000812
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 572.000000
+          time_from_last_heartbeat: 0.000508
+          any_heartbeat_received: true
+  - timestamp: 1795946475015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 575.000000
+          time_from_last_heartbeat: 0.000621
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 575.000000
+          time_from_last_heartbeat: 0.000615
+          any_heartbeat_received: true
+  - timestamp: 1795946478015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 578.000000
+          time_from_last_heartbeat: 0.001496
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 578.000000
+          time_from_last_heartbeat: 0.000501
+          any_heartbeat_received: true
+  - timestamp: 1795946481015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 581.000000
+          time_from_last_heartbeat: 0.000742
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 581.000000
+          time_from_last_heartbeat: 0.000903
+          any_heartbeat_received: true
+  - timestamp: 1795946484015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 584.000000
+          time_from_last_heartbeat: 0.000842
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 584.000000
+          time_from_last_heartbeat: 0.000853
+          any_heartbeat_received: true
+  - timestamp: 1795946487015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 587.000000
+          time_from_last_heartbeat: 0.000639
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 587.000000
+          time_from_last_heartbeat: 0.000704
+          any_heartbeat_received: true
+  - timestamp: 1795946490015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 590.000000
+          time_from_last_heartbeat: 0.001131
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 590.000000
+          time_from_last_heartbeat: 0.000720
+          any_heartbeat_received: true
+  - timestamp: 1795946493015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 593.000000
+          time_from_last_heartbeat: 0.000589
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 593.000000
+          time_from_last_heartbeat: 0.000535
+          any_heartbeat_received: true
+  - timestamp: 1795946496015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 596.000000
+          time_from_last_heartbeat: 0.000534
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 596.000000
+          time_from_last_heartbeat: 0.000635
+          any_heartbeat_received: true
+  - timestamp: 1795946499015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 599.000000
+          time_from_last_heartbeat: 0.001165
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 599.000000
+          time_from_last_heartbeat: 0.000801
+          any_heartbeat_received: true
+  - timestamp: 1795946502015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 602.000000
+          time_from_last_heartbeat: 0.001200
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 602.000000
+          time_from_last_heartbeat: 0.000830
+          any_heartbeat_received: true
+  - timestamp: 1795946505015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 605.000000
+          time_from_last_heartbeat: 0.000601
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 605.000000
+          time_from_last_heartbeat: 0.000708
+          any_heartbeat_received: true
+  - timestamp: 1795946508015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 608.000000
+          time_from_last_heartbeat: 0.001075
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 608.000000
+          time_from_last_heartbeat: 0.001303
+          any_heartbeat_received: true
+  - timestamp: 1795946511015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 611.000000
+          time_from_last_heartbeat: 0.001392
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 611.000000
+          time_from_last_heartbeat: 0.001283
+          any_heartbeat_received: true
+  - timestamp: 1795946514015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 614.000000
+          time_from_last_heartbeat: 0.000762
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 614.000000
+          time_from_last_heartbeat: 0.000549
+          any_heartbeat_received: true
+  - timestamp: 1795946517015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 617.000000
+          time_from_last_heartbeat: 0.000892
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 617.000000
+          time_from_last_heartbeat: 0.000557
+          any_heartbeat_received: true
+  - timestamp: 1795946520015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 620.000000
+          time_from_last_heartbeat: 0.001102
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 620.000000
+          time_from_last_heartbeat: 0.001236
+          any_heartbeat_received: true
+  - timestamp: 1795946523015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 623.000000
+          time_from_last_heartbeat: 0.001153
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 623.000000
+          time_from_last_heartbeat: 0.001242
+          any_heartbeat_received: true
+  - timestamp: 1795946526015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 626.000000
+          time_from_last_heartbeat: 0.001183
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 626.000000
+          time_from_last_heartbeat: 0.000891
+          any_heartbeat_received: true
+  - timestamp: 1795946529015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 629.000000
+          time_from_last_heartbeat: 0.001369
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 629.000000
+          time_from_last_heartbeat: 0.001282
+          any_heartbeat_received: true
+  - timestamp: 1795946532015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 632.000000
+          time_from_last_heartbeat: 0.001222
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 632.000000
+          time_from_last_heartbeat: 0.000930
+          any_heartbeat_received: true
+  - timestamp: 1795946535015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 635.000000
+          time_from_last_heartbeat: 0.001470
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 635.000000
+          time_from_last_heartbeat: 0.001294
+          any_heartbeat_received: true
+  - timestamp: 1795946538015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 638.000000
+          time_from_last_heartbeat: 0.000826
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 638.000000
+          time_from_last_heartbeat: 0.001271
+          any_heartbeat_received: true
+  - timestamp: 1795946541015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 641.000000
+          time_from_last_heartbeat: 0.000653
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 641.000000
+          time_from_last_heartbeat: 0.001373
+          any_heartbeat_received: true
+  - timestamp: 1795946544015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 644.000000
+          time_from_last_heartbeat: 0.000592
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 644.000000
+          time_from_last_heartbeat: 0.000772
+          any_heartbeat_received: true
+  - timestamp: 1795946547015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 647.000000
+          time_from_last_heartbeat: 0.001247
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 647.000000
+          time_from_last_heartbeat: 0.000523
+          any_heartbeat_received: true
+  - timestamp: 1795946550015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 650.000000
+          time_from_last_heartbeat: 0.000806
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 650.000000
+          time_from_last_heartbeat: 0.000967
+          any_heartbeat_received: true
+  - timestamp: 1795946553015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 653.000000
+          time_from_last_heartbeat: 0.001490
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 653.000000
+          time_from_last_heartbeat: 0.000811
+          any_heartbeat_received: true
+  - timestamp: 1795946556015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 656.000000
+          time_from_last_heartbeat: 0.001087
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 656.000000
+          time_from_last_heartbeat: 0.000726
+          any_heartbeat_received: true
+  - timestamp: 1795946559015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 659.000000
+          time_from_last_heartbeat: 0.001181
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 659.000000
+          time_from_last_heartbeat: 0.001479
+          any_heartbeat_received: true
+  - timestamp: 1795946562015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 662.000000
+          time_from_last_heartbeat: 0.001340
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 662.000000
+          time_from_last_heartbeat: 0.001330
+          any_heartbeat_received: true
+  - timestamp: 1795946565015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 665.000000
+          time_from_last_heartbeat: 0.000522
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 665.000000
+          time_from_last_heartbeat: 0.001156
+          any_heartbeat_received: true
+  - timestamp: 1795946568015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 668.000000
+          time_from_last_heartbeat: 0.000875
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 668.000000
+          time_from_last_heartbeat: 0.001453
+          any_heartbeat_received: true
+  - timestamp: 1795946571015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 671.000000
+          time_from_last_heartbeat: 0.001340
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 671.000000
+          time_from_last_heartbeat: 0.000699
+          any_heartbeat_received: true
+  - timestamp: 1795946574015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 674.000000
+          time_from_last_heartbeat: 0.001280
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 674.000000
+          time_from_last_heartbeat: 0.001427
+          any_heartbeat_received: true
+  - timestamp: 1795946577015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 677.000000
+          time_from_last_heartbeat: 0.001232
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 677.000000
+          time_from_last_heartbeat: 0.001281
+          any_heartbeat_received: true
+  - timestamp: 1795946580015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 680.000000
+          time_from_last_heartbeat: 0.001140
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 680.000000
+          time_from_last_heartbeat: 0.001177
+          any_heartbeat_received: true
+  - timestamp: 1795946583015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 683.000000
+          time_from_last_heartbeat: 0.000514
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 683.000000
+          time_from_last_heartbeat: 0.000529
+          any_heartbeat_received: true
+  - timestamp: 1795946586015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 686.000000
+          time_from_last_heartbeat: 0.001252
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 686.000000
+          time_from_last_heartbeat: 0.000984
+          any_heartbeat_received: true
+  - timestamp: 1795946589015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 689.000000
+          time_from_last_heartbeat: 0.000546
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 689.000000
+          time_from_last_heartbeat: 0.000733
+          any_heartbeat_received: true
+  - timestamp: 1795946592015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 692.000000
+          time_from_last_heartbeat: 0.000537
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 692.000000
+          time_from_last_heartbeat: 0.001414
+          any_heartbeat_received: true
+  - timestamp: 1795946595015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 695.000000
+          time_from_last_heartbeat: 0.000861
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 695.000000
+          time_from_last_heartbeat: 0.000561
+          any_heartbeat_received: true
+  - timestamp: 1795946598015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 698.000000
+          time_from_last_heartbeat: 0.001439
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 698.000000
+          time_from_last_heartbeat: 0.001365
+          any_heartbeat_received: true
+  - timestamp: 1795946601015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 701.000000
+          time_from_last_heartbeat: 0.001144
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 701.000000
+          time_from_last_heartbeat: 0.000681
+          any_heartbeat_received: true
+  - timestamp: 1795946604015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 704.000000
+          time_from_last_heartbeat: 0.001243
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 704.000000
+          time_from_last_heartbeat: 0.000868
+          any_heartbeat_received: true
+  - timestamp: 1795946607015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 707.000000
+          time_from_last_heartbeat: 0.000865
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 707.000000
+          time_from_last_heartbeat: 0.000994
+          any_heartbeat_received: true
+  - timestamp: 1795946610015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 710.000000
+          time_from_last_heartbeat: 0.001334
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 710.000000
+          time_from_last_heartbeat: 0.001251
+          any_heartbeat_received: true
+  - timestamp: 1795946613015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 713.000000
+          time_from_last_heartbeat: 0.000625
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 713.000000
+          time_from_last_heartbeat: 0.000605
+          any_heartbeat_received: true
+  - timestamp: 1795946616015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 716.000000
+          time_from_last_heartbeat: 0.001359
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 716.000000
+          time_from_last_heartbeat: 0.001073
+          any_heartbeat_received: true
+  - timestamp: 1795946619015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 719.000000
+          time_from_last_heartbeat: 0.000607
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 719.000000
+          time_from_last_heartbeat: 0.001304
+          any_heartbeat_received: true
+  - timestamp: 1795946622015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 722.000000
+          time_from_last_heartbeat: 0.001265
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 722.000000
+          time_from_last_heartbeat: 0.000919
+          any_heartbeat_received: true
+  - timestamp: 1795946625015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 725.000000
+          time_from_last_heartbeat: 0.001159
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 725.000000
+          time_from_last_heartbeat: 0.000988
+          any_heartbeat_received: true
+  - timestamp: 1795946628015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 728.000000
+          time_from_last_heartbeat: 0.001258
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 728.000000
+          time_from_last_heartbeat: 0.001311
+          any_heartbeat_received: true
+  - timestamp: 1795946631015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 731.000000
+          time_from_last_heartbeat: 0.000965
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 731.000000
+          time_from_last_heartbeat: 0.001493
+          any_heartbeat_received: true
+  - timestamp: 1795946634015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 734.000000
+          time_from_last_heartbeat: 0.000798
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 734.000000
+          time_from_last_heartbeat: 0.001091
+          any_heartbeat_received: true
+  - timestamp: 1795946637015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 737.000000
+          time_from_last_heartbeat: 0.001330
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 737.000000
+          time_from_last_heartbeat: 0.000839
+          any_heartbeat_received: true
+  - timestamp: 1795946640015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 740.000000
+          time_from_last_heartbeat: 0.000740
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 740.000000
+          time_from_last_heartbeat: 0.001399
+          any_heartbeat_received: true
+  - timestamp: 1795946643015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 743.000000
+          time_from_last_heartbeat: 0.000672
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 743.000000
+          time_from_last_heartbeat: 0.001214
+          any_heartbeat_received: true
+  - timestamp: 1795946646015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 746.000000
+          time_from_last_heartbeat: 0.000594
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 746.000000
+          time_from_last_heartbeat: 0.000688
+          any_heartbeat_received: true
+  - timestamp: 1795946649015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 749.000000
+          time_from_last_heartbeat: 0.000786
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 749.000000
+          time_from_last_heartbeat: 0.000927
+          any_heartbeat_received: true
+  - timestamp: 1795946652015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 752.000000
+          time_from_last_heartbeat: 0.001023
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 752.000000
+          time_from_last_heartbeat: 0.000592
+          any_heartbeat_received: true
+  - timestamp: 1795946655015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 755.000000
+          time_from_last_heartbeat: 0.001466
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 755.000000
+          time_from_last_heartbeat: 0.000936
+          any_heartbeat_received: true
+  - timestamp: 1795946658015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 758.000000
+          time_from_last_heartbeat: 0.000587
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 758.000000
+          time_from_last_heartbeat: 0.001235
+          any_heartbeat_received: true
+  - timestamp: 1795946661015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 761.000000
+          time_from_last_heartbeat: 0.000964
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 761.000000
+          time_from_last_heartbeat: 0.000927
+          any_heartbeat_received: true
+  - timestamp: 1795946664015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 764.000000
+          time_from_last_heartbeat: 0.000987
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 764.000000
+          time_from_last_heartbeat: 0.001176
+          any_heartbeat_received: true
+  - timestamp: 1795946667015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 767.000000
+          time_from_last_heartbeat: 0.001472
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 767.000000
+          time_from_last_heartbeat: 0.000663
+          any_heartbeat_received: true
+  - timestamp: 1795946670015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 770.000000
+          time_from_last_heartbeat: 0.001034
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 770.000000
+          time_from_last_heartbeat: 0.000567
+          any_heartbeat_received: true
+  - timestamp: 1795946673015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 773.000000
+          time_from_last_heartbeat: 0.001263
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 773.000000
+          time_from_last_heartbeat: 0.001222
+          any_heartbeat_received: true
+  - timestamp: 1795946676015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 776.000000
+          time_from_last_heartbeat: 0.000511
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 776.000000
+          time_from_last_heartbeat: 0.000995
+          any_heartbeat_received: true
+  - timestamp: 1795946679015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 779.000000
+          time_from_last_heartbeat: 0.000563
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 779.000000
+          time_from_last_heartbeat: 0.000742
+          any_heartbeat_received: true
+  - timestamp: 1795946682015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 782.000000
+          time_from_last_heartbeat: 0.001476
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 782.000000
+          time_from_last_heartbeat: 0.001472
+          any_heartbeat_received: true
+  - timestamp: 1795946685015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 785.000000
+          time_from_last_heartbeat: 0.001283
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 785.000000
+          time_from_last_heartbeat: 0.000577
+          any_heartbeat_received: true
+  - timestamp: 1795946688015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 788.000000
+          time_from_last_heartbeat: 0.001061
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 788.000000
+          time_from_last_heartbeat: 0.001102
+          any_heartbeat_received: true
+  - timestamp: 1795946691015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 791.000000
+          time_from_last_heartbeat: 0.000746
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 791.000000
+          time_from_last_heartbeat: 0.001014
+          any_heartbeat_received: true
+  - timestamp: 1795946694015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 794.000000
+          time_from_last_heartbeat: 0.001490
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 794.000000
+          time_from_last_heartbeat: 0.000849
+          any_heartbeat_received: true
+  - timestamp: 1795946697015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 797.000000
+          time_from_last_heartbeat: 0.000826
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 797.000000
+          time_from_last_heartbeat: 0.001475
+          any_heartbeat_received: true
+  - timestamp: 1795946700015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 800.000000
+          time_from_last_heartbeat: 0.000910
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 800.000000
+          time_from_last_heartbeat: 0.001228
+          any_heartbeat_received: true
+  - timestamp: 1795946703015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 803.000000
+          time_from_last_heartbeat: 0.000645
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 803.000000
+          time_from_last_heartbeat: 0.000527
+          any_heartbeat_received: true
+  - timestamp: 1795946706015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 806.000000
+          time_from_last_heartbeat: 0.000929
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 806.000000
+          time_from_last_heartbeat: 0.000790
+          any_heartbeat_received: true
+  - timestamp: 1795946709015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 809.000000
+          time_from_last_heartbeat: 0.000865
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 809.000000
+          time_from_last_heartbeat: 0.000575
+          any_heartbeat_received: true
+  - timestamp: 1795946712015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 812.000000
+          time_from_last_heartbeat: 0.001151
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 812.000000
+          time_from_last_heartbeat: 0.001404
+          any_heartbeat_received: true
+  - timestamp: 1795946715015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 815.000000
+          time_from_last_heartbeat: 0.001365
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 815.000000
+          time_from_last_heartbeat: 0.000771
+          any_heartbeat_received: true
+  - timestamp: 1795946718015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 818.000000
+          time_from_last_heartbeat: 0.001097
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 818.000000
+          time_from_last_heartbeat: 0.001449
+          any_heartbeat_received: true
+  - timestamp: 1795946721015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 821.000000
+          time_from_last_heartbeat: 0.001449
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 821.000000
+          time_from_last_heartbeat: 0.000546
+          any_heartbeat_received: true
+  - timestamp: 1795946724015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 824.000000
+          time_from_last_heartbeat: 0.000972
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 824.000000
+          time_from_last_heartbeat: 0.001093
+          any_heartbeat_received: true
+  - timestamp: 1795946727015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 827.000000
+          time_from_last_heartbeat: 0.001047
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 827.000000
+          time_from_last_heartbeat: 0.000841
+          any_heartbeat_received: true
+  - timestamp: 1795946730015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 830.000000
+          time_from_last_heartbeat: 0.000940
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 830.000000
+          time_from_last_heartbeat: 0.001264
+          any_heartbeat_received: true
+  - timestamp: 1795946733015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 833.000000
+          time_from_last_heartbeat: 0.001439
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 833.000000
+          time_from_last_heartbeat: 0.000862
+          any_heartbeat_received: true
+  - timestamp: 1795946736015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 836.000000
+          time_from_last_heartbeat: 0.001327
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 836.000000
+          time_from_last_heartbeat: 0.001271
+          any_heartbeat_received: true
+  - timestamp: 1795946739015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 839.000000
+          time_from_last_heartbeat: 0.000918
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 839.000000
+          time_from_last_heartbeat: 0.001433
+          any_heartbeat_received: true
+  - timestamp: 1795946742015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 842.000000
+          time_from_last_heartbeat: 0.001404
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 842.000000
+          time_from_last_heartbeat: 0.000749
+          any_heartbeat_received: true
+  - timestamp: 1795946745015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 845.000000
+          time_from_last_heartbeat: 0.000833
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 845.000000
+          time_from_last_heartbeat: 0.001070
+          any_heartbeat_received: true
+  - timestamp: 1795946748015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 848.000000
+          time_from_last_heartbeat: 0.001499
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 848.000000
+          time_from_last_heartbeat: 0.000950
+          any_heartbeat_received: true
+  - timestamp: 1795946751015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 851.000000
+          time_from_last_heartbeat: 0.001488
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 851.000000
+          time_from_last_heartbeat: 0.000626
+          any_heartbeat_received: true
+  - timestamp: 1795946754015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 854.000000
+          time_from_last_heartbeat: 0.000882
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 854.000000
+          time_from_last_heartbeat: 0.001352
+          any_heartbeat_received: true
+  - timestamp: 1795946757015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 857.000000
+          time_from_last_heartbeat: 0.001280
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 857.000000
+          time_from_last_heartbeat: 0.001375
+          any_heartbeat_received: true
+  - timestamp: 1795946760015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 860.000000
+          time_from_last_heartbeat: 0.001033
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 860.000000
+          time_from_last_heartbeat: 0.000556
+          any_heartbeat_received: true
+  - timestamp: 1795946763015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 863.000000
+          time_from_last_heartbeat: 0.001030
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 863.000000
+          time_from_last_heartbeat: 0.000822
+          any_heartbeat_received: true
+  - timestamp: 1795946766015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 866.000000
+          time_from_last_heartbeat: 0.000709
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 866.000000
+          time_from_last_heartbeat: 0.000774
+          any_heartbeat_received: true
+  - timestamp: 1795946769015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 869.000000
+          time_from_last_heartbeat: 0.000614
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 869.000000
+          time_from_last_heartbeat: 0.001452
+          any_heartbeat_received: true
+  - timestamp: 1795946772015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 872.000000
+          time_from_last_heartbeat: 0.001204
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 872.000000
+          time_from_last_heartbeat: 0.001077
+          any_heartbeat_received: true
+  - timestamp: 1795946775015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 875.000000
+          time_from_last_heartbeat: 0.000898
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 875.000000
+          time_from_last_heartbeat: 0.001497
+          any_heartbeat_received: true
+  - timestamp: 1795946778015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 878.000000
+          time_from_last_heartbeat: 0.000564
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 878.000000
+          time_from_last_heartbeat: 0.000787
+          any_heartbeat_received: true
+  - timestamp: 1795946781015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 881.000000
+          time_from_last_heartbeat: 0.000947
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 881.000000
+          time_from_last_heartbeat: 0.001193
+          any_heartbeat_received: true
+  - timestamp: 1795946784015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 884.000000
+          time_from_last_heartbeat: 0.000518
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 884.000000
+          time_from_last_heartbeat: 0.001209
+          any_heartbeat_received: true
+  - timestamp: 1795946787015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 887.000000
+          time_from_last_heartbeat: 0.000568
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 887.000000
+          time_from_last_heartbeat: 0.000535
+          any_heartbeat_received: true
+  - timestamp: 1795946790015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 890.000000
+          time_from_last_heartbeat: 0.000600
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 890.000000
+          time_from_last_heartbeat: 0.000625
+          any_heartbeat_received: true
+  - timestamp: 1795946793015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 893.000000
+          time_from_last_heartbeat: 0.000728
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 893.000000
+          time_from_last_heartbeat: 0.000856
+          any_heartbeat_received: true
+  - timestamp: 1795946796015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 896.000000
+          time_from_last_heartbeat: 0.000650
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 896.000000
+          time_from_last_heartbeat: 0.000989
+          any_heartbeat_received: true
+  - timestamp: 1795946799015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 899.000000
+          time_from_last_heartbeat: 0.001145
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 899.000000
+          time_from_last_heartbeat: 0.001150
+          any_heartbeat_received: true
+  - timestamp: 1795946802015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 902.000000
+          time_from_last_heartbeat: 0.000644
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 902.000000
+          time_from_last_heartbeat: 0.001019
+          any_heartbeat_received: true
+  - timestamp: 1795946805015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 905.000000
+          time_from_last_heartbeat: 0.001174
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 905.000000
+          time_from_last_heartbeat: 0.001491
+          any_heartbeat_received: true
+  - timestamp: 1795946808015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 908.000000
+          time_from_last_heartbeat: 0.000801
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 908.000000
+          time_from_last_heartbeat: 0.001064
+          any_heartbeat_received: true
+  - timestamp: 1795946811015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 911.000000
+          time_from_last_heartbeat: 0.000990
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 911.000000
+          time_from_last_heartbeat: 0.001488
+          any_heartbeat_received: true
+  - timestamp: 1795946814015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 914.000000
+          time_from_last_heartbeat: 0.001260
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 914.000000
+          time_from_last_heartbeat: 0.001233
+          any_heartbeat_received: true
+  - timestamp: 1795946817015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 917.000000
+          time_from_last_heartbeat: 0.001028
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 917.000000
+          time_from_last_heartbeat: 0.000601
+          any_heartbeat_received: true
+  - timestamp: 1795946820015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 920.000000
+          time_from_last_heartbeat: 0.001364
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 920.000000
+          time_from_last_heartbeat: 0.000905
+          any_heartbeat_received: true
+  - timestamp: 1795946823015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 923.000000
+          time_from_last_heartbeat: 0.001164
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 923.000000
+          time_from_last_heartbeat: 0.001460
+          any_heartbeat_received: true
+  - timestamp: 1795946826015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 926.000000
+          time_from_last_heartbeat: 0.001340
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 926.000000
+          time_from_last_heartbeat: 0.001333
+          any_heartbeat_received: true
+  - timestamp: 1795946829015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 929.000000
+          time_from_last_heartbeat: 0.001355
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 929.000000
+          time_from_last_heartbeat: 0.000789
+          any_heartbeat_received: true
+  - timestamp: 1795946832015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 932.000000
+          time_from_last_heartbeat: 0.000709
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 932.000000
+          time_from_last_heartbeat: 0.001363
+          any_heartbeat_received: true
+  - timestamp: 1795946835015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 935.000000
+          time_from_last_heartbeat: 0.000621
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 935.000000
+          time_from_last_heartbeat: 0.000598
+          any_heartbeat_received: true
+  - timestamp: 1795946838015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 938.000000
+          time_from_last_heartbeat: 0.000973
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 938.000000
+          time_from_last_heartbeat: 0.000799
+          any_heartbeat_received: true
+  - timestamp: 1795946841015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 941.000000
+          time_from_last_heartbeat: 0.000759
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 941.000000
+          time_from_last_heartbeat: 0.000514
+          any_heartbeat_received: true
+  - timestamp: 1795946844015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 944.000000
+          time_from_last_heartbeat: 0.000660
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 944.000000
+          time_from_last_heartbeat: 0.000782
+          any_heartbeat_received: true
+  - timestamp: 1795946847015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 947.000000
+          time_from_last_heartbeat: 0.001168
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 947.000000
+          time_from_last_heartbeat: 0.000994
+          any_heartbeat_received: true
+  - timestamp: 1795946850015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 950.000000
+          time_from_last_heartbeat: 0.001446
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 950.000000
+          time_from_last_heartbeat: 0.001051
+          any_heartbeat_received: true
+  - timestamp: 1795946853015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 953.000000
+          time_from_last_heartbeat: 0.001437
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 953.000000
+          time_from_last_heartbeat: 0.000699
+          any_heartbeat_received: true
+  - timestamp: 1795946856015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 956.000000
+          time_from_last_heartbeat: 0.001145
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 956.000000
+          time_from_last_heartbeat: 0.001406
+          any_heartbeat_received: true
+  - timestamp: 1795946859015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 959.000000
+          time_from_last_heartbeat: 0.001454
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 959.000000
+          time_from_last_heartbeat: 0.000961
+          any_heartbeat_received: true
+  - timestamp: 1795946862015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 962.000000
+          time_from_last_heartbeat: 0.000730
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 962.000000
+          time_from_last_heartbeat: 0.000760
+          any_heartbeat_received: true
+  - timestamp: 1795946865015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 965.000000
+          time_from_last_heartbeat: 0.000947
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 965.000000
+          time_from_last_heartbeat: 0.000719
+          any_heartbeat_received: true
+  - timestamp: 1795946868015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 968.000000
+          time_from_last_heartbeat: 0.001065
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 968.000000
+          time_from_last_heartbeat: 0.001007
+          any_heartbeat_received: true
+  - timestamp: 1795946871015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 971.000000
+          time_from_last_heartbeat: 0.000687
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 971.000000
+          time_from_last_heartbeat: 0.001257
+          any_heartbeat_received: true
+  - timestamp: 1795946874015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 974.000000
+          time_from_last_heartbeat: 0.000615
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 974.000000
+          time_from_last_heartbeat: 0.000960
+          any_heartbeat_received: true
+  - timestamp: 1795946877015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 977.000000
+          time_from_last_heartbeat: 0.000695
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 977.000000
+          time_from_last_heartbeat: 0.000687
+          any_heartbeat_received: true
+  - timestamp: 1795946880015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 980.000000
+          time_from_last_heartbeat: 0.000604
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 980.000000
+          time_from_last_heartbeat: 0.001216
+          any_heartbeat_received: true
+  - timestamp: 1795946883015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 983.000000
+          time_from_last_heartbeat: 0.000523
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 983.000000
+          time_from_last_heartbeat: 0.000552
+          any_heartbeat_received: true
+  - timestamp: 1795946886015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 986.000000
+          time_from_last_heartbeat: 0.000527
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 986.000000
+          time_from_last_heartbeat: 0.000695
+          any_heartbeat_received: true
+  - timestamp: 1795946889015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 989.000000
+          time_from_last_heartbeat: 0.000876
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 989.000000
+          time_from_last_heartbeat: 0.001482
+          any_heartbeat_received: true
+  - timestamp: 1795946892015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 992.000000
+          time_from_last_heartbeat: 0.001247
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 992.000000
+          time_from_last_heartbeat: 0.001094
+          any_heartbeat_received: true
+  - timestamp: 1795946895015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 995.000000
+          time_from_last_heartbeat: 0.001363
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 995.000000
+          time_from_last_heartbeat: 0.000660
+          any_heartbeat_received: true
+  - timestamp: 1795946898015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 998.000000
+          time_from_last_heartbeat: 0.001040
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 998.000000
+          time_from_last_heartbeat: 0.000841
+          any_heartbeat_received: true
+  - timestamp: 1795946901015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 1001.000000
+          time_from_last_heartbeat: 0.001495
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 1001.000000
+          time_from_last_heartbeat: 0.001083
+          any_heartbeat_received: true
+  - timestamp: 1795946904015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 1004.000000
+          time_from_last_heartbeat: 0.001272
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 1004.000000
+          time_from_last_heartbeat: 0.000504
+          any_heartbeat_received: true
+  - timestamp: 1795946907015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 1007.000000
+          time_from_last_heartbeat: 0.001375
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 1007.000000
+          time_from_last_heartbeat: 0.001147
+          any_heartbeat_received: true
+  - timestamp: 1795946910015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 1010.000000
+          time_from_last_heartbeat: 0.000893
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 1010.000000
+          time_from_last_heartbeat: 0.001094
+          any_heartbeat_received: true
+  - timestamp: 1795946913015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 1013.000000
+          time_from_last_heartbeat: 0.001006
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 1013.000000
+          time_from_last_heartbeat: 0.001283
+          any_heartbeat_received: true
+  - timestamp: 1795946916015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 1016.000000
+          time_from_last_heartbeat: 0.000926
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 1016.000000
+          time_from_last_heartbeat: 0.001012
+          any_heartbeat_received: true
+  - timestamp: 1795946919015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 1019.000000
+          time_from_last_heartbeat: 0.000734
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 1019.000000
+          time_from_last_heartbeat: 0.001138
+          any_heartbeat_received: true
+  - timestamp: 1795946922015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 1022.000000
+          time_from_last_heartbeat: 0.000792
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 1022.000000
+          time_from_last_heartbeat: 0.001014
+          any_heartbeat_received: true
+  - timestamp: 1795946925015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 1025.000000
+          time_from_last_heartbeat: 0.001112
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 1025.000000
+          time_from_last_heartbeat: 0.001313
+          any_heartbeat_received: true
+  - timestamp: 1795946928015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 1028.000000
+          time_from_last_heartbeat: 0.000944
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 1028.000000
+          time_from_last_heartbeat: 0.000857
+          any_heartbeat_received: true
+  - timestamp: 1795946931015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 1031.000000
+          time_from_last_heartbeat: 0.000789
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 1031.000000
+          time_from_last_heartbeat: 0.001043
+          any_heartbeat_received: true
+  - timestamp: 1795946934015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 1034.000000
+          time_from_last_heartbeat: 0.000805
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 1034.000000
+          time_from_last_heartbeat: 0.001379
+          any_heartbeat_received: true
+  - timestamp: 1795946937015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 1037.000000
+          time_from_last_heartbeat: 0.001090
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 1037.000000
+          time_from_last_heartbeat: 0.001275
+          any_heartbeat_received: true
+  - timestamp: 1795946940015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 1040.000000
+          time_from_last_heartbeat: 0.001247
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 1040.000000
+          time_from_last_heartbeat: 0.000758
+          any_heartbeat_received: true
+  - timestamp: 1795946943015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 1043.000000
+          time_from_last_heartbeat: 0.000862
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 1043.000000
+          time_from_last_heartbeat: 0.000790
+          any_heartbeat_received: true
+  - timestamp: 1795946946015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 1046.000000
+          time_from_last_heartbeat: 0.001093
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 1046.000000
+          time_from_last_heartbeat: 0.000720
+          any_heartbeat_received: true
+  - timestamp: 1795946949015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 1049.000000
+          time_from_last_heartbeat: 0.000766
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 1049.000000
+          time_from_last_heartbeat: 0.001029
+          any_heartbeat_received: true
+  - timestamp: 1795946952015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 1052.000000
+          time_from_last_heartbeat: 0.001394
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 1052.000000
+          time_from_last_heartbeat: 0.001385
+          any_heartbeat_received: true
+  - timestamp: 1795946955015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 1055.000000
+          time_from_last_heartbeat: 0.000619
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 1055.000000
+          time_from_last_heartbeat: 0.001146
+          any_heartbeat_received: true
+  - timestamp: 1795946958015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 1058.000000
+          time_from_last_heartbeat: 0.001498
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 1058.000000
+          time_from_last_heartbeat: 0.001062
+          any_heartbeat_received: true
+  - timestamp: 1795946961015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 1061.000000
+          time_from_last_heartbeat: 0.000683
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 1061.000000
+          time_from_last_heartbeat: 0.001059
+          any_heartbeat_received: true
+  - timestamp: 1795946964015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 1064.000000
+          time_from_last_heartbeat: 0.000957
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 1064.000000
+          time_from_last_heartbeat: 0.000893
+          any_heartbeat_received: true
+  - timestamp: 1795946967015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 1067.000000
+          time_from_last_heartbeat: 0.001086
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 1067.000000
+          time_from_last_heartbeat: 0.000714
+          any_heartbeat_received: true
+  - timestamp: 1795946970015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 1070.000000
+          time_from_last_heartbeat: 0.001446
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 1070.000000
+          time_from_last_heartbeat: 0.000650
+          any_heartbeat_received: true
+  - timestamp: 1795946973015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 1073.000000
+          time_from_last_heartbeat: 0.001040
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 1073.000000
+          time_from_last_heartbeat: 0.001257
+          any_heartbeat_received: true
+  - timestamp: 1795946976015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 1076.000000
+          time_from_last_heartbeat: 0.001338
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 1076.000000
+          time_from_last_heartbeat: 0.001450
+          any_heartbeat_received: true
+  - timestamp: 1795946979015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 1079.000000
+          time_from_last_heartbeat: 0.001142
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 1079.000000
+          time_from_last_heartbeat: 0.001258
+          any_heartbeat_received: true
+  - timestamp: 1795946982015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 1082.000000
+          time_from_last_heartbeat: 0.000503
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 1082.000000
+          time_from_last_heartbeat: 0.001149
+          any_heartbeat_received: true
+  - timestamp: 1795946985015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 1085.000000
+          time_from_last_heartbeat: 0.000954
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 1085.000000
+          time_from_last_heartbeat: 0.001121
+          any_heartbeat_received: true
+  - timestamp: 1795946988015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 1088.000000
+          time_from_last_heartbeat: 0.000867
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 1088.000000
+          time_from_last_heartbeat: 0.001196
+          any_heartbeat_received: true
+  - timestamp: 1795946991015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 1091.000000
+          time_from_last_heartbeat: 0.000742
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 1091.000000
+          time_from_last_heartbeat: 0.001309
+          any_heartbeat_received: true
+  - timestamp: 1795946994015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 1094.000000
+          time_from_last_heartbeat: 0.001426
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 1094.000000
+          time_from_last_heartbeat: 0.000529
+          any_heartbeat_received: true
+  - timestamp: 1795946997015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 1097.000000
+          time_from_last_heartbeat: 0.000580
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 1097.000000
+          time_from_last_heartbeat: 0.001169
+          any_heartbeat_received: true
+  - timestamp: 1795947000015718792
+    message:
+      data:
+        -
+          device_type: "vesc"
+          device_name: "left_front"
+          can_id: 1
+          restart_counter: 0
+          time_from_last_restart: 1100.000000
+          time_from_last_heartbeat: 0.001142
+          any_heartbeat_received: true
+        -
+          device_type: "vesc"
+          device_name: "right_front"
+          can_id: 2
+          restart_counter: 0
+          time_from_last_restart: 1100.000000
+          time_from_last_heartbeat: 0.000822
+          any_heartbeat_received: true

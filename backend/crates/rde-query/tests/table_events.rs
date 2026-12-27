@@ -701,6 +701,10 @@ fn events_of_child_table_fields_are_unsupported() {
 }
 
 #[test]
+#[cfg_attr(
+    not(has_scorpio),
+    ignore = "needs the scorpio_interfaces definitions, see docs/schemas.md"
+)]
 fn tables_and_events_of_an_ingested_session() {
     let q = open_fixture("v3_basic");
     let schema = q.schema().clone();

@@ -172,7 +172,7 @@ fn trim_refuses_zst() {
 // The committed real excerpts (task M0.8): fixtures/real/local-v1 and its expected.json.
 
 fn real_dir() -> std::path::PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../fixtures/real")
+    Path::new(env!("RDE_REAL_DATA")).to_path_buf()
 }
 
 fn real_expected_file() -> serde_json::Value {
@@ -181,6 +181,10 @@ fn real_expected_file() -> serde_json::Value {
 }
 
 #[test]
+#[cfg_attr(
+    not(has_real_data),
+    ignore = "needs RDE_REAL_DATA, see docs/fixtures.md"
+)]
 fn real_excerpts_match_expected_json() {
     let computed = rde_fixtures::trim::real_expected(&real_dir().join("local-v1"), "local-v1");
     assert_eq!(computed.unwrap(), real_expected_file());
@@ -189,9 +193,17 @@ fn real_excerpts_match_expected_json() {
 /// An entry of the real expected file has every key of a generated entry (null where only a
 /// generator knows the value), so one struct can read both families.
 #[test]
+#[cfg_attr(
+    not(has_real_data),
+    ignore = "needs RDE_REAL_DATA, see docs/fixtures.md"
+)]
 fn real_expected_entries_have_the_generated_keys() {
     let generated: serde_json::Value = serde_json::from_str(
-        &fs::read_to_string(real_dir().join("../generated/v3_basic.expected.json")).unwrap(),
+        &fs::read_to_string(
+            Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../../../fixtures/generated/v3_basic.expected.json"),
+        )
+        .unwrap(),
     )
     .unwrap();
     let keys = |file: &serde_json::Value| -> Vec<String> {
@@ -215,6 +227,10 @@ fn real_expected_entries_have_the_generated_keys() {
 }
 
 #[test]
+#[cfg_attr(
+    not(has_real_data),
+    ignore = "needs RDE_REAL_DATA, see docs/fixtures.md"
+)]
 fn real_excerpts_known_values() {
     let expected = real_expected_file();
     assert_eq!(

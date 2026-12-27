@@ -5,9 +5,8 @@
 - **Docker only.** Never install toolchains or packages on the host (no `cargo`, `npm`, `pip` on the
   host). Every build, test and lint command runs in the dev containers through `./dev` (for example
   `./dev cargo test`, `./dev check`); see [docs/development.md](docs/development.md).
-- **The spec decides.** Behaviour is described in the
-  [design](design.md) and the documents it
-  links. A change of behaviour needs a new decision record in `docs/decisions/`.
+- **Decisions.** Behaviour is described in [docs/](docs/architecture.md). A change of behaviour
+  needs a new decision record in `docs/decisions/`.
 - **Mockups are not the spec.** `docs/ui/mockups/` is discussion material.
 - **Tests first.** Write the failing test, watch it fail, make it pass. Format adapters need fixtures
   for complete, cut and odd input (see [data-formats.md](docs/data-formats.md)).
@@ -16,10 +15,7 @@
 
 ## Workflow
 
-   whose dependencies are done.
-3. Follow the task's steps; keep commits small; run the task's verification command.
-4. Open a pull request against `main` with the task id in the title; CI must be green.
-5. Tick the task's checkboxes in the plan in the same pull request.
+Keep commits small, run `./dev check`, and open a pull request against `main`; CI must be green.
 
 Commit messages: imperative subject line up to 72 characters, body explaining why when it is not
 obvious.

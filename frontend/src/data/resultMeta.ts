@@ -1,4 +1,4 @@
-// The rde.* schema metadata of a query result (interfaces.md "Query result layouts").
+// The rde.* schema metadata of a query result.
 import type { Table } from "apache-arrow";
 
 export interface ResultMeta {

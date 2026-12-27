@@ -1,14 +1,13 @@
 # Query results
 
 What `POST /api/v1/sessions/{key}/query` computes for each view kind. Every result is one Arrow
-record batch; its columns are in the document of the kind (table below) and in
-[interfaces.md](../interfaces.md), "Query result layouts". The export gives the data
+record batch; its columns are in the document of the kind (table below). The export gives the data
 at full resolution, for a time series in a layout of its own ([api.md](../api.md), "Export").
 
 | Kind | Result | Described in |
 |---|---|---|
 | `timeseries` | one line per series, at the series' own times | [decision 0013](../decisions/0013-time-series-own-times.md) |
-| `table`, `events` | the rows of a topic; state bands and markers | [interfaces.md](../interfaces.md) |
+| `table`, `events` | the rows of a topic; state bands and markers | [api.md](../api.md) |
 | `map2d`, `scatter` | points with path segments | [points.md](points.md) |
 | `map2d`, `scatter` with a bin on X or Y, `bar`, `histogram` | cells or bars | [bins.md](bins.md) |
 | `summary` | one row per field and statistic | [summary.md](summary.md) |

@@ -1,0 +1,26 @@
+data:
+  start_timestamp: 1795942800070656146
+  type: "Pose"
+  messages:
+  - timestamp: 1795942810070656146
+    message:
+      position:
+        z: 0.000000
+        x: 30.000000
+        y: 0.000000
+      orientation:
+        w: 1.000000
+        x: 0.000000
+        z: 0.000000
+        y: 0.000000
+  - timestamp: 1795942930070656146
+    message:
+      position:
+        z: 0.000000
+        x: 1030.000000
+        y: 0.000000
+      orientation:
+        w: 1.000000
+        x: 0.000000
+        z: 0.000000
+        y: 0.000000

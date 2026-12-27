@@ -1,0 +1,271 @@
+{
+  "case": "header_only",
+  "generator_version": 1,
+  "sessions": {
+    "00000000000000000000_2026-11-29_10_00_00": {
+      "kind": "dir",
+      "listed": true,
+      "source_warnings": [],
+      "files": [
+        {
+          "path": "autonomy_manager_state.backup.yaml",
+          "size_bytes": 88
+        },
+        {
+          "path": "autonomy_manager_state.yaml",
+          "size_bytes": 88
+        },
+        {
+          "path": "birds_eye_enabled.backup.yaml",
+          "size_bytes": 57
+        },
+        {
+          "path": "birds_eye_enabled.yaml",
+          "size_bytes": 57
+        },
+        {
+          "path": "current_instruction_list.backup.yaml",
+          "size_bytes": 98
+        },
+        {
+          "path": "current_instruction_list.yaml",
+          "size_bytes": 98
+        },
+        {
+          "path": "errors_counter.backup.yaml",
+          "size_bytes": 57
+        },
+        {
+          "path": "errors_counter.yaml",
+          "size_bytes": 57
+        },
+        {
+          "path": "fused_pointcloud.backup.yaml.zst",
+          "size_bytes": 92
+        },
+        {
+          "path": "fused_pointcloud.yaml.zst",
+          "size_bytes": 92
+        },
+        {
+          "path": "joint_states.backup.yaml",
+          "size_bytes": 78
+        },
+        {
+          "path": "joint_states.yaml",
+          "size_bytes": 78
+        },
+        {
+          "path": "machine_resources.backup.yaml",
+          "size_bytes": 84
+        },
+        {
+          "path": "machine_resources.yaml",
+          "size_bytes": 84
+        },
+        {
+          "path": "robot_pose.backup.yaml",
+          "size_bytes": 57
+        },
+        {
+          "path": "robot_pose.yaml",
+          "size_bytes": 57
+        }
+      ],
+      "entries": {
+        "autonomy_manager_state": {
+          "files": [
+            "autonomy_manager_state.backup.yaml",
+            "autonomy_manager_state.yaml"
+          ],
+          "picked": "autonomy_manager_state.yaml",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v3",
+          "type_name": "AutonomyManagerState",
+          "full_type": "scorpio_interfaces/AutonomyManagerState",
+          "start_ns": 1795942800083354376,
+          "records_written": 0,
+          "records_read": 0,
+          "records_kept": 0,
+          "cut_tail": false,
+          "truncated_stream": false,
+          "unreadable": null,
+          "decoded_bytes": null,
+          "first_recv_ns": null,
+          "last_recv_ns": null,
+          "payload_sha256": null,
+          "expected_timing": null
+        },
+        "birds_eye_enabled": {
+          "files": [
+            "birds_eye_enabled.backup.yaml",
+            "birds_eye_enabled.yaml"
+          ],
+          "picked": "birds_eye_enabled.yaml",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v1",
+          "type_name": null,
+          "full_type": "std_msgs/Bool",
+          "start_ns": 1795942800083354376,
+          "records_written": 0,
+          "records_read": 0,
+          "records_kept": 0,
+          "cut_tail": false,
+          "truncated_stream": false,
+          "unreadable": null,
+          "decoded_bytes": null,
+          "first_recv_ns": null,
+          "last_recv_ns": null,
+          "payload_sha256": null,
+          "expected_timing": null
+        },
+        "current_instruction_list": {
+          "files": [
+            "current_instruction_list.backup.yaml",
+            "current_instruction_list.yaml"
+          ],
+          "picked": "current_instruction_list.yaml",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v3",
+          "type_name": "AutonomyManagerInstructionList",
+          "full_type": "scorpio_interfaces/AutonomyManagerInstructionList",
+          "start_ns": 1795942800083354376,
+          "records_written": 0,
+          "records_read": 0,
+          "records_kept": 0,
+          "cut_tail": false,
+          "truncated_stream": false,
+          "unreadable": null,
+          "decoded_bytes": null,
+          "first_recv_ns": null,
+          "last_recv_ns": null,
+          "payload_sha256": null,
+          "expected_timing": null
+        },
+        "errors_counter": {
+          "files": [
+            "errors_counter.backup.yaml",
+            "errors_counter.yaml"
+          ],
+          "picked": "errors_counter.yaml",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v1",
+          "type_name": null,
+          "full_type": "std_msgs/UInt16",
+          "start_ns": 1795942800083354376,
+          "records_written": 0,
+          "records_read": 0,
+          "records_kept": 0,
+          "cut_tail": false,
+          "truncated_stream": false,
+          "unreadable": null,
+          "decoded_bytes": null,
+          "first_recv_ns": null,
+          "last_recv_ns": null,
+          "payload_sha256": null,
+          "expected_timing": null
+        },
+        "fused_pointcloud": {
+          "files": [
+            "fused_pointcloud.backup.yaml.zst",
+            "fused_pointcloud.yaml.zst"
+          ],
+          "picked": "fused_pointcloud.yaml.zst",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v3",
+          "type_name": "PointCloud2",
+          "full_type": "sensor_msgs/msg/PointCloud2",
+          "start_ns": 1795942800083354376,
+          "records_written": 0,
+          "records_read": 0,
+          "records_kept": 0,
+          "cut_tail": false,
+          "truncated_stream": false,
+          "unreadable": null,
+          "decoded_bytes": 79,
+          "first_recv_ns": null,
+          "last_recv_ns": null,
+          "payload_sha256": null,
+          "expected_timing": null
+        },
+        "joint_states": {
+          "files": [
+            "joint_states.backup.yaml",
+            "joint_states.yaml"
+          ],
+          "picked": "joint_states.yaml",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v3",
+          "type_name": "JointState",
+          "full_type": "sensor_msgs/JointState",
+          "start_ns": 1795942800083354376,
+          "records_written": 0,
+          "records_read": 0,
+          "records_kept": 0,
+          "cut_tail": false,
+          "truncated_stream": false,
+          "unreadable": null,
+          "decoded_bytes": null,
+          "first_recv_ns": null,
+          "last_recv_ns": null,
+          "payload_sha256": null,
+          "expected_timing": null
+        },
+        "machine_resources": {
+          "files": [
+            "machine_resources.backup.yaml",
+            "machine_resources.yaml"
+          ],
+          "picked": "machine_resources.yaml",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v3",
+          "type_name": "MachineResources",
+          "full_type": "scorpio_interfaces/MachineResources",
+          "start_ns": 1795942800083354376,
+          "records_written": 0,
+          "records_read": 0,
+          "records_kept": 0,
+          "cut_tail": false,
+          "truncated_stream": false,
+          "unreadable": null,
+          "decoded_bytes": null,
+          "first_recv_ns": null,
+          "last_recv_ns": null,
+          "payload_sha256": null,
+          "expected_timing": null
+        },
+        "robot_pose": {
+          "files": [
+            "robot_pose.backup.yaml",
+            "robot_pose.yaml"
+          ],
+          "picked": "robot_pose.yaml",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v1",
+          "type_name": null,
+          "full_type": "geometry_msgs/PoseStamped",
+          "start_ns": 1795942800083354376,
+          "records_written": 0,
+          "records_read": 0,
+          "records_kept": 0,
+          "cut_tail": false,
+          "truncated_stream": false,
+          "unreadable": null,
+          "decoded_bytes": null,
+          "first_recv_ns": null,
+          "last_recv_ns": null,
+          "payload_sha256": null,
+          "expected_timing": null
+        }
+      }
+    }
+  }
+}

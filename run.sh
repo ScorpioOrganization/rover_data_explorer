@@ -2,7 +2,7 @@
 # Starts Rover Data Explorer (RDE) in Docker. Needs only Docker with Compose v2 (and git for the
 # rebuild check). Usage: ./run.sh [start|demo|dev|stop|logs]   (default: start)
 #   start  build the image when it is missing or outdated, start RDE, open the browser
-#   demo   like start, but with demo data (the sample session and trimmed real sessions from
+#   demo   like start, but with demo data (the sample session and a short synthetic drive from
 #          fixtures/) copied to ./.rde_demo/data, with its own cache in ./.rde_demo/cache. For
 #          trying RDE without your own data; RDE_DATA_DIR and RDE_CACHE_DIR are ignored
 #   dev    developer mode: Vite dev server with live reload plus cargo watch (docs/development.md)
@@ -253,7 +253,7 @@ cmd_start() {
   fi
   echo "Rover Data Explorer is running at $url"
   if [ "$verb" = demo ]; then
-    echo "demo data: $RDE_DATA_DIR (synthetic sample + trimmed real sessions)"
+    echo "demo data: $RDE_DATA_DIR (synthetic sample sessions)"
     echo "Stop it with ./run.sh stop"
   else
     echo "Sessions are read from $RDE_DATA_DIR. Stop it with ./run.sh stop"
@@ -277,8 +277,8 @@ run_step() {
 # A running RDE container is stopped before the folder is emptied.
 cmd_demo() {
   local fx="$ROOT/fixtures" f
-  if [ -z "$(ls "$fx"/sample/*.tar.xz 2>/dev/null)" ] || [ ! -d "$fx/real/local-v1" ]; then
-    die 1 "The demo data is missing: fixtures/sample and fixtures/real/local-v1 are not in $ROOT."
+  if [ -z "$(ls "$fx"/sample/*.tar.xz 2>/dev/null)" ] ; then
+    die 1 "The demo data is missing: fixtures/sample is not in $ROOT."
   fi
   if [ -n "$DRY_RUN" ]; then
     echo "# dry run: stop RDE when it runs, then rebuild the demo data folder from the fixtures"
@@ -295,7 +295,6 @@ cmd_demo() {
   run_step mkdir -p "$RDE_DATA_DIR"
   run_step find "$RDE_DATA_DIR" -mindepth 1 -delete
   for f in "$fx"/sample/*.tar.xz; do run_step cp -R "$f" "$RDE_DATA_DIR/"; done
-  run_step cp -R "$fx/real/local-v1/." "$RDE_DATA_DIR/"
   # Present once the drive_short_v3 fixture exists (a data dir with one session); skipped otherwise.
   if [ -d "$fx/generated/drive_short_v3" ]; then
     run_step cp -R "$fx/generated/drive_short_v3/." "$RDE_DATA_DIR/"

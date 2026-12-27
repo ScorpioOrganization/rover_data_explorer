@@ -1,0 +1,43 @@
+data:
+  start_timestamp: 1795942800089537933
+  type: "StringArrays"
+  messages:
+  - timestamp: 1795942801089537933
+    message:
+      plain:
+        - "x"
+        - "y"
+      lines:
+        - "say "hi""
+        - |
+            a
+            b
+        - """
+        - ""
+        - |
+            end
+  - timestamp: 1795942802089537933
+    message:
+      plain:
+        - "x"
+        - "y"
+      lines:
+        - "one"
+        - |
+            two
+            
+            three
+  - timestamp: 1795942803089537933
+    message:
+      plain:
+        - "x"
+        - "y"
+      lines:
+        - "say "hi""
+        - |
+            a
+            b
+        - """
+        - ""
+        - |
+            end

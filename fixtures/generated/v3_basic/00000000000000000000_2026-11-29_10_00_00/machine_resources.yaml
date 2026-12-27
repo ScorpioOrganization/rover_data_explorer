@@ -1,0 +1,324 @@
+data:
+  start_timestamp: 1795942800072074421
+  type: "MachineResources"
+  messages:
+  - timestamp: 1795942803072074421
+    message:
+      hostname: "jetson"
+      network_received_bps: 541828
+      ram_total: 30990
+      cpu_temp: 52.297554
+      timestamp:
+        sec: 1795942803
+        nanosec: 66074421
+      network_sent_bps: 335296
+      cpu_percent: [7, 7, 40, 57, 11, 6, 2, 24, 42, 35, 41, 52]
+      disk_available_mb: 1696000
+      disk_used_mb: 210000
+      ram_used: 5478
+      ram_available: 23599
+      disk_total_mb: 1906000
+  - timestamp: 1795942806072074421
+    message:
+      hostname: "jetson"
+      network_received_bps: 737639
+      ram_total: 30990
+      cpu_temp: 41.442776
+      timestamp:
+        sec: 1795942806
+        nanosec: 45074421
+      network_sent_bps: 372188
+      cpu_percent: [4, 54, 48, 13, 18, 53, 42, 40, 37, 24, 28, 13]
+      disk_available_mb: 1695997
+      disk_used_mb: 210003
+      ram_used: 6001
+      ram_available: 22830
+      disk_total_mb: 1906000
+  - timestamp: 1795942809072074421
+    message:
+      hostname: "jetson"
+      network_received_bps: 702826
+      ram_total: 30990
+      cpu_temp: 51.983654
+      timestamp:
+        sec: 1795942809
+        nanosec: 20074421
+      network_sent_bps: 16120
+      cpu_percent: [20, 13, 2, 52, 16, 33, 38, 18, 11, 13, 34, 38]
+      disk_available_mb: 1695994
+      disk_used_mb: 210006
+      ram_used: 6189
+      ram_available: 23472
+      disk_total_mb: 1906000
+  - timestamp: 1795942812072074421
+    message:
+      hostname: "jetson"
+      network_received_bps: 731484
+      ram_total: 30990
+      cpu_temp: 50.820122
+      timestamp:
+        sec: 1795942812
+        nanosec: 68074421
+      network_sent_bps: 103262
+      cpu_percent: [29, 38, 12, 40, 51, 5, 16, 53, 40, 3, 35, 11]
+      disk_available_mb: 1695991
+      disk_used_mb: 210009
+      ram_used: 7406
+      ram_available: 20378
+      disk_total_mb: 1906000
+  - timestamp: 1795942815072074421
+    message:
+      hostname: "jetson"
+      network_received_bps: 872871
+      ram_total: 30990
+      cpu_temp: 48.421276
+      timestamp:
+        sec: 1795942814
+        nanosec: 995074421
+      network_sent_bps: 169778
+      cpu_percent: [52, 34, 48, 54, 35, 27, 57, 42, 2, 17, 29, 54]
+      disk_available_mb: 1695988
+      disk_used_mb: 210012
+      ram_used: 5933
+      ram_available: 22058
+      disk_total_mb: 1906000
+  - timestamp: 1795942818072074421
+    message:
+      hostname: "jetson"
+      network_received_bps: 409628
+      ram_total: 30990
+      cpu_temp: 44.315727
+      timestamp:
+        sec: 1795942818
+        nanosec: 11074421
+      network_sent_bps: 348877
+      cpu_percent: [15, 14, 7, 49, 48, 3, 58, 20, 52, 7, 18, 37]
+      disk_available_mb: 1695985
+      disk_used_mb: 210015
+      ram_used: 7343
+      ram_available: 20805
+      disk_total_mb: 1906000
+  - timestamp: 1795942821072074421
+    message:
+      hostname: "jetson"
+      network_received_bps: 642245
+      ram_total: 30990
+      cpu_temp: 45.336124
+      timestamp:
+        sec: 1795942821
+        nanosec: 2074421
+      network_sent_bps: 6178
+      cpu_percent: [40, 34, 13, 40, 20, 17, 9, 31, 14, 26, 11, 58]
+      disk_available_mb: 1695982
+      disk_used_mb: 210018
+      ram_used: 6406
+      ram_available: 21767
+      disk_total_mb: 1906000
+  - timestamp: 1795942824072074421
+    message:
+      hostname: "jetson"
+      network_received_bps: 45593
+      ram_total: 30990
+      cpu_temp: 50.440140
+      timestamp:
+        sec: 1795942824
+        nanosec: 46074421
+      network_sent_bps: 101184
+      cpu_percent: [36, 33, 49, 54, 48, 10, 51, 6, 17, 56, 44, 36]
+      disk_available_mb: 1695979
+      disk_used_mb: 210021
+      ram_used: 6146
+      ram_available: 20762
+      disk_total_mb: 1906000
+  - timestamp: 1795942827072074421
+    message:
+      hostname: "jetson"
+      network_received_bps: 33187
+      ram_total: 30990
+      cpu_temp: 45.013252
+      timestamp:
+        sec: 1795942827
+        nanosec: 38074421
+      network_sent_bps: 378394
+      cpu_percent: [41, 27, 15, 20, 17, 44, 49, 51, 9, 44, 39, 7]
+      disk_available_mb: 1695976
+      disk_used_mb: 210024
+      ram_used: 5213
+      ram_available: 21097
+      disk_total_mb: 1906000
+  - timestamp: 1795942830072074421
+    message:
+      hostname: "jetson"
+      network_received_bps: 526134
+      ram_total: 30990
+      cpu_temp: 46.541401
+      timestamp:
+        sec: 1795942830
+        nanosec: 42074421
+      network_sent_bps: 26998
+      cpu_percent: [28, 19, 4, 20, 54, 53, 10, 41, 20, 49, 28, 23]
+      disk_available_mb: 1695973
+      disk_used_mb: 210027
+      ram_used: 6469
+      ram_available: 22682
+      disk_total_mb: 1906000
+  - timestamp: 1795942833072074421
+    message:
+      hostname: "jetson"
+      network_received_bps: 877679
+      ram_total: 30990
+      cpu_temp: 41.666840
+      timestamp:
+        sec: 1795942833
+        nanosec: 62074421
+      network_sent_bps: 117580
+      cpu_percent: [45, 39, 45, 38, 19, 39, 6, 4, 21, 21, 38, 24]
+      disk_available_mb: 1695970
+      disk_used_mb: 210030
+      ram_used: 7399
+      ram_available: 20188
+      disk_total_mb: 1906000
+  - timestamp: 1795942836072074421
+    message:
+      hostname: "jetson"
+      network_received_bps: 505361
+      ram_total: 30990
+      cpu_temp: 49.494678
+      timestamp:
+        sec: 1795942836
+        nanosec: 55074421
+      network_sent_bps: 220829
+      cpu_percent: [53, 5, 13, 10, 4, 50, 27, 30, 13, 17, 48, 34]
+      disk_available_mb: 1695967
+      disk_used_mb: 210033
+      ram_used: 5044
+      ram_available: 20360
+      disk_total_mb: 1906000
+  - timestamp: 1795942839072074421
+    message:
+      hostname: "jetson"
+      network_received_bps: 849925
+      ram_total: 30990
+      cpu_temp: 49.314320
+      timestamp:
+        sec: 1795942839
+        nanosec: 53074421
+      network_sent_bps: 8584
+      cpu_percent: [47, 16, 6, 58, 43, 37, 21, 46, 29, 57, 47, 19]
+      disk_available_mb: 1695964
+      disk_used_mb: 210036
+      ram_used: 5818
+      ram_available: 21290
+      disk_total_mb: 1906000
+  - timestamp: 1795942842072074421
+    message:
+      hostname: "jetson"
+      network_received_bps: 131478
+      ram_total: 30990
+      cpu_temp: 50.934303
+      timestamp:
+        sec: 1795942842
+        nanosec: 57074421
+      network_sent_bps: 393363
+      cpu_percent: [28, 15, 45, 49, 5, 18, 36, 14, 36, 44, 13, 5]
+      disk_available_mb: 1695961
+      disk_used_mb: 210039
+      ram_used: 6719
+      ram_available: 22801
+      disk_total_mb: 1906000
+  - timestamp: 1795942845072074421
+    message:
+      hostname: "jetson"
+      network_received_bps: 867685
+      ram_total: 30990
+      cpu_temp: 50.691936
+      timestamp:
+        sec: 1795942845
+        nanosec: 11074421
+      network_sent_bps: 226278
+      cpu_percent: [24, 23, 34, 47, 19, 43, 6, 47, 28, 4, 30, 48]
+      disk_available_mb: 1695958
+      disk_used_mb: 210042
+      ram_used: 5407
+      ram_available: 21776
+      disk_total_mb: 1906000
+  - timestamp: 1795942848072074421
+    message:
+      hostname: "jetson"
+      network_received_bps: 423690
+      ram_total: 30990
+      cpu_temp: 38.431797
+      timestamp:
+        sec: 1795942848
+        nanosec: 11074421
+      network_sent_bps: 199079
+      cpu_percent: [51, 22, 59, 35, 59, 15, 18, 57, 15, 9, 9, 45]
+      disk_available_mb: 1695955
+      disk_used_mb: 210045
+      ram_used: 5094
+      ram_available: 21560
+      disk_total_mb: 1906000
+  - timestamp: 1795942851072074421
+    message:
+      hostname: "jetson"
+      network_received_bps: 787185
+      ram_total: 30990
+      cpu_temp: 52.624996
+      timestamp:
+        sec: 1795942851
+        nanosec: 39074421
+      network_sent_bps: 56191
+      cpu_percent: [58, 34, 35, 8, 46, 48, 8, 28, 47, 28, 5, 47]
+      disk_available_mb: 1695952
+      disk_used_mb: 210048
+      ram_used: 5108
+      ram_available: 21108
+      disk_total_mb: 1906000
+  - timestamp: 1795942854072074421
+    message:
+      hostname: "jetson"
+      network_received_bps: 111572
+      ram_total: 30990
+      cpu_temp: 38.879570
+      timestamp:
+        sec: 1795942854
+        nanosec: 25074421
+      network_sent_bps: 102184
+      cpu_percent: [55, 27, 18, 58, 52, 16, 58, 2, 14, 27, 35, 21]
+      disk_available_mb: 1695949
+      disk_used_mb: 210051
+      ram_used: 7899
+      ram_available: 21730
+      disk_total_mb: 1906000
+  - timestamp: 1795942857072074421
+    message:
+      hostname: "jetson"
+      network_received_bps: 144724
+      ram_total: 30990
+      cpu_temp: 47.799271
+      timestamp:
+        sec: 1795942857
+        nanosec: 50074421
+      network_sent_bps: 358827
+      cpu_percent: [18, 3, 41, 30, 47, 45, 45, 29, 9, 8, 38, 43]
+      disk_available_mb: 1695946
+      disk_used_mb: 210054
+      ram_used: 5759
+      ram_available: 22358
+      disk_total_mb: 1906000
+  - timestamp: 1795942860072074421
+    message:
+      hostname: "jetson"
+      network_received_bps: 802714
+      ram_total: 30990
+      cpu_temp: 38.942989
+      timestamp:
+        sec: 1795942860
+        nanosec: 22074421
+      network_sent_bps: 35954
+      cpu_percent: [51, 5, 35, 50, 28, 56, 34, 12, 38, 18, 48, 13]
+      disk_available_mb: 1695943
+      disk_used_mb: 210057
+      ram_used: 7423
+      ram_available: 21979
+      disk_total_mb: 1906000

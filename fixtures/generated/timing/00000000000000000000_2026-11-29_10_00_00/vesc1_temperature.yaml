@@ -1,0 +1,541 @@
+data:
+  start_timestamp: 1795942800091497904
+  type: "Float32"
+  messages:
+  - timestamp: 1795942810791497904
+    message:
+      data: 43.413586
+  - timestamp: 1795942820791497904
+    message:
+      data: 53.940762
+  - timestamp: 1795942830791497904
+    message:
+      data: 62.283298
+  - timestamp: 1795942840791497904
+    message:
+      data: 67.910484
+  - timestamp: 1795942850891497904
+    message:
+      data: 43.909523
+  - timestamp: 1795942860791497904
+    message:
+      data: 34.958496
+  - timestamp: 1795942870791497904
+    message:
+      data: 47.493427
+  - timestamp: 1795942880791497904
+    message:
+      data: 56.489876
+  - timestamp: 1795942890791497904
+    message:
+      data: 69.251747
+  - timestamp: 1795942900791497904
+    message:
+      data: 50.884941
+  - timestamp: 1795942910791497904
+    message:
+      data: 67.505821
+  - timestamp: 1795942920791497904
+    message:
+      data: 67.150589
+  - timestamp: 1795942930791497904
+    message:
+      data: 48.129803
+  - timestamp: 1795942940791497904
+    message:
+      data: 57.228443
+  - timestamp: 1795942950791497904
+    message:
+      data: 36.408390
+  - timestamp: 1795942960791497904
+    message:
+      data: 44.884007
+  - timestamp: 1795942970791497904
+    message:
+      data: 41.323025
+  - timestamp: 1795942980791497904
+    message:
+      data: 45.983559
+  - timestamp: 1795942990791497904
+    message:
+      data: 37.021149
+  - timestamp: 1795943000791497904
+    message:
+      data: 43.340065
+  - timestamp: 1795943010791497904
+    message:
+      data: 52.307301
+  - timestamp: 1795943020791497904
+    message:
+      data: 45.076466
+  - timestamp: 1795943030891497904
+    message:
+      data: 51.749599
+  - timestamp: 1795943040791497904
+    message:
+      data: 39.862701
+  - timestamp: 1795943050891497904
+    message:
+      data: 46.848621
+  - timestamp: 1795943060791497904
+    message:
+      data: 59.531559
+  - timestamp: 1795943070791497904
+    message:
+      data: 41.362049
+  - timestamp: 1795943080791497904
+    message:
+      data: 35.442165
+  - timestamp: 1795943090891497904
+    message:
+      data: 65.761101
+  - timestamp: 1795943100791497904
+    message:
+      data: 55.716465
+  - timestamp: 1795943110791497904
+    message:
+      data: 69.690063
+  - timestamp: 1795943120791497904
+    message:
+      data: 68.062134
+  - timestamp: 1795943130891497904
+    message:
+      data: 66.212151
+  - timestamp: 1795943140791497904
+    message:
+      data: 55.749313
+  - timestamp: 1795943150791497904
+    message:
+      data: 39.957218
+  - timestamp: 1795943160891497904
+    message:
+      data: 57.979942
+  - timestamp: 1795943170891497904
+    message:
+      data: 62.217861
+  - timestamp: 1795943180791497904
+    message:
+      data: 43.020802
+  - timestamp: 1795943190791497904
+    message:
+      data: 60.746914
+  - timestamp: 1795943200791497904
+    message:
+      data: 48.816704
+  - timestamp: 1795943210791497904
+    message:
+      data: 36.455173
+  - timestamp: 1795943220791497904
+    message:
+      data: 49.682911
+  - timestamp: 1795943230791497904
+    message:
+      data: 33.463589
+  - timestamp: 1795943240891497904
+    message:
+      data: 56.698864
+  - timestamp: 1795943250891497904
+    message:
+      data: 67.674004
+  - timestamp: 1795943260791497904
+    message:
+      data: 30.475576
+  - timestamp: 1795943270791497904
+    message:
+      data: 61.262321
+  - timestamp: 1795943280791497904
+    message:
+      data: 49.840137
+  - timestamp: 1795943290791497904
+    message:
+      data: 33.461372
+  - timestamp: 1795943300791497904
+    message:
+      data: 49.540028
+  - timestamp: 1795943310891497904
+    message:
+      data: 42.002045
+  - timestamp: 1795943320791497904
+    message:
+      data: 38.324986
+  - timestamp: 1795943330891497904
+    message:
+      data: 42.077526
+  - timestamp: 1795943340891497904
+    message:
+      data: 69.140999
+  - timestamp: 1795943350791497904
+    message:
+      data: 67.155731
+  - timestamp: 1795943360791497904
+    message:
+      data: 31.824612
+  - timestamp: 1795943370791497904
+    message:
+      data: 36.213318
+  - timestamp: 1795943380891497904
+    message:
+      data: 66.246262
+  - timestamp: 1795943390791497904
+    message:
+      data: 48.803299
+  - timestamp: 1795943400791497904
+    message:
+      data: 42.181450
+  - timestamp: 1795943410791497904
+    message:
+      data: 67.121315
+  - timestamp: 1795943420891497904
+    message:
+      data: 32.757778
+  - timestamp: 1795943430791497904
+    message:
+      data: 31.234854
+  - timestamp: 1795943440791497904
+    message:
+      data: 65.017479
+  - timestamp: 1795943450791497904
+    message:
+      data: 48.846996
+  - timestamp: 1795943460791497904
+    message:
+      data: 39.676769
+  - timestamp: 1795943470791497904
+    message:
+      data: 41.104805
+  - timestamp: 1795943480791497904
+    message:
+      data: 34.308697
+  - timestamp: 1795943490791497904
+    message:
+      data: 52.492599
+  - timestamp: 1795943500791497904
+    message:
+      data: 35.131744
+  - timestamp: 1795943510791497904
+    message:
+      data: 69.773643
+  - timestamp: 1795943520791497904
+    message:
+      data: 45.692677
+  - timestamp: 1795943530791497904
+    message:
+      data: 35.148029
+  - timestamp: 1795943540791497904
+    message:
+      data: 45.677612
+  - timestamp: 1795943550791497904
+    message:
+      data: 57.301067
+  - timestamp: 1795943560891497904
+    message:
+      data: 56.163841
+  - timestamp: 1795943570791497904
+    message:
+      data: 50.585537
+  - timestamp: 1795943580791497904
+    message:
+      data: 59.095264
+  - timestamp: 1795943590791497904
+    message:
+      data: 38.156643
+  - timestamp: 1795943600791497904
+    message:
+      data: 47.133247
+  - timestamp: 1795943610791497904
+    message:
+      data: 34.352272
+  - timestamp: 1795943620791497904
+    message:
+      data: 52.613304
+  - timestamp: 1795943630891497904
+    message:
+      data: 39.776371
+  - timestamp: 1795943640791497904
+    message:
+      data: 49.813858
+  - timestamp: 1795943650791497904
+    message:
+      data: 56.027767
+  - timestamp: 1795943660891497904
+    message:
+      data: 36.854168
+  - timestamp: 1795943670791497904
+    message:
+      data: 43.307785
+  - timestamp: 1795943680791497904
+    message:
+      data: 61.169163
+  - timestamp: 1795943690791497904
+    message:
+      data: 53.132862
+  - timestamp: 1795943700791497904
+    message:
+      data: 47.230400
+  - timestamp: 1795943710791497904
+    message:
+      data: 43.296322
+  - timestamp: 1795943720891497904
+    message:
+      data: 69.992012
+  - timestamp: 1795943730791497904
+    message:
+      data: 56.562057
+  - timestamp: 1795943740891497904
+    message:
+      data: 44.119648
+  - timestamp: 1795943750791497904
+    message:
+      data: 38.281078
+  - timestamp: 1795943760791497904
+    message:
+      data: 42.480339
+  - timestamp: 1795943770791497904
+    message:
+      data: 44.986370
+  - timestamp: 1795943780791497904
+    message:
+      data: 58.362350
+  - timestamp: 1795943790791497904
+    message:
+      data: 55.641422
+  - timestamp: 1795943800791497904
+    message:
+      data: 36.790920
+  - timestamp: 1795943810791497904
+    message:
+      data: 34.933372
+  - timestamp: 1795943820791497904
+    message:
+      data: 52.198223
+  - timestamp: 1795943830891497904
+    message:
+      data: 52.124348
+  - timestamp: 1795943840791497904
+    message:
+      data: 51.418495
+  - timestamp: 1795943850791497904
+    message:
+      data: 43.645523
+  - timestamp: 1795943860791497904
+    message:
+      data: 58.165169
+  - timestamp: 1795943870791497904
+    message:
+      data: 48.804077
+  - timestamp: 1795943880791497904
+    message:
+      data: 35.835739
+  - timestamp: 1795943890791497904
+    message:
+      data: 34.997169
+  - timestamp: 1795943900791497904
+    message:
+      data: 34.950325
+  - timestamp: 1795943910791497904
+    message:
+      data: 30.841717
+  - timestamp: 1795943920891497904
+    message:
+      data: 41.623844
+  - timestamp: 1795943930791497904
+    message:
+      data: 36.616596
+  - timestamp: 1795943940891497904
+    message:
+      data: 63.323906
+  - timestamp: 1795943950791497904
+    message:
+      data: 56.531582
+  - timestamp: 1795943960791497904
+    message:
+      data: 52.513760
+  - timestamp: 1795943970791497904
+    message:
+      data: 42.176109
+  - timestamp: 1795943980891497904
+    message:
+      data: 65.059746
+  - timestamp: 1795943990891497904
+    message:
+      data: 34.921474
+  - timestamp: 1795944000791497904
+    message:
+      data: 37.844994
+  - timestamp: 1795944010791497904
+    message:
+      data: 55.242329
+  - timestamp: 1795944020791497904
+    message:
+      data: 37.232162
+  - timestamp: 1795944030791497904
+    message:
+      data: 46.341961
+  - timestamp: 1795944040791497904
+    message:
+      data: 43.770737
+  - timestamp: 1795944050791497904
+    message:
+      data: 51.591221
+  - timestamp: 1795944060791497904
+    message:
+      data: 60.031185
+  - timestamp: 1795944070891497904
+    message:
+      data: 38.061855
+  - timestamp: 1795944080791497904
+    message:
+      data: 49.161877
+  - timestamp: 1795944090791497904
+    message:
+      data: 58.396191
+  - timestamp: 1795944100791497904
+    message:
+      data: 68.592308
+  - timestamp: 1795944110891497904
+    message:
+      data: 59.930496
+  - timestamp: 1795944120791497904
+    message:
+      data: 54.465168
+  - timestamp: 1795944130791497904
+    message:
+      data: 65.163162
+  - timestamp: 1795944140791497904
+    message:
+      data: 58.206757
+  - timestamp: 1795944150791497904
+    message:
+      data: 32.138699
+  - timestamp: 1795944160791497904
+    message:
+      data: 67.056503
+  - timestamp: 1795944170891497904
+    message:
+      data: 68.436913
+  - timestamp: 1795944180791497904
+    message:
+      data: 59.021553
+  - timestamp: 1795944190791497904
+    message:
+      data: 56.326023
+  - timestamp: 1795944200791497904
+    message:
+      data: 49.055576
+  - timestamp: 1795944210791497904
+    message:
+      data: 40.616726
+  - timestamp: 1795944220791497904
+    message:
+      data: 37.315552
+  - timestamp: 1795944230791497904
+    message:
+      data: 68.416039
+  - timestamp: 1795944240791497904
+    message:
+      data: 39.912277
+  - timestamp: 1795944250791497904
+    message:
+      data: 67.931503
+  - timestamp: 1795944260791497904
+    message:
+      data: 61.686764
+  - timestamp: 1795944270791497904
+    message:
+      data: 46.199570
+  - timestamp: 1795944280791497904
+    message:
+      data: 45.052532
+  - timestamp: 1795944290791497904
+    message:
+      data: 32.240753
+  - timestamp: 1795944300791497904
+    message:
+      data: 53.262581
+  - timestamp: 1795944310791497904
+    message:
+      data: 39.106712
+  - timestamp: 1795944320791497904
+    message:
+      data: 56.922409
+  - timestamp: 1795944330791497904
+    message:
+      data: 33.030106
+  - timestamp: 1795944340891497904
+    message:
+      data: 34.388260
+  - timestamp: 1795944350791497904
+    message:
+      data: 48.070251
+  - timestamp: 1795944360791497904
+    message:
+      data: 46.646526
+  - timestamp: 1795944370791497904
+    message:
+      data: 61.639225
+  - timestamp: 1795944380791497904
+    message:
+      data: 35.915802
+  - timestamp: 1795944390791497904
+    message:
+      data: 43.595177
+  - timestamp: 1795944400891497904
+    message:
+      data: 59.736786
+  - timestamp: 1795944410891497904
+    message:
+      data: 69.778099
+  - timestamp: 1795944420891497904
+    message:
+      data: 31.985868
+  - timestamp: 1795944430791497904
+    message:
+      data: 45.251320
+  - timestamp: 1795944440791497904
+    message:
+      data: 59.455597
+  - timestamp: 1795944450791497904
+    message:
+      data: 57.628464
+  - timestamp: 1795944460791497904
+    message:
+      data: 64.454720
+  - timestamp: 1795944470791497904
+    message:
+      data: 69.340073
+  - timestamp: 1795944480891497904
+    message:
+      data: 50.227718
+  - timestamp: 1795944490791497904
+    message:
+      data: 32.053925
+  - timestamp: 1795944500791497904
+    message:
+      data: 44.930542
+  - timestamp: 1795944510791497904
+    message:
+      data: 33.362347
+  - timestamp: 1795944520791497904
+    message:
+      data: 52.579704
+  - timestamp: 1795944530791497904
+    message:
+      data: 61.238457
+  - timestamp: 1795944540791497904
+    message:
+      data: 33.280281
+  - timestamp: 1795944550791497904
+    message:
+      data: 56.400604
+  - timestamp: 1795944560791497904
+    message:
+      data: 39.716373
+  - timestamp: 1795944570791497904
+    message:
+      data: 50.786888
+  - timestamp: 1795944580891497904
+    message:
+      data: 57.727528
+  - timestamp: 1795944590791497904
+    message:
+      data: 66.766876

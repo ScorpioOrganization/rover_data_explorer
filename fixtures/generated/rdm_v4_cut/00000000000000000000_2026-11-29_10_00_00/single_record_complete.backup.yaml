@@ -1,0 +1,22 @@
+data:
+  start_timestamp: 1795942800038914423
+  type: "PoseStamped"
+  format_version: 4
+  messages:
+  - timestamp: 1795942801038914423
+    message:
+      pose:
+        position:
+          z: 0.003553301410976744
+          x: -2.421924468573656e-05
+          y: -0.0009650644744163545
+        orientation:
+          z: 0.7071067811865475
+          x: 0.00039328979578656686
+          w: 0.7071067811865476
+          y: -0.00039328979578656686
+      header:
+        stamp:
+          sec: 1795942800
+          nanosec: 966914423
+        frame_id: "map"

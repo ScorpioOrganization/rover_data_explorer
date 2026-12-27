@@ -1,0 +1,225 @@
+{
+  "case": "rdm_v4_manifest",
+  "generator_version": 1,
+  "sessions": {
+    "00000000000000000001_2026-11-29_10_00_00": {
+      "kind": "dir",
+      "listed": true,
+      "source_warnings": [],
+      "files": [
+        {
+          "path": "joint_states.backup.yaml",
+          "size_bytes": 72810
+        },
+        {
+          "path": "joint_states.yaml",
+          "size_bytes": 72810
+        },
+        {
+          "path": "manifest.yaml",
+          "size_bytes": 1047
+        },
+        {
+          "path": "robot_pose.backup.yaml",
+          "size_bytes": 8916
+        },
+        {
+          "path": "robot_pose.yaml",
+          "size_bytes": 8916
+        },
+        {
+          "path": "subsystems_status.backup.yaml.zst",
+          "size_bytes": 5123
+        },
+        {
+          "path": "subsystems_status.yaml.zst",
+          "size_bytes": 5123
+        }
+      ],
+      "entries": {
+        "joint_states": {
+          "files": [
+            "joint_states.backup.yaml",
+            "joint_states.yaml"
+          ],
+          "picked": "joint_states.yaml",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v4",
+          "type_name": "JointState",
+          "full_type": "sensor_msgs/JointState",
+          "start_ns": 1795942800029650902,
+          "records_written": 40,
+          "records_read": 40,
+          "records_kept": 40,
+          "cut_tail": false,
+          "truncated_stream": false,
+          "unreadable": null,
+          "decoded_bytes": null,
+          "first_recv_ns": 1795942800529650902,
+          "last_recv_ns": 1795942820029650902,
+          "payload_sha256": null,
+          "expected_timing": null
+        },
+        "robot_pose": {
+          "files": [
+            "robot_pose.backup.yaml",
+            "robot_pose.yaml"
+          ],
+          "picked": "robot_pose.yaml",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v4",
+          "type_name": "PoseStamped",
+          "full_type": "geometry_msgs/PoseStamped",
+          "start_ns": 1795942800029650902,
+          "records_written": 20,
+          "records_read": 20,
+          "records_kept": 20,
+          "cut_tail": false,
+          "truncated_stream": false,
+          "unreadable": null,
+          "decoded_bytes": null,
+          "first_recv_ns": 1795942801029650902,
+          "last_recv_ns": 1795942820029650902,
+          "payload_sha256": null,
+          "expected_timing": null
+        },
+        "subsystems_status": {
+          "files": [
+            "subsystems_status.backup.yaml.zst",
+            "subsystems_status.yaml.zst"
+          ],
+          "picked": "subsystems_status.yaml.zst",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v4",
+          "type_name": "SubsystemsStatus",
+          "full_type": "scorpio_interfaces/SubsystemsStatus",
+          "start_ns": 1795942800029650902,
+          "records_written": 10,
+          "records_read": 10,
+          "records_kept": 10,
+          "cut_tail": false,
+          "truncated_stream": false,
+          "unreadable": null,
+          "decoded_bytes": 55850,
+          "first_recv_ns": 1795942802029650902,
+          "last_recv_ns": 1795942820029650902,
+          "payload_sha256": null,
+          "expected_timing": null
+        }
+      }
+    },
+    "00000000000000000002_2026-11-29_10_00_00.tar.xz": {
+      "kind": "tar_xz",
+      "listed": true,
+      "source_warnings": [],
+      "top_dir": "00000000000000000002_2026-11-29_10_00_00",
+      "files": [
+        {
+          "path": "joint_states.backup.yaml",
+          "size_bytes": 72810
+        },
+        {
+          "path": "joint_states.yaml",
+          "size_bytes": 72810
+        },
+        {
+          "path": "manifest.yaml",
+          "size_bytes": 1047
+        },
+        {
+          "path": "robot_pose.backup.yaml",
+          "size_bytes": 8916
+        },
+        {
+          "path": "robot_pose.yaml",
+          "size_bytes": 8916
+        },
+        {
+          "path": "subsystems_status.backup.yaml.zst",
+          "size_bytes": 5123
+        },
+        {
+          "path": "subsystems_status.yaml.zst",
+          "size_bytes": 5123
+        }
+      ],
+      "entries": {
+        "joint_states": {
+          "files": [
+            "joint_states.backup.yaml",
+            "joint_states.yaml"
+          ],
+          "picked": "joint_states.yaml",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v4",
+          "type_name": "JointState",
+          "full_type": "sensor_msgs/JointState",
+          "start_ns": 1795942800029650902,
+          "records_written": 40,
+          "records_read": 40,
+          "records_kept": 40,
+          "cut_tail": false,
+          "truncated_stream": false,
+          "unreadable": null,
+          "decoded_bytes": null,
+          "first_recv_ns": 1795942800529650902,
+          "last_recv_ns": 1795942820029650902,
+          "payload_sha256": null,
+          "expected_timing": null
+        },
+        "robot_pose": {
+          "files": [
+            "robot_pose.backup.yaml",
+            "robot_pose.yaml"
+          ],
+          "picked": "robot_pose.yaml",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v4",
+          "type_name": "PoseStamped",
+          "full_type": "geometry_msgs/PoseStamped",
+          "start_ns": 1795942800029650902,
+          "records_written": 20,
+          "records_read": 20,
+          "records_kept": 20,
+          "cut_tail": false,
+          "truncated_stream": false,
+          "unreadable": null,
+          "decoded_bytes": null,
+          "first_recv_ns": 1795942801029650902,
+          "last_recv_ns": 1795942820029650902,
+          "payload_sha256": null,
+          "expected_timing": null
+        },
+        "subsystems_status": {
+          "files": [
+            "subsystems_status.backup.yaml.zst",
+            "subsystems_status.yaml.zst"
+          ],
+          "picked": "subsystems_status.yaml.zst",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v4",
+          "type_name": "SubsystemsStatus",
+          "full_type": "scorpio_interfaces/SubsystemsStatus",
+          "start_ns": 1795942800029650902,
+          "records_written": 10,
+          "records_read": 10,
+          "records_kept": 10,
+          "cut_tail": false,
+          "truncated_stream": false,
+          "unreadable": null,
+          "decoded_bytes": 55850,
+          "first_recv_ns": 1795942802029650902,
+          "last_recv_ns": 1795942820029650902,
+          "payload_sha256": null,
+          "expected_timing": null
+        }
+      }
+    }
+  }
+}

@@ -1,5 +1,5 @@
 // Browser memory of the 3D view on the synthetic 5 h voxel history (`rde-fixtures voxels-5h`,
-// docs/measurements.md "3D scene, 5 h synthetic"): the view scrubs to 20 times with the coarse map
+// "3D scene, 5 h synthetic"): the view scrubs to 20 times with the coarse map
 // of the whole area and the full detail crop box, once alone and once in compare mode, and prints
 // a JSON line with the resident memory of all browser processes. Needs RDE_E2E_5H
 // (./docker/e2e.sh); the sum counts shared pages once per process, and with the software adapter

@@ -35,6 +35,10 @@ fn repo() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..")
 }
 
+fn real_fixture(rel: &str) -> Vec<u8> {
+    std::fs::read(Path::new(env!("RDE_REAL_DATA")).join("local-v1").join(rel)).unwrap()
+}
+
 fn fixture(rel: &str) -> Vec<u8> {
     let path = repo().join("fixtures").join(rel);
     std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
@@ -383,8 +387,12 @@ fn large_flow_list_inside_a_record() {
 // ---------------------------------------------------------------- block forms
 
 #[test]
+#[cfg_attr(
+    not(has_real_data),
+    ignore = "needs RDE_REAL_DATA, see docs/fixtures.md"
+)]
 fn block_lists_v1() {
-    let text = fixture(&format!("real/local-v1/{REAL_S0}/joint_states.yaml"));
+    let text = real_fixture(&format!("{REAL_S0}/joint_states.yaml"));
     let (records, warnings) = read(&text);
     assert_eq!(warnings, vec![]);
     let first = &records[0].value;
@@ -420,6 +428,10 @@ fn empty_key_is_empty_list() {
 }
 
 #[test]
+#[cfg_attr(
+    not(has_real_data),
+    ignore = "needs RDE_REAL_DATA, see docs/fixtures.md"
+)]
 fn message_list() {
     let text = generated("v1_basic", "rover_can_driver_devices_status");
     let (records, warnings) = read(&text);
@@ -430,9 +442,7 @@ fn message_list() {
     assert_eq!(devices[0].get("device_name"), Some(&t("drive_wheel_1")));
     assert_eq!(devices[0].get("can_id"), Some(&Value::Int(1)));
 
-    let real = fixture(&format!(
-        "real/local-v1/{REAL_S0}/rover_can_driver_devices_status.yaml"
-    ));
+    let real = real_fixture(&format!("{REAL_S0}/rover_can_driver_devices_status.yaml"));
     let (records, warnings) = read(&real);
     assert_eq!(warnings, vec![]);
     assert_eq!(items(records[0].value.get("data")).len(), 8);
@@ -1296,10 +1306,10 @@ fn all_plain_fixture_files_read_expected_counts() {
             cases.push((path, json));
         }
     }
-    cases.push((
-        repo().join("fixtures/real/local-v1"),
-        repo().join("fixtures/real/local-v1.expected.json"),
-    ));
+    if cfg!(has_real_data) {
+        let real = Path::new(env!("RDE_REAL_DATA"));
+        cases.push((real.join("local-v1"), real.join("local-v1.expected.json")));
+    }
     for (data_dir, json) in cases {
         let expected: serde_json::Value =
             serde_json::from_slice(&std::fs::read(&json).unwrap()).unwrap();

@@ -1,0 +1,11 @@
+manifest:
+  format_version: 4
+  recorder_revision: "8a12e26"
+  rover_hostname: "rover"
+  start_time_utc: "2026-11-29T09:00:00.000Z"
+  timezone: "Europe/Warsaw"
+  utc_offset_s: 3600
+  timer_period_s: 0.1
+  entries:
+    joint_states:
+      topic: "/jo

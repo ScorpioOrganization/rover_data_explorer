@@ -1,0 +1,40 @@
+data:
+  start_timestamp: 1795942800042015656
+  type: "StringArrays"
+  format_version: 4
+  messages:
+  - timestamp: 1795942801042015656
+    message:
+      lines:
+        - "say \"hi\""
+        - "a\nb"
+        - "\""
+        - ""
+        - "end\n"
+        - "back\\slash"
+      plain:
+        - "x"
+        - "y"
+      empty_list:
+  - timestamp: 1795942802042015656
+    message:
+      lines:
+        - "one"
+        - "two\n\nthree"
+      plain:
+        - "x"
+        - "y"
+      empty_list:
+  - timestamp: 1795942803042015656
+    message:
+      lines:
+        - "say \"hi\""
+        - "a\nb"
+        - "\""
+        - ""
+        - "end\n"
+        - "back\\slash"
+      plain:
+        - "x"
+        - "y"
+      empty_list:

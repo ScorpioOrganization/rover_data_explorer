@@ -1,0 +1,17 @@
+data:
+  start_timestamp: 1795942800097935624
+  type: "JointState"
+  messages:
+  - timestamp: 1795942801097935624
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 97935624
+          sec: 1795942801
+      name:
+        - "shoulder"
+        - "elbow"
+      position: [0.500000, -0.250000]
+      velocity: [0.000000, 0.000000]
+      effort: [0.000000, 0.000000]

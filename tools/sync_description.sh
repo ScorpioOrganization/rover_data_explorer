@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Copies the robot model of the 3D view from the rover software's description package into
-# frontend/public/robot/ (served at /robot/): the URDF made by xacro, without collision geometry
+# frontend/public/robot-local/ (ignored by git, served at /robot/ in place of the stand-in): the URDF made by xacro, without collision geometry
 # and with mesh names relative to it, the visual meshes, and VERSION (the core revision and the
 # sha256 of every file). core is only read.
 # Usage: tools/sync_description.sh [--dir DIR] <path to core>   sync (Docker, needs the network
@@ -21,7 +21,7 @@ usage() {
   exit 2
 }
 
-out="$ROOT/frontend/public/robot"
+out="$ROOT/frontend/public/robot-local"
 check=0
 core=""
 while [ $# -gt 0 ]; do

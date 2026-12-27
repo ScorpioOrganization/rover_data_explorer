@@ -75,7 +75,7 @@ Rust stable, edition 2024. Main crates: `axum`, `tokio`, `duckdb` (linked to the
 `libduckdb`, not the bundled build), `arrow` and `parquet`, `zstd`, `xz2`/`liblzma`, `tar`, `rayon`, `serde`, `ts-rs` (TypeScript types from Rust),
 and an own downsampler in `rde-voxels` with the rule of r3v-voxelizer. The image links the official
 prebuilt `libduckdb` of a pinned version (no DuckDB compile in `./run.sh`).
-Exact signatures of every crate are in [interfaces.md](interfaces.md).
+The exact signatures are in the rustdoc of each crate.
 
 ### rde-formats: three layers
 
@@ -229,9 +229,7 @@ most 1 GiB; above that an update or an answer is refused, and a keyframe ends th
 All under `/api/v1`, JSON unless noted. Single user in v1, but every handler receives a `Principal`
 (always the local user for now) so auth can be added without changing handlers.
 
-The endpoint list, with request and response types and the task that adds each, is in
-[interfaces.md](interfaces.md) (section rde-server); it is the single source. In
-short:
+The endpoints are described in [api.md](api.md). In short:
 
 - Sessions: list, ingest, ingest progress over a WebSocket (`/events`), schema, report, remove from
   cache.
@@ -245,7 +243,7 @@ short:
 - Workspaces and templates: get and put per session, list and bind templates.
 
 Configuration (file `rde.toml` plus environment variables, every key commented; the full list is in
-`docs/configuration.md` and the Config table of interfaces.md): `data_dir`, `cache_dir`, `bind`
+`docs/configuration.md`): `data_dir`, `cache_dir`, `bind`
 (default `127.0.0.1:8080`), `max_parallel_ingests`, `ingest_memory_budget_mib`,
 `voxels.keyframe_period_s`, `voxels.keyframe_changed_blocks`, `voxels.lod_levels`,
 `voxels.coverage_cell_m`, `voxels.max_delta_bytes`, `query.max_points_per_series`, `timing.periodic_hold_factor` (2.5),
@@ -341,10 +339,11 @@ no registry line and no change elsewhere.
   (M5.7). Two `replace_input_bytes` calls on one
   tesselator would overwrite each other, because the renderer keys chunks by index only. Playback
   applies deltas.
-- Robot: the URDF and the visual meshes of the rover description package are committed under
-  `frontend/public/robot/`, served at `/robot/`. `tools/sync_description.sh <path to core>` makes
-  them: xacro in Docker (needs the network when the image lacks xacro), collision geometry removed,
-  mesh names relative to the URDF, and `VERSION` with the core revision and the sha256 of every
+- Robot: the URDF and the visual meshes are served at `/robot/`. The repository holds a stand-in of
+  primitive shapes in `frontend/public/robot/`. `tools/sync_description.sh <path to core>` writes
+  the model of your own rover to the ignored `frontend/public/robot-local/`, which Vite then serves
+  in its place: xacro in Docker (needs the network when the image lacks xacro), collision geometry
+  removed, mesh names relative to the URDF, and `VERSION` with the revision and the sha256 of every
   file (`--check` compares them without Docker). The robot module of the render worker
   (`scene3d/worker/robotModule.ts`) uploads one asset per visual and places them with
   `UrdfRobot.feed_sensor_input`: base_footprint at the pose of `robot_pose`
@@ -410,7 +409,6 @@ The layout is versioned (`meta.json` `cache_version`) and documented for use fro
 | Time series query for a window, any zoom | under 200 ms |
 | Browser memory with full map (coarse LOD) and a full detail crop | under 1.5 GB |
 
-Measured on a synthetic 5 h voxel history on a loaded 16 core machine (M6.16,
-[measurements.md](measurements.md), "3D scene, 5 h synthetic"): browser 1.38 to 1.46 GiB (software
+Measured on a synthetic 5 h voxel history on a loaded 16 core machine : browser 1.38 to 1.46 GiB (software
 WebGPU), ingest peak RSS 174 MiB, state p95 7 to 22 ms (level 2, whole map) and 409 to 514 ms (level
 0, 12 m crop; limit 500 ms).

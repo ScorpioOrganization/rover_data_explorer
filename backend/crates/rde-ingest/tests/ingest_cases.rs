@@ -225,6 +225,10 @@ fn ingest_v1_basic_writes_cache() {
 }
 
 #[test]
+#[cfg_attr(
+    not(has_scorpio),
+    ignore = "needs the scorpio_interfaces definitions, see docs/schemas.md"
+)]
 fn ingest_v3_resolves_by_header_name() {
     let run = ingest_dir(&case_session("v3_basic"));
     assert_eq!(run.topic("robot_pose").resolved_by, ResolvedBy::HeaderName);
@@ -486,6 +490,10 @@ fn event_rows(path: &Path) -> Vec<EventRowRead> {
 }
 
 #[test]
+#[cfg_attr(
+    not(has_scorpio),
+    ignore = "needs the scorpio_interfaces definitions, see docs/schemas.md"
+)]
 fn ingest_events_written() {
     let run = ingest_dir(&case_session("timing"));
     let rows = event_rows(&run.session.events_path());
@@ -503,14 +511,24 @@ fn ingest_events_written() {
 }
 
 #[test]
+#[cfg_attr(
+    not(has_real_data),
+    ignore = "needs RDE_REAL_DATA, see docs/fixtures.md"
+)]
 fn ingest_real_local_sessions() {
-    let text =
-        std::fs::read_to_string(repo().join("fixtures/real/local-v1.expected.json")).unwrap();
+    let text = std::fs::read_to_string(
+        PathBuf::from(env!("RDE_REAL_DATA")).join("local-v1.expected.json"),
+    )
+    .unwrap();
     let expected: Json = serde_json::from_str(&text).unwrap();
     let sessions = expected["sessions"].as_object().unwrap();
     assert_eq!(sessions.len(), 3);
     for (name, session) in sessions {
-        let run = ingest_dir(&repo().join("fixtures/real/local-v1").join(name));
+        let run = ingest_dir(
+            &PathBuf::from(env!("RDE_REAL_DATA"))
+                .join("local-v1")
+                .join(name),
+        );
         let entries = session["entries"].as_object().unwrap();
         let header_only = name.starts_with("00000000000000000003_");
         for (entry, e) in entries {

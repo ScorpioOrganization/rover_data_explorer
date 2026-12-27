@@ -1,5 +1,5 @@
 //! A synthetic voxel history of hours (`rde-fixtures voxels-5h`), for the memory and latency
-//! checks of the 3D view (docs/measurements.md). It is written to `.rde_cache/bench-data/` and
+//! checks of the 3D view. It is written to `.rde_cache/bench-data/` and
 //! never committed.
 //!
 //! A robot drives a lawnmower pattern over 60 m x 60 m and scans a band of [`LANE`] voxels around

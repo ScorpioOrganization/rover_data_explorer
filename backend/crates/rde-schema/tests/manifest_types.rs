@@ -48,6 +48,10 @@ fn missing_leaf_paths_lists_absent_leaves() {
 }
 
 #[test]
+#[cfg_attr(
+    not(has_scorpio),
+    ignore = "needs the scorpio_interfaces definitions, see docs/schemas.md"
+)]
 fn missing_leaf_paths_accepts_empty_lists() {
     let reg = registry();
     // an empty list of messages is seen as the plain name of the list, at any level

@@ -1,0 +1,22 @@
+data:
+  start_timestamp: 1795942800078585727
+  type: "EmptyArrays"
+  messages:
+  - timestamp: 1795942801078585727
+    message:
+      empty_strings:
+      names:
+        - "a"
+        - "b"
+      empty_messages:
+  - timestamp: 1795942802078585727
+    message:
+      empty_strings:
+      names:
+      empty_messages:
+  - timestamp: 1795942803078585727
+    message:
+      empty_strings:
+      names:
+        - "c"
+      empty_messages:

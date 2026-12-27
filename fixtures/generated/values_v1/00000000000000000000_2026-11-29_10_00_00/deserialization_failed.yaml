@@ -1,0 +1,13 @@
+data:
+  start_timestamp: 1795942800099661896
+  messages:
+  - timestamp: 1795942801099661896
+    message:
+      number: 1
+      label: "x"
+  - timestamp: 1795942802099661896
+    message: "Deserialization failed!"
+  - timestamp: 1795942803099661896
+    message:
+      number: 3
+      label: "x"

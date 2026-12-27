@@ -1,0 +1,35 @@
+data:
+  start_timestamp: 1795942800092053526
+  type: "FloatLists"
+  format_version: 4
+  messages:
+  - timestamp: 1795942801092053526
+    message:
+      empty: []
+      flags: [true, false]
+      bytes: [0, 1, 255]
+      mixed_specials: [0.5, .inf, -.inf, -0.0, 1e-07, 1e+21]
+      singles: [0.1, 1.0, 16777216.0, 1e-07]
+      whole_floats: [1.0, 2.0, 3.0]
+      ints: [-3, 0, 40000]
+      doubles: [0.1, 3.0, .nan]
+  - timestamp: 1795942802092053526
+    message:
+      empty: []
+      flags: [true, false]
+      bytes: [0, 1, 255]
+      mixed_specials: [-0.25, .inf, -.inf, -0.0, 1e-07, 1e+21]
+      singles: [0.1, 1.0, 16777216.0, 1e-07]
+      whole_floats: [1.0, 2.0, 3.0]
+      ints: [-3, 0, 40000]
+      doubles: [0.1, 3.0, .nan]
+  - timestamp: 1795942803092053526
+    message:
+      empty: []
+      flags: [true, false]
+      bytes: [0, 1, 255]
+      mixed_specials: [2.0, .inf, -.inf, -0.0, 1e-07, 1e+21]
+      singles: [0.1, 1.0, 16777216.0, 1e-07]
+      whole_floats: [1.0, 2.0, 3.0]
+      ints: [-3, 0, 40000]
+      doubles: [0.1, 3.0, .nan]

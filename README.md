@@ -30,7 +30,7 @@ powershell -ExecutionPolicy Bypass -File .\run.ps1
 # Get-ChildItem -Recurse . | Unblock-File
 ```
 
-To try it without your own data, run `./run.sh demo` (on Windows `.\run.ps1 demo`): it mounts a synthetic sample session and a few trimmed real sessions.
+To try it without your own data, run `./run.sh demo` (on Windows `.\run.ps1 demo`): it mounts a synthetic sample session and a short synthetic drive.
 
 The first start builds the image (a few minutes). Settings are environment variables:
 `RDE_DATA_DIR` (folder with the recorder sessions, default `~/rover_data`, mounted read only),
@@ -46,14 +46,12 @@ view needs when RDE is opened from another machine; see "Https" in
 
 Known limit of the 3D view: the colours "Time first seen" are slow on a large map. A session of 5 h
 took about 25 s for each new time on a loaded machine, so the picture is not refreshed while playing
-([docs/measurements.md](docs/measurements.md)). The colours by height are not affected.
+. The colours by height are not affected.
 
 ## Documentation
 
 | Document | What it is |
 |---|---|
-| [Status board](STATUS.md) | every milestone and task with its state |
-| [Design (spec)](design.md) | goals, non-goals, decisions, behaviour |
 | [Architecture](docs/architecture.md) | components, crates, API, cache, extension points |
 | [Data formats](docs/data-formats.md) | what rover_data_manager writes, quirks, voxel stream, adapter contract |
 | [User interface](docs/ui/README.md) | UI behaviour; [mockups](docs/ui/mockups/v2/index.html) (discussion draft) |
@@ -67,7 +65,7 @@ r3v-renderer is MIT (its turbo colormap is Apache-2.0) and r3v-voxelizer is MIT,
 
 ## Related repositories
 
-- core (`the rover software repository`): rover_data_manager in `monitoring/`, message definitions in
-  `scorpio_interfaces/`, r3v integration in `r3v-ros/`.
+- The rover software: the recorder (rover_data_manager), the message definitions and the r3v
+  integration RDE's data comes from. It is not part of this repository.
 - r3v-renderer and r3v-voxelizer: voxel rendering and geometry used for the 3D view.
 - web_app: the operator UI; RDE reuses its approach to running r3v-renderer in a Web Worker.

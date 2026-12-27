@@ -33,6 +33,10 @@ fn check_units(ty: &str, pairs: &[(&str, &str)]) {
 }
 
 #[test]
+#[cfg_attr(
+    not(has_scorpio),
+    ignore = "needs the scorpio_interfaces definitions, see docs/schemas.md"
+)]
 fn registry_knows_the_new_types() {
     let r = registry();
     let f = |ty: &str, name: &str| {
@@ -146,6 +150,10 @@ fn odometry_roles_and_units() {
 }
 
 #[test]
+#[cfg_attr(
+    not(has_scorpio),
+    ignore = "needs the scorpio_interfaces definitions, see docs/schemas.md"
+)]
 fn routerboard_status_units() {
     check_units(
         "scorpio_interfaces/RouterboardStatus",
@@ -167,6 +175,10 @@ fn routerboard_status_units() {
 }
 
 #[test]
+#[cfg_attr(
+    not(has_scorpio),
+    ignore = "needs the scorpio_interfaces definitions, see docs/schemas.md"
+)]
 fn subsystems_status_units_and_states() {
     let ty = "scorpio_interfaces/SubsystemsStatus";
     check_units(

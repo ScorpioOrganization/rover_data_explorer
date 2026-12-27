@@ -1,0 +1,39 @@
+manifest:
+  format_version: 4
+  recorder_revision: "8a12e26"
+  rover_hostname: "rover"
+  start_time_utc: "2026-11-29T09:00:00.000Z"
+  timezone: "Europe/Warsaw"
+  utc_offset_s: 3600
+  timer_period_s: 0.1
+  entries:
+    joint_states:
+      topic: "/joint_states"
+      type: "sensor_msgs/msg/JointState"
+      queue_size: 1
+      reliable: true
+      transient_local: false
+      filter_period_s: 0.5
+      last_message_only: false
+      compress: 0
+      sync_request_topic: ""
+    robot_pose:
+      topic: "/robot_pose"
+      type: "geometry_msgs/msg/PoseStamped"
+      queue_size: 1
+      reliable: false
+      transient_local: false
+      filter_period_s: 1.0
+      last_message_only: false
+      compress: 0
+      sync_request_topic: ""
+    subsystems_status:
+      topic: "/subsystems_status_collector/get_status"
+      type: "scorpio_interfaces/msg/SubsystemsStatus"
+      queue_size: 1
+      reliable: true
+      transient_local: false
+      filter_period_s: 2.0
+      last_message_only: false
+      compress: 3
+      sync_request_topic: ""

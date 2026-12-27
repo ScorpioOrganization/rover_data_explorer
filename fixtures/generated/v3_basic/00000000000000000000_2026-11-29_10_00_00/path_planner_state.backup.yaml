@@ -1,0 +1,10 @@
+data:
+  start_timestamp: 1795942800072074421
+  type: "AutonomyPathPlannerState"
+  messages:
+  - timestamp: 1795942800172074421
+    message:
+      state: 0
+      stamp:
+        nanosec: 132074421
+        sec: 1795942800

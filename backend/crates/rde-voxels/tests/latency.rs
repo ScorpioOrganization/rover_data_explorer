@@ -1,5 +1,4 @@
-//! Latency of the reader on the cache of the synthetic 5 h history (docs/measurements.md, "3D
-//! scene, 5 h synthetic"). Ignored: it needs that cache, see the section for how to make it.
+//! Latency of the reader on the cache of the synthetic 5 h history. Ignored: it needs that cache, see the section for how to make it.
 //! `RDE_BENCH_VOXELS` is that cache dir, default `.rde_cache/bench-voxels` of the repository.
 
 use std::path::PathBuf;

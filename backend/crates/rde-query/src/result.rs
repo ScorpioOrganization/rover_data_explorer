@@ -15,7 +15,7 @@ use crate::session::{Ctx, ident};
 /// into one group.
 pub(crate) const MAX_SPLITS: usize = 15;
 
-/// The schema metadata every result carries (interfaces.md "Query result layouts") plus `extra`.
+/// The schema metadata every result carries plus `extra`.
 pub(crate) fn result_metadata(
     kind: &str,
     base_entry: &str,

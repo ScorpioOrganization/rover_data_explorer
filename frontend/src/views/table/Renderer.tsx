@@ -52,7 +52,7 @@ const ROW_HEIGHT_PX = 24;
 const OVERSCAN_ROWS = 10;
 /** Height of the header (names and filters) before it is measured, CSS pixels. */
 const HEADER_ESTIMATE_PX = 56;
-/** Leading columns of a Table result (interfaces.md "Query result layouts"). */
+/** Leading columns of a Table result. */
 const LEAD = new Set(["t_ns", "stamp_ns", "row", "parent_row", "idx"]);
 /** Grid track of each column kind. */
 const TRACK = {

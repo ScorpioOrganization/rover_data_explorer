@@ -165,12 +165,20 @@ fn voxel_role() {
 }
 
 #[test]
+#[cfg_attr(
+    not(has_scorpio),
+    ignore = "needs the scorpio_interfaces definitions, see docs/schemas.md"
+)]
 fn state_role_for_enums() {
     let f = sem().field(Some("scorpio_interfaces/AutonomyManagerState"), "state");
     assert_eq!(f.role, Some(Role::State));
 }
 
 #[test]
+#[cfg_attr(
+    not(has_scorpio),
+    ignore = "needs the scorpio_interfaces definitions, see docs/schemas.md"
+)]
 fn other_named_rules() {
     let s = sem();
     assert_eq!(
@@ -352,7 +360,7 @@ fn every_semantics_file_starts_with_a_comment() {
             n += 1;
         }
     }
-    assert!(n >= 7, "only {n} files");
+    assert!(n >= 6, "only {n} files");
 }
 
 #[test]
@@ -369,6 +377,10 @@ fn unit_spellings_are_canonical() {
 }
 
 #[test]
+#[cfg_attr(
+    not(has_scorpio),
+    ignore = "needs the scorpio_interfaces definitions, see docs/schemas.md"
+)]
 fn element_key_is_read_from_the_type() {
     let s = sem();
     assert_eq!(

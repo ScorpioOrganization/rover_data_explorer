@@ -1,0 +1,40 @@
+data:
+  start_timestamp: 1795942800078585727
+  type: "FloatValues"
+  messages:
+  - timestamp: 1795942801078585727
+    message:
+      single: 0.100000
+      not_a_number: nan
+      tiny: 0.000000
+      negative_tiny: -0.000000
+      negative_nan: -nan
+      pi: 3.140000
+      infinity: inf
+      negative_infinity: -inf
+      big: 100000000000000000000.000000
+      negative_zero: -0.000000
+  - timestamp: 1795942802078585727
+    message:
+      single: -16777216.000000
+      not_a_number: 1.000000
+      tiny: 0.000001
+      negative_tiny: -0.000001
+      negative_nan: -1.000000
+      pi: -2.500000
+      infinity: 1000000000.000000
+      negative_infinity: -1000000000.000000
+      big: 100000000000000000000.000000
+      negative_zero: 0.000000
+  - timestamp: 1795942803078585727
+    message:
+      single: 339999995214436424907732413799364296704.000000
+      not_a_number: nan
+      tiny: 0.000000
+      negative_tiny: -0.000000
+      negative_nan: -nan
+      pi: 3.140000
+      infinity: inf
+      negative_infinity: -inf
+      big: 100000000000000000000.000000
+      negative_zero: -0.000000

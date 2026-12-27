@@ -1,0 +1,189 @@
+{
+  "case": "names",
+  "generator_version": 1,
+  "sessions": {
+    "00000000000000000000_2026-11-29_10_00_00": {
+      "kind": "dir",
+      "listed": true,
+      "source_warnings": [],
+      "files": [
+        {
+          "path": "robot_pose.backup.yaml",
+          "size_bytes": 1889
+        },
+        {
+          "path": "robot_pose.yaml",
+          "size_bytes": 1889
+        }
+      ],
+      "entries": {
+        "robot_pose": {
+          "files": [
+            "robot_pose.backup.yaml",
+            "robot_pose.yaml"
+          ],
+          "picked": "robot_pose.yaml",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v3",
+          "type_name": "PoseStamped",
+          "full_type": "geometry_msgs/PoseStamped",
+          "start_ns": 1795942800009088198,
+          "records_written": 5,
+          "records_read": 5,
+          "records_kept": 5,
+          "cut_tail": false,
+          "truncated_stream": false,
+          "unreadable": null,
+          "decoded_bytes": null,
+          "first_recv_ns": 1795942801009088198,
+          "last_recv_ns": 1795942805009088198,
+          "payload_sha256": null,
+          "expected_timing": null
+        }
+      }
+    },
+    "00000000000000000001_2026-11-29_10-00-00": {
+      "kind": "dir",
+      "listed": true,
+      "source_warnings": [],
+      "files": [
+        {
+          "path": "robot_pose.backup.yaml",
+          "size_bytes": 1891
+        },
+        {
+          "path": "robot_pose.yaml",
+          "size_bytes": 1891
+        }
+      ],
+      "entries": {
+        "robot_pose": {
+          "files": [
+            "robot_pose.backup.yaml",
+            "robot_pose.yaml"
+          ],
+          "picked": "robot_pose.yaml",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v3",
+          "type_name": "PoseStamped",
+          "full_type": "geometry_msgs/PoseStamped",
+          "start_ns": 1795942800013490393,
+          "records_written": 5,
+          "records_read": 5,
+          "records_kept": 5,
+          "cut_tail": false,
+          "truncated_stream": false,
+          "unreadable": null,
+          "decoded_bytes": null,
+          "first_recv_ns": 1795942801013490393,
+          "last_recv_ns": 1795942805013490393,
+          "payload_sha256": null,
+          "expected_timing": null
+        }
+      }
+    },
+    "00000000000000000002_2026-11-29_10%3A00%3A00": {
+      "kind": "dir",
+      "listed": true,
+      "source_warnings": [],
+      "files": [
+        {
+          "path": "robot_pose.backup.yaml",
+          "size_bytes": 1885
+        },
+        {
+          "path": "robot_pose.yaml",
+          "size_bytes": 1885
+        }
+      ],
+      "entries": {
+        "robot_pose": {
+          "files": [
+            "robot_pose.backup.yaml",
+            "robot_pose.yaml"
+          ],
+          "picked": "robot_pose.yaml",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v3",
+          "type_name": "PoseStamped",
+          "full_type": "geometry_msgs/PoseStamped",
+          "start_ns": 1795942800012422540,
+          "records_written": 5,
+          "records_read": 5,
+          "records_kept": 5,
+          "cut_tail": false,
+          "truncated_stream": false,
+          "unreadable": null,
+          "decoded_bytes": null,
+          "first_recv_ns": 1795942801012422540,
+          "last_recv_ns": 1795942805012422540,
+          "payload_sha256": null,
+          "expected_timing": null
+        }
+      }
+    },
+    "00000000000000000003_2026-11-29_100000": {
+      "kind": "dir",
+      "listed": true,
+      "source_warnings": [],
+      "files": [
+        {
+          "path": "robot_pose.backup.yaml",
+          "size_bytes": 1884
+        },
+        {
+          "path": "robot_pose.yaml",
+          "size_bytes": 1884
+        }
+      ],
+      "entries": {
+        "robot_pose": {
+          "files": [
+            "robot_pose.backup.yaml",
+            "robot_pose.yaml"
+          ],
+          "picked": "robot_pose.yaml",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v3",
+          "type_name": "PoseStamped",
+          "full_type": "geometry_msgs/PoseStamped",
+          "start_ns": 1795942800099736812,
+          "records_written": 5,
+          "records_read": 5,
+          "records_kept": 5,
+          "cut_tail": false,
+          "truncated_stream": false,
+          "unreadable": null,
+          "decoded_bytes": null,
+          "first_recv_ns": 1795942801099736812,
+          "last_recv_ns": 1795942805099736812,
+          "payload_sha256": null,
+          "expected_timing": null
+        }
+      }
+    },
+    "notes": {
+      "kind": "dir",
+      "listed": false,
+      "source_warnings": [],
+      "files": [
+        {
+          "path": "todo.txt",
+          "size_bytes": 16
+        }
+      ],
+      "entries": {}
+    },
+    "readme.txt": {
+      "kind": null,
+      "listed": false,
+      "source_warnings": [],
+      "files": [],
+      "entries": {}
+    }
+  }
+}

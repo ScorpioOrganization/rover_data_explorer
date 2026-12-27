@@ -21,6 +21,10 @@ fn state_is(id: &str, label: &str) -> Condition {
 }
 
 #[test]
+#[cfg_attr(
+    not(has_scorpio),
+    ignore = "needs the scorpio_interfaces definitions, see docs/schemas.md"
+)]
 fn second_identical_condition_reads_no_topic() {
     let q = open_fixture(CASE);
     let window = win(&q, 0.0, 600.0);
@@ -42,6 +46,10 @@ fn second_identical_condition_reads_no_topic() {
 }
 
 #[test]
+#[cfg_attr(
+    not(has_scorpio),
+    ignore = "needs the scorpio_interfaces definitions, see docs/schemas.md"
+)]
 fn condition_cache_is_shared_by_clones_and_keyed_by_min_duration() {
     let q = open_fixture(CASE);
     let window = win(&q, 0.0, 600.0);

@@ -1,0 +1,1168 @@
+{
+  "case": "sample",
+  "generator_version": 1,
+  "sessions": {
+    "00000000000000000000_2026-11-29_10_00_00.tar.xz": {
+      "kind": "tar_xz",
+      "listed": true,
+      "source_warnings": [],
+      "top_dir": "00000000000000000000_2026-11-29_10_00_00",
+      "files": [
+        {
+          "path": "autonomy_manager_state.backup.yaml",
+          "size_bytes": 277
+        },
+        {
+          "path": "autonomy_manager_state.yaml",
+          "size_bytes": 277
+        },
+        {
+          "path": "birds_eye_enabled.backup.yaml",
+          "size_bytes": 269
+        },
+        {
+          "path": "birds_eye_enabled.yaml",
+          "size_bytes": 269
+        },
+        {
+          "path": "drillcam_enabled.backup.yaml",
+          "size_bytes": 138
+        },
+        {
+          "path": "drillcam_enabled.yaml",
+          "size_bytes": 138
+        },
+        {
+          "path": "dualaxiscam_enabled.backup.yaml",
+          "size_bytes": 138
+        },
+        {
+          "path": "dualaxiscam_enabled.yaml",
+          "size_bytes": 138
+        },
+        {
+          "path": "errors_counter.backup.yaml",
+          "size_bytes": 820
+        },
+        {
+          "path": "errors_counter.yaml",
+          "size_bytes": 820
+        },
+        {
+          "path": "joint_states.backup.yaml.zst",
+          "size_bytes": 94945
+        },
+        {
+          "path": "joint_states.yaml.zst",
+          "size_bytes": 94945
+        },
+        {
+          "path": "machine_resources.backup.yaml.zst",
+          "size_bytes": 34300
+        },
+        {
+          "path": "machine_resources.yaml.zst",
+          "size_bytes": 34300
+        },
+        {
+          "path": "manicam_enabled.backup.yaml.zst",
+          "size_bytes": 123
+        },
+        {
+          "path": "manicam_enabled.yaml.zst",
+          "size_bytes": 123
+        },
+        {
+          "path": "mast_rear_enabled.backup.yaml",
+          "size_bytes": 203
+        },
+        {
+          "path": "mast_rear_enabled.yaml",
+          "size_bytes": 203
+        },
+        {
+          "path": "oak_enabled.backup.yaml",
+          "size_bytes": 269
+        },
+        {
+          "path": "oak_enabled.yaml",
+          "size_bytes": 269
+        },
+        {
+          "path": "obrotowa_enabled.backup.yaml.zst",
+          "size_bytes": 124
+        },
+        {
+          "path": "obrotowa_enabled.yaml.zst",
+          "size_bytes": 124
+        },
+        {
+          "path": "path_planner_path.backup.yaml",
+          "size_bytes": 31341
+        },
+        {
+          "path": "path_planner_path.yaml",
+          "size_bytes": 31341
+        },
+        {
+          "path": "path_planner_state.backup.yaml",
+          "size_bytes": 1486
+        },
+        {
+          "path": "path_planner_state.yaml",
+          "size_bytes": 1486
+        },
+        {
+          "path": "ping_2_4_ghz.backup.yaml",
+          "size_bytes": 82981
+        },
+        {
+          "path": "ping_2_4_ghz.yaml",
+          "size_bytes": 82981
+        },
+        {
+          "path": "ping_5_ghz.backup.yaml",
+          "size_bytes": 78766
+        },
+        {
+          "path": "ping_5_ghz.yaml",
+          "size_bytes": 78766
+        },
+        {
+          "path": "realsense_enabled.backup.yaml",
+          "size_bytes": 203
+        },
+        {
+          "path": "realsense_enabled.yaml",
+          "size_bytes": 203
+        },
+        {
+          "path": "robot_pose.backup.yaml",
+          "size_bytes": 436149
+        },
+        {
+          "path": "robot_pose.yaml",
+          "size_bytes": 436149
+        },
+        {
+          "path": "routerboard_base_link_2_4ghz.backup.yaml",
+          "size_bytes": 186037
+        },
+        {
+          "path": "routerboard_base_link_2_4ghz.yaml",
+          "size_bytes": 186037
+        },
+        {
+          "path": "routerboard_base_link_5ghz.backup.yaml.zst",
+          "size_bytes": 28966
+        },
+        {
+          "path": "routerboard_base_link_5ghz.yaml.zst",
+          "size_bytes": 28966
+        },
+        {
+          "path": "rover_can_driver_devices_status.backup.yaml",
+          "size_bytes": 559371
+        },
+        {
+          "path": "rover_can_driver_devices_status.yaml",
+          "size_bytes": 559371
+        },
+        {
+          "path": "samplecam_enabled.backup.yaml",
+          "size_bytes": 138
+        },
+        {
+          "path": "samplecam_enabled.yaml",
+          "size_bytes": 138
+        },
+        {
+          "path": "vesc1_current.backup.yaml",
+          "size_bytes": 165678
+        },
+        {
+          "path": "vesc1_current.yaml",
+          "size_bytes": 165678
+        },
+        {
+          "path": "vesc1_input_voltage.backup.yaml",
+          "size_bytes": 16875
+        },
+        {
+          "path": "vesc1_input_voltage.yaml",
+          "size_bytes": 16875
+        },
+        {
+          "path": "vesc1_temperature.backup.yaml",
+          "size_bytes": 8475
+        },
+        {
+          "path": "vesc1_temperature.yaml",
+          "size_bytes": 8475
+        },
+        {
+          "path": "vesc1_velocity.backup.yaml",
+          "size_bytes": 75987
+        },
+        {
+          "path": "vesc1_velocity.yaml",
+          "size_bytes": 75987
+        },
+        {
+          "path": "vesc2_current.backup.yaml",
+          "size_bytes": 165678
+        },
+        {
+          "path": "vesc2_current.yaml",
+          "size_bytes": 165678
+        },
+        {
+          "path": "vesc2_temperature.backup.yaml",
+          "size_bytes": 8475
+        },
+        {
+          "path": "vesc2_temperature.yaml",
+          "size_bytes": 8475
+        },
+        {
+          "path": "vesc2_velocity.backup.yaml",
+          "size_bytes": 75987
+        },
+        {
+          "path": "vesc2_velocity.yaml",
+          "size_bytes": 75987
+        },
+        {
+          "path": "vesc3_current.backup.yaml",
+          "size_bytes": 165678
+        },
+        {
+          "path": "vesc3_current.yaml",
+          "size_bytes": 165678
+        },
+        {
+          "path": "vesc3_temperature.backup.yaml",
+          "size_bytes": 8475
+        },
+        {
+          "path": "vesc3_temperature.yaml",
+          "size_bytes": 8475
+        },
+        {
+          "path": "vesc3_velocity.backup.yaml",
+          "size_bytes": 75987
+        },
+        {
+          "path": "vesc3_velocity.yaml",
+          "size_bytes": 75987
+        },
+        {
+          "path": "vesc4_current.backup.yaml",
+          "size_bytes": 165678
+        },
+        {
+          "path": "vesc4_current.yaml",
+          "size_bytes": 165678
+        },
+        {
+          "path": "vesc4_temperature.backup.yaml",
+          "size_bytes": 8475
+        },
+        {
+          "path": "vesc4_temperature.yaml",
+          "size_bytes": 8475
+        },
+        {
+          "path": "vesc4_velocity.backup.yaml",
+          "size_bytes": 75987
+        },
+        {
+          "path": "vesc4_velocity.yaml",
+          "size_bytes": 75987
+        },
+        {
+          "path": "vescs_enabled.backup.yaml",
+          "size_bytes": 207
+        },
+        {
+          "path": "vescs_enabled.yaml",
+          "size_bytes": 207
+        },
+        {
+          "path": "warnings_counter.backup.yaml",
+          "size_bytes": 1702
+        },
+        {
+          "path": "warnings_counter.yaml",
+          "size_bytes": 1702
+        }
+      ],
+      "entries": {
+        "autonomy_manager_state": {
+          "files": [
+            "autonomy_manager_state.backup.yaml",
+            "autonomy_manager_state.yaml"
+          ],
+          "picked": "autonomy_manager_state.yaml",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v3",
+          "type_name": "AutonomyManagerState",
+          "full_type": "scorpio_interfaces/AutonomyManagerState",
+          "start_ns": 1795942800093868994,
+          "records_written": 3,
+          "records_read": 3,
+          "records_kept": 3,
+          "cut_tail": false,
+          "truncated_stream": false,
+          "unreadable": null,
+          "decoded_bytes": null,
+          "first_recv_ns": 1795942800193868994,
+          "last_recv_ns": 1795943650293868994,
+          "payload_sha256": null,
+          "expected_timing": null
+        },
+        "birds_eye_enabled": {
+          "files": [
+            "birds_eye_enabled.backup.yaml",
+            "birds_eye_enabled.yaml"
+          ],
+          "picked": "birds_eye_enabled.yaml",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v3",
+          "type_name": "Bool",
+          "full_type": "std_msgs/Bool",
+          "start_ns": 1795942800093868994,
+          "records_written": 3,
+          "records_read": 3,
+          "records_kept": 3,
+          "cut_tail": false,
+          "truncated_stream": false,
+          "unreadable": null,
+          "decoded_bytes": null,
+          "first_recv_ns": 1795942800193868994,
+          "last_recv_ns": 1795943653293868994,
+          "payload_sha256": null,
+          "expected_timing": null
+        },
+        "drillcam_enabled": {
+          "files": [
+            "drillcam_enabled.backup.yaml",
+            "drillcam_enabled.yaml"
+          ],
+          "picked": "drillcam_enabled.yaml",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v3",
+          "type_name": "Bool",
+          "full_type": "std_msgs/Bool",
+          "start_ns": 1795942800093868994,
+          "records_written": 1,
+          "records_read": 1,
+          "records_kept": 1,
+          "cut_tail": false,
+          "truncated_stream": false,
+          "unreadable": null,
+          "decoded_bytes": null,
+          "first_recv_ns": 1795942800193868994,
+          "last_recv_ns": 1795942800193868994,
+          "payload_sha256": null,
+          "expected_timing": null
+        },
+        "dualaxiscam_enabled": {
+          "files": [
+            "dualaxiscam_enabled.backup.yaml",
+            "dualaxiscam_enabled.yaml"
+          ],
+          "picked": "dualaxiscam_enabled.yaml",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v3",
+          "type_name": "Bool",
+          "full_type": "std_msgs/Bool",
+          "start_ns": 1795942800093868994,
+          "records_written": 1,
+          "records_read": 1,
+          "records_kept": 1,
+          "cut_tail": false,
+          "truncated_stream": false,
+          "unreadable": null,
+          "decoded_bytes": null,
+          "first_recv_ns": 1795942800193868994,
+          "last_recv_ns": 1795942800193868994,
+          "payload_sha256": null,
+          "expected_timing": null
+        },
+        "errors_counter": {
+          "files": [
+            "errors_counter.backup.yaml",
+            "errors_counter.yaml"
+          ],
+          "picked": "errors_counter.yaml",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v3",
+          "type_name": "UInt16",
+          "full_type": "std_msgs/UInt16",
+          "start_ns": 1795942800093868994,
+          "records_written": 12,
+          "records_read": 12,
+          "records_kept": 12,
+          "cut_tail": false,
+          "truncated_stream": false,
+          "unreadable": null,
+          "decoded_bytes": null,
+          "first_recv_ns": 1795942800193868994,
+          "last_recv_ns": 1795943677693868994,
+          "payload_sha256": null,
+          "expected_timing": null
+        },
+        "joint_states": {
+          "files": [
+            "joint_states.backup.yaml.zst",
+            "joint_states.yaml.zst"
+          ],
+          "picked": "joint_states.yaml.zst",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v3",
+          "type_name": "JointState",
+          "full_type": "sensor_msgs/JointState",
+          "start_ns": 1795942800093868994,
+          "records_written": 2400,
+          "records_read": 2400,
+          "records_kept": 2400,
+          "cut_tail": false,
+          "truncated_stream": false,
+          "unreadable": null,
+          "decoded_bytes": 3245692,
+          "first_recv_ns": 1795942800593868994,
+          "last_recv_ns": 1795944000093868994,
+          "payload_sha256": null,
+          "expected_timing": null
+        },
+        "machine_resources": {
+          "files": [
+            "machine_resources.backup.yaml.zst",
+            "machine_resources.yaml.zst"
+          ],
+          "picked": "machine_resources.yaml.zst",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v3",
+          "type_name": "MachineResources",
+          "full_type": "scorpio_interfaces/MachineResources",
+          "start_ns": 1795942800093868994,
+          "records_written": 400,
+          "records_read": 400,
+          "records_kept": 400,
+          "cut_tail": false,
+          "truncated_stream": false,
+          "unreadable": null,
+          "decoded_bytes": 182379,
+          "first_recv_ns": 1795942803093868994,
+          "last_recv_ns": 1795944000093868994,
+          "payload_sha256": null,
+          "expected_timing": null
+        },
+        "manicam_enabled": {
+          "files": [
+            "manicam_enabled.backup.yaml.zst",
+            "manicam_enabled.yaml.zst"
+          ],
+          "picked": "manicam_enabled.yaml.zst",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v3",
+          "type_name": "Bool",
+          "full_type": "std_msgs/Bool",
+          "start_ns": 1795942800093868994,
+          "records_written": 1,
+          "records_read": 1,
+          "records_kept": 1,
+          "cut_tail": false,
+          "truncated_stream": false,
+          "unreadable": null,
+          "decoded_bytes": 137,
+          "first_recv_ns": 1795942800193868994,
+          "last_recv_ns": 1795942800193868994,
+          "payload_sha256": null,
+          "expected_timing": null
+        },
+        "mast_rear_enabled": {
+          "files": [
+            "mast_rear_enabled.backup.yaml",
+            "mast_rear_enabled.yaml"
+          ],
+          "picked": "mast_rear_enabled.yaml",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v3",
+          "type_name": "Bool",
+          "full_type": "std_msgs/Bool",
+          "start_ns": 1795942800093868994,
+          "records_written": 2,
+          "records_read": 2,
+          "records_kept": 2,
+          "cut_tail": false,
+          "truncated_stream": false,
+          "unreadable": null,
+          "decoded_bytes": null,
+          "first_recv_ns": 1795942800193868994,
+          "last_recv_ns": 1795942885093868994,
+          "payload_sha256": null,
+          "expected_timing": null
+        },
+        "oak_enabled": {
+          "files": [
+            "oak_enabled.backup.yaml",
+            "oak_enabled.yaml"
+          ],
+          "picked": "oak_enabled.yaml",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v3",
+          "type_name": "Bool",
+          "full_type": "std_msgs/Bool",
+          "start_ns": 1795942800093868994,
+          "records_written": 3,
+          "records_read": 3,
+          "records_kept": 3,
+          "cut_tail": false,
+          "truncated_stream": false,
+          "unreadable": null,
+          "decoded_bytes": null,
+          "first_recv_ns": 1795942800193868994,
+          "last_recv_ns": 1795943653293868994,
+          "payload_sha256": null,
+          "expected_timing": null
+        },
+        "obrotowa_enabled": {
+          "files": [
+            "obrotowa_enabled.backup.yaml.zst",
+            "obrotowa_enabled.yaml.zst"
+          ],
+          "picked": "obrotowa_enabled.yaml.zst",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v3",
+          "type_name": "Bool",
+          "full_type": "std_msgs/Bool",
+          "start_ns": 1795942800093868994,
+          "records_written": 1,
+          "records_read": 1,
+          "records_kept": 1,
+          "cut_tail": false,
+          "truncated_stream": false,
+          "unreadable": null,
+          "decoded_bytes": 138,
+          "first_recv_ns": 1795942800193868994,
+          "last_recv_ns": 1795942800193868994,
+          "payload_sha256": null,
+          "expected_timing": null
+        },
+        "path_planner_path": {
+          "files": [
+            "path_planner_path.backup.yaml",
+            "path_planner_path.yaml"
+          ],
+          "picked": "path_planner_path.yaml",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v3",
+          "type_name": "Path",
+          "full_type": "nav_msgs/Path",
+          "start_ns": 1795942800093868994,
+          "records_written": 2,
+          "records_read": 2,
+          "records_kept": 2,
+          "cut_tail": false,
+          "truncated_stream": false,
+          "unreadable": null,
+          "decoded_bytes": null,
+          "first_recv_ns": 1795942895593868994,
+          "last_recv_ns": 1795943010693868994,
+          "payload_sha256": null,
+          "expected_timing": null
+        },
+        "path_planner_state": {
+          "files": [
+            "path_planner_state.backup.yaml",
+            "path_planner_state.yaml"
+          ],
+          "picked": "path_planner_state.yaml",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v3",
+          "type_name": "AutonomyPathPlannerState",
+          "full_type": "scorpio_interfaces/AutonomyPathPlannerState",
+          "start_ns": 1795942800093868994,
+          "records_written": 11,
+          "records_read": 11,
+          "records_kept": 11,
+          "cut_tail": false,
+          "truncated_stream": false,
+          "unreadable": null,
+          "decoded_bytes": null,
+          "first_recv_ns": 1795942800193868994,
+          "last_recv_ns": 1795943011193868994,
+          "payload_sha256": null,
+          "expected_timing": null
+        },
+        "ping_2_4_ghz": {
+          "files": [
+            "ping_2_4_ghz.backup.yaml",
+            "ping_2_4_ghz.yaml"
+          ],
+          "picked": "ping_2_4_ghz.yaml",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v3",
+          "type_name": "Float32",
+          "full_type": "std_msgs/Float32",
+          "start_ns": 1795942800093868994,
+          "records_written": 1200,
+          "records_read": 1200,
+          "records_kept": 1200,
+          "cut_tail": false,
+          "truncated_stream": false,
+          "unreadable": null,
+          "decoded_bytes": null,
+          "first_recv_ns": 1795942801093868994,
+          "last_recv_ns": 1795944000093868994,
+          "payload_sha256": null,
+          "expected_timing": null
+        },
+        "ping_5_ghz": {
+          "files": [
+            "ping_5_ghz.backup.yaml",
+            "ping_5_ghz.yaml"
+          ],
+          "picked": "ping_5_ghz.yaml",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v3",
+          "type_name": "Float32",
+          "full_type": "std_msgs/Float32",
+          "start_ns": 1795942800093868994,
+          "records_written": 1140,
+          "records_read": 1140,
+          "records_kept": 1140,
+          "cut_tail": false,
+          "truncated_stream": false,
+          "unreadable": null,
+          "decoded_bytes": null,
+          "first_recv_ns": 1795942801093868994,
+          "last_recv_ns": 1795944000093868994,
+          "payload_sha256": null,
+          "expected_timing": null
+        },
+        "realsense_enabled": {
+          "files": [
+            "realsense_enabled.backup.yaml",
+            "realsense_enabled.yaml"
+          ],
+          "picked": "realsense_enabled.yaml",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v3",
+          "type_name": "Bool",
+          "full_type": "std_msgs/Bool",
+          "start_ns": 1795942800093868994,
+          "records_written": 2,
+          "records_read": 2,
+          "records_kept": 2,
+          "cut_tail": false,
+          "truncated_stream": false,
+          "unreadable": null,
+          "decoded_bytes": null,
+          "first_recv_ns": 1795942800193868994,
+          "last_recv_ns": 1795942885093868994,
+          "payload_sha256": null,
+          "expected_timing": null
+        },
+        "robot_pose": {
+          "files": [
+            "robot_pose.backup.yaml",
+            "robot_pose.yaml"
+          ],
+          "picked": "robot_pose.yaml",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v3",
+          "type_name": "PoseStamped",
+          "full_type": "geometry_msgs/PoseStamped",
+          "start_ns": 1795942800093868994,
+          "records_written": 1200,
+          "records_read": 1200,
+          "records_kept": 1200,
+          "cut_tail": false,
+          "truncated_stream": false,
+          "unreadable": null,
+          "decoded_bytes": null,
+          "first_recv_ns": 1795942801093868994,
+          "last_recv_ns": 1795944000093868994,
+          "payload_sha256": null,
+          "expected_timing": null
+        },
+        "routerboard_base_link_2_4ghz": {
+          "files": [
+            "routerboard_base_link_2_4ghz.backup.yaml",
+            "routerboard_base_link_2_4ghz.yaml"
+          ],
+          "picked": "routerboard_base_link_2_4ghz.yaml",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v3",
+          "type_name": "RouterboardLink",
+          "full_type": "scorpio_interfaces/RouterboardLink",
+          "start_ns": 1795942800093868994,
+          "records_written": 400,
+          "records_read": 400,
+          "records_kept": 400,
+          "cut_tail": false,
+          "truncated_stream": false,
+          "unreadable": null,
+          "decoded_bytes": null,
+          "first_recv_ns": 1795942803093868994,
+          "last_recv_ns": 1795944000093868994,
+          "payload_sha256": null,
+          "expected_timing": null
+        },
+        "routerboard_base_link_5ghz": {
+          "files": [
+            "routerboard_base_link_5ghz.backup.yaml.zst",
+            "routerboard_base_link_5ghz.yaml.zst"
+          ],
+          "picked": "routerboard_base_link_5ghz.yaml.zst",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v3",
+          "type_name": "RouterboardLink",
+          "full_type": "scorpio_interfaces/RouterboardLink",
+          "start_ns": 1795942800093868994,
+          "records_written": 400,
+          "records_read": 400,
+          "records_kept": 400,
+          "cut_tail": false,
+          "truncated_stream": false,
+          "unreadable": null,
+          "decoded_bytes": 185794,
+          "first_recv_ns": 1795942803093868994,
+          "last_recv_ns": 1795944000093868994,
+          "payload_sha256": null,
+          "expected_timing": null
+        },
+        "rover_can_driver_devices_status": {
+          "files": [
+            "rover_can_driver_devices_status.backup.yaml",
+            "rover_can_driver_devices_status.yaml"
+          ],
+          "picked": "rover_can_driver_devices_status.yaml",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v3",
+          "type_name": "CbHeartbeatStatusArray",
+          "full_type": "scorpio_interfaces/CbHeartbeatStatusArray",
+          "start_ns": 1795942800093868994,
+          "records_written": 300,
+          "records_read": 300,
+          "records_kept": 300,
+          "cut_tail": false,
+          "truncated_stream": false,
+          "unreadable": null,
+          "decoded_bytes": null,
+          "first_recv_ns": 1795942804093868994,
+          "last_recv_ns": 1795944000093868994,
+          "payload_sha256": null,
+          "expected_timing": null
+        },
+        "samplecam_enabled": {
+          "files": [
+            "samplecam_enabled.backup.yaml",
+            "samplecam_enabled.yaml"
+          ],
+          "picked": "samplecam_enabled.yaml",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v3",
+          "type_name": "Bool",
+          "full_type": "std_msgs/Bool",
+          "start_ns": 1795942800093868994,
+          "records_written": 1,
+          "records_read": 1,
+          "records_kept": 1,
+          "cut_tail": false,
+          "truncated_stream": false,
+          "unreadable": null,
+          "decoded_bytes": null,
+          "first_recv_ns": 1795942800193868994,
+          "last_recv_ns": 1795942800193868994,
+          "payload_sha256": null,
+          "expected_timing": null
+        },
+        "vesc1_current": {
+          "files": [
+            "vesc1_current.backup.yaml",
+            "vesc1_current.yaml"
+          ],
+          "picked": "vesc1_current.yaml",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v3",
+          "type_name": "Float32",
+          "full_type": "std_msgs/Float32",
+          "start_ns": 1795942800093868994,
+          "records_written": 2400,
+          "records_read": 2400,
+          "records_kept": 2400,
+          "cut_tail": false,
+          "truncated_stream": false,
+          "unreadable": null,
+          "decoded_bytes": null,
+          "first_recv_ns": 1795942800593868994,
+          "last_recv_ns": 1795944000093868994,
+          "payload_sha256": null,
+          "expected_timing": null
+        },
+        "vesc1_input_voltage": {
+          "files": [
+            "vesc1_input_voltage.backup.yaml",
+            "vesc1_input_voltage.yaml"
+          ],
+          "picked": "vesc1_input_voltage.yaml",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v3",
+          "type_name": "Float64",
+          "full_type": "std_msgs/Float64",
+          "start_ns": 1795942800093868994,
+          "records_written": 240,
+          "records_read": 240,
+          "records_kept": 240,
+          "cut_tail": false,
+          "truncated_stream": false,
+          "unreadable": null,
+          "decoded_bytes": null,
+          "first_recv_ns": 1795942805093868994,
+          "last_recv_ns": 1795944000093868994,
+          "payload_sha256": null,
+          "expected_timing": null
+        },
+        "vesc1_temperature": {
+          "files": [
+            "vesc1_temperature.backup.yaml",
+            "vesc1_temperature.yaml"
+          ],
+          "picked": "vesc1_temperature.yaml",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v3",
+          "type_name": "Float32",
+          "full_type": "std_msgs/Float32",
+          "start_ns": 1795942800093868994,
+          "records_written": 120,
+          "records_read": 120,
+          "records_kept": 120,
+          "cut_tail": false,
+          "truncated_stream": false,
+          "unreadable": null,
+          "decoded_bytes": null,
+          "first_recv_ns": 1795942810093868994,
+          "last_recv_ns": 1795944000093868994,
+          "payload_sha256": null,
+          "expected_timing": null
+        },
+        "vesc1_velocity": {
+          "files": [
+            "vesc1_velocity.backup.yaml",
+            "vesc1_velocity.yaml"
+          ],
+          "picked": "vesc1_velocity.yaml",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v3",
+          "type_name": "Int32",
+          "full_type": "std_msgs/Int32",
+          "start_ns": 1795942800093868994,
+          "records_written": 1200,
+          "records_read": 1200,
+          "records_kept": 1200,
+          "cut_tail": false,
+          "truncated_stream": false,
+          "unreadable": null,
+          "decoded_bytes": null,
+          "first_recv_ns": 1795942801093868994,
+          "last_recv_ns": 1795944000093868994,
+          "payload_sha256": null,
+          "expected_timing": null
+        },
+        "vesc2_current": {
+          "files": [
+            "vesc2_current.backup.yaml",
+            "vesc2_current.yaml"
+          ],
+          "picked": "vesc2_current.yaml",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v3",
+          "type_name": "Float32",
+          "full_type": "std_msgs/Float32",
+          "start_ns": 1795942800093868994,
+          "records_written": 2400,
+          "records_read": 2400,
+          "records_kept": 2400,
+          "cut_tail": false,
+          "truncated_stream": false,
+          "unreadable": null,
+          "decoded_bytes": null,
+          "first_recv_ns": 1795942800593868994,
+          "last_recv_ns": 1795944000093868994,
+          "payload_sha256": null,
+          "expected_timing": null
+        },
+        "vesc2_temperature": {
+          "files": [
+            "vesc2_temperature.backup.yaml",
+            "vesc2_temperature.yaml"
+          ],
+          "picked": "vesc2_temperature.yaml",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v3",
+          "type_name": "Float32",
+          "full_type": "std_msgs/Float32",
+          "start_ns": 1795942800093868994,
+          "records_written": 120,
+          "records_read": 120,
+          "records_kept": 120,
+          "cut_tail": false,
+          "truncated_stream": false,
+          "unreadable": null,
+          "decoded_bytes": null,
+          "first_recv_ns": 1795942810093868994,
+          "last_recv_ns": 1795944000093868994,
+          "payload_sha256": null,
+          "expected_timing": null
+        },
+        "vesc2_velocity": {
+          "files": [
+            "vesc2_velocity.backup.yaml",
+            "vesc2_velocity.yaml"
+          ],
+          "picked": "vesc2_velocity.yaml",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v3",
+          "type_name": "Int32",
+          "full_type": "std_msgs/Int32",
+          "start_ns": 1795942800093868994,
+          "records_written": 1200,
+          "records_read": 1200,
+          "records_kept": 1200,
+          "cut_tail": false,
+          "truncated_stream": false,
+          "unreadable": null,
+          "decoded_bytes": null,
+          "first_recv_ns": 1795942801093868994,
+          "last_recv_ns": 1795944000093868994,
+          "payload_sha256": null,
+          "expected_timing": null
+        },
+        "vesc3_current": {
+          "files": [
+            "vesc3_current.backup.yaml",
+            "vesc3_current.yaml"
+          ],
+          "picked": "vesc3_current.yaml",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v3",
+          "type_name": "Float32",
+          "full_type": "std_msgs/Float32",
+          "start_ns": 1795942800093868994,
+          "records_written": 2400,
+          "records_read": 2400,
+          "records_kept": 2400,
+          "cut_tail": false,
+          "truncated_stream": false,
+          "unreadable": null,
+          "decoded_bytes": null,
+          "first_recv_ns": 1795942800593868994,
+          "last_recv_ns": 1795944000093868994,
+          "payload_sha256": null,
+          "expected_timing": null
+        },
+        "vesc3_temperature": {
+          "files": [
+            "vesc3_temperature.backup.yaml",
+            "vesc3_temperature.yaml"
+          ],
+          "picked": "vesc3_temperature.yaml",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v3",
+          "type_name": "Float32",
+          "full_type": "std_msgs/Float32",
+          "start_ns": 1795942800093868994,
+          "records_written": 120,
+          "records_read": 120,
+          "records_kept": 120,
+          "cut_tail": false,
+          "truncated_stream": false,
+          "unreadable": null,
+          "decoded_bytes": null,
+          "first_recv_ns": 1795942810093868994,
+          "last_recv_ns": 1795944000093868994,
+          "payload_sha256": null,
+          "expected_timing": null
+        },
+        "vesc3_velocity": {
+          "files": [
+            "vesc3_velocity.backup.yaml",
+            "vesc3_velocity.yaml"
+          ],
+          "picked": "vesc3_velocity.yaml",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v3",
+          "type_name": "Int32",
+          "full_type": "std_msgs/Int32",
+          "start_ns": 1795942800093868994,
+          "records_written": 1200,
+          "records_read": 1200,
+          "records_kept": 1200,
+          "cut_tail": false,
+          "truncated_stream": false,
+          "unreadable": null,
+          "decoded_bytes": null,
+          "first_recv_ns": 1795942801093868994,
+          "last_recv_ns": 1795944000093868994,
+          "payload_sha256": null,
+          "expected_timing": null
+        },
+        "vesc4_current": {
+          "files": [
+            "vesc4_current.backup.yaml",
+            "vesc4_current.yaml"
+          ],
+          "picked": "vesc4_current.yaml",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v3",
+          "type_name": "Float32",
+          "full_type": "std_msgs/Float32",
+          "start_ns": 1795942800093868994,
+          "records_written": 2400,
+          "records_read": 2400,
+          "records_kept": 2400,
+          "cut_tail": false,
+          "truncated_stream": false,
+          "unreadable": null,
+          "decoded_bytes": null,
+          "first_recv_ns": 1795942800593868994,
+          "last_recv_ns": 1795944000093868994,
+          "payload_sha256": null,
+          "expected_timing": null
+        },
+        "vesc4_temperature": {
+          "files": [
+            "vesc4_temperature.backup.yaml",
+            "vesc4_temperature.yaml"
+          ],
+          "picked": "vesc4_temperature.yaml",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v3",
+          "type_name": "Float32",
+          "full_type": "std_msgs/Float32",
+          "start_ns": 1795942800093868994,
+          "records_written": 120,
+          "records_read": 120,
+          "records_kept": 120,
+          "cut_tail": false,
+          "truncated_stream": false,
+          "unreadable": null,
+          "decoded_bytes": null,
+          "first_recv_ns": 1795942810093868994,
+          "last_recv_ns": 1795944000093868994,
+          "payload_sha256": null,
+          "expected_timing": null
+        },
+        "vesc4_velocity": {
+          "files": [
+            "vesc4_velocity.backup.yaml",
+            "vesc4_velocity.yaml"
+          ],
+          "picked": "vesc4_velocity.yaml",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v3",
+          "type_name": "Int32",
+          "full_type": "std_msgs/Int32",
+          "start_ns": 1795942800093868994,
+          "records_written": 1200,
+          "records_read": 1200,
+          "records_kept": 1200,
+          "cut_tail": false,
+          "truncated_stream": false,
+          "unreadable": null,
+          "decoded_bytes": null,
+          "first_recv_ns": 1795942801093868994,
+          "last_recv_ns": 1795944000093868994,
+          "payload_sha256": null,
+          "expected_timing": null
+        },
+        "vescs_enabled": {
+          "files": [
+            "vescs_enabled.backup.yaml",
+            "vescs_enabled.yaml"
+          ],
+          "picked": "vescs_enabled.yaml",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v3",
+          "type_name": "UInt16MultiArray",
+          "full_type": "std_msgs/UInt16MultiArray",
+          "start_ns": 1795942800093868994,
+          "records_written": 1,
+          "records_read": 1,
+          "records_kept": 1,
+          "cut_tail": false,
+          "truncated_stream": false,
+          "unreadable": null,
+          "decoded_bytes": null,
+          "first_recv_ns": 1795942800193868994,
+          "last_recv_ns": 1795942800193868994,
+          "payload_sha256": null,
+          "expected_timing": null
+        },
+        "warnings_counter": {
+          "files": [
+            "warnings_counter.backup.yaml",
+            "warnings_counter.yaml"
+          ],
+          "picked": "warnings_counter.yaml",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v3",
+          "type_name": "UInt16",
+          "full_type": "std_msgs/UInt16",
+          "start_ns": 1795942800093868994,
+          "records_written": 26,
+          "records_read": 26,
+          "records_kept": 26,
+          "cut_tail": false,
+          "truncated_stream": false,
+          "unreadable": null,
+          "decoded_bytes": null,
+          "first_recv_ns": 1795942800193868994,
+          "last_recv_ns": 1795943258393868994,
+          "payload_sha256": null,
+          "expected_timing": null
+        }
+      }
+    }
+  }
+}

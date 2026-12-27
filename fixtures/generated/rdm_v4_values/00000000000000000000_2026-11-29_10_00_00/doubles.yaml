@@ -1,0 +1,47 @@
+data:
+  start_timestamp: 1795942800092053526
+  type: "Doubles"
+  format_version: 4
+  messages:
+  - timestamp: 1795942801092053526
+    message:
+      third: 0.3333333333333333
+      sum: 0.30000000000000004
+      fixed_wins_tie: 10000.0
+      smallest: 5e-324
+      whole: 100.0
+      largest: 1.7976931348623157e+308
+      negative_zero: -0.0
+      big: 1e+21
+      mid: -2.5
+      zero: 0.0
+      small: 1e-07
+      exponent_wins: 1e+05
+  - timestamp: 1795942802092053526
+    message:
+      third: 0.3333333333333333
+      sum: 0.1
+      fixed_wins_tie: 10000.0
+      smallest: 5e-324
+      whole: 3.0
+      largest: 1.7976931348623157e+308
+      negative_zero: -0.0
+      big: 1e+22
+      mid: 123456.789
+      zero: 0.0
+      small: -1e-07
+      exponent_wins: 1e+05
+  - timestamp: 1795942803092053526
+    message:
+      third: 0.3333333333333333
+      sum: 0.30000000000000004
+      fixed_wins_tie: 10000.0
+      smallest: 5e-324
+      whole: 1.0
+      largest: 1.7976931348623157e+308
+      negative_zero: -0.0
+      big: -1e+21
+      mid: 0.000123
+      zero: 0.0
+      small: 1.5e-10
+      exponent_wins: 1e+05

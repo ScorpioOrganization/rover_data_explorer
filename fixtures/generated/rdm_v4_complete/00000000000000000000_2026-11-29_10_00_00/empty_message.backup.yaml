@@ -1,0 +1,14 @@
+data:
+  start_timestamp: 1795942800011757884
+  type: "Empty"
+  format_version: 4
+  messages:
+  - timestamp: 1795942801011757884
+    message:
+      structure_needs_at_least_one_member: 0
+  - timestamp: 1795942802011757884
+    message:
+      structure_needs_at_least_one_member: 0
+  - timestamp: 1795942803011757884
+    message:
+      structure_needs_at_least_one_member: 0

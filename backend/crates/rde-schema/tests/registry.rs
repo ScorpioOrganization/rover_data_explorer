@@ -330,6 +330,10 @@ fn resolve_manifest_wins() {
 }
 
 #[test]
+#[cfg_attr(
+    not(has_scorpio),
+    ignore = "needs the scorpio_interfaces definitions, see docs/schemas.md"
+)]
 fn enum_labels_prefix_rule() {
     let reg = vendored();
     let l = |v: &[(i64, &str)]| {

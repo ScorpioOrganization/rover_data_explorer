@@ -84,18 +84,18 @@ Runs in this order and stops at the first failing step. It ends with `check: OK`
 1. `scripts/check_paths.sh` (path rule)
 2. `scripts/check_fixture_sizes.sh` (fixture size rule)
 3. `scripts/check_prose.sh` (prose rule)
-5. `shellcheck` over `dev`, `run.sh`, `docker/*.sh`, `docker/measure/*.sh`, `scripts/*.sh`, `tests/**/*.sh`, `fixtures/golden/tools/*.sh`, `tools/*.sh`
+4. `shellcheck` over `dev`, `run.sh`, `docker/*.sh`, `docker/measure/*.sh`, `scripts/*.sh`, `tests/**/*.sh`, `tools/*.sh`
    (those that exist)
    `actionlint` over `.github/workflows` (skipped with `skip: .github/workflows missing` when it
    does not exist), see "CI"
-6. If `backend/Cargo.toml` exists: `cargo fmt --all --check`,
+5. If `backend/Cargo.toml` exists: `cargo fmt --all --check`,
    `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`; otherwise it
    prints `skip: backend/Cargo.toml missing`
-7. If `frontend/package.json` exists: `pnpm install --frozen-lockfile`, `pnpm lint`,
+6. If `frontend/package.json` exists: `pnpm install --frozen-lockfile`, `pnpm lint`,
    `pnpm typecheck`, `pnpm format:check`, `pnpm test`; otherwise it prints
    `skip: frontend/package.json missing`
-8. Every `tests/scripts/*_test.sh` (tests of the scripts above, of `.gitattributes` and of `./dev`)
-9. `tests/run/run_sh_test.sh` (tests of `run.sh` with a stub `docker`; the `run.ps1` test needs
+7. Every `tests/scripts/*_test.sh` (tests of the scripts above, of `.gitattributes` and of `./dev`)
+8. `tests/run/run_sh_test.sh` (tests of `run.sh` with a stub `docker`; the `run.ps1` test needs
    PowerShell and runs in CI, see "CI")
 
 All steps run in the dev containers. To run only the script tests:
@@ -268,7 +268,7 @@ Playwright `@playwright/test` (in `frontend/package.json`) and the image
 | `CI` | environment of `docker/compose.e2e.yml` (GitHub Actions sets it) | Non empty: a `test.only` left in a spec fails the run. | empty |
 | `GIT_REV` | environment of `docker/compose.e2e.yml`, set by `./docker/e2e.sh` | Commit written to the image label `rde.git_rev`. | `unknown` |
 | `RDE_E2E_IMAGE` | environment of `docker/compose.e2e.yml` | Tag of the image that is built and run. Set it (and `COMPOSE_PROJECT_NAME`) when two checkouts run the tests at once. | `rde:e2e` |
-| `RDE_E2E_5H=<dir>` | environment of `./docker/e2e.sh` | The `--out` directory of `rde-fixtures voxels-5h`. Adds `docker/compose.e2e-5h.yml`: the session at `/data/voxels_5h` and a cache on disk instead of the tmpfs. Without it `scene3d_memory_5h.spec.ts` is skipped and prints why ([measurements.md](measurements.md), "3D scene, 5 h synthetic"). | not set |
+| `RDE_E2E_5H=<dir>` | environment of `./docker/e2e.sh` | The `--out` directory of `rde-fixtures voxels-5h`. Adds `docker/compose.e2e-5h.yml`: the session at `/data/voxels_5h` and a cache on disk instead of the tmpfs. Without it `scene3d_memory_5h.spec.ts` is skipped and prints why. | not set |
 | `RDE_E2E_5H_CACHE=<dir>` | environment of `./docker/e2e.sh` | The cache of that run. It is kept, so a second run ingests nothing; delete it when done. | `<RDE_E2E_5H>-cache` |
 
 ### Translations and the literal string rule

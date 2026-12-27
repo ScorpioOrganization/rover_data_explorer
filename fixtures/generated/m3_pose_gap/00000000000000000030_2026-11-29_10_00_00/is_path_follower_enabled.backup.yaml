@@ -1,0 +1,13 @@
+data:
+  start_timestamp: 1795942800070656146
+  type: "Bool"
+  messages:
+  - timestamp: 1795942800070656146
+    message:
+      data: true
+  - timestamp: 1795942820070656146
+    message:
+      data: false
+  - timestamp: 1795942830070656146
+    message:
+      data: true

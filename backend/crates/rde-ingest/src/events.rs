@@ -1,5 +1,5 @@
 //! Events of a session: state bands, counter steps, silent gaps and voxel breaks, written to
-//! `events.parquet` (interfaces.md "rde-ingest").
+//! `events.parquet`.
 
 use std::collections::{BTreeMap, HashMap};
 use std::fs::File;

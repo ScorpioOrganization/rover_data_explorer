@@ -1,0 +1,29 @@
+data:
+  start_timestamp: 1795942800092053526
+  type: "Integers"
+  format_version: 4
+  messages:
+  - timestamp: 1795942801092053526
+    message:
+      count: 100
+      signed_min: -9223372036854775808
+      minus_one: -1
+      unsigned_max: 18446744073709551615
+      three: 3
+      zero: 0
+  - timestamp: 1795942802092053526
+    message:
+      count: 100
+      signed_min: -7
+      minus_one: -1
+      unsigned_max: 7
+      three: 3
+      zero: 0
+  - timestamp: 1795942803092053526
+    message:
+      count: 100
+      signed_min: -9223372036854775808
+      minus_one: -1
+      unsigned_max: 18446744073709551615
+      three: 3
+      zero: 0

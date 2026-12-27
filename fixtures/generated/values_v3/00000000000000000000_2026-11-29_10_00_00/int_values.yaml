@@ -1,0 +1,25 @@
+data:
+  start_timestamp: 1795942800078585727
+  type: "IntValues"
+  messages:
+  - timestamp: 1795942801078585727
+    message:
+      zero: 0
+      minus_one: -1
+      unsigned_max: 18446744073709551615
+      signed_max: 9223372036854775807
+      signed_min: -9223372036854775808
+  - timestamp: 1795942802078585727
+    message:
+      zero: 0
+      minus_one: -1
+      unsigned_max: 7
+      signed_max: 9223372036854775807
+      signed_min: -7
+  - timestamp: 1795942803078585727
+    message:
+      zero: 0
+      minus_one: -1
+      unsigned_max: 18446744073709551615
+      signed_max: 9223372036854775807
+      signed_min: -9223372036854775808

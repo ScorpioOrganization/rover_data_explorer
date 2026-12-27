@@ -1,0 +1,32 @@
+data:
+  start_timestamp: 1795942800092053526
+  type: "SpecialFloats"
+  format_version: 4
+  messages:
+  - timestamp: 1795942801092053526
+    message:
+      not_a_number: .nan
+      infinity: .inf
+      negative_nan: .nan
+      single_negative_infinity: -.inf
+      single_infinity: .inf
+      negative_infinity: -.inf
+      single_nan: .nan
+  - timestamp: 1795942802092053526
+    message:
+      not_a_number: .nan
+      infinity: .inf
+      negative_nan: .nan
+      single_negative_infinity: -.inf
+      single_infinity: .inf
+      negative_infinity: -.inf
+      single_nan: .nan
+  - timestamp: 1795942803092053526
+    message:
+      not_a_number: .nan
+      infinity: .inf
+      negative_nan: .nan
+      single_negative_infinity: -.inf
+      single_infinity: .inf
+      negative_infinity: -.inf
+      single_nan: .nan

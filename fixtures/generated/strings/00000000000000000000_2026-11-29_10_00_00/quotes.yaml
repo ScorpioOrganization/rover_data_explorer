@@ -1,0 +1,31 @@
+data:
+  start_timestamp: 1795942800089537933
+  type: "Quotes"
+  messages:
+  - timestamp: 1795942801089537933
+    message:
+      lone: """
+      inner: "say "hi" now"
+      nested:
+        text: "say "hi" now"
+        count: 1
+      trailing: "abc""
+      empty: ""
+  - timestamp: 1795942802089537933
+    message:
+      lone: """"
+      inner: "he said "no" and "yes""
+      nested:
+        text: "he said "no" and "yes""
+        count: 1
+      trailing: "x"y""
+      empty: ""
+  - timestamp: 1795942803089537933
+    message:
+      lone: """
+      inner: "say "hi" now"
+      nested:
+        text: "say "hi" now"
+        count: 1
+      trailing: "abc""
+      empty: ""

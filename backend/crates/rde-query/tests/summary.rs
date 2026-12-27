@@ -104,6 +104,10 @@ fn summary_numeric_default_stats() {
 }
 
 #[test]
+#[cfg_attr(
+    not(has_scorpio),
+    ignore = "needs the scorpio_interfaces definitions, see docs/schemas.md"
+)]
 fn summary_time_in_state_on_change() {
     let q = open_fixture("m3_pose_gap");
     let b = q
@@ -159,6 +163,10 @@ fn summary_aggregate_selects_one_stat() {
 }
 
 #[test]
+#[cfg_attr(
+    not(has_scorpio),
+    ignore = "needs the scorpio_interfaces definitions, see docs/schemas.md"
+)]
 fn summary_respects_only_condition() {
     let q = open_fixture("m3_pose_gap");
     // [10, 50) and [130, 170)
@@ -192,6 +200,10 @@ fn summary_unknown_field_is_listed_not_error() {
 }
 
 #[test]
+#[cfg_attr(
+    not(has_scorpio),
+    ignore = "needs the scorpio_interfaces definitions, see docs/schemas.md"
+)]
 fn a_state_from_before_the_window_counts_from_its_start() {
     let q = open_fixture("m3_pose_gap");
     // EXECUTE since 10 s, CANCEL from 50 s; no sample in the first part.

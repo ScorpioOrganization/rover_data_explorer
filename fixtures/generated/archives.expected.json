@@ -1,0 +1,391 @@
+{
+  "case": "archives",
+  "generator_version": 1,
+  "sessions": {
+    "00000000000000000000_2026-11-29_10_00_00.tar.xz": {
+      "kind": "tar_xz",
+      "listed": true,
+      "source_warnings": [],
+      "top_dir": "00000000000000000000_2026-11-29_10_00_00",
+      "files": [
+        {
+          "path": "a_rather_long_recorder_entry_name_that_pushes_the_tar_path_above_one_hundred_bytes.backup.yaml.zst",
+          "size_bytes": 456
+        },
+        {
+          "path": "a_rather_long_recorder_entry_name_that_pushes_the_tar_path_above_one_hundred_bytes.yaml.zst",
+          "size_bytes": 456
+        },
+        {
+          "path": "errors_counter.backup.yaml.zst",
+          "size_bytes": 166
+        },
+        {
+          "path": "errors_counter.yaml.zst",
+          "size_bytes": 166
+        },
+        {
+          "path": "robot_pose.backup.yaml.zst",
+          "size_bytes": 445
+        },
+        {
+          "path": "robot_pose.yaml.zst",
+          "size_bytes": 445
+        }
+      ],
+      "entries": {
+        "a_rather_long_recorder_entry_name_that_pushes_the_tar_path_above_one_hundred_bytes": {
+          "files": [
+            "a_rather_long_recorder_entry_name_that_pushes_the_tar_path_above_one_hundred_bytes.backup.yaml.zst",
+            "a_rather_long_recorder_entry_name_that_pushes_the_tar_path_above_one_hundred_bytes.yaml.zst"
+          ],
+          "picked": "a_rather_long_recorder_entry_name_that_pushes_the_tar_path_above_one_hundred_bytes.yaml.zst",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v3",
+          "type_name": "PoseStamped",
+          "full_type": "geometry_msgs/PoseStamped",
+          "start_ns": 1795942800086734233,
+          "records_written": 4,
+          "records_read": 4,
+          "records_kept": 4,
+          "cut_tail": false,
+          "truncated_stream": false,
+          "unreadable": null,
+          "decoded_bytes": 1524,
+          "first_recv_ns": 1795942801086734233,
+          "last_recv_ns": 1795942804086734233,
+          "payload_sha256": null,
+          "expected_timing": null
+        },
+        "errors_counter": {
+          "files": [
+            "errors_counter.backup.yaml.zst",
+            "errors_counter.yaml.zst"
+          ],
+          "picked": "errors_counter.yaml.zst",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v3",
+          "type_name": "UInt16",
+          "full_type": "std_msgs/UInt16",
+          "start_ns": 1795942800086734233,
+          "records_written": 4,
+          "records_read": 4,
+          "records_kept": 4,
+          "cut_tail": false,
+          "truncated_stream": false,
+          "unreadable": null,
+          "decoded_bytes": 322,
+          "first_recv_ns": 1795942801086734233,
+          "last_recv_ns": 1795942804086734233,
+          "payload_sha256": null,
+          "expected_timing": null
+        },
+        "robot_pose": {
+          "files": [
+            "robot_pose.backup.yaml.zst",
+            "robot_pose.yaml.zst"
+          ],
+          "picked": "robot_pose.yaml.zst",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v3",
+          "type_name": "PoseStamped",
+          "full_type": "geometry_msgs/PoseStamped",
+          "start_ns": 1795942800086734233,
+          "records_written": 4,
+          "records_read": 4,
+          "records_kept": 4,
+          "cut_tail": false,
+          "truncated_stream": false,
+          "unreadable": null,
+          "decoded_bytes": 1524,
+          "first_recv_ns": 1795942801086734233,
+          "last_recv_ns": 1795942804086734233,
+          "payload_sha256": null,
+          "expected_timing": null
+        }
+      }
+    },
+    "00000000000000000001_2026-11-29_10_00_00": {
+      "kind": "dir",
+      "listed": false,
+      "source_warnings": [],
+      "files": [
+        {
+          "path": "errors_counter.backup.yaml",
+          "size_bytes": 322
+        },
+        {
+          "path": "errors_counter.yaml",
+          "size_bytes": 322
+        },
+        {
+          "path": "robot_pose.backup.yaml",
+          "size_bytes": 1523
+        },
+        {
+          "path": "robot_pose.yaml",
+          "size_bytes": 1523
+        }
+      ],
+      "entries": {}
+    },
+    "00000000000000000001_2026-11-29_10_00_00.tar.xz": {
+      "kind": "tar_xz",
+      "listed": true,
+      "source_warnings": [
+        "leftover_directory"
+      ],
+      "top_dir": "00000000000000000001_2026-11-29_10_00_00",
+      "files": [
+        {
+          "path": "errors_counter.backup.yaml",
+          "size_bytes": 322
+        },
+        {
+          "path": "errors_counter.yaml",
+          "size_bytes": 322
+        },
+        {
+          "path": "robot_pose.backup.yaml",
+          "size_bytes": 1523
+        },
+        {
+          "path": "robot_pose.yaml",
+          "size_bytes": 1523
+        }
+      ],
+      "entries": {
+        "errors_counter": {
+          "files": [
+            "errors_counter.backup.yaml",
+            "errors_counter.yaml"
+          ],
+          "picked": "errors_counter.yaml",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v3",
+          "type_name": "UInt16",
+          "full_type": "std_msgs/UInt16",
+          "start_ns": 1795942800086734233,
+          "records_written": 4,
+          "records_read": 4,
+          "records_kept": 4,
+          "cut_tail": false,
+          "truncated_stream": false,
+          "unreadable": null,
+          "decoded_bytes": null,
+          "first_recv_ns": 1795942801086734233,
+          "last_recv_ns": 1795942804086734233,
+          "payload_sha256": null,
+          "expected_timing": null
+        },
+        "robot_pose": {
+          "files": [
+            "robot_pose.backup.yaml",
+            "robot_pose.yaml"
+          ],
+          "picked": "robot_pose.yaml",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v3",
+          "type_name": "PoseStamped",
+          "full_type": "geometry_msgs/PoseStamped",
+          "start_ns": 1795942800086734233,
+          "records_written": 4,
+          "records_read": 4,
+          "records_kept": 4,
+          "cut_tail": false,
+          "truncated_stream": false,
+          "unreadable": null,
+          "decoded_bytes": null,
+          "first_recv_ns": 1795942801086734233,
+          "last_recv_ns": 1795942804086734233,
+          "payload_sha256": null,
+          "expected_timing": null
+        }
+      }
+    },
+    "00000000000000000001_2026-11-29_10_00_00.tar.xz.partial": {
+      "kind": "tar_xz",
+      "listed": false,
+      "source_warnings": [],
+      "top_dir": "00000000000000000001_2026-11-29_10_00_00",
+      "files": [],
+      "entries": {}
+    },
+    "00000000000000000002_2026-11-29_10_00_00.tar.xz.partial": {
+      "kind": "tar_xz",
+      "listed": false,
+      "source_warnings": [],
+      "top_dir": "00000000000000000002_2026-11-29_10_00_00",
+      "files": [],
+      "entries": {}
+    },
+    "00000000000000000003_2026-11-29_10_00_00.deleting": {
+      "kind": "dir",
+      "listed": false,
+      "source_warnings": [],
+      "files": [
+        {
+          "path": "robot_pose.backup.yaml",
+          "size_bytes": 1523
+        },
+        {
+          "path": "robot_pose.yaml",
+          "size_bytes": 1523
+        }
+      ],
+      "entries": {}
+    },
+    "00000000000000000004_2026-11-29_10_00_00": {
+      "kind": "dir",
+      "listed": true,
+      "source_warnings": [],
+      "files": [
+        {
+          "path": "errors_counter.backup.yaml",
+          "size_bytes": 322
+        },
+        {
+          "path": "errors_counter.yaml",
+          "size_bytes": 322
+        },
+        {
+          "path": "robot_pose.backup.yaml",
+          "size_bytes": 1524
+        },
+        {
+          "path": "robot_pose.yaml",
+          "size_bytes": 1524
+        }
+      ],
+      "entries": {
+        "errors_counter": {
+          "files": [
+            "errors_counter.backup.yaml",
+            "errors_counter.yaml"
+          ],
+          "picked": "errors_counter.yaml",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v3",
+          "type_name": "UInt16",
+          "full_type": "std_msgs/UInt16",
+          "start_ns": 1795942800086734233,
+          "records_written": 4,
+          "records_read": 4,
+          "records_kept": 4,
+          "cut_tail": false,
+          "truncated_stream": false,
+          "unreadable": null,
+          "decoded_bytes": null,
+          "first_recv_ns": 1795942801086734233,
+          "last_recv_ns": 1795942804086734233,
+          "payload_sha256": null,
+          "expected_timing": null
+        },
+        "robot_pose": {
+          "files": [
+            "robot_pose.backup.yaml",
+            "robot_pose.yaml"
+          ],
+          "picked": "robot_pose.yaml",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v3",
+          "type_name": "PoseStamped",
+          "full_type": "geometry_msgs/PoseStamped",
+          "start_ns": 1795942800086734233,
+          "records_written": 4,
+          "records_read": 4,
+          "records_kept": 4,
+          "cut_tail": false,
+          "truncated_stream": false,
+          "unreadable": null,
+          "decoded_bytes": null,
+          "first_recv_ns": 1795942801086734233,
+          "last_recv_ns": 1795942804086734233,
+          "payload_sha256": null,
+          "expected_timing": null
+        }
+      }
+    },
+    "00000000000000000005_2026-11-29_10_00_00.tar.xz": {
+      "kind": "tar_xz",
+      "listed": true,
+      "source_warnings": [],
+      "top_dir": "00000000000000000005_2026-11-29_10:00:00",
+      "files": [
+        {
+          "path": "errors_counter.backup.yaml",
+          "size_bytes": 322
+        },
+        {
+          "path": "errors_counter.yaml",
+          "size_bytes": 322
+        },
+        {
+          "path": "robot_pose.backup.yaml",
+          "size_bytes": 1523
+        },
+        {
+          "path": "robot_pose.yaml",
+          "size_bytes": 1523
+        }
+      ],
+      "entries": {
+        "errors_counter": {
+          "files": [
+            "errors_counter.backup.yaml",
+            "errors_counter.yaml"
+          ],
+          "picked": "errors_counter.yaml",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v3",
+          "type_name": "UInt16",
+          "full_type": "std_msgs/UInt16",
+          "start_ns": 1795942800086734233,
+          "records_written": 4,
+          "records_read": 4,
+          "records_kept": 4,
+          "cut_tail": false,
+          "truncated_stream": false,
+          "unreadable": null,
+          "decoded_bytes": null,
+          "first_recv_ns": 1795942801086734233,
+          "last_recv_ns": 1795942804086734233,
+          "payload_sha256": null,
+          "expected_timing": null
+        },
+        "robot_pose": {
+          "files": [
+            "robot_pose.backup.yaml",
+            "robot_pose.yaml"
+          ],
+          "picked": "robot_pose.yaml",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v3",
+          "type_name": "PoseStamped",
+          "full_type": "geometry_msgs/PoseStamped",
+          "start_ns": 1795942800086734233,
+          "records_written": 4,
+          "records_read": 4,
+          "records_kept": 4,
+          "cut_tail": false,
+          "truncated_stream": false,
+          "unreadable": null,
+          "decoded_bytes": null,
+          "first_recv_ns": 1795942801086734233,
+          "last_recv_ns": 1795942804086734233,
+          "payload_sha256": null,
+          "expected_timing": null
+        }
+      }
+    }
+  }
+}

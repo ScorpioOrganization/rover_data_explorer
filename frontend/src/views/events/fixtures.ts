@@ -1,5 +1,5 @@
 // Test data of the events view: the test session plus a warnings counter and a bool topic, and
-// Events results (interfaces.md "Query result layouts") as the server sends them. Used by tests only.
+// Events results as the server sends them. Used by tests only.
 import type { Table } from "apache-arrow";
 import type { SessionSchema } from "../../model/generated/SessionSchema";
 import type { TopicInfo } from "../../model/generated/TopicInfo";

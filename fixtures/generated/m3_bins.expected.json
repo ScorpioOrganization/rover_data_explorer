@@ -1,0 +1,79 @@
+{
+  "case": "m3_bins",
+  "generator_version": 1,
+  "sessions": {
+    "00000000000000000031_2026-11-29_11_00_00": {
+      "kind": "dir",
+      "listed": true,
+      "source_warnings": [],
+      "files": [
+        {
+          "path": "autonomy_manager_state.backup.yaml",
+          "size_bytes": 466
+        },
+        {
+          "path": "autonomy_manager_state.yaml",
+          "size_bytes": 466
+        },
+        {
+          "path": "probe.backup.yaml",
+          "size_bytes": 697
+        },
+        {
+          "path": "probe.yaml",
+          "size_bytes": 697
+        }
+      ],
+      "entries": {
+        "autonomy_manager_state": {
+          "files": [
+            "autonomy_manager_state.backup.yaml",
+            "autonomy_manager_state.yaml"
+          ],
+          "picked": "autonomy_manager_state.yaml",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v3",
+          "type_name": "AutonomyManagerState",
+          "full_type": "scorpio_interfaces/AutonomyManagerState",
+          "start_ns": 1795946400009949281,
+          "records_written": 6,
+          "records_read": 6,
+          "records_kept": 6,
+          "cut_tail": false,
+          "truncated_stream": false,
+          "unreadable": null,
+          "decoded_bytes": null,
+          "first_recv_ns": 1795946400009949281,
+          "last_recv_ns": 1795946405009949281,
+          "payload_sha256": null,
+          "expected_timing": null
+        },
+        "probe": {
+          "files": [
+            "probe.backup.yaml",
+            "probe.yaml"
+          ],
+          "picked": "probe.yaml",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v3",
+          "type_name": "Probe",
+          "full_type": "rde_test_msgs/Probe",
+          "start_ns": 1795946400009949281,
+          "records_written": 6,
+          "records_read": 6,
+          "records_kept": 6,
+          "cut_tail": false,
+          "truncated_stream": false,
+          "unreadable": null,
+          "decoded_bytes": null,
+          "first_recv_ns": 1795946400009949281,
+          "last_recv_ns": 1795946405009949281,
+          "payload_sha256": null,
+          "expected_timing": null
+        }
+      }
+    }
+  }
+}

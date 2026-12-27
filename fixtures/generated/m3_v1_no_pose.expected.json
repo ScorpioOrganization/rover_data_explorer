@@ -1,0 +1,143 @@
+{
+  "case": "m3_v1_no_pose",
+  "generator_version": 1,
+  "sessions": {
+    "00000000000000000032_2026-03-21_23_20_39": {
+      "kind": "dir",
+      "listed": true,
+      "source_warnings": [],
+      "files": [
+        {
+          "path": "errors_counter.backup.yaml",
+          "size_bytes": 181
+        },
+        {
+          "path": "errors_counter.yaml",
+          "size_bytes": 181
+        },
+        {
+          "path": "machine_resources.backup.yaml",
+          "size_bytes": 3039
+        },
+        {
+          "path": "machine_resources.yaml",
+          "size_bytes": 3039
+        },
+        {
+          "path": "routerboard_base_link_2_4ghz.backup.yaml",
+          "size_bytes": 3277
+        },
+        {
+          "path": "routerboard_base_link_2_4ghz.yaml",
+          "size_bytes": 3277
+        },
+        {
+          "path": "vesc1_current.backup.yaml",
+          "size_bytes": 2857
+        },
+        {
+          "path": "vesc1_current.yaml",
+          "size_bytes": 2857
+        }
+      ],
+      "entries": {
+        "errors_counter": {
+          "files": [
+            "errors_counter.backup.yaml",
+            "errors_counter.yaml"
+          ],
+          "picked": "errors_counter.yaml",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v1",
+          "type_name": null,
+          "full_type": "std_msgs/UInt16",
+          "start_ns": 1774131639031083576,
+          "records_written": 2,
+          "records_read": 2,
+          "records_kept": 2,
+          "cut_tail": false,
+          "truncated_stream": false,
+          "unreadable": null,
+          "decoded_bytes": null,
+          "first_recv_ns": 1774131639031083576,
+          "last_recv_ns": 1774131651031083576,
+          "payload_sha256": null,
+          "expected_timing": null
+        },
+        "machine_resources": {
+          "files": [
+            "machine_resources.backup.yaml",
+            "machine_resources.yaml"
+          ],
+          "picked": "machine_resources.yaml",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v1",
+          "type_name": null,
+          "full_type": "scorpio_interfaces/MachineResources",
+          "start_ns": 1774131639031083576,
+          "records_written": 7,
+          "records_read": 7,
+          "records_kept": 7,
+          "cut_tail": false,
+          "truncated_stream": false,
+          "unreadable": null,
+          "decoded_bytes": null,
+          "first_recv_ns": 1774131639031083576,
+          "last_recv_ns": 1774131657031083576,
+          "payload_sha256": null,
+          "expected_timing": null
+        },
+        "routerboard_base_link_2_4ghz": {
+          "files": [
+            "routerboard_base_link_2_4ghz.backup.yaml",
+            "routerboard_base_link_2_4ghz.yaml"
+          ],
+          "picked": "routerboard_base_link_2_4ghz.yaml",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v1",
+          "type_name": null,
+          "full_type": "scorpio_interfaces/RouterboardLink",
+          "start_ns": 1774131639031083576,
+          "records_written": 7,
+          "records_read": 7,
+          "records_kept": 7,
+          "cut_tail": false,
+          "truncated_stream": false,
+          "unreadable": null,
+          "decoded_bytes": null,
+          "first_recv_ns": 1774131639031083576,
+          "last_recv_ns": 1774131657031083576,
+          "payload_sha256": null,
+          "expected_timing": null
+        },
+        "vesc1_current": {
+          "files": [
+            "vesc1_current.backup.yaml",
+            "vesc1_current.yaml"
+          ],
+          "picked": "vesc1_current.yaml",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v1",
+          "type_name": null,
+          "full_type": "std_msgs/Float32",
+          "start_ns": 1774131639031083576,
+          "records_written": 40,
+          "records_read": 40,
+          "records_kept": 40,
+          "cut_tail": false,
+          "truncated_stream": false,
+          "unreadable": null,
+          "decoded_bytes": null,
+          "first_recv_ns": 1774131639031083576,
+          "last_recv_ns": 1774131658531083576,
+          "payload_sha256": null,
+          "expected_timing": null
+        }
+      }
+    }
+  }
+}

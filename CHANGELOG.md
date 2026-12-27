@@ -117,7 +117,7 @@ Not measured or tried on real hardware:
 - A voxel recording of the driving rover. The 5 hour numbers below come from a synthetic history;
   the size of a real map and the load of the recording on the Orin are open.
 - The small profile on a Raspberry Pi 5; the procedure is in
-  [docs/measurements.md](docs/measurements.md).
+  the measurement notes of that release.
 
 Still there from 0.2:
 
@@ -135,7 +135,7 @@ Still there from 0.2:
 ### Performance
 
 A synthetic 5 hour voxel history (9.8 million voxels of 0.02 m at the end) on a loaded laptop with
-software rendering (`docs/measurements.md`, "3D scene, 5 h synthetic"):
+software rendering (3D scene, 5 h synthetic):
 
 | What | Measured | Target |
 |---|---|---|
@@ -326,7 +326,7 @@ live in the cache folder, so do not delete it.
 - Exported images of a map have no scale bar.
 - Not in 0.2: the 3D scene and the voxel coverage of Blind spots (version 0.3).
 - The small profile was not checked on a Raspberry Pi 5; the procedure is in
-  [docs/measurements.md](docs/measurements.md).
+  the measurement notes of that release.
 - List fields: the field picker of a shelf adds only element `[0]`; the data tree has a box for the
   element. Fields of a list nested in a list are not queryable.
 - Autonomy run shows no goals and no path follower state on the sample session, which has neither.
@@ -340,7 +340,7 @@ live in the cache folder, so do not delete it.
 ### Performance
 
 On the same laptop and generated 5 hour session as 0.1.0, slowest of five runs
-(`docs/measurements.md`):
+(measured then):
 
 | What | Measured | Target |
 |---|---|---|
@@ -415,7 +415,7 @@ conditions.
 
 ### Performance
 
-Measured by task M2.8 (`docs/measurements.md`, "Query benchmark (M2)") on a generated 5 hour
+Measured by task M2.8 (query benchmark) on a generated 5 hour
 session (59 entries, 931,069 records, 274 MB) on a laptop with a 12th Gen Intel Core i5-1240P
 (12 cores, 16 threads), 16 GB RAM and an NVMe disk, `default` profile, slowest of two runs:
 

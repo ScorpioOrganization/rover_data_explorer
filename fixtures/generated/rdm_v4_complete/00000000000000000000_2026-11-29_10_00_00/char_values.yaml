@@ -1,0 +1,23 @@
+data:
+  start_timestamp: 1795942800011757884
+  type: "CharValues"
+  format_version: 4
+  messages:
+  - timestamp: 1795942801011757884
+    message:
+      letter: 0x41
+      octet: 0xff
+      zero: 0
+      delete: 0x7f
+  - timestamp: 1795942802011757884
+    message:
+      letter: 0x5a
+      octet: 0xff
+      zero: 0
+      delete: 0x7f
+  - timestamp: 1795942803011757884
+    message:
+      letter: 0x20
+      octet: 0xff
+      zero: 0
+      delete: 0x7f

@@ -2,7 +2,7 @@
 # (the recorder config, revision 0000000, 59 entries). `rde-fixtures
 # long-session` writes a session from it (src/long.rs); M0.10 calibrates the numbers.
 #
-# Calibration (M0.10, docs/measurements.md): periods of the entries that have records in local
+# Calibration (M0.10): periods of the entries that have records in local
 # session 0 (2026-03-21, 632 s) are taken from that session and carry a "# measured" line; every
 # entry with no record in any local session carries "# not measured" and keeps the config values.
 # The calibration is provisional until the simulation session of M0.9 exists. The local sessions are

@@ -1,4 +1,4 @@
-// The rows of a summary result (interfaces.md "Query result layouts") as
+// The rows of a summary result as
 // one tile per Y field.
 import type { Table } from "apache-arrow";
 import i18n from "../../i18n";

@@ -1,0 +1,16 @@
+data:
+  start_timestamp: 1795946400015718792
+  type: "AutonomyManagerState"
+  messages:
+  - timestamp: 1795946430015718792
+    message:
+      state: 1
+  - timestamp: 1795946580015718792
+    message:
+      state: 2
+  - timestamp: 1795946640015718792
+    message:
+      state: 1
+  - timestamp: 1795946940015718792
+    message:
+      state: 4

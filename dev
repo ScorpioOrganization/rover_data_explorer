@@ -96,7 +96,7 @@ step() {
 SHELLCHECK_SNIPPET='
 shopt -s nullglob globstar
 files=()
-for f in dev run.sh docker/*.sh docker/measure/*.sh scripts/*.sh tests/**/*.sh fixtures/golden/tools/*.sh tools/*.sh; do
+for f in dev run.sh docker/*.sh docker/measure/*.sh scripts/*.sh tests/**/*.sh tools/*.sh; do
   if [ -f "$f" ]; then files+=("$f"); fi
 done
 shellcheck -x -P SCRIPTDIR "${files[@]}"

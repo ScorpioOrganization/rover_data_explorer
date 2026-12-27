@@ -1,5 +1,5 @@
-//! The golden v4 session: recorded by the real recorder in the Gazebo simulation
-//! (fixtures/golden/README.md), with r3v and its voxel recording stream.
+//! The golden v4 session: recorded by the real recorder in simulation, with its voxel stream. It
+//! is not in the repository (docs/fixtures.md "Real data").
 
 use std::fs::File;
 use std::path::{Path, PathBuf};
@@ -16,9 +16,6 @@ use rde_ingest::{
 use rde_model::{SessionSchema, TopicInfo};
 use rde_schema::{Registry, ResolvedBy, Semantics};
 
-/// Short core revision the session was recorded with.
-const GOLDEN_V4_REV: &str = "0000000";
-
 const VOXELS: &str = "r3v_voxels_recording";
 
 fn repo() -> PathBuf {
@@ -26,10 +23,7 @@ fn repo() -> PathBuf {
 }
 
 fn session_dir() -> PathBuf {
-    repo()
-        .join("fixtures/golden")
-        .join(GOLDEN_V4_REV)
-        .join("session_v4")
+    PathBuf::from(env!("RDE_REAL_DATA")).join("golden/session_v4")
 }
 
 struct NoProgress;
@@ -92,6 +86,10 @@ fn table(path: &Path) -> Vec<RecordBatch> {
 }
 
 #[test]
+#[cfg_attr(
+    not(has_real_data),
+    ignore = "needs RDE_REAL_DATA, see docs/fixtures.md"
+)]
 fn golden_v4_session_ingests_with_empty_entries() {
     // no router in the simulation: the files hold their header only
     for name in ["battery_voltage", "routerboard_status"] {
@@ -118,12 +116,16 @@ fn golden_v4_session_ingests_with_empty_entries() {
 }
 
 #[test]
+#[cfg_attr(
+    not(has_real_data),
+    ignore = "needs RDE_REAL_DATA, see docs/fixtures.md"
+)]
 fn golden_v4_manifest_matches_the_recorder() {
-    assert_eq!(GOLDEN.manifest.recorder_revision, GOLDEN_V4_REV);
+    assert!(!GOLDEN.manifest.recorder_revision.is_empty());
     // The name of nobody's computer goes into the repository
     assert_eq!(GOLDEN.manifest.rover_hostname, "gazebo-simulation");
     let recorder = GOLDEN.meta.recorder.as_ref().unwrap();
-    assert_eq!(recorder.revision, GOLDEN_V4_REV);
+    assert_eq!(recorder.revision, GOLDEN.manifest.recorder_revision);
     assert!(!GOLDEN.manifest.entries.is_empty());
     for entry in &GOLDEN.manifest.entries {
         let end = if entry.compress > 0 {
@@ -148,6 +150,10 @@ fn golden_v4_manifest_matches_the_recorder() {
 }
 
 #[test]
+#[cfg_attr(
+    not(has_real_data),
+    ignore = "needs RDE_REAL_DATA, see docs/fixtures.md"
+)]
 fn golden_v4_session_holds_voxel_entries() {
     let voxels = topic(VOXELS);
     assert!(voxels.count > 0);
@@ -195,6 +201,10 @@ fn golden_v4_session_holds_voxel_entries() {
 
 /// Formats v1 to v3 wrote six decimals; v4 writes what reads back to the same number.
 #[test]
+#[cfg_attr(
+    not(has_real_data),
+    ignore = "needs RDE_REAL_DATA, see docs/fixtures.md"
+)]
 fn golden_v4_floats_are_shortest() {
     let batches = table(&GOLDEN.cache.table_path("odometry_filtered"));
     let long = batches.iter().any(|batch| {

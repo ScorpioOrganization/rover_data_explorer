@@ -1,7 +1,7 @@
 # Starts Rover Data Explorer (RDE) in Docker on Windows (PowerShell 5.1 or 7). Needs only Docker
 # Desktop. Usage: ./run.ps1 [start|demo|dev|stop|logs]   (default: start)
 #   start  build the image when it is missing or outdated, start RDE, open the browser
-#   demo   like start, but with demo data (the sample session and trimmed real sessions from
+#   demo   like start, but with demo data (the sample session and a short synthetic drive from
 #          fixtures/) copied to .rde_demo\data here, with its own cache in .rde_demo\cache. For
 #          trying RDE without your own data; RDE_DATA_DIR and RDE_CACHE_DIR are ignored
 #   dev    developer mode: Vite dev server with live reload plus cargo watch
@@ -279,7 +279,7 @@ function Invoke-Start {
     }
     Write-Output "Rover Data Explorer is running at $url"
     if ($Verb -eq 'demo') {
-        Write-Output "demo data: $($env:RDE_DATA_DIR) (synthetic sample + trimmed real sessions)"
+        Write-Output "demo data: $($env:RDE_DATA_DIR) (synthetic sample sessions)"
         Write-Output 'Stop it with ./run.ps1 stop'
     } else {
         Write-Output "Sessions are read from $($env:RDE_DATA_DIR). Stop it with ./run.ps1 stop"
@@ -300,9 +300,8 @@ function Invoke-Step([string]$Text, [scriptblock]$Action) {
 function Invoke-Demo {
     $fx = Join-Path $Root 'fixtures'
     $sample = @(Get-ChildItem -LiteralPath (Join-Path $fx 'sample') -Filter '*.tar.xz' -ErrorAction SilentlyContinue)
-    $real = Join-Path (Join-Path $fx 'real') 'local-v1'
-    if ($sample.Count -eq 0 -or -not (Test-Path -LiteralPath $real -PathType Container)) {
-        Stop-Script 1 "The demo data is missing: fixtures/sample and fixtures/real/local-v1 are not in $Root."
+    if ($sample.Count -eq 0) {
+        Stop-Script 1 "The demo data is missing: fixtures/sample is not in $Root."
     }
     $data = $env:RDE_DATA_DIR
     if ($DryRun) {
@@ -324,7 +323,6 @@ function Invoke-Demo {
     foreach ($f in $sample) {
         Invoke-Step "Copy-Item -Recurse `"$($f.FullName)`" `"$data`"" { Copy-Item -Recurse -LiteralPath $f.FullName -Destination $data }
     }
-    Invoke-Step "Copy-Item -Recurse `"$real\*`" `"$data`"" { Copy-Item -Recurse -Path (Join-Path $real '*') -Destination $data }
     # Present once the drive_short_v3 fixture exists (a data dir with one session); skipped otherwise.
     $drive = Join-Path (Join-Path $fx 'generated') 'drive_short_v3'
     if (Test-Path -LiteralPath $drive -PathType Container) {

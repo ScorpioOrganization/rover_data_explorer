@@ -16,3 +16,10 @@ frontend/playwright-report/
 .vscode/
 .idea/
 *.swp
+
+# Scorpio message definitions and their rules, copied in locally (docs/schemas.md)
+/schemas/msgs/scorpio_interfaces/
+/schemas/semantics/scorpio_interfaces.yaml
+/schemas/msgs/SOURCES.local.md
+# The model of your own rover (tools/sync_description.sh)
+/frontend/public/robot-local/

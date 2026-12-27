@@ -1,0 +1,13 @@
+data:
+  start_timestamp: 1795942800070656146
+  type: "UInt16"
+  messages:
+  - timestamp: 1795942800070656146
+    message:
+      data: 0
+  - timestamp: 1795942855070656146
+    message:
+      data: 2
+  - timestamp: 1795942970070656146
+    message:
+      data: 3

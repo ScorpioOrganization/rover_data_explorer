@@ -1,0 +1,102 @@
+<?xml version="1.0"?>
+<!-- Stand-in model made of primitive shapes, not a real rover. See docs/fixtures.md. -->
+<robot name="stand_in">
+  <material name="body"><color rgba="0.75 0.45 0.15 1"/></material>
+  <material name="dark"><color rgba="0.15 0.15 0.15 1"/></material>
+  <link name="base_footprint"/>
+  <link name="base_link">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry><box size="0.8 0.5 0.2"/></geometry>
+      <material name="body"/>
+    </visual>
+  </link>
+  <joint name="base_joint" type="fixed">
+    <parent link="base_footprint"/>
+    <child link="base_link"/>
+    <origin xyz="0 0 0.3" rpy="0 0 0"/>
+  </joint>
+  <link name="wheel_front_left">
+    <visual>
+      <geometry><cylinder radius="0.15" length="0.1"/></geometry>
+      <material name="dark"/>
+    </visual>
+  </link>
+  <joint name="wheel_front_left_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="wheel_front_left"/>
+    <origin xyz="0.3 0.32 -0.15" rpy="1.5708 0 0"/>
+  </joint>
+  <link name="wheel_front_right">
+    <visual>
+      <geometry><cylinder radius="0.15" length="0.1"/></geometry>
+      <material name="dark"/>
+    </visual>
+  </link>
+  <joint name="wheel_front_right_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="wheel_front_right"/>
+    <origin xyz="0.3 -0.32 -0.15" rpy="1.5708 0 0"/>
+  </joint>
+  <link name="wheel_rear_left">
+    <visual>
+      <geometry><cylinder radius="0.15" length="0.1"/></geometry>
+      <material name="dark"/>
+    </visual>
+  </link>
+  <joint name="wheel_rear_left_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="wheel_rear_left"/>
+    <origin xyz="-0.3 0.32 -0.15" rpy="1.5708 0 0"/>
+  </joint>
+  <link name="wheel_rear_right">
+    <visual>
+      <geometry><cylinder radius="0.15" length="0.1"/></geometry>
+      <material name="dark"/>
+    </visual>
+  </link>
+  <joint name="wheel_rear_right_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="wheel_rear_right"/>
+    <origin xyz="-0.3 -0.32 -0.15" rpy="1.5708 0 0"/>
+  </joint>
+  <link name="upper_arm">
+    <visual>
+      <origin xyz="0.175 0 0" rpy="0 0 0"/>
+      <geometry><box size="0.35 0.08 0.08"/></geometry>
+      <material name="dark"/>
+    </visual>
+  </link>
+  <joint name="shoulder" type="revolute">
+    <parent link="base_link"/>
+    <child link="upper_arm"/>
+    <origin xyz="0.15 0 0.2" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="-3.14" upper="3.14" effort="1" velocity="1"/>
+  </joint>
+  <link name="forearm">
+    <visual>
+      <origin xyz="0.15 0 0" rpy="0 0 0"/>
+      <geometry><box size="0.3 0.06 0.06"/></geometry>
+      <material name="dark"/>
+    </visual>
+  </link>
+  <joint name="elbow" type="revolute">
+    <parent link="upper_arm"/>
+    <child link="forearm"/>
+    <origin xyz="0.35 0 0" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="-3.14" upper="3.14" effort="1" velocity="1"/>
+  </joint>
+  <link name="camera">
+    <visual>
+      <geometry><mesh filename="meshes/camera.stl"/></geometry>
+      <material name="dark"/>
+    </visual>
+  </link>
+  <joint name="camera_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="camera"/>
+    <origin xyz="-0.3 0 0.25" rpy="0 0 0"/>
+  </joint>
+</robot>

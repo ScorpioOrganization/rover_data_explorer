@@ -1,0 +1,303 @@
+{
+  "case": "m3_pose_gap",
+  "generator_version": 1,
+  "sessions": {
+    "00000000000000000030_2026-11-29_10_00_00": {
+      "kind": "dir",
+      "listed": true,
+      "source_warnings": [],
+      "files": [
+        {
+          "path": "autonomy_manager_state.backup.yaml",
+          "size_bytes": 403
+        },
+        {
+          "path": "autonomy_manager_state.yaml",
+          "size_bytes": 403
+        },
+        {
+          "path": "errors_counter.backup.yaml",
+          "size_bytes": 260
+        },
+        {
+          "path": "errors_counter.yaml",
+          "size_bytes": 260
+        },
+        {
+          "path": "is_path_follower_enabled.backup.yaml",
+          "size_bytes": 268
+        },
+        {
+          "path": "is_path_follower_enabled.yaml",
+          "size_bytes": 268
+        },
+        {
+          "path": "path_planner_path.backup.yaml",
+          "size_bytes": 3264
+        },
+        {
+          "path": "path_planner_path.yaml",
+          "size_bytes": 3264
+        },
+        {
+          "path": "path_planner_set_goal.backup.yaml",
+          "size_bytes": 522
+        },
+        {
+          "path": "path_planner_set_goal.yaml",
+          "size_bytes": 522
+        },
+        {
+          "path": "ping_2_4_ghz.backup.yaml",
+          "size_bytes": 12615
+        },
+        {
+          "path": "ping_2_4_ghz.yaml",
+          "size_bytes": 12615
+        },
+        {
+          "path": "robot_pose.backup.yaml",
+          "size_bytes": 43499
+        },
+        {
+          "path": "robot_pose.yaml",
+          "size_bytes": 43499
+        },
+        {
+          "path": "routerboard_base_link_2_4ghz.backup.yaml",
+          "size_bytes": 27688
+        },
+        {
+          "path": "routerboard_base_link_2_4ghz.yaml",
+          "size_bytes": 27688
+        },
+        {
+          "path": "vesc1_current.backup.yaml",
+          "size_bytes": 25275
+        },
+        {
+          "path": "vesc1_current.yaml",
+          "size_bytes": 25275
+        }
+      ],
+      "entries": {
+        "autonomy_manager_state": {
+          "files": [
+            "autonomy_manager_state.backup.yaml",
+            "autonomy_manager_state.yaml"
+          ],
+          "picked": "autonomy_manager_state.yaml",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v3",
+          "type_name": "AutonomyManagerState",
+          "full_type": "scorpio_interfaces/AutonomyManagerState",
+          "start_ns": 1795942800070656146,
+          "records_written": 5,
+          "records_read": 5,
+          "records_kept": 5,
+          "cut_tail": false,
+          "truncated_stream": false,
+          "unreadable": null,
+          "decoded_bytes": null,
+          "first_recv_ns": 1795942800070656146,
+          "last_recv_ns": 1795942970070656146,
+          "payload_sha256": null,
+          "expected_timing": null
+        },
+        "errors_counter": {
+          "files": [
+            "errors_counter.backup.yaml",
+            "errors_counter.yaml"
+          ],
+          "picked": "errors_counter.yaml",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v3",
+          "type_name": "UInt16",
+          "full_type": "std_msgs/UInt16",
+          "start_ns": 1795942800070656146,
+          "records_written": 3,
+          "records_read": 3,
+          "records_kept": 3,
+          "cut_tail": false,
+          "truncated_stream": false,
+          "unreadable": null,
+          "decoded_bytes": null,
+          "first_recv_ns": 1795942800070656146,
+          "last_recv_ns": 1795942970070656146,
+          "payload_sha256": null,
+          "expected_timing": null
+        },
+        "is_path_follower_enabled": {
+          "files": [
+            "is_path_follower_enabled.backup.yaml",
+            "is_path_follower_enabled.yaml"
+          ],
+          "picked": "is_path_follower_enabled.yaml",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v3",
+          "type_name": "Bool",
+          "full_type": "std_msgs/Bool",
+          "start_ns": 1795942800070656146,
+          "records_written": 3,
+          "records_read": 3,
+          "records_kept": 3,
+          "cut_tail": false,
+          "truncated_stream": false,
+          "unreadable": null,
+          "decoded_bytes": null,
+          "first_recv_ns": 1795942800070656146,
+          "last_recv_ns": 1795942830070656146,
+          "payload_sha256": null,
+          "expected_timing": null
+        },
+        "path_planner_path": {
+          "files": [
+            "path_planner_path.backup.yaml",
+            "path_planner_path.yaml"
+          ],
+          "picked": "path_planner_path.yaml",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v3",
+          "type_name": "Path",
+          "full_type": "nav_msgs/Path",
+          "start_ns": 1795942800070656146,
+          "records_written": 3,
+          "records_read": 3,
+          "records_kept": 3,
+          "cut_tail": false,
+          "truncated_stream": false,
+          "unreadable": null,
+          "decoded_bytes": null,
+          "first_recv_ns": 1795942810070656146,
+          "last_recv_ns": 1795942975070656146,
+          "payload_sha256": null,
+          "expected_timing": null
+        },
+        "path_planner_set_goal": {
+          "files": [
+            "path_planner_set_goal.backup.yaml",
+            "path_planner_set_goal.yaml"
+          ],
+          "picked": "path_planner_set_goal.yaml",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v3",
+          "type_name": "Pose",
+          "full_type": "geometry_msgs/Pose",
+          "start_ns": 1795942800070656146,
+          "records_written": 2,
+          "records_read": 2,
+          "records_kept": 2,
+          "cut_tail": false,
+          "truncated_stream": false,
+          "unreadable": null,
+          "decoded_bytes": null,
+          "first_recv_ns": 1795942810070656146,
+          "last_recv_ns": 1795942930070656146,
+          "payload_sha256": null,
+          "expected_timing": null
+        },
+        "ping_2_4_ghz": {
+          "files": [
+            "ping_2_4_ghz.backup.yaml",
+            "ping_2_4_ghz.yaml"
+          ],
+          "picked": "ping_2_4_ghz.yaml",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v3",
+          "type_name": "Float32",
+          "full_type": "std_msgs/Float32",
+          "start_ns": 1795942800070656146,
+          "records_written": 180,
+          "records_read": 180,
+          "records_kept": 180,
+          "cut_tail": false,
+          "truncated_stream": false,
+          "unreadable": null,
+          "decoded_bytes": null,
+          "first_recv_ns": 1795942800070656146,
+          "last_recv_ns": 1795942979070656146,
+          "payload_sha256": null,
+          "expected_timing": null
+        },
+        "robot_pose": {
+          "files": [
+            "robot_pose.backup.yaml",
+            "robot_pose.yaml"
+          ],
+          "picked": "robot_pose.yaml",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v3",
+          "type_name": "PoseStamped",
+          "full_type": "geometry_msgs/PoseStamped",
+          "start_ns": 1795942800070656146,
+          "records_written": 120,
+          "records_read": 120,
+          "records_kept": 120,
+          "cut_tail": false,
+          "truncated_stream": false,
+          "unreadable": null,
+          "decoded_bytes": null,
+          "first_recv_ns": 1795942800070656146,
+          "last_recv_ns": 1795942979070656146,
+          "payload_sha256": null,
+          "expected_timing": null
+        },
+        "routerboard_base_link_2_4ghz": {
+          "files": [
+            "routerboard_base_link_2_4ghz.backup.yaml",
+            "routerboard_base_link_2_4ghz.yaml"
+          ],
+          "picked": "routerboard_base_link_2_4ghz.yaml",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v3",
+          "type_name": "RouterboardLink",
+          "full_type": "scorpio_interfaces/RouterboardLink",
+          "start_ns": 1795942800070656146,
+          "records_written": 60,
+          "records_read": 60,
+          "records_kept": 60,
+          "cut_tail": false,
+          "truncated_stream": false,
+          "unreadable": null,
+          "decoded_bytes": null,
+          "first_recv_ns": 1795942800070656146,
+          "last_recv_ns": 1795942977070656146,
+          "payload_sha256": null,
+          "expected_timing": null
+        },
+        "vesc1_current": {
+          "files": [
+            "vesc1_current.backup.yaml",
+            "vesc1_current.yaml"
+          ],
+          "picked": "vesc1_current.yaml",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v3",
+          "type_name": "Float32",
+          "full_type": "std_msgs/Float32",
+          "start_ns": 1795942800070656146,
+          "records_written": 360,
+          "records_read": 360,
+          "records_kept": 360,
+          "cut_tail": false,
+          "truncated_stream": false,
+          "unreadable": null,
+          "decoded_bytes": null,
+          "first_recv_ns": 1795942800070656146,
+          "last_recv_ns": 1795942979570656146,
+          "payload_sha256": null,
+          "expected_timing": null
+        }
+      }
+    }
+  }
+}

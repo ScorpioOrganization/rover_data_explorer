@@ -390,59 +390,6 @@ fn tarxz_visit_error_stops_the_pass() {
 }
 
 #[test]
-#[ignore = "needs fixtures/golden (M0.9)"]
-fn golden_archive_lists_entries() {
-    let dir = repo().join("fixtures/golden/0000000");
-    let archive = std::fs::read_dir(&dir)
-        .unwrap()
-        .map(|e| e.unwrap().path())
-        .find(|p| p.to_str().unwrap().ends_with(".tar.xz"))
-        .expect("one archive in fixtures/golden/0000000");
-    let stem = archive
-        .file_name()
-        .unwrap()
-        .to_str()
-        .unwrap()
-        .strip_suffix(".tar.xz")
-        .unwrap()
-        .to_string();
-    let summary: Json = serde_json::from_str(
-        &std::fs::read_to_string(repo().join("fixtures/golden/0000000.summary.json")).unwrap(),
-    )
-    .unwrap();
-    let sessions = summary.get("sessions").unwrap_or(&summary);
-    let session = sessions
-        .as_object()
-        .unwrap()
-        .iter()
-        .find(|(name, _)| name.replace(':', "_") == stem)
-        .map(|(_, value)| value)
-        .expect("session of the archive in the summary");
-    let files = session.get("files").unwrap_or(session);
-    let mut wanted: Vec<String> = match files {
-        Json::Array(items) => items
-            .iter()
-            .map(|item| match item {
-                Json::String(name) => name.clone(),
-                other => other["path"].as_str().unwrap().to_string(),
-            })
-            .collect(),
-        Json::Object(map) => map.keys().cloned().collect(),
-        other => panic!("unexpected summary shape: {other}"),
-    };
-    wanted.sort();
-    let source = TarXzSource::open(&archive).unwrap();
-    let mut got: Vec<String> = source
-        .entries()
-        .unwrap()
-        .into_iter()
-        .map(|e| e.path)
-        .collect();
-    got.sort();
-    assert_eq!(got, wanted);
-}
-
-#[test]
 fn tarxz_any_flipped_bit_is_damage_not_io() {
     let bytes = std::fs::read(archive_path(0)).unwrap();
     let good = visit_all(&TarXzSource::open(&archive_path(0)).unwrap()).unwrap();

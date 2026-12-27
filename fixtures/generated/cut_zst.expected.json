@@ -1,0 +1,207 @@
+{
+  "case": "cut_zst",
+  "generator_version": 1,
+  "sessions": {
+    "00000000000000000000_2026-11-29_10_00_00": {
+      "kind": "dir",
+      "listed": true,
+      "source_warnings": [],
+      "files": [
+        {
+          "path": "clean.backup.yaml.zst",
+          "size_bytes": 637
+        },
+        {
+          "path": "clean.yaml.zst",
+          "size_bytes": 637
+        },
+        {
+          "path": "concatenated.backup.yaml.zst",
+          "size_bytes": 753
+        },
+        {
+          "path": "concatenated.yaml.zst",
+          "size_bytes": 753
+        },
+        {
+          "path": "cut_frame.backup.yaml.zst",
+          "size_bytes": 569
+        },
+        {
+          "path": "cut_frame.yaml.zst",
+          "size_bytes": 569
+        },
+        {
+          "path": "cut_mid_large_record.backup.yaml.zst",
+          "size_bytes": 73316
+        },
+        {
+          "path": "cut_mid_large_record.yaml.zst",
+          "size_bytes": 73316
+        },
+        {
+          "path": "last_only.backup.yaml.zst",
+          "size_bytes": 228
+        },
+        {
+          "path": "last_only.yaml.zst",
+          "size_bytes": 228
+        },
+        {
+          "path": "last_only_cut.backup.yaml.zst",
+          "size_bytes": 113
+        },
+        {
+          "path": "last_only_cut.yaml.zst",
+          "size_bytes": 113
+        }
+      ],
+      "entries": {
+        "clean": {
+          "files": [
+            "clean.backup.yaml.zst",
+            "clean.yaml.zst"
+          ],
+          "picked": "clean.yaml.zst",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v3",
+          "type_name": "PoseStamped",
+          "full_type": "geometry_msgs/PoseStamped",
+          "start_ns": 1795942800049648633,
+          "records_written": 6,
+          "records_read": 6,
+          "records_kept": 6,
+          "cut_tail": false,
+          "truncated_stream": false,
+          "unreadable": null,
+          "decoded_bytes": 2250,
+          "first_recv_ns": 1795942801049648633,
+          "last_recv_ns": 1795942806049648633,
+          "payload_sha256": null,
+          "expected_timing": null
+        },
+        "concatenated": {
+          "files": [
+            "concatenated.backup.yaml.zst",
+            "concatenated.yaml.zst"
+          ],
+          "picked": "concatenated.yaml.zst",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v3",
+          "type_name": "PoseStamped",
+          "full_type": "geometry_msgs/PoseStamped",
+          "start_ns": 1795942800049648633,
+          "records_written": 6,
+          "records_read": 6,
+          "records_kept": 6,
+          "cut_tail": false,
+          "truncated_stream": false,
+          "unreadable": null,
+          "decoded_bytes": 2249,
+          "first_recv_ns": 1795942801049648633,
+          "last_recv_ns": 1795942806049648633,
+          "payload_sha256": null,
+          "expected_timing": null
+        },
+        "cut_frame": {
+          "files": [
+            "cut_frame.backup.yaml.zst",
+            "cut_frame.yaml.zst"
+          ],
+          "picked": "cut_frame.yaml.zst",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v3",
+          "type_name": "PoseStamped",
+          "full_type": "geometry_msgs/PoseStamped",
+          "start_ns": 1795942800049648633,
+          "records_written": 6,
+          "records_read": 5,
+          "records_kept": 5,
+          "cut_tail": false,
+          "truncated_stream": true,
+          "unreadable": null,
+          "decoded_bytes": 1888,
+          "first_recv_ns": 1795942801049648633,
+          "last_recv_ns": 1795942805049648633,
+          "payload_sha256": null,
+          "expected_timing": null
+        },
+        "cut_mid_large_record": {
+          "files": [
+            "cut_mid_large_record.backup.yaml.zst",
+            "cut_mid_large_record.yaml.zst"
+          ],
+          "picked": "cut_mid_large_record.yaml.zst",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v3",
+          "type_name": "VoxelMapUpdate",
+          "full_type": "r3v_interfaces/VoxelMapUpdate",
+          "start_ns": 1795942800049648633,
+          "records_written": 4,
+          "records_read": 3,
+          "records_kept": 3,
+          "cut_tail": true,
+          "truncated_stream": true,
+          "unreadable": null,
+          "decoded_bytes": 132619,
+          "first_recv_ns": 1795942801049648633,
+          "last_recv_ns": 1795942803049648633,
+          "payload_sha256": null,
+          "expected_timing": null
+        },
+        "last_only": {
+          "files": [
+            "last_only.backup.yaml.zst",
+            "last_only.yaml.zst"
+          ],
+          "picked": "last_only.yaml.zst",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v3",
+          "type_name": "PoseStamped",
+          "full_type": "geometry_msgs/PoseStamped",
+          "start_ns": 1795942800049648633,
+          "records_written": 1,
+          "records_read": 1,
+          "records_kept": 1,
+          "cut_tail": false,
+          "truncated_stream": false,
+          "unreadable": null,
+          "decoded_bytes": 441,
+          "first_recv_ns": 1795942803049648633,
+          "last_recv_ns": 1795942803049648633,
+          "payload_sha256": null,
+          "expected_timing": null
+        },
+        "last_only_cut": {
+          "files": [
+            "last_only_cut.backup.yaml.zst",
+            "last_only_cut.yaml.zst"
+          ],
+          "picked": "last_only_cut.yaml.zst",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": null,
+          "type_name": null,
+          "full_type": "geometry_msgs/PoseStamped",
+          "start_ns": null,
+          "records_written": 1,
+          "records_read": 0,
+          "records_kept": 0,
+          "cut_tail": false,
+          "truncated_stream": true,
+          "unreadable": "empty file",
+          "decoded_bytes": 0,
+          "first_recv_ns": null,
+          "last_recv_ns": null,
+          "payload_sha256": null,
+          "expected_timing": null
+        }
+      }
+    }
+  }
+}

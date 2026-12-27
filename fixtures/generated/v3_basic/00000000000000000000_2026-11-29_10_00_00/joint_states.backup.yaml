@@ -1,0 +1,3604 @@
+data:
+  start_timestamp: 1795942800072074421
+  type: "JointState"
+  messages:
+  - timestamp: 1795942800572074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 546074421
+          sec: 1795942800
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.006929, 0.005491, -0.011963, -0.007520, -0.002645, -0.008321, -0.010423, 0.020220, -0.018705, -0.008024, -0.018804, -0.002795, -0.000165]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.058530, 0.008693, 0.060106, -0.015067, 0.030539, 0.015892, -0.015104, 0.057114, 0.022859, -0.112005, -0.000895, 0.001347, 0.032634]
+      position: [-0.000502, 0.002953, 0.006131, 0.009081, 0.012304, 0.014913, 0.017906, 0.020983, 0.024001, 0.026837, 0.030367, 0.032797, 0.035692, 0.038905, 0.041831, 0.044874, 0.047922, 0.050978, 0.054312]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942801072074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 26074421
+          sec: 1795942801
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.003407, -0.006838, -0.013436, -0.001454, -0.012124, -0.006600, -0.001877, 0.004844, 0.007367, -0.001524, 0.005019, -0.003359, -0.002941]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.030428, -0.068495, -0.040539, -0.057356, 0.000073, 0.078239, 0.019732, 0.024370, 0.018701, -0.018719, -0.048357, 0.076589, 0.031172]
+      position: [0.000224, 0.033309, 0.036093, 0.008770, 0.042086, 0.044778, 0.018180, 0.020987, 0.024268, 0.027260, 0.029780, 0.032771, 0.036036, 0.038765, 0.041715, 0.044909, 0.047689, 0.050637, 0.054203]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942801572074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 515074421
+          sec: 1795942801
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.008911, 0.006981, 0.001526, -0.006532, -0.015536, 0.013189, -0.000741, 0.009373, -0.005356, 0.015371, 0.004357, -0.009029, -0.003319]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.075851, 0.052757, 0.109240, 0.008806, 0.063358, 0.007026, 0.014692, -0.004072, 0.055959, 0.083702, -0.013806, -0.073473, 0.030347]
+      position: [-0.000357, 0.062914, 0.066064, 0.008903, 0.071651, 0.075011, 0.018202, 0.021256, 0.023690, 0.027088, 0.030189, 0.032716, 0.035880, 0.039070, 0.042224, 0.044975, 0.047791, 0.051519, 0.053759]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942802072074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 48074421
+          sec: 1795942802
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.006584, 0.000582, 0.004183, -0.014961, 0.009801, -0.010061, 0.000555, -0.022927, -0.019213, -0.002975, -0.007745, 0.000006, 0.003591]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.045707, 0.064873, -0.138285, 0.074682, 0.031929, 0.070144, -0.008377, 0.046413, 0.022107, 0.008492, -0.012780, -0.022086, -0.025019]
+      position: [-0.000162, 0.093120, 0.096112, 0.009096, 0.102075, 0.104964, 0.018065, 0.020793, 0.023937, 0.027282, 0.030093, 0.033156, 0.036122, 0.039244, 0.041867, 0.044703, 0.048129, 0.051104, 0.054228]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942802572074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 521074421
+          sec: 1795942802
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.021486, -0.007628, -0.005531, 0.004980, 0.002193, -0.000951, 0.002858, 0.005073, 0.017594, -0.004570, 0.003830, 0.022097, -0.009246]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.054784, -0.003009, -0.101680, -0.056550, -0.065062, -0.041542, -0.071348, -0.017693, -0.010599, 0.052022, 0.012566, -0.005971, -0.000364]
+      position: [-0.000208, 0.123289, 0.126283, 0.009136, 0.131754, 0.134917, 0.018094, 0.020739, 0.023735, 0.026842, 0.030194, 0.032960, 0.036075, 0.038785, 0.041939, 0.044791, 0.048074, 0.050698, 0.053714]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942803072074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 43074421
+          sec: 1795942803
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000284, -0.007313, 0.000355, -0.004082, -0.011325, -0.001498, -0.009788, 0.010630, -0.000869, -0.022901, 0.002381, -0.004017, -0.015012]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.035198, -0.071974, 0.001971, -0.046132, 0.017421, 0.033288, 0.024048, -0.017987, 0.037753, -0.050800, 0.040101, 0.017051, 0.025940]
+      position: [-0.000150, 0.152717, 0.156101, 0.008921, 0.161866, 0.165102, 0.017663, 0.021005, 0.023991, 0.026904, 0.030026, 0.033046, 0.036283, 0.039281, 0.042080, 0.045217, 0.047889, 0.050770, 0.054235]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942803572074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 538074421
+          sec: 1795942803
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.001086, -0.000226, 0.003948, 0.003422, -0.001891, 0.008475, -0.016805, -0.003096, 0.012391, -0.008020, 0.005438, -0.002377, 0.008973]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.016910, -0.120712, 0.068952, -0.076921, -0.067201, -0.061609, 0.002611, 0.029285, -0.013114, -0.026260, 0.001333, 0.015676, -0.000384]
+      position: [-0.000025, 0.182982, 0.185854, 0.008683, 0.192058, 0.194873, 0.018234, 0.020797, 0.024283, 0.026902, 0.030188, 0.032781, 0.036175, 0.038837, 0.041699, 0.045021, 0.048032, 0.050823, 0.054138]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942804072074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 35074421
+          sec: 1795942804
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.002448, -0.006430, 0.003878, -0.007944, 0.008030, 0.004904, -0.005435, -0.004277, -0.001946, -0.004024, -0.003018, -0.000671, 0.018050]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.021495, -0.010833, -0.002579, -0.040862, 0.050487, 0.016495, -0.000645, -0.059086, -0.032583, 0.011527, 0.023380, 0.043173, -0.060266]
+      position: [0.000354, 0.212767, 0.215792, 0.009083, 0.222241, 0.224699, 0.018019, 0.020950, 0.024033, 0.027064, 0.029900, 0.033079, 0.035956, 0.039278, 0.042137, 0.044955, 0.047929, 0.050943, 0.054330]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942804572074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 500074421
+          sec: 1795942804
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.001388, 0.008495, -0.004751, -0.029510, -0.008928, -0.010337, 0.008041, 0.003085, -0.002940, 0.011072, -0.020256, -0.007567, -0.010949]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.051756, -0.052128, -0.048435, 0.015009, 0.003439, 0.024871, -0.037412, -0.003693, 0.039567, -0.146970, 0.029560, -0.017491, 0.040843]
+      position: [-0.000201, 0.242782, 0.245966, 0.008987, 0.251566, 0.255429, 0.017966, 0.020883, 0.023940, 0.026952, 0.029842, 0.032939, 0.036052, 0.039158, 0.042370, 0.044938, 0.047875, 0.050761, 0.054321]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942805072074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 39074421
+          sec: 1795942805
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.010154, 0.010074, 0.005434, 0.008820, -0.006232, 0.019624, -0.006180, -0.010794, 0.000932, -0.012287, -0.002779, 0.000141, -0.006595]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.000928, 0.140918, 0.053567, 0.014442, 0.089464, 0.036609, -0.050973, -0.062453, -0.014003, -0.024523, 0.046557, -0.034836, -0.007094]
+      position: [-0.000064, 0.273058, 0.275355, 0.008915, 0.282356, 0.284845, 0.018195, 0.020695, 0.024109, 0.026887, 0.029792, 0.033122, 0.035858, 0.038639, 0.041895, 0.044715, 0.047763, 0.051231, 0.053752]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942805572074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 486074421
+          sec: 1795942805
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.003818, -0.018413, 0.015449, -0.011363, 0.003490, 0.022484, -0.009356, -0.001802, -0.002111, 0.002305, -0.011721, -0.017286, -0.005463]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.018224, -0.033357, 0.051101, 0.003088, -0.014805, 0.061304, 0.041077, 0.044955, -0.000057, -0.052231, -0.047826, -0.063396, 0.003521]
+      position: [0.000237, 0.302976, 0.305955, 0.009068, 0.311973, 0.315305, 0.017757, 0.021119, 0.024287, 0.026872, 0.029816, 0.033111, 0.035984, 0.039149, 0.041401, 0.044804, 0.047743, 0.050988, 0.053828]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942806072074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 28074421
+          sec: 1795942806
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.001148, -0.009067, -0.000203, 0.002831, 0.012578, -0.002635, 0.007993, -0.024472, -0.006591, -0.009133, 0.006890, 0.003634, -0.007301]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.004132, 0.110312, -0.079567, 0.027625, -0.064944, 0.035385, -0.034591, 0.096487, -0.012821, -0.082955, -0.018949, -0.025115, -0.012909]
+      position: [0.000327, 0.333147, 0.336062, 0.008608, 0.341907, 0.344684, 0.017652, 0.020841, 0.024213, 0.027038, 0.029735, 0.032787, 0.035843, 0.038984, 0.041778, 0.045118, 0.047879, 0.051339, 0.053793]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942806572074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 520074421
+          sec: 1795942806
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.006161, 0.000367, -0.004282, -0.003991, -0.012127, 0.006776, -0.012014, 0.016550, 0.000014, 0.005605, -0.000004, -0.000084, 0.000335]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.032591, -0.027300, -0.093279, -0.006289, -0.043013, -0.016222, 0.065225, -0.062811, -0.049016, 0.039934, 0.054784, 0.067142, -0.017535]
+      position: [-0.000027, 0.363220, 0.366264, 0.008877, 0.371752, 0.375025, 0.018145, 0.020856, 0.024051, 0.027066, 0.030088, 0.032648, 0.036181, 0.038820, 0.042017, 0.045128, 0.047819, 0.051234, 0.054268]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942807072074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 58074421
+          sec: 1795942807
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000509, -0.003539, 0.011654, -0.005617, 0.007294, -0.004388, -0.005973, 0.011070, 0.006202, 0.006065, -0.004745, 0.005980, -0.003835]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.063778, -0.026767, -0.015483, -0.086337, -0.010240, -0.050821, 0.055391, -0.008163, -0.015292, 0.086043, -0.013251, 0.005756, -0.027415]
+      position: [0.000040, 0.392990, 0.395689, 0.008750, 0.401858, 0.405101, 0.018205, 0.021123, 0.023916, 0.027240, 0.030207, 0.032698, 0.036287, 0.039196, 0.042038, 0.044533, 0.048057, 0.051044, 0.054083]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942807572074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 563074421
+          sec: 1795942807
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.002240, 0.000613, 0.020160, 0.003814, 0.010843, 0.009202, 0.010131, 0.020178, -0.002824, -0.001929, -0.007380, -0.009360, -0.023606]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.005617, 0.044126, 0.045136, 0.065468, -0.040095, -0.046322, -0.056681, 0.025301, -0.002161, 0.046668, -0.004448, 0.025498, -0.015691]
+      position: [-0.000134, 0.422956, 0.426014, 0.008794, 0.431490, 0.434421, 0.018071, 0.020921, 0.024022, 0.027010, 0.030416, 0.033349, 0.036281, 0.038519, 0.042037, 0.044854, 0.047942, 0.051157, 0.053937]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942808072074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 65074421
+          sec: 1795942808
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.003554, 0.010383, 0.000812, -0.000742, -0.002444, -0.003506, 0.000116, -0.002475, 0.008167, 0.011662, 0.009251, -0.011119, -0.008274]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.016739, -0.092012, -0.097879, -0.010634, 0.026347, 0.020164, 0.003823, -0.010564, 0.024558, -0.029478, 0.020108, 0.027682, 0.014753]
+      position: [-0.000169, 0.452890, 0.455867, 0.009237, 0.462064, 0.464816, 0.018297, 0.020729, 0.024007, 0.027143, 0.030331, 0.032892, 0.036140, 0.039044, 0.042085, 0.045112, 0.047791, 0.050996, 0.053953]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942808572074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 557074421
+          sec: 1795942808
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.015989, 0.009512, 0.002061, 0.006417, -0.000948, -0.025594, 0.012211, 0.004532, 0.003509, 0.011994, -0.008470, -0.005416, 0.014114]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.119103, -0.035949, -0.002397, -0.000589, -0.045060, 0.022029, -0.023964, -0.026689, 0.020991, 0.089754, 0.029538, -0.023340, 0.044572]
+      position: [-0.000244, 0.483067, 0.486130, 0.009085, 0.491939, 0.494670, 0.018004, 0.021180, 0.023771, 0.027128, 0.029943, 0.033291, 0.035662, 0.039122, 0.041973, 0.044975, 0.047832, 0.051110, 0.053936]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942809072074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 8074421
+          sec: 1795942809
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.014676, 0.015223, -0.005040, -0.005330, -0.006957, -0.011212, 0.001699, -0.010238, -0.005955, 0.008574, -0.007271, -0.008361, 0.008617]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.052594, 0.009349, -0.031423, -0.056139, -0.005322, 0.011792, 0.004875, -0.032299, -0.046744, -0.009026, 0.069446, -0.079360, 0.016420]
+      position: [0.000179, 0.513170, 0.516016, 0.008950, 0.521653, 0.525356, 0.017848, 0.020866, 0.023804, 0.026992, 0.029889, 0.033078, 0.036191, 0.039012, 0.041900, 0.045103, 0.048071, 0.051295, 0.053784]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942809572074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 561074421
+          sec: 1795942809
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.004487, 0.001076, 0.000613, -0.012817, -0.005733, -0.009463, 0.001914, -0.013168, -0.007466, -0.015380, -0.002971, -0.012852, 0.018412]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.054551, -0.031976, 0.040449, -0.018817, 0.024334, -0.026777, -0.084985, 0.005200, 0.031975, -0.056736, 0.043036, 0.019734, -0.006737]
+      position: [0.000025, 0.542839, 0.545832, 0.008771, 0.551942, 0.555067, 0.017761, 0.020883, 0.023749, 0.026931, 0.030018, 0.033215, 0.035897, 0.039110, 0.041685, 0.045003, 0.047963, 0.050747, 0.053721]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942810072074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 23074421
+          sec: 1795942810
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.003171, 0.010644, -0.011270, 0.007406, -0.002198, -0.012148, -0.001608, 0.008683, -0.004956, -0.011438, 0.022877, 0.001298, 0.011027]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.002533, 0.056352, 0.001974, 0.014625, -0.015192, 0.033753, 0.033602, 0.067388, 0.004953, -0.074908, 0.030882, -0.063556, -0.044667]
+      position: [0.000142, 0.573198, 0.576033, 0.008976, 0.582191, 0.584981, 0.017882, 0.020967, 0.024087, 0.026633, 0.029924, 0.032816, 0.036044, 0.038891, 0.041940, 0.044971, 0.048048, 0.050919, 0.053942]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942810572074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 522074421
+          sec: 1795942810
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.017657, 0.003907, -0.010339, 0.015490, -0.010364, -0.003223, 0.002960, -0.012212, -0.001296, -0.005672, 0.006780, 0.014204, -0.010728]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.025093, 0.086110, 0.006804, 0.046272, -0.064705, -0.024098, -0.012628, 0.039355, -0.078707, -0.068209, -0.013173, -0.038000, 0.007492]
+      position: [-0.000155, 0.602900, 0.606093, 0.009037, 0.611967, 0.614939, 0.017959, 0.020911, 0.024201, 0.027046, 0.030236, 0.032914, 0.036518, 0.038866, 0.042009, 0.045029, 0.048253, 0.051121, 0.054051]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942811072074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 42074421
+          sec: 1795942811
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.002883, -0.006739, -0.001791, -0.001690, -0.000245, -0.003962, 0.002850, -0.022048, 0.002504, -0.008151, -0.001655, 0.014728, -0.003141]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.033717, -0.011190, -0.020464, -0.079407, -0.045404, -0.000110, 0.058984, 0.067126, 0.002242, -0.027793, 0.046507, -0.056597, 0.029341]
+      position: [-0.000040, 0.633025, 0.636009, 0.008950, 0.641587, 0.644736, 0.017931, 0.021149, 0.023986, 0.026865, 0.030095, 0.033018, 0.035718, 0.039282, 0.042024, 0.044894, 0.048340, 0.050842, 0.053808]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942811572074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 551074421
+          sec: 1795942811
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.006533, 0.006318, 0.003247, 0.010406, 0.004450, -0.006511, 0.003933, -0.000486, -0.000691, 0.004626, -0.004760, -0.011931, 0.018000]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.082152, 0.010452, 0.034726, -0.014351, 0.008386, 0.016521, 0.024038, -0.028833, -0.021395, -0.028080, 0.031092, 0.043759, -0.067244]
+      position: [-0.000196, 0.663096, 0.666178, 0.009496, 0.671965, 0.674706, 0.017761, 0.021130, 0.023906, 0.026869, 0.030275, 0.033088, 0.035911, 0.038813, 0.041977, 0.045212, 0.048021, 0.050924, 0.054401]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942812072074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 14074421
+          sec: 1795942812
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.017686, 0.008430, -0.009778, 0.003469, -0.007422, 0.011842, 0.015701, -0.011186, -0.002932, 0.021045, -0.007097, 0.012100, 0.001780]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.011058, 0.086981, -0.029482, -0.042688, 0.002796, -0.021749, -0.026238, 0.009435, 0.016009, 0.008564, 0.072833, 0.030202, 0.009092]
+      position: [0.000090, 0.692889, 0.695972, 0.008801, 0.702182, 0.704973, 0.018168, 0.021371, 0.024299, 0.026824, 0.029763, 0.033248, 0.035554, 0.038804, 0.042084, 0.045016, 0.048034, 0.051103, 0.053743]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942812572074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 548074421
+          sec: 1795942812
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.003551, 0.006743, 0.025821, 0.004882, 0.009101, 0.001393, 0.004473, 0.001505, 0.002255, -0.000605, -0.014290, 0.007096, 0.009577]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.040963, -0.028074, -0.051813, -0.007348, -0.006396, 0.028178, -0.111795, 0.056772, 0.027846, 0.047523, 0.076028, 0.029367, 0.046616]
+      position: [-0.000257, 0.723203, 0.726010, 0.008887, 0.731727, 0.734829, 0.017946, 0.021109, 0.024221, 0.026617, 0.030342, 0.033062, 0.036336, 0.039055, 0.042094, 0.045216, 0.047790, 0.051011, 0.053982]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942813072074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 43074421
+          sec: 1795942813
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.002172, -0.012125, 0.000379, 0.000612, -0.000821, 0.002568, -0.008585, -0.013103, -0.002828, 0.004980, -0.001138, -0.003692, -0.010275]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.010639, 0.015548, 0.102247, 0.025997, -0.072971, -0.029036, -0.033084, -0.067871, 0.039872, -0.047037, 0.013319, 0.027589, -0.017836]
+      position: [-0.000105, 0.753284, 0.755904, 0.008809, 0.762122, 0.764997, 0.017760, 0.021440, 0.023498, 0.027091, 0.029666, 0.032907, 0.036253, 0.038938, 0.041787, 0.044996, 0.047910, 0.050690, 0.053717]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942813572074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 563074421
+          sec: 1795942813
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.018053, 0.003643, 0.010226, -0.002560, -0.018317, -0.004138, 0.009270, -0.009402, 0.000617, 0.027524, -0.026266, 0.014912, 0.001841]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.008525, 0.064845, -0.088196, 0.019339, -0.104351, -0.085011, -0.039648, -0.048382, -0.084369, 0.034631, -0.049360, 0.052725, 0.051863]
+      position: [0.000237, 0.783027, 0.786176, 0.008922, 0.791804, 0.795383, 0.017719, 0.020626, 0.023943, 0.026731, 0.029863, 0.033038, 0.035668, 0.039017, 0.042409, 0.044933, 0.047704, 0.051129, 0.053995]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942814072074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 998074421
+          sec: 1795942813
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.005778, -0.000548, -0.014830, -0.001089, 0.006641, 0.023714, -0.000763, 0.007355, 0.002417, 0.002790, 0.003286, -0.001752, -0.010764]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.076388, 0.015285, -0.036402, 0.073056, -0.098013, 0.036722, -0.064293, -0.024501, 0.075254, -0.081063, -0.025863, 0.070674, -0.015786]
+      position: [0.000105, 0.813405, 0.816093, 0.009432, 0.821826, 0.825116, 0.017959, 0.021251, 0.023756, 0.026792, 0.029931, 0.033207, 0.036172, 0.038871, 0.042083, 0.044598, 0.048378, 0.051175, 0.053639]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942814572074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 517074421
+          sec: 1795942814
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.009629, -0.009010, 0.005424, -0.014564, 0.010384, 0.008398, 0.005866, -0.010464, -0.011372, 0.000903, -0.015094, -0.011299, 0.003932]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.003942, 0.053755, -0.024339, 0.001064, 0.088146, -0.020197, 0.007215, -0.092776, -0.054533, 0.092171, -0.029608, 0.050461, 0.077189]
+      position: [-0.000358, 0.842823, 0.846003, 0.009138, 0.851862, 0.854943, 0.018161, 0.021060, 0.024142, 0.026972, 0.030013, 0.032765, 0.035818, 0.039327, 0.041680, 0.044936, 0.047816, 0.050775, 0.053675]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942815072074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 57074421
+          sec: 1795942815
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.006013, 0.005200, -0.006042, 0.000910, 0.008780, 0.001089, -0.008595, -0.006746, -0.009534, 0.005348, -0.000303, 0.011802, -0.004143]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.025248, 0.066163, -0.003953, 0.035729, 0.002141, -0.025078, 0.000730, -0.092248, 0.019070, -0.048062, 0.014967, 0.057815, -0.008984]
+      position: [-0.000053, 0.872812, 0.876178, 0.008963, 0.882015, 0.885124, 0.018181, 0.020941, 0.024299, 0.026968, 0.030001, 0.032966, 0.035724, 0.039059, 0.041892, 0.044972, 0.048049, 0.051364, 0.053835]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942815572074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 506074421
+          sec: 1795942815
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.015896, -0.008366, 0.000671, 0.008603, 0.010263, -0.001359, 0.006276, 0.006905, 0.002720, 0.009161, 0.000869, 0.001573, -0.001986]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.112387, 0.037637, -0.064611, 0.006052, -0.043195, -0.017792, 0.039715, -0.047323, 0.032913, -0.011702, 0.044744, 0.054787, -0.028714]
+      position: [-0.000034, 0.903031, 0.906055, 0.009046, 0.912298, 0.915067, 0.017573, 0.021007, 0.024141, 0.026813, 0.030160, 0.032956, 0.035683, 0.038940, 0.041881, 0.044778, 0.047847, 0.050729, 0.054303]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942816072074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 57074421
+          sec: 1795942816
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.011805, 0.005872, 0.002236, 0.004032, 0.018846, -0.002290, 0.002606, -0.001608, -0.001810, -0.000223, 0.003330, -0.018158, 0.018336]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.062800, 0.049052, 0.059639, 0.039221, 0.015440, 0.022740, 0.054126, -0.041352, -0.017954, -0.023464, 0.002545, 0.034530, 0.038889]
+      position: [0.000239, 0.932985, 0.935977, 0.009293, 0.941616, 0.945147, 0.018330, 0.020542, 0.024283, 0.027213, 0.030075, 0.033042, 0.036214, 0.038892, 0.041961, 0.044954, 0.047859, 0.050832, 0.053888]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942816572074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 504074421
+          sec: 1795942816
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.009865, -0.008437, 0.001277, -0.002490, 0.006231, 0.004329, 0.002772, 0.006732, -0.007822, -0.006234, 0.012103, 0.001268, -0.004890]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.022592, 0.003734, -0.060542, -0.052977, -0.064753, -0.008994, -0.075317, 0.002640, -0.035287, -0.028429, -0.012120, -0.048988, -0.002717]
+      position: [0.000235, 0.963057, 0.966075, 0.009042, 0.972050, 0.975072, 0.018229, 0.020866, 0.023871, 0.027077, 0.029959, 0.032757, 0.036261, 0.039007, 0.042066, 0.044923, 0.047806, 0.050926, 0.053820]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942817072074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 996074421
+          sec: 1795942816
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.001799, -0.000021, 0.005443, 0.016543, 0.002680, -0.014278, 0.000866, -0.002148, 0.011145, 0.008641, 0.010868, 0.013171, 0.014883]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.010011, -0.057109, 0.037606, 0.078695, 0.083112, 0.027123, 0.023046, 0.018904, 0.004636, 0.047590, -0.042295, 0.015170, -0.006127]
+      position: [0.000048, 0.992994, 0.996064, 0.008807, 1.002113, 1.004778, 0.017738, 0.020809, 0.023447, 0.027082, 0.029939, 0.032747, 0.035877, 0.038854, 0.042194, 0.044910, 0.048025, 0.051167, 0.053796]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942817572074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 572074421
+          sec: 1795942817
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.007984, -0.024664, -0.012824, 0.004885, -0.013762, -0.007087, 0.002845, 0.017494, -0.001460, 0.014851, 0.006463, -0.002870, 0.004066]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.005521, 0.021437, -0.063903, -0.003162, -0.048575, 0.095754, 0.007551, 0.037507, -0.021327, -0.010472, 0.029499, -0.047966, -0.004626]
+      position: [0.000089, 1.023193, 1.026099, 0.009206, 1.032231, 1.034991, 0.017917, 0.021141, 0.024058, 0.027103, 0.029878, 0.033072, 0.035709, 0.039177, 0.042134, 0.044971, 0.047999, 0.050810, 0.054251]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942818072074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 24074421
+          sec: 1795942818
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000497, 0.003859, 0.002124, 0.001077, 0.001628, 0.014069, -0.006657, -0.008401, 0.003588, -0.002068, -0.007426, 0.001885, -0.004426]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.071583, 0.001778, -0.045911, 0.021026, -0.011514, -0.040479, 0.005782, 0.025157, 0.040836, -0.076952, -0.014441, -0.004167, -0.118716]
+      position: [-0.000136, 1.052980, 1.056045, 0.009292, 1.061781, 1.065111, 0.017970, 0.020901, 0.023963, 0.027143, 0.029925, 0.032902, 0.036407, 0.038914, 0.042244, 0.045582, 0.048070, 0.050978, 0.053968]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942818572074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 560074421
+          sec: 1795942818
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.001439, -0.011877, -0.006253, -0.008593, -0.022618, 0.006320, -0.009343, -0.008684, 0.002851, -0.011856, 0.010371, 0.008452, 0.001830]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.040938, 0.007435, 0.085105, -0.008382, 0.110424, 0.091224, -0.078182, 0.035452, -0.086460, 0.062301, -0.051465, 0.074574, 0.068417]
+      position: [0.000002, 1.083188, 1.086018, 0.009315, 1.092328, 1.094764, 0.018100, 0.020905, 0.024175, 0.027069, 0.029893, 0.032664, 0.035661, 0.038977, 0.041822, 0.045122, 0.048091, 0.050661, 0.054490]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942819072074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 39074421
+          sec: 1795942819
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.011027, 0.008455, -0.015142, -0.012759, 0.005312, -0.002637, -0.015394, 0.003468, 0.007725, 0.006630, -0.006107, -0.003056, -0.011031]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.065003, 0.030241, -0.009331, 0.043676, 0.016676, -0.001084, -0.034315, 0.049444, 0.004940, 0.055966, 0.054153, 0.001651, 0.051048]
+      position: [-0.000158, 1.112862, 1.115918, 0.009245, 1.121919, 1.124898, 0.018180, 0.020931, 0.023812, 0.026983, 0.030051, 0.032733, 0.036085, 0.039032, 0.042165, 0.044990, 0.047914, 0.051037, 0.054219]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942819572074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 508074421
+          sec: 1795942819
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.007442, 0.012741, -0.005047, -0.007468, -0.012640, -0.000526, -0.002518, 0.011879, -0.005671, 0.005531, 0.015343, -0.007167, -0.004669]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.024916, -0.038198, -0.068917, -0.009944, 0.053809, 0.026680, -0.145899, 0.005598, 0.051507, -0.042984, -0.005563, 0.007592, -0.022755]
+      position: [-0.000395, 1.143064, 1.145940, 0.008935, 1.151889, 1.155103, 0.018013, 0.021436, 0.024025, 0.026918, 0.030019, 0.032650, 0.035721, 0.039055, 0.042088, 0.045164, 0.047809, 0.051113, 0.053806]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942820072074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 20074421
+          sec: 1795942820
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.008530, -0.007699, 0.007372, -0.016859, 0.004673, 0.001736, -0.006685, 0.000481, -0.003998, 0.012071, -0.007229, 0.006532, 0.000824]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.007098, 0.006758, -0.104953, -0.094320, -0.013755, -0.000186, 0.064107, 0.008442, -0.059656, 0.007986, -0.010908, 0.034516, -0.061169]
+      position: [-0.000085, 1.173043, 1.175834, 0.008921, 1.181976, 1.184671, 0.017675, 0.021513, 0.023944, 0.026756, 0.030210, 0.033141, 0.036019, 0.039216, 0.041938, 0.044891, 0.048092, 0.051291, 0.053865]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942820572074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 534074421
+          sec: 1795942820
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.009270, -0.000058, 0.008394, 0.001137, 0.028174, 0.014153, 0.010762, -0.014308, 0.007091, -0.014590, 0.003183, -0.003287, -0.002215]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.030268, -0.011271, -0.090450, 0.054253, 0.049932, 0.039212, -0.013402, 0.035481, -0.096861, 0.049456, -0.008202, 0.066680, -0.025077]
+      position: [-0.000208, 1.203345, 1.205847, 0.008898, 1.212253, 1.215268, 0.017925, 0.021189, 0.024240, 0.026921, 0.030228, 0.032842, 0.035749, 0.038997, 0.041947, 0.045269, 0.048150, 0.051341, 0.053724]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942821072074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 12074421
+          sec: 1795942821
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.002017, 0.002730, -0.003365, 0.007838, -0.000350, -0.008414, -0.004742, 0.006226, 0.004634, 0.005184, -0.030600, -0.008424, -0.018041]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.040051, -0.064595, -0.042269, -0.067646, 0.079068, 0.035535, 0.064888, 0.001630, 0.043006, -0.013419, 0.057512, -0.002447, -0.099411]
+      position: [0.000193, 1.232960, 1.236259, 0.008988, 1.242251, 1.245190, 0.017886, 0.021347, 0.023930, 0.027142, 0.029824, 0.032962, 0.035907, 0.039081, 0.042093, 0.044979, 0.047993, 0.050950, 0.053970]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942821572074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 558074421
+          sec: 1795942821
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.001031, 0.004922, -0.006743, 0.013411, -0.015162, 0.001135, 0.000426, 0.003931, 0.000557, 0.000826, 0.012049, -0.004976, -0.003440]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.013053, 0.103379, 0.032126, -0.019975, -0.038966, 0.026817, -0.021695, 0.082694, -0.027116, -0.041194, -0.025621, -0.032607, -0.011841]
+      position: [0.000143, 1.262840, 1.265878, 0.009242, 1.272531, 1.275114, 0.018022, 0.021235, 0.024125, 0.026974, 0.029969, 0.033032, 0.036138, 0.039085, 0.042221, 0.044957, 0.048114, 0.050969, 0.053949]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942822072074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 44074421
+          sec: 1795942822
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.001870, 0.009549, 0.004247, 0.003496, -0.010877, 0.008236, -0.013130, 0.012896, 0.019203, 0.014362, -0.013254, -0.006936, 0.006201]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.070501, -0.030715, -0.060234, -0.022028, 0.055770, 0.010761, -0.016177, -0.038776, -0.043593, 0.046128, 0.063248, -0.057636, 0.049286]
+      position: [0.000069, 1.293044, 1.295979, 0.008982, 1.301874, 1.304916, 0.017822, 0.021322, 0.024187, 0.026879, 0.029848, 0.033387, 0.036244, 0.038802, 0.041648, 0.044901, 0.048174, 0.050932, 0.054169]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942822572074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 502074421
+          sec: 1795942822
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.005541, -0.004826, 0.001496, 0.029814, -0.000357, 0.005615, 0.004625, 0.004920, 0.006478, 0.002172, 0.003693, -0.003227, 0.009615]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.018304, -0.011581, 0.041880, 0.050053, 0.018160, 0.019558, 0.027622, 0.100384, -0.085322, -0.017440, -0.049088, 0.000060, -0.008276]
+      position: [0.000023, 1.323103, 1.326222, 0.009077, 1.332113, 1.334761, 0.018073, 0.020901, 0.024052, 0.027217, 0.030141, 0.032941, 0.036014, 0.038932, 0.042037, 0.044936, 0.047907, 0.050626, 0.054212]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942823072074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 9074421
+          sec: 1795942823
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.006019, 0.002840, 0.001678, 0.000072, -0.017228, -0.011545, -0.015374, -0.012045, 0.008594, 0.007134, 0.011748, -0.007291, 0.007386]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.023341, 0.028770, 0.120954, 0.053232, -0.002223, -0.026128, 0.077790, 0.037366, -0.064006, 0.007338, 0.079614, -0.027927, -0.018495]
+      position: [-0.000270, 1.353041, 1.355833, 0.009048, 1.362134, 1.364965, 0.017958, 0.020852, 0.024073, 0.027076, 0.030086, 0.033238, 0.036053, 0.039105, 0.042027, 0.045118, 0.048056, 0.051306, 0.053791]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942823572074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 504074421
+          sec: 1795942823
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.009942, 0.014313, -0.003794, 0.005806, 0.010008, 0.005033, 0.007167, -0.000049, 0.003396, 0.006811, -0.012219, 0.005020, 0.007706]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.042485, -0.055982, -0.052984, -0.026840, 0.020182, -0.038796, -0.040752, 0.044343, 0.041548, -0.090824, -0.033674, -0.039799, 0.036745]
+      position: [-0.000028, 1.382903, 1.385922, 0.008779, 1.392035, 1.394869, 0.017877, 0.020803, 0.023886, 0.026995, 0.030221, 0.033270, 0.036486, 0.039111, 0.042077, 0.044858, 0.047645, 0.050749, 0.053867]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942824072074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 18074421
+          sec: 1795942824
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.005758, 0.006891, -0.009842, -0.003222, -0.015118, 0.012165, -0.006371, 0.002156, -0.013637, -0.003243, -0.006420, -0.006864, -0.000074]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.061986, 0.019371, -0.047222, 0.007595, -0.044671, 0.016532, -0.009037, -0.003340, -0.067764, -0.048020, 0.003472, 0.026786, -0.012467]
+      position: [-0.000097, 1.412415, 1.416421, 0.009012, 1.422182, 1.424843, 0.018231, 0.020936, 0.024376, 0.027210, 0.030195, 0.033063, 0.035971, 0.038926, 0.041897, 0.044976, 0.048378, 0.050993, 0.054009]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942824572074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 548074421
+          sec: 1795942824
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.018913, -0.004968, 0.000753, -0.006915, 0.019457, 0.002542, 0.001918, -0.007654, -0.003032, 0.002068, 0.018715, -0.022578, 0.006603]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000418, -0.005444, 0.024954, -0.034252, 0.007463, 0.049055, -0.018779, -0.006221, 0.136599, -0.001293, 0.022290, -0.076332, -0.042800]
+      position: [-0.000110, 1.442744, 1.445626, 0.009206, 1.452246, 1.455067, 0.018304, 0.020866, 0.024395, 0.026880, 0.030015, 0.032718, 0.035851, 0.038642, 0.041886, 0.045126, 0.048186, 0.051275, 0.053781]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942825072074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 44074421
+          sec: 1795942825
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.014684, -0.005397, -0.005830, -0.002452, 0.006399, 0.021233, -0.003720, 0.004475, -0.002751, 0.013003, -0.012002, -0.007996, -0.003045]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.017509, -0.011191, -0.069319, -0.090091, 0.037359, -0.003389, -0.115886, -0.088058, -0.034846, 0.033868, 0.046550, 0.059344, -0.020059]
+      position: [0.000065, 1.472962, 1.475652, 0.009055, 1.482064, 1.484674, 0.017872, 0.021210, 0.024141, 0.026942, 0.029799, 0.032968, 0.036028, 0.038849, 0.042141, 0.045501, 0.047917, 0.050816, 0.053834]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942825572074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 528074421
+          sec: 1795942825
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.003117, 0.017129, -0.013272, 0.006981, -0.007708, 0.012773, 0.005581, 0.005398, -0.010172, -0.008697, -0.010628, -0.006399, 0.010006]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.037442, 0.044364, -0.015249, -0.031420, -0.046340, 0.002928, -0.001322, -0.004783, -0.026127, 0.096635, 0.036703, -0.034973, -0.052847]
+      position: [0.000274, 1.503123, 1.506197, 0.008997, 1.512093, 1.514959, 0.018166, 0.021146, 0.023911, 0.026461, 0.030053, 0.032947, 0.035978, 0.038880, 0.042233, 0.044784, 0.047588, 0.050853, 0.054013]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942826072074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 9074421
+          sec: 1795942826
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.008834, -0.000610, 0.000642, 0.020167, -0.001566, 0.005545, 0.001229, 0.008337, -0.002244, 0.009318, 0.000853, 0.001655, -0.002198]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.005471, 0.036947, -0.039503, 0.017142, 0.042568, -0.058583, 0.011822, 0.034445, -0.072532, 0.043152, 0.021154, 0.002774, -0.013129]
+      position: [-0.000502, 1.532961, 1.536109, 0.008771, 1.542055, 1.545072, 0.018150, 0.021134, 0.024044, 0.026931, 0.030159, 0.033049, 0.035911, 0.039146, 0.041763, 0.044978, 0.047947, 0.051023, 0.054105]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942826572074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 520074421
+          sec: 1795942826
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.003427, 0.001234, -0.016784, 0.017131, 0.005626, 0.004205, -0.020176, 0.013343, -0.017934, -0.009496, -0.001028, -0.009020, -0.014131]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.012359, 0.011134, -0.007511, -0.033888, -0.018763, -0.009567, -0.036634, -0.079578, 0.022776, 0.011024, 0.002529, -0.008348, -0.014813]
+      position: [-0.000006, 1.562889, 1.566029, 0.008958, 1.571860, 1.575058, 0.018239, 0.020954, 0.023807, 0.026863, 0.029897, 0.033087, 0.036069, 0.038551, 0.042007, 0.044849, 0.048077, 0.050939, 0.053858]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942827072074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 69074421
+          sec: 1795942827
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.032188, 0.003430, -0.008582, 0.005242, 0.002609, -0.009924, 0.000287, -0.004707, 0.002314, 0.019040, -0.008564, -0.005554, 0.013043]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.039158, -0.008304, 0.032600, 0.022586, -0.064953, -0.012903, 0.033715, 0.003648, 0.003872, -0.017499, 0.036258, 0.064440, -0.042018]
+      position: [0.000195, 1.593199, 1.595830, 0.009151, 1.602506, 1.605182, 0.018022, 0.020875, 0.023806, 0.027180, 0.030380, 0.033171, 0.035750, 0.038960, 0.041747, 0.044901, 0.047994, 0.051095, 0.054151]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942827572074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 492074421
+          sec: 1795942827
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.000890, 0.012764, 0.001354, -0.016413, -0.003964, 0.029219, 0.003002, -0.003645, -0.011226, 0.000137, 0.009965, -0.011125, -0.011160]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.001438, 0.026874, 0.041282, -0.035610, 0.035621, 0.009562, 0.008899, 0.095252, -0.033607, -0.044538, 0.003499, 0.015973, 0.031977]
+      position: [-0.000086, 1.623057, 1.625793, 0.008562, 1.631970, 1.634885, 0.018067, 0.020702, 0.024057, 0.026731, 0.030015, 0.032942, 0.035884, 0.038934, 0.041997, 0.044881, 0.048130, 0.050991, 0.053621]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942828072074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 2074421
+          sec: 1795942828
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.015259, 0.023390, -0.003151, 0.016375, 0.004051, 0.002543, 0.006316, -0.010833, -0.003879, 0.003788, 0.012469, 0.004251, -0.006511]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.108977, 0.029304, 0.092194, 0.051502, 0.060329, 0.118982, 0.022200, 0.052821, 0.003978, -0.034440, -0.042138, 0.021486, -0.046698]
+      position: [0.000050, 1.653063, 1.655766, 0.008936, 1.661875, 1.664852, 0.017850, 0.020693, 0.024314, 0.027036, 0.029512, 0.033266, 0.035887, 0.038975, 0.042197, 0.045139, 0.047920, 0.051370, 0.053912]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942828572074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 544074421
+          sec: 1795942828
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.003730, 0.020253, 0.005961, 0.017237, 0.017282, 0.006144, -0.009041, -0.000076, 0.001621, 0.012665, 0.006638, -0.003727, 0.026542]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.016225, -0.008356, 0.030514, -0.018274, 0.065318, -0.010783, 0.007112, -0.074132, -0.052086, -0.029568, -0.010090, -0.034539, -0.013728]
+      position: [-0.000006, 1.683376, 1.686066, 0.009115, 1.692030, 1.694713, 0.018003, 0.021008, 0.023872, 0.026968, 0.030173, 0.032845, 0.035686, 0.038691, 0.042004, 0.044723, 0.048020, 0.050909, 0.053915]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942829072074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 23074421
+          sec: 1795942829
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.008577, 0.002720, 0.010972, 0.007470, 0.007046, -0.003061, 0.019265, -0.008804, 0.002520, -0.007608, 0.007988, -0.000628, -0.005388]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.051281, 0.011489, -0.067601, -0.025692, 0.000352, 0.041092, 0.012430, 0.055976, -0.015204, -0.085251, 0.008076, 0.027159, 0.036527]
+      position: [-0.000135, 1.712826, 1.715929, 0.009373, 1.722322, 1.725070, 0.018023, 0.020889, 0.024030, 0.026780, 0.030239, 0.032915, 0.035669, 0.039060, 0.042482, 0.045031, 0.047985, 0.050950, 0.053739]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942829572074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 564074421
+          sec: 1795942829
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.008589, -0.014956, -0.004706, 0.018211, -0.001254, 0.010172, 0.014076, 0.013495, 0.003311, -0.003793, -0.004324, 0.017354, 0.010443]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.041194, -0.083346, 0.012637, 0.062085, 0.030436, 0.050888, -0.024473, -0.040822, 0.014372, -0.000439, 0.043120, -0.014921, 0.049732]
+      position: [0.000163, 1.742875, 1.746011, 0.009062, 1.752206, 1.755096, 0.017631, 0.020746, 0.023763, 0.027044, 0.029909, 0.033272, 0.035897, 0.039094, 0.042126, 0.044953, 0.047811, 0.051418, 0.053821]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942830072074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 63074421
+          sec: 1795942830
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.008181, -0.005031, -0.004716, -0.005800, 0.000518, -0.013014, -0.000577, 0.013752, -0.018847, 0.004777, 0.020443, 0.017878, 0.001812]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.015392, 0.019794, 0.009675, -0.031111, -0.083113, 0.075074, 0.052231, 0.029188, 0.065748, -0.012937, -0.076947, -0.026361, -0.047109]
+      position: [-0.000080, 1.773027, 1.776399, 0.009042, 1.782099, 1.785303, 0.018200, 0.020635, 0.023989, 0.027036, 0.029829, 0.032873, 0.036365, 0.038869, 0.042257, 0.044930, 0.048167, 0.050859, 0.054003]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942830572074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 571074421
+          sec: 1795942830
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.010828, -0.002604, -0.000018, 0.002356, -0.002605, -0.008399, 0.007925, -0.017318, -0.003359, -0.007698, 0.007684, 0.002786, 0.002881]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.042050, -0.014569, -0.031434, -0.050918, -0.041555, -0.022276, -0.166952, -0.056833, -0.010497, -0.095297, -0.027751, -0.033503, -0.025890]
+      position: [0.000319, 1.803031, 1.806046, 0.009157, 1.811879, 1.814836, 0.017738, 0.020922, 0.024085, 0.027125, 0.029860, 0.032897, 0.036029, 0.039300, 0.041913, 0.044976, 0.048105, 0.050558, 0.053945]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942831072074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 69074421
+          sec: 1795942831
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.026594, 0.010611, -0.004979, 0.004159, -0.012403, -0.006849, -0.015563, -0.003657, -0.005224, 0.002881, 0.003028, -0.002180, -0.022542]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.014376, 0.034613, -0.033436, 0.009144, 0.053445, -0.012166, 0.024780, -0.017483, -0.042093, -0.034082, -0.081356, -0.017961, 0.005077]
+      position: [-0.000298, 1.832895, 1.835861, 0.009232, 1.841830, 1.844819, 0.018200, 0.021265, 0.023792, 0.026949, 0.029706, 0.032923, 0.036105, 0.039061, 0.042176, 0.045113, 0.047980, 0.051126, 0.054146]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942831572074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 564074421
+          sec: 1795942831
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.004981, 0.003503, -0.009082, -0.000204, 0.010565, 0.010028, -0.006641, 0.015701, 0.018674, 0.010903, 0.005621, 0.014084, -0.012341]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.030593, -0.092208, -0.076357, -0.038848, 0.034316, 0.005211, 0.038730, 0.071257, 0.006646, 0.070200, -0.075183, -0.039513, 0.017273]
+      position: [-0.000304, 1.862558, 1.866098, 0.008857, 1.872044, 1.874863, 0.018100, 0.021149, 0.023975, 0.026893, 0.030094, 0.033126, 0.036250, 0.038949, 0.042011, 0.044880, 0.048033, 0.051320, 0.054080]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942832072074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 997074421
+          sec: 1795942831
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.003079, -0.009948, -0.006789, 0.007906, -0.023964, -0.023882, 0.003832, -0.006987, -0.007562, -0.010991, 0.027414, -0.000875, 0.006669]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.042044, -0.051915, -0.068996, 0.081094, -0.005551, 0.053189, 0.068204, 0.011486, 0.086234, 0.035385, 0.052420, 0.016740, -0.082814]
+      position: [0.000008, 1.892932, 1.895737, 0.008956, 1.902096, 1.905192, 0.017899, 0.020824, 0.024168, 0.027339, 0.029932, 0.033132, 0.036026, 0.039154, 0.041750, 0.044730, 0.048152, 0.051329, 0.054257]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942832572074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 548074421
+          sec: 1795942832
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.005097, 0.005119, 0.013625, 0.002829, 0.006444, -0.011742, -0.009716, -0.007390, -0.003252, 0.004759, -0.004782, 0.009773, -0.002851]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.047882, 0.039182, -0.018845, 0.004957, 0.002366, 0.034321, -0.058078, -0.036401, 0.025751, 0.018968, 0.040558, -0.025149, 0.044700]
+      position: [0.000193, 1.923326, 1.925897, 0.008922, 1.932302, 1.934834, 0.017710, 0.021125, 0.024107, 0.026805, 0.029660, 0.033041, 0.036269, 0.039326, 0.041882, 0.045357, 0.047789, 0.051473, 0.053731]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942833072074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 997074421
+          sec: 1795942832
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.008418, 0.013844, -0.011803, 0.011546, 0.003017, -0.003310, -0.003392, -0.009602, 0.000409, 0.000559, 0.018445, -0.003418, -0.016672]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.116695, 0.068051, 0.008232, 0.031206, 0.000483, 0.034030, 0.011854, -0.033173, 0.035554, 0.024864, -0.055695, 0.002778, -0.014374]
+      position: [-0.000186, 1.953173, 1.955873, 0.008728, 1.961813, 1.964993, 0.017978, 0.020680, 0.024245, 0.026809, 0.030061, 0.033390, 0.036079, 0.039113, 0.041903, 0.045050, 0.048251, 0.050994, 0.053811]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942833572074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 539074421
+          sec: 1795942833
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.000794, 0.006821, 0.000682, -0.013324, -0.028853, -0.010650, 0.005982, 0.023330, 0.013601, 0.000550, -0.002551, -0.012181, -0.003210]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.020036, -0.008792, -0.054541, -0.042903, 0.013106, -0.043490, -0.089460, -0.053328, 0.024985, 0.013616, 0.110216, -0.048827, 0.079628]
+      position: [0.000303, 1.983108, 1.986121, 0.008657, 1.992148, 1.995320, 0.018076, 0.021095, 0.023963, 0.027079, 0.029843, 0.033403, 0.036026, 0.038779, 0.042195, 0.044919, 0.047667, 0.051146, 0.053885]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942834072074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 49074421
+          sec: 1795942834
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.005382, 0.000201, 0.012698, 0.004895, 0.011799, 0.008773, 0.005826, -0.005460, -0.012228, 0.009427, -0.006191, 0.001912, 0.003548]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.023689, -0.016672, 0.046432, -0.030038, -0.084967, -0.059948, 0.038637, -0.021536, 0.035568, 0.026861, 0.006522, 0.003968, 0.020308]
+      position: [-0.000121, 2.012985, 2.016428, 0.009549, 2.021814, 2.024905, 0.018222, 0.021171, 0.023816, 0.027285, 0.030003, 0.033066, 0.036195, 0.039228, 0.042069, 0.045216, 0.048223, 0.051263, 0.054001]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942834572074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 489074421
+          sec: 1795942834
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.013854, 0.008302, 0.009090, -0.000403, 0.022405, -0.010148, 0.027656, -0.007402, 0.000888, -0.011601, -0.007936, -0.008513, -0.007013]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.015599, -0.019838, -0.066240, 0.035133, 0.004444, 0.002232, 0.019757, 0.026568, -0.014797, -0.092219, 0.009283, 0.092980, -0.003580]
+      position: [-0.000077, 2.042786, 2.045678, 0.008954, 2.051899, 2.054526, 0.018209, 0.021340, 0.024383, 0.027144, 0.029890, 0.033266, 0.036028, 0.039188, 0.041925, 0.045359, 0.048152, 0.050965, 0.053845]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942835072074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 34074421
+          sec: 1795942835
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.006555, 0.014447, 0.012436, 0.021572, -0.002306, 0.005307, -0.013603, -0.012401, 0.013930, 0.008624, 0.015240, 0.017608, -0.002585]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.012354, 0.037169, 0.070299, -0.062159, -0.011564, 0.027165, -0.062169, -0.016642, -0.026311, 0.095937, -0.050796, -0.020058, 0.044116]
+      position: [-0.000068, 2.073093, 2.075851, 0.008717, 2.081927, 2.085315, 0.018076, 0.021259, 0.023970, 0.026831, 0.029856, 0.033042, 0.035935, 0.038871, 0.042015, 0.045017, 0.048477, 0.051004, 0.054134]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942835572074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 523074421
+          sec: 1795942835
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.028512, 0.019885, -0.000682, 0.006964, 0.011468, 0.002441, -0.000306, 0.022698, 0.016924, 0.010927, -0.007874, -0.011637, -0.012934]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.053075, 0.055678, -0.042413, -0.059456, -0.034162, 0.059568, -0.019156, 0.017827, 0.070227, 0.057066, 0.005591, -0.015063, -0.031389]
+      position: [-0.000170, 2.102808, 2.106347, 0.009264, 2.111865, 2.114707, 0.017933, 0.020783, 0.024011, 0.026804, 0.029901, 0.032866, 0.036128, 0.039015, 0.042010, 0.045243, 0.047764, 0.050945, 0.054217]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942836072074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 6074421
+          sec: 1795942836
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.002065, -0.005865, 0.012922, -0.010507, 0.002661, 0.013324, 0.007478, 0.003719, 0.022181, -0.006050, -0.000405, -0.007384, 0.012007]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.010270, -0.005001, 0.035099, -0.031974, 0.034304, 0.051632, -0.100356, 0.060310, 0.023433, 0.025527, 0.050108, -0.006781, 0.049432]
+      position: [0.000067, 2.133042, 2.135698, 0.009121, 2.142183, 2.145234, 0.018180, 0.020673, 0.023932, 0.027006, 0.030420, 0.032727, 0.035824, 0.038866, 0.041763, 0.045375, 0.048116, 0.050822, 0.054139]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942836572074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 527074421
+          sec: 1795942836
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.008322, 0.004940, 0.003910, -0.007702, 0.004636, -0.003213, -0.021721, -0.014272, -0.012982, 0.005194, 0.001446, 0.019061, -0.000397]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.028835, -0.039938, -0.034158, 0.041452, 0.059113, 0.026732, 0.009768, 0.029477, 0.010430, -0.006519, 0.007710, 0.027804, -0.063358]
+      position: [-0.000043, 2.162844, 2.165806, 0.009081, 2.171695, 2.175174, 0.018056, 0.020859, 0.024209, 0.027057, 0.029735, 0.033081, 0.035358, 0.038980, 0.041903, 0.044986, 0.047777, 0.051017, 0.053928]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942837072074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 55074421
+          sec: 1795942837
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.004430, -0.020696, -0.004600, 0.019775, -0.008969, -0.017095, -0.012988, 0.017739, -0.004338, 0.005203, -0.003245, -0.000552, 0.013746]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.007759, 0.003706, 0.025096, 0.001990, -0.003246, -0.016205, 0.019571, -0.085404, -0.104936, -0.032803, -0.025466, -0.055494, 0.024211]
+      position: [0.000454, 2.192818, 2.196031, 0.008856, 2.202188, 2.204988, 0.017790, 0.020780, 0.024027, 0.027191, 0.029816, 0.032890, 0.035651, 0.039098, 0.042073, 0.044963, 0.047982, 0.051143, 0.054216]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942837572074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 519074421
+          sec: 1795942837
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.018406, 0.006271, -0.005994, 0.015173, -0.000742, -0.011876, 0.004316, 0.004715, 0.003447, 0.008934, -0.003871, -0.003739, 0.006870]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.044053, 0.003940, 0.014858, 0.080886, 0.021622, 0.003310, -0.025205, -0.005159, -0.082216, -0.054189, 0.067356, 0.035976, -0.013810]
+      position: [-0.000009, 2.222748, 2.226117, 0.009076, 2.231968, 2.234965, 0.017592, 0.020786, 0.023996, 0.027011, 0.030111, 0.032859, 0.035991, 0.039153, 0.042093, 0.044907, 0.047805, 0.051320, 0.053717]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942838072074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 40074421
+          sec: 1795942838
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.010215, -0.001496, 0.001225, -0.004394, -0.008823, 0.008432, -0.002214, 0.004257, -0.000349, 0.002143, -0.000509, 0.003578, 0.002927]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.002658, -0.010432, -0.082825, -0.017520, -0.017518, 0.002163, -0.048201, 0.040118, 0.081068, 0.125609, -0.007847, -0.048891, 0.037083]
+      position: [-0.000264, 2.252949, 2.255891, 0.008831, 2.262318, 2.264931, 0.018263, 0.020973, 0.024318, 0.026781, 0.030081, 0.032763, 0.035926, 0.038794, 0.042150, 0.045110, 0.048066, 0.050987, 0.054091]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942838572074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 502074421
+          sec: 1795942838
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.003538, -0.009951, 0.009201, 0.007807, 0.004642, -0.006657, 0.000124, 0.007341, -0.008042, 0.006752, -0.004232, -0.012937, 0.005763]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.056206, -0.003774, -0.066805, -0.010536, -0.034083, -0.030762, 0.098180, 0.091808, -0.086846, -0.038126, 0.059652, -0.080170, 0.006177]
+      position: [-0.000085, 2.283315, 2.286046, 0.009167, 2.291976, 2.294973, 0.017930, 0.020979, 0.023863, 0.026954, 0.029905, 0.032736, 0.035890, 0.039273, 0.041927, 0.044950, 0.048146, 0.050883, 0.053692]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942839072074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 10074421
+          sec: 1795942839
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.006424, -0.005815, 0.016512, 0.002734, 0.002789, -0.005894, 0.011989, -0.012432, -0.001173, 0.004994, -0.007897, -0.005343, -0.018997]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.034525, -0.054099, 0.014578, 0.002654, 0.060472, 0.019138, -0.006891, -0.018234, -0.040745, -0.089037, -0.038464, -0.030579, 0.035624]
+      position: [0.000023, 2.313227, 2.315931, 0.008917, 2.321691, 2.325095, 0.017743, 0.021085, 0.023827, 0.026998, 0.029877, 0.033115, 0.036379, 0.039066, 0.042104, 0.044500, 0.048327, 0.051250, 0.054117]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942839572074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 547074421
+          sec: 1795942839
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.012515, -0.007895, 0.001759, 0.019516, -0.007322, 0.000272, 0.003407, 0.011831, 0.004217, -0.013074, 0.001202, -0.005995, 0.003869]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.047797, -0.057530, -0.064426, -0.096147, 0.002641, 0.036237, 0.011655, -0.049961, 0.035788, -0.055808, 0.052616, 0.080703, -0.048164]
+      position: [0.000046, 2.342800, 2.346123, 0.008940, 2.352088, 2.355173, 0.018005, 0.020979, 0.024053, 0.027043, 0.030130, 0.033061, 0.035931, 0.039156, 0.041780, 0.045032, 0.047666, 0.051012, 0.053831]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942840072074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 985074421
+          sec: 1795942839
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.001657, 0.006285, -0.005666, 0.011873, -0.011802, -0.000606, 0.000591, 0.007638, -0.011097, 0.001019, -0.002530, 0.011197, -0.004956]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.059845, 0.108400, 0.014124, 0.058195, 0.023185, 0.021538, -0.084769, -0.009250, -0.002145, 0.025345, -0.056314, 0.018032, 0.036481]
+      position: [-0.000376, 2.373005, 2.376187, 0.009050, 2.381630, 2.384933, 0.017698, 0.020848, 0.023718, 0.026844, 0.029992, 0.032994, 0.036257, 0.039210, 0.041549, 0.044935, 0.047914, 0.051264, 0.053592]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942840572074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 501074421
+          sec: 1795942840
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.004526, 0.009031, 0.001080, 0.005587, 0.003053, -0.001653, -0.005196, 0.002733, 0.005613, -0.000495, 0.010351, -0.004415, -0.017183]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.012549, -0.110511, 0.055694, 0.024522, 0.061578, 0.004352, 0.000167, -0.014525, -0.058500, 0.051625, -0.011305, 0.021215, 0.085576]
+      position: [0.000226, 2.402690, 2.405921, 0.009262, 2.412074, 2.415182, 0.017467, 0.020911, 0.023941, 0.026891, 0.030073, 0.033157, 0.036096, 0.038584, 0.042210, 0.044950, 0.047977, 0.050893, 0.053836]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942841072074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 35074421
+          sec: 1795942841
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.002709, -0.007289, 0.001883, 0.004579, 0.004262, -0.001023, -0.021811, -0.003434, -0.002100, -0.013004, 0.002978, 0.004343, -0.012088]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.001438, -0.000885, 0.063327, 0.020587, 0.084258, 0.032542, 0.011031, -0.030085, 0.125801, -0.033969, 0.021681, -0.017415, -0.075133]
+      position: [0.000089, 2.433170, 2.435885, 0.008661, 2.442119, 2.445098, 0.018054, 0.021081, 0.023968, 0.027172, 0.029731, 0.033208, 0.035882, 0.039359, 0.041763, 0.044962, 0.047884, 0.050902, 0.053726]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942841572074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 526074421
+          sec: 1795942841
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.001212, 0.009041, 0.002369, -0.005647, 0.002097, -0.017781, -0.001069, 0.004438, 0.006392, -0.017032, -0.006494, -0.011028, 0.017840]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.030014, -0.003049, 0.061850, 0.068320, -0.070609, 0.035095, -0.004575, -0.023842, -0.034263, 0.018692, 0.016119, -0.068904, -0.000076]
+      position: [0.000085, 2.462932, 2.465888, 0.008938, 2.471973, 2.475196, 0.017841, 0.021135, 0.024100, 0.027264, 0.029824, 0.032920, 0.036011, 0.038686, 0.042081, 0.044900, 0.047608, 0.050884, 0.053936]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942842072074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 12074421
+          sec: 1795942842
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000905, -0.002247, 0.008396, -0.003847, -0.002782, -0.019536, 0.005788, -0.002128, 0.000658, 0.003949, -0.006975, 0.005403, 0.000955]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.047528, 0.021632, -0.042157, -0.033820, 0.004900, 0.104721, -0.006522, -0.032048, 0.030942, -0.031175, 0.102755, 0.007456, 0.026061]
+      position: [0.000030, 2.492778, 2.495937, 0.009041, 2.501960, 2.504983, 0.017849, 0.020902, 0.024000, 0.027067, 0.029880, 0.033215, 0.035672, 0.038649, 0.042034, 0.045078, 0.047619, 0.051309, 0.053859]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942842572074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 561074421
+          sec: 1795942842
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.002554, -0.001661, -0.000653, -0.001455, 0.001164, -0.005384, 0.009030, 0.006226, -0.008969, -0.005925, -0.007892, 0.012291, 0.002142]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.004373, -0.018404, -0.017191, -0.098746, 0.031584, 0.058913, -0.013252, 0.080896, 0.018134, 0.021940, 0.000017, 0.026659, 0.012060]
+      position: [-0.000167, 2.523098, 2.526100, 0.008774, 2.531994, 2.535090, 0.017934, 0.021189, 0.023960, 0.027006, 0.030042, 0.033117, 0.035963, 0.038834, 0.041941, 0.045016, 0.048276, 0.050980, 0.053782]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942843072074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 29074421
+          sec: 1795942843
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.010349, 0.015165, -0.000830, -0.007693, 0.008223, 0.012823, -0.011943, 0.014104, -0.005143, 0.001682, -0.000355, 0.000499, 0.008895]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.056756, 0.054771, -0.014632, 0.003863, -0.045340, 0.095036, -0.105934, -0.022501, 0.008304, -0.012875, -0.026458, -0.164663, 0.028220]
+      position: [-0.000213, 2.553241, 2.555662, 0.008898, 2.562028, 2.564898, 0.018038, 0.021063, 0.024042, 0.026931, 0.029810, 0.032798, 0.036443, 0.039109, 0.042148, 0.044663, 0.048026, 0.050915, 0.053868]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942843572074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 491074421
+          sec: 1795942843
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.002957, 0.006624, 0.011915, -0.018550, 0.006357, 0.000246, 0.004621, 0.012363, 0.017100, 0.006285, -0.014493, -0.007137, 0.010584]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.031700, 0.034851, 0.041977, 0.032812, -0.076741, -0.049915, -0.093172, -0.046959, -0.037286, 0.067599, -0.013385, -0.001325, -0.147328]
+      position: [0.000197, 2.582638, 2.585682, 0.008879, 2.591897, 2.595067, 0.017962, 0.020587, 0.023905, 0.026940, 0.029961, 0.032717, 0.036018, 0.039006, 0.041874, 0.044787, 0.047621, 0.050870, 0.054111]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942844072074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 34074421
+          sec: 1795942844
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.027762, 0.006054, -0.003085, -0.000367, 0.005619, -0.006665, -0.001052, 0.013772, -0.008348, -0.003802, 0.012115, 0.005120, 0.009701]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.022695, -0.045270, -0.016428, 0.012589, -0.091083, -0.018324, 0.038543, 0.036150, 0.098263, -0.010407, 0.022161, 0.078085, 0.017090]
+      position: [0.000205, 2.612857, 2.616245, 0.008975, 2.621730, 2.625172, 0.017933, 0.021176, 0.023958, 0.026823, 0.030177, 0.032940, 0.035883, 0.039002, 0.042033, 0.044854, 0.048175, 0.051157, 0.054085]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942844572074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 506074421
+          sec: 1795942844
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.001645, 0.008593, 0.005112, -0.013419, 0.003834, -0.002046, 0.024623, 0.007804, -0.006825, -0.008520, 0.006096, 0.014122, -0.003431]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.022613, -0.079348, 0.052668, 0.034836, -0.035438, 0.060857, 0.088574, 0.036635, 0.046885, 0.105616, 0.035720, -0.014349, -0.086775]
+      position: [-0.000218, 2.642921, 2.646078, 0.008827, 2.651980, 2.654925, 0.018366, 0.021251, 0.024127, 0.026926, 0.029834, 0.032982, 0.035994, 0.038729, 0.041722, 0.044898, 0.048115, 0.050826, 0.054296]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942845072074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 16074421
+          sec: 1795942845
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.001678, -0.007559, -0.005946, -0.018374, 0.005895, 0.005625, 0.008594, -0.000084, 0.013812, -0.000259, 0.004816, -0.007844, -0.006719]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.007060, 0.012118, -0.020023, 0.072984, 0.008749, -0.011138, -0.072071, -0.032585, -0.040811, -0.046970, -0.108373, -0.057043, 0.054225]
+      position: [0.000244, 2.672886, 2.676048, 0.009109, 2.681798, 2.684919, 0.018290, 0.020948, 0.023953, 0.027116, 0.030061, 0.032889, 0.035962, 0.038969, 0.042184, 0.044689, 0.048018, 0.051023, 0.053814]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942845572074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 536074421
+          sec: 1795942845
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.001046, 0.012645, -0.001736, -0.005361, -0.000239, -0.001517, -0.004156, -0.003412, 0.005300, -0.001463, -0.020818, 0.006469, -0.008887]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.041430, 0.079901, 0.033104, -0.084787, -0.001270, -0.010396, 0.070289, -0.007564, 0.027457, -0.041753, 0.068144, -0.029938, -0.016374]
+      position: [0.000011, 2.703003, 2.706123, 0.008809, 2.712007, 2.715149, 0.017797, 0.020802, 0.023881, 0.026935, 0.030053, 0.033006, 0.035773, 0.039109, 0.041720, 0.045055, 0.048415, 0.051259, 0.053992]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942846072074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 21074421
+          sec: 1795942846
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.018183, -0.003250, 0.005651, 0.000991, -0.001796, -0.006706, -0.008669, 0.016847, 0.002156, 0.005277, 0.003082, 0.005440, 0.014457]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.014672, -0.043468, 0.090099, 0.021488, -0.029899, 0.026182, -0.019815, 0.034088, -0.019416, 0.018961, 0.087277, 0.051709, -0.008565]
+      position: [0.000103, 2.732967, 2.736059, 0.009003, 2.742299, 2.744675, 0.018173, 0.021401, 0.024078, 0.026933, 0.030219, 0.032979, 0.036567, 0.039030, 0.042305, 0.044567, 0.048161, 0.051032, 0.053897]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942846572074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 545074421
+          sec: 1795942846
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.013542, 0.002362, 0.007516, -0.028879, -0.000043, -0.010033, -0.007919, -0.011452, -0.003301, 0.002455, 0.002872, 0.014514, -0.005113]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.016438, 0.059849, -0.048140, 0.055288, 0.014366, 0.000325, -0.029617, -0.064803, -0.005541, 0.054457, 0.013545, 0.009442, -0.010607]
+      position: [-0.000010, 2.762776, 2.766151, 0.009057, 2.771975, 2.774877, 0.018138, 0.021164, 0.023812, 0.026554, 0.030105, 0.033091, 0.036169, 0.038897, 0.041819, 0.044852, 0.048096, 0.051409, 0.054202]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942847072074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 18074421
+          sec: 1795942847
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.002270, 0.007540, -0.013389, -0.003741, -0.022589, -0.003797, -0.015010, -0.000500, -0.013958, -0.003801, -0.010420, -0.019310, -0.007532]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.037744, 0.022971, -0.018906, -0.003673, 0.001795, -0.024330, 0.035690, 0.070991, -0.023871, -0.006228, -0.031770, -0.000516, 0.022685]
+      position: [-0.000284, 2.792683, 2.795650, 0.008945, 2.802241, 2.805142, 0.018068, 0.021018, 0.024138, 0.026853, 0.029880, 0.033245, 0.035859, 0.039024, 0.042096, 0.045166, 0.047796, 0.050873, 0.054310]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942847572074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 483074421
+          sec: 1795942847
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.002332, 0.005502, -0.003598, -0.016808, -0.002830, -0.009253, -0.005523, -0.005672, -0.022010, 0.009040, 0.014401, -0.007747, -0.000419]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.085526, 0.069405, -0.059682, 0.031706, -0.007390, 0.005298, 0.032219, -0.031330, 0.035247, -0.028662, -0.017228, -0.070000, -0.007231]
+      position: [0.000193, 2.823131, 2.826056, 0.009031, 2.831764, 2.834879, 0.017914, 0.021267, 0.024150, 0.027076, 0.029884, 0.032909, 0.036426, 0.039166, 0.042212, 0.044963, 0.047852, 0.051311, 0.054180]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942848072074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 47074421
+          sec: 1795942848
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.003951, -0.012160, -0.003338, -0.005239, -0.012474, 0.004451, -0.002688, -0.019306, -0.009077, -0.033063, 0.014522, 0.011257, -0.006874]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.074077, -0.058534, 0.001695, 0.023968, 0.001531, 0.024078, 0.020846, 0.061729, -0.013978, 0.054775, -0.010213, -0.047978, 0.031347]
+      position: [-0.000252, 2.852799, 2.855995, 0.009124, 2.862540, 2.865298, 0.017794, 0.021061, 0.023936, 0.026891, 0.030121, 0.033167, 0.035903, 0.038958, 0.042214, 0.045093, 0.047679, 0.051033, 0.054302]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942848572074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 516074421
+          sec: 1795942848
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.009721, -0.007623, -0.014511, -0.003900, 0.006917, 0.012650, 0.004580, -0.001259, -0.004770, 0.004982, 0.011998, -0.003976, 0.003847]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.010462, -0.005458, 0.031478, -0.016074, -0.025678, -0.054560, 0.042538, 0.072196, 0.037139, 0.032094, -0.055105, -0.011273, 0.028526]
+      position: [0.000021, 2.882824, 2.885652, 0.009007, 2.892055, 2.895066, 0.017894, 0.020995, 0.024128, 0.027338, 0.029680, 0.032824, 0.035869, 0.039285, 0.042012, 0.045029, 0.048111, 0.051212, 0.053829]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942849072074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 31074421
+          sec: 1795942849
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000514, -0.009639, -0.017148, 0.002968, 0.002016, 0.007601, -0.010547, 0.002724, 0.000615, -0.002550, -0.007858, -0.012329, 0.009774]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.075364, 0.028246, 0.015089, 0.020971, 0.001095, -0.028073, 0.013261, 0.033571, -0.006661, -0.037494, -0.041340, 0.106007, 0.058790]
+      position: [-0.000167, 2.913397, 2.915817, 0.009015, 2.921965, 2.924958, 0.018002, 0.020572, 0.023572, 0.027016, 0.029756, 0.032719, 0.036152, 0.039019, 0.041946, 0.045215, 0.047998, 0.050953, 0.054120]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942849572074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 529074421
+          sec: 1795942849
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.017940, 0.012346, -0.009737, 0.004327, -0.018561, 0.002537, 0.013313, 0.001433, -0.007920, 0.001853, -0.014903, 0.001562, 0.010501]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.023972, -0.055099, -0.021018, 0.084387, -0.003622, -0.026668, -0.003011, 0.000071, -0.001629, 0.007594, -0.012247, 0.048732, -0.029255]
+      position: [-0.000057, 2.943403, 2.945957, 0.009001, 2.952273, 2.954942, 0.017604, 0.020450, 0.023720, 0.027115, 0.029809, 0.033689, 0.036070, 0.039155, 0.041889, 0.045033, 0.048243, 0.050789, 0.054021]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942850072074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 986074421
+          sec: 1795942849
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.000888, -0.011356, 0.011564, -0.002086, 0.005823, -0.008424, 0.001202, -0.000482, 0.000766, 0.001825, 0.001924, 0.001197, 0.008508]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.010040, -0.030095, -0.024694, -0.039752, 0.041768, 0.018910, 0.029091, -0.009028, -0.015157, -0.014600, 0.006224, -0.020002, 0.031340]
+      position: [0.000170, 2.973507, 2.976341, 0.009254, 2.981936, 2.984789, 0.017866, 0.020754, 0.023719, 0.026830, 0.030364, 0.033013, 0.036196, 0.038770, 0.041923, 0.044939, 0.048118, 0.051112, 0.053889]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942850572074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 571074421
+          sec: 1795942850
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.015508, -0.004148, -0.000974, -0.020021, -0.004029, 0.009666, -0.011465, -0.010984, 0.007677, -0.002659, -0.009149, 0.008730, -0.011433]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.102621, 0.017719, -0.003566, 0.127350, 0.083408, -0.047198, 0.001007, 0.024820, -0.044910, 0.020308, 0.021410, -0.002561, -0.103533]
+      position: [-0.000236, 3.002515, 3.006091, 0.009272, 3.011565, 3.015306, 0.018193, 0.020775, 0.023837, 0.026717, 0.030050, 0.032887, 0.036386, 0.038694, 0.042308, 0.045106, 0.048226, 0.050951, 0.054052]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942851072074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 30074421
+          sec: 1795942851
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.006619, 0.018941, 0.002698, 0.005045, 0.007362, 0.008006, -0.002009, 0.008447, -0.003440, 0.009829, 0.005845, -0.015054, -0.014343]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.057612, 0.069002, 0.043886, 0.016769, -0.029864, -0.004808, 0.063732, -0.106546, 0.026450, 0.050684, 0.067075, -0.017257, -0.012938]
+      position: [0.000009, 3.032869, 3.035922, 0.009142, 3.042090, 3.044990, 0.017998, 0.021005, 0.024288, 0.026863, 0.030035, 0.032883, 0.036022, 0.038919, 0.041888, 0.045087, 0.047792, 0.051003, 0.054259]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942851572074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 490074421
+          sec: 1795942851
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.012556, -0.007591, -0.008156, -0.004440, -0.002633, 0.003343, -0.008918, -0.002152, -0.006184, 0.010856, -0.015812, 0.001775, 0.011357]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.067790, 0.039205, -0.068367, 0.101154, 0.023380, -0.109649, -0.013079, -0.020742, 0.061450, 0.051461, 0.055580, -0.006784, 0.017127]
+      position: [0.000177, 3.063051, 3.066371, 0.009191, 3.072033, 3.075058, 0.018178, 0.021164, 0.023959, 0.026982, 0.029597, 0.033217, 0.036265, 0.038996, 0.042029, 0.044838, 0.047770, 0.050905, 0.054097]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942852072074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 61074421
+          sec: 1795942852
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.001996, 0.000309, -0.007311, 0.002772, -0.002960, -0.008446, 0.009103, 0.002525, -0.012670, -0.001711, 0.004262, -0.002191, 0.014673]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.038965, 0.035474, -0.101677, -0.005898, -0.067182, -0.049741, 0.034964, -0.043200, 0.070482, -0.018381, 0.077280, 0.016721, 0.008729]
+      position: [-0.000028, 3.092829, 3.096016, 0.008961, 3.101941, 3.105175, 0.017939, 0.020925, 0.024308, 0.026900, 0.030135, 0.033079, 0.036007, 0.039227, 0.042246, 0.045029, 0.047707, 0.051218, 0.053962]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942852572074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 526074421
+          sec: 1795942852
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.001079, 0.006578, -0.003096, -0.001496, -0.001329, -0.002710, -0.006377, -0.002642, -0.013121, 0.003550, 0.001495, 0.004900, 0.002052]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.073386, -0.011240, 0.062527, 0.084053, 0.019617, 0.027932, -0.001182, -0.022956, 0.017428, 0.024130, 0.002685, 0.103137, -0.008132]
+      position: [-0.000028, 3.122889, 3.125424, 0.008789, 3.131790, 3.135208, 0.017648, 0.020938, 0.024337, 0.026870, 0.029952, 0.033362, 0.035812, 0.039318, 0.041803, 0.045164, 0.048122, 0.051113, 0.053994]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942853072074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 72074421
+          sec: 1795942853
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.005796, -0.018573, -0.010360, 0.007370, 0.008034, 0.005294, -0.004805, -0.001894, -0.014516, -0.001355, -0.008891, 0.012968, -0.006737]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.095471, 0.035332, -0.001563, -0.026968, 0.003055, 0.019174, 0.020144, 0.030219, 0.001350, -0.034095, -0.005686, -0.065933, 0.028367]
+      position: [-0.000071, 3.153430, 3.155893, 0.008780, 3.161946, 3.164938, 0.018114, 0.021092, 0.024127, 0.026983, 0.029772, 0.032953, 0.035763, 0.039100, 0.042129, 0.044822, 0.048110, 0.050443, 0.053949]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942853572074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 512074421
+          sec: 1795942853
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.007654, 0.009277, 0.012654, 0.016792, 0.008330, -0.016047, 0.003397, -0.015170, 0.015557, -0.006807, -0.015685, -0.005820, -0.002698]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.128948, -0.047282, 0.010517, 0.047290, -0.046855, -0.029125, 0.027769, -0.017905, -0.032031, 0.123568, 0.086946, 0.018372, -0.054893]
+      position: [-0.000270, 3.183027, 3.186238, 0.009365, 3.191897, 3.195000, 0.017914, 0.020960, 0.024204, 0.027204, 0.029745, 0.033216, 0.036077, 0.039126, 0.042063, 0.045058, 0.047787, 0.050979, 0.054087]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942854072074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 36074421
+          sec: 1795942854
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.016603, 0.013244, -0.002449, -0.001138, 0.014606, -0.014802, -0.006499, -0.001013, -0.004697, 0.003161, 0.021674, 0.003801, -0.000021]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.135597, -0.061811, 0.069204, 0.041599, -0.054534, -0.039404, 0.063082, -0.006202, -0.082376, -0.058479, -0.041370, 0.027473, 0.073319]
+      position: [-0.000205, 3.212862, 3.215697, 0.008857, 3.221733, 3.225197, 0.018109, 0.020842, 0.023720, 0.026954, 0.029883, 0.032974, 0.035906, 0.039022, 0.041818, 0.044855, 0.047924, 0.050926, 0.054188]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942854572074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 491074421
+          sec: 1795942854
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.003870, 0.004391, -0.003899, -0.004392, -0.001588, 0.000641, -0.015450, 0.001727, 0.006326, -0.000509, -0.002114, -0.000078, 0.008922]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.013549, 0.005128, 0.042190, 0.008918, 0.037580, -0.057888, 0.006003, 0.001722, 0.018619, 0.045989, 0.006649, -0.019270, -0.055596]
+      position: [-0.000020, 3.242957, 3.246135, 0.009004, 3.252186, 3.254815, 0.018235, 0.020979, 0.023670, 0.027047, 0.029757, 0.033321, 0.036010, 0.038662, 0.042158, 0.044930, 0.047592, 0.050845, 0.054174]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942855072074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 991074421
+          sec: 1795942854
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.010028, -0.006615, 0.000546, -0.002283, 0.024021, 0.003040, -0.004611, -0.001684, -0.000584, 0.004700, 0.001391, -0.010138, -0.016574]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.030396, -0.011790, 0.022509, 0.001530, -0.112628, 0.017066, 0.149464, 0.053920, -0.013682, -0.012286, 0.169710, 0.025629, 0.111949]
+      position: [-0.000119, 3.272872, 3.275815, 0.008836, 3.282043, 3.284723, 0.017794, 0.021257, 0.024311, 0.026871, 0.030216, 0.032840, 0.035698, 0.038646, 0.042127, 0.044894, 0.047901, 0.051055, 0.054053]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942855572074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 553074421
+          sec: 1795942855
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.002585, -0.008077, 0.016092, -0.009110, -0.015701, -0.018646, 0.000199, -0.008026, -0.002702, 0.003715, 0.004784, -0.011298, -0.005885]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.041149, -0.024633, -0.015242, -0.097065, 0.033686, 0.032565, -0.017264, -0.090733, -0.035949, -0.078680, -0.088153, 0.020199, 0.025517]
+      position: [0.000284, 3.303156, 3.306008, 0.008913, 3.312042, 3.315177, 0.017976, 0.021013, 0.024084, 0.027028, 0.030165, 0.033208, 0.036044, 0.039052, 0.042302, 0.045409, 0.048042, 0.050786, 0.053830]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942856072074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 50074421
+          sec: 1795942856
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.007598, 0.002987, -0.015061, -0.001624, -0.016497, 0.017576, 0.001164, 0.008764, 0.005261, 0.011249, 0.005796, -0.000044, 0.003472]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.010376, 0.022510, 0.000729, -0.042411, 0.052888, -0.029863, 0.007575, 0.071128, -0.019331, 0.051090, -0.043422, 0.053894, -0.066179]
+      position: [0.000084, 3.333111, 3.335963, 0.009067, 3.342167, 3.344794, 0.018103, 0.021134, 0.024031, 0.026867, 0.029782, 0.033009, 0.036067, 0.039077, 0.042067, 0.045029, 0.047854, 0.050741, 0.054344]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942856572074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 486074421
+          sec: 1795942856
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.005929, -0.019705, -0.003193, 0.011092, 0.010143, 0.002103, 0.007272, -0.018499, -0.008110, 0.004655, 0.008656, 0.001875, 0.004146]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.054751, 0.103196, 0.032678, -0.031829, -0.011441, 0.002960, -0.011977, 0.116589, -0.047674, 0.006671, 0.018537, -0.014647, 0.053067]
+      position: [-0.000037, 3.363297, 3.365748, 0.009006, 3.372141, 3.375802, 0.018511, 0.021339, 0.023918, 0.027171, 0.029898, 0.033139, 0.035923, 0.038595, 0.041774, 0.044959, 0.048212, 0.050886, 0.053871]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942857072074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 42074421
+          sec: 1795942857
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.009524, 0.000802, 0.009357, -0.000355, 0.004061, -0.023316, 0.013528, -0.001213, 0.008228, -0.005946, 0.009302, 0.005715, 0.007163]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.004384, 0.004100, -0.056066, -0.025093, 0.042430, 0.042283, -0.042217, -0.162515, -0.055562, 0.025369, 0.039206, 0.002486, -0.002502]
+      position: [-0.000339, 3.392860, 3.395693, 0.009092, 3.401860, 3.405119, 0.017874, 0.020770, 0.023809, 0.027106, 0.029682, 0.032865, 0.035825, 0.038882, 0.042199, 0.044975, 0.047821, 0.050933, 0.054117]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942857572074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 520074421
+          sec: 1795942857
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.006693, -0.023966, -0.016158, 0.001434, -0.004749, 0.001144, -0.005080, -0.005419, 0.008933, -0.006738, 0.017953, -0.010570, -0.001749]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.003311, -0.053075, 0.072983, -0.040309, 0.006886, -0.001213, -0.062718, -0.017717, 0.064441, -0.025667, -0.021802, 0.025988, -0.032249]
+      position: [-0.000093, 3.422991, 3.426337, 0.009107, 3.431801, 3.434850, 0.017981, 0.021121, 0.024120, 0.026536, 0.030294, 0.032844, 0.035935, 0.039023, 0.042012, 0.045418, 0.048326, 0.051238, 0.054183]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942858072074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 61074421
+          sec: 1795942858
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.004337, 0.006303, 0.008659, -0.006419, 0.016744, 0.008464, -0.002375, 0.020946, -0.012572, -0.009068, -0.027371, 0.004532, 0.002761]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.030351, -0.023116, -0.101109, -0.030282, -0.028113, 0.002000, 0.023434, -0.060296, -0.028185, -0.094086, 0.094330, -0.042379, 0.036429]
+      position: [0.000137, 3.452713, 3.455838, 0.009178, 3.462175, 3.464990, 0.018020, 0.021193, 0.023953, 0.026988, 0.029705, 0.032885, 0.035874, 0.038923, 0.041980, 0.045107, 0.048313, 0.050744, 0.053793]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942858572074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 516074421
+          sec: 1795942858
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.000471, -0.010364, -0.012120, -0.002073, -0.014147, 0.007229, 0.004818, 0.018465, -0.006709, -0.013055, 0.018190, 0.014194, -0.000424]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.094498, 0.044928, -0.070046, 0.024980, -0.020275, 0.005399, -0.072800, 0.055241, -0.049252, 0.115434, -0.015635, -0.028679, 0.030317]
+      position: [-0.000047, 3.482958, 3.486232, 0.009178, 3.492259, 3.494919, 0.018316, 0.021540, 0.023756, 0.027073, 0.030204, 0.032927, 0.035790, 0.039002, 0.042069, 0.045392, 0.047820, 0.050742, 0.054544]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942859072074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 70074421
+          sec: 1795942859
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.013215, -0.006797, 0.000302, 0.000220, -0.008223, 0.002964, 0.008598, -0.000843, 0.011142, 0.000145, -0.002808, -0.003009, -0.001543]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.085523, -0.049277, -0.050749, -0.038777, 0.065900, 0.028597, 0.001120, -0.000626, 0.044266, 0.032981, 0.004223, 0.023025, -0.081227]
+      position: [0.000056, 3.513363, 3.516295, 0.008819, 3.521829, 3.525154, 0.017537, 0.021174, 0.024168, 0.027126, 0.029903, 0.033021, 0.036064, 0.039288, 0.041601, 0.044962, 0.048054, 0.051133, 0.053830]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942859572074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 564074421
+          sec: 1795942859
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.013361, 0.013073, 0.002473, 0.015927, -0.009098, 0.014569, -0.010192, -0.000322, -0.011755, 0.019128, -0.000585, 0.014722, -0.004916]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.027600, -0.009253, -0.009121, 0.044743, 0.035527, -0.111626, -0.037101, 0.026331, -0.041653, -0.086266, -0.048688, 0.084257, -0.048263]
+      position: [0.000259, 3.543276, 3.546066, 0.008775, 3.551898, 3.554674, 0.017933, 0.021067, 0.024256, 0.027201, 0.030530, 0.033176, 0.036208, 0.038844, 0.042092, 0.045098, 0.047663, 0.050973, 0.053843]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"
+  - timestamp: 1795942860072074421
+    message:
+      header:
+        frame_id: ""
+        stamp:
+          nanosec: 27074421
+          sec: 1795942860
+      effort: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.007277, 0.002305, -0.010297, 0.004187, -0.013751, -0.012543, 0.004409, 0.005779, -0.003238, -0.008260, 0.007887, -0.007051, 0.019792]
+      velocity: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, -0.091593, -0.037034, 0.007398, 0.018935, 0.067699, 0.110481, -0.043713, -0.042835, -0.016436, 0.089500, 0.037998, 0.055933, 0.021081]
+      position: [0.000017, 3.572973, 3.575894, 0.008724, 3.582143, 3.585284, 0.018214, 0.021101, 0.024054, 0.026864, 0.029788, 0.032680, 0.036086, 0.039166, 0.042144, 0.045010, 0.048048, 0.051175, 0.053932]
+      name:
+        - "wahacz_L_joint"
+        - "wheel_LF_joint"
+        - "wheel_LR_joint"
+        - "wahacz_R_joint"
+        - "wheel_RF_joint"
+        - "wheel_RR_joint"
+        - "mani_base_joint"
+        - "shoulder_joint"
+        - "elbow_joint"
+        - "wrist1_joint"
+        - "basiakowa_joint"
+        - "wrist2_joint"
+        - "gripper_encoder_joint"
+        - "gripper_encoder_mirror_joint"
+        - "gripper_finger_joint"
+        - "gripper_finger_mirror_joint"
+        - "zed_rotor_joint"
+        - "oak_horizontal_joint"
+        - "oak_vertical_joint"

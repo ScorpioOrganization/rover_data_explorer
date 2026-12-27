@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Checks how fast a running RDE server is and how much memory its container uses, for example on a
-# Raspberry Pi 5 with the small profile (docs/measurements.md, "Raspberry Pi 5, small profile").
+# Raspberry Pi 5 with the small profile.
 # Usage: docker/measure/server_check.sh <base_url> <session_name> [container]
 #   base_url      address of the server, for example http://localhost:8080
 #   session_name  name of a session of its data folder, as the session list shows it

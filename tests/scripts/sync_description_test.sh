@@ -117,8 +117,4 @@ test_check_fails_on_an_added_file() {
   assert_exit 1 bash "$SYNC" --check --dir "$out"
 }
 
-test_committed_assets_match_their_version() {
-  assert_exit 0 bash "$SYNC" --check
-}
-
 run_tests

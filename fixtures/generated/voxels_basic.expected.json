@@ -1,0 +1,70 @@
+{
+  "case": "voxels_basic",
+  "generator_version": 1,
+  "sessions": {
+    "00000000000000000040_2026-11-29_10_00_00": {
+      "kind": "dir",
+      "listed": true,
+      "source_warnings": [],
+      "files": [
+        {
+          "path": "r3v_voxels_recording.backup.yaml.zst",
+          "size_bytes": 4072
+        },
+        {
+          "path": "r3v_voxels_recording.yaml.zst",
+          "size_bytes": 4072
+        }
+      ],
+      "entries": {
+        "r3v_voxels_recording": {
+          "files": [
+            "r3v_voxels_recording.backup.yaml.zst",
+            "r3v_voxels_recording.yaml.zst"
+          ],
+          "picked": "r3v_voxels_recording.yaml.zst",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v3",
+          "type_name": "VoxelMapUpdate",
+          "full_type": "r3v_interfaces/VoxelMapUpdate",
+          "start_ns": 1795942800081652302,
+          "records_written": 22,
+          "records_read": 22,
+          "records_kept": 22,
+          "cut_tail": false,
+          "truncated_stream": false,
+          "unreadable": null,
+          "decoded_bytes": 16263,
+          "first_recv_ns": 1795942801081652302,
+          "last_recv_ns": 1795942822081652302,
+          "payload_sha256": [
+            "024450fbcbbee7551186b874abadbfc46b0bcc85c1e6c53cabab8b7e27502197",
+            "4489a08719e81563c01b987fb3296317f4414fbcf0fcb8d438fed6e506464641",
+            "18b801c553d0418ac7ac0602902bc9f66159dd508bcab45001636ddb3ef6ae8e",
+            "727f93edffba6a3b094babb428bef32597dd51e7e9aa73b7f1a4749fde568461",
+            "e102fa5de42a0a533f023067baa2ba1ec083a964530d9a2faa2a4ed3089845d2",
+            "0e4fcad053550558a66d5fb76012e869888eb1a76b6b225aa3a43a45b0972a6c",
+            "883829e6973fb04612ee8a927f58e7a4d6b5862d3e92909e397c41271d618b1d",
+            "d22e68f4108a726d671f30f28a1cdd2b79eddb5e13a623ea31e42bf90f1a11a5",
+            "7a21b35fb1f62badb855ac4ce07c6752016bbcbccc0199c6dca3c097d3edd38b",
+            "b5e09771e3a3708af287bffe40611fef294f05df5598b68388c3c6ddaf6c88ea",
+            "765b5882bb25dbac89bf76164667ce426f6bca16705026fa7c1640f1472efb04",
+            "e4787ea0353387cb3588d713678c6a62eef3e79377f028cafa1c5ddcf2a1824a",
+            "fa16abc4b437d2c271e59b5901f41e267b8924907de98a467858278fbdb275cc",
+            "81fc32561954c9c0bdb7f52107fc1b50ec2364063485c026ca6ca0e995fda125",
+            "ca5ffa36ff05916caef7f564fdbdd3794edce0515286dae643b5406e68b44903",
+            "2a7d958e1a79ea773f46a35667245eeef5ab6b38b2b2b2b6da3bdb8d36530f04",
+            "ddcc3410b12895c3a441f73816e9594b8a8e6a1dd6f6726280c9d23de2a6ad45",
+            "d5494a804659650daeb28b3c3d757917707054602c3f83f4db76d7027d020123",
+            "c6a5863864d615f414b2227f1ddda7da8bc480f6ba464437c36a909f682c2346",
+            "547b80453ec1b81aef1a62222dbf7b801167b84c60f8b4fe6f1cbf20946bfcd8",
+            "f0b047893ab226e7493c90fa6b5a7de27d0613c18e4945fd35ca5f82f01d9831",
+            "b66ff4619500fbd9657fd43fcec20edcde6c68f3ab037b4e6bcd9bc7701432fd"
+          ],
+          "expected_timing": null
+        }
+      }
+    }
+  }
+}

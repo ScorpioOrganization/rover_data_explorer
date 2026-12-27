@@ -1,0 +1,60 @@
+{
+  "case": "voxels_gap",
+  "generator_version": 1,
+  "sessions": {
+    "00000000000000000041_2026-11-29_10_00_00": {
+      "kind": "dir",
+      "listed": true,
+      "source_warnings": [],
+      "files": [
+        {
+          "path": "r3v_voxels_recording.backup.yaml.zst",
+          "size_bytes": 2889
+        },
+        {
+          "path": "r3v_voxels_recording.yaml.zst",
+          "size_bytes": 2889
+        }
+      ],
+      "entries": {
+        "r3v_voxels_recording": {
+          "files": [
+            "r3v_voxels_recording.backup.yaml.zst",
+            "r3v_voxels_recording.yaml.zst"
+          ],
+          "picked": "r3v_voxels_recording.yaml.zst",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v3",
+          "type_name": "VoxelMapUpdate",
+          "full_type": "r3v_interfaces/VoxelMapUpdate",
+          "start_ns": 1795942800016477288,
+          "records_written": 12,
+          "records_read": 12,
+          "records_kept": 12,
+          "cut_tail": false,
+          "truncated_stream": false,
+          "unreadable": null,
+          "decoded_bytes": 9943,
+          "first_recv_ns": 1795942801016477288,
+          "last_recv_ns": 1795942812016477288,
+          "payload_sha256": [
+            "dab8b7151b85bbe5c10fec7d8ad199fb4e6cf24502336ec394195b442d9aa765",
+            "dbf07eda7d8a65f28da32e98f47a6e83ba616c0f0b4294004b4e71ab732b5765",
+            "2df74c7fc03abc872c7939ce7bb1230499c0894612b7ca61d3bd62e3214e67d8",
+            "3bc30278c00bdab10d5420a8861a081c209034d50463539129ddf579498d0de9",
+            "5716fffed97b174ad48872fcc519cd5e7a972e131876565f98cc5360c95050ff",
+            "4560a18ee6ce2e37b916b65b122382578f058e2a10c3bdcb65debae919d47b00",
+            "3b2e92fdcea34518b49dd138a4b6cbe52c58d16330add2c299b4fddaf103ea50",
+            "bc2ab67e2200adf5bcaefbd5572ee72d193c5c0b337893b7d9a2a4ac5fce7c25",
+            "46a41e22a63151a297e4eea9ef46f7a8d571d37c0206b7a14ca63163cf2d4c8d",
+            "8347628d0e431e1b7e002e20889512e73341f55d8f868763f5322e57df017c1b",
+            "38df7fdd100968b0edeb55d62fa32f1c010404ae01e191dd8f02f34273aaf26d",
+            "6901825dddd8ef97a2034877f3abb20accd5171b8c73ab6fd8b198f387025d87"
+          ],
+          "expected_timing": null
+        }
+      }
+    }
+  }
+}

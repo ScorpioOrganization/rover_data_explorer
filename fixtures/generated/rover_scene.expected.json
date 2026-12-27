@@ -1,0 +1,143 @@
+{
+  "case": "rover_scene",
+  "generator_version": 1,
+  "sessions": {
+    "00000000000000000043_2026-11-29_10_00_00": {
+      "kind": "dir",
+      "listed": true,
+      "source_warnings": [],
+      "files": [
+        {
+          "path": "joint_states.backup.yaml",
+          "size_bytes": 391
+        },
+        {
+          "path": "joint_states.yaml",
+          "size_bytes": 391
+        },
+        {
+          "path": "path_planner_path.backup.yaml",
+          "size_bytes": 1389
+        },
+        {
+          "path": "path_planner_path.yaml",
+          "size_bytes": 1389
+        },
+        {
+          "path": "path_planner_set_goal.backup.yaml",
+          "size_bytes": 296
+        },
+        {
+          "path": "path_planner_set_goal.yaml",
+          "size_bytes": 296
+        },
+        {
+          "path": "robot_pose.backup.yaml",
+          "size_bytes": 1162
+        },
+        {
+          "path": "robot_pose.yaml",
+          "size_bytes": 1162
+        }
+      ],
+      "entries": {
+        "joint_states": {
+          "files": [
+            "joint_states.backup.yaml",
+            "joint_states.yaml"
+          ],
+          "picked": "joint_states.yaml",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v3",
+          "type_name": "JointState",
+          "full_type": "sensor_msgs/JointState",
+          "start_ns": 1795942800097935624,
+          "records_written": 1,
+          "records_read": 1,
+          "records_kept": 1,
+          "cut_tail": false,
+          "truncated_stream": false,
+          "unreadable": null,
+          "decoded_bytes": null,
+          "first_recv_ns": 1795942801097935624,
+          "last_recv_ns": 1795942801097935624,
+          "payload_sha256": null,
+          "expected_timing": null
+        },
+        "path_planner_path": {
+          "files": [
+            "path_planner_path.backup.yaml",
+            "path_planner_path.yaml"
+          ],
+          "picked": "path_planner_path.yaml",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v3",
+          "type_name": "Path",
+          "full_type": "nav_msgs/Path",
+          "start_ns": 1795942800097935624,
+          "records_written": 1,
+          "records_read": 1,
+          "records_kept": 1,
+          "cut_tail": false,
+          "truncated_stream": false,
+          "unreadable": null,
+          "decoded_bytes": null,
+          "first_recv_ns": 1795942802097935624,
+          "last_recv_ns": 1795942802097935624,
+          "payload_sha256": null,
+          "expected_timing": null
+        },
+        "path_planner_set_goal": {
+          "files": [
+            "path_planner_set_goal.backup.yaml",
+            "path_planner_set_goal.yaml"
+          ],
+          "picked": "path_planner_set_goal.yaml",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v3",
+          "type_name": "Pose",
+          "full_type": "geometry_msgs/Pose",
+          "start_ns": 1795942800097935624,
+          "records_written": 1,
+          "records_read": 1,
+          "records_kept": 1,
+          "cut_tail": false,
+          "truncated_stream": false,
+          "unreadable": null,
+          "decoded_bytes": null,
+          "first_recv_ns": 1795942802097935624,
+          "last_recv_ns": 1795942802097935624,
+          "payload_sha256": null,
+          "expected_timing": null
+        },
+        "robot_pose": {
+          "files": [
+            "robot_pose.backup.yaml",
+            "robot_pose.yaml"
+          ],
+          "picked": "robot_pose.yaml",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v3",
+          "type_name": "PoseStamped",
+          "full_type": "geometry_msgs/PoseStamped",
+          "start_ns": 1795942800097935624,
+          "records_written": 3,
+          "records_read": 3,
+          "records_kept": 3,
+          "cut_tail": false,
+          "truncated_stream": false,
+          "unreadable": null,
+          "decoded_bytes": null,
+          "first_recv_ns": 1795942801097935624,
+          "last_recv_ns": 1795942803097935624,
+          "payload_sha256": null,
+          "expected_timing": null
+        }
+      }
+    }
+  }
+}

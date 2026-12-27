@@ -10,7 +10,7 @@
 //! by later runs while the generator inputs (marker file `data.complete`) stay the same. Every
 //! timing is one request through the router (`oneshot`), from the request to the last byte of the
 //! answer, Arrow encoding included. The tables are printed with
-//! `--nocapture`; `docs/measurements.md` ("Query benchmark (M2)") has the numbers of a run.
+//! `--nocapture`.
 
 mod common;
 

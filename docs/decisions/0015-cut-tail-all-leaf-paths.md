@@ -14,7 +14,7 @@ Keep the last record only when the file ends with a newline and the record has t
 paths as the previous record of that file (nested message fields included; a list counts as one
 leaf, its contents are not compared). A single record file keeps its record when it ends with a
 newline. From format v4 on, ingest also drops a last record that misses a leaf of its type. The
-exact text is "Cut tail rule" in `interfaces.md` and quirk 5 in
+exact text is quirk 5 in
 [data-formats.md](../data-formats.md).
 
 ## Alternatives

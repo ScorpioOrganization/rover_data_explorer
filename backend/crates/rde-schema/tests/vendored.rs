@@ -32,6 +32,10 @@ fn vendored_registry_loads() {
 }
 
 #[test]
+#[cfg_attr(
+    not(has_scorpio),
+    ignore = "needs the scorpio_interfaces definitions, see docs/schemas.md"
+)]
 fn vendored_registry_has_every_config_type() {
     let reg = registry();
     let doc = generated();

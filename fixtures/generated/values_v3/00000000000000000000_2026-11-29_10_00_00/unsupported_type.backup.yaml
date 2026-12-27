@@ -1,0 +1,16 @@
+data:
+  start_timestamp: 1795942800078585727
+  type: "WideString"
+  messages:
+  - timestamp: 1795942801078585727
+    message:
+      wide: "<unsupported type>"
+      plain: "one"
+  - timestamp: 1795942802078585727
+    message:
+      wide: "<unsupported type>"
+      plain: "two"
+  - timestamp: 1795942803078585727
+    message:
+      wide: "<unsupported type>"
+      plain: "three"

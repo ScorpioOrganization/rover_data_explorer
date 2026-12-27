@@ -408,14 +408,20 @@ fn archive_entries_read_like_dir() {
 }
 
 fn real_expected() -> Json {
-    load_json(&repo().join("fixtures/real/local-v1.expected.json"))
+    load_json(&PathBuf::from(env!("RDE_REAL_DATA")).join("local-v1.expected.json"))
 }
 
 fn real_session(name: &str) -> PathBuf {
-    repo().join("fixtures/real/local-v1").join(name)
+    PathBuf::from(env!("RDE_REAL_DATA"))
+        .join("local-v1")
+        .join(name)
 }
 
 #[test]
+#[cfg_attr(
+    not(has_real_data),
+    ignore = "needs RDE_REAL_DATA, see docs/fixtures.md"
+)]
 fn real_sessions_read_expected() {
     let expected = real_expected();
     let sessions = expected["sessions"].as_object().unwrap();
@@ -440,6 +446,10 @@ fn real_sessions_read_expected() {
 }
 
 #[test]
+#[cfg_attr(
+    not(has_real_data),
+    ignore = "needs RDE_REAL_DATA, see docs/fixtures.md"
+)]
 fn real_v1_robot_pose_first_record() {
     let session = "00000000000000000000_2026-03-21_23_20_39";
     let want = &real_expected()["first_values"]["robot_pose"];
@@ -479,6 +489,10 @@ fn real_v1_robot_pose_first_record() {
 }
 
 #[test]
+#[cfg_attr(
+    not(has_real_data),
+    ignore = "needs RDE_REAL_DATA, see docs/fixtures.md"
+)]
 fn real_session3_headers_have_types() {
     let session = "00000000000000000003_2026-08-08_12_58_01";
     let bytes = std::fs::read(real_session(session).join("errors_counter.yaml")).unwrap();
@@ -554,90 +568,4 @@ fn decoder_warnings_are_appended_after_format_warnings() {
         FormatWarning::CutTail { .. }
     ));
     assert!(matches!(large.report.warnings[1], FormatWarning::Stream(_)));
-}
-
-#[test]
-#[ignore = "needs fixtures/golden (M0.9)"]
-fn golden_entries_read() {
-    let dir = repo().join("fixtures/golden/0000000");
-    let summary = load_json(&repo().join("fixtures/golden/0000000.summary.json"));
-    let sessions = summary
-        .get("sessions")
-        .unwrap_or(&summary)
-        .as_object()
-        .unwrap();
-    let registry = FormatRegistry::with_defaults();
-    let mut seen_sessions = 0;
-    for (name, session) in sessions {
-        let stem = name.replace(':', "_");
-        let files = session.get("files").unwrap_or(session);
-        // Per file: `records` (lines starting with `  - timestamp: `) and `zstd_ok` (`zstd -t`
-        // passed); the summary of M0.9 lists them per file path.
-        let file = |path: &str| &files[path];
-        let archive = dir.join(format!("{stem}.tar.xz"));
-        let mut results: Vec<(EntryInfo, Result<Read1, FormatError>)> = Vec::new();
-        if archive.is_file() {
-            let source = TarXzSource::open(&archive).unwrap();
-            let all = source.entries().unwrap();
-            let picked = pick_entries(&all);
-            source
-                .for_each_entry(&mut |entry, reader| {
-                    if picked.iter().any(|p| p.path == entry.path) {
-                        let mut bytes = Vec::new();
-                        reader.read_to_end(&mut bytes)?;
-                        let mut sink = Collect::default();
-                        let result = read_entry_from(
-                            entry,
-                            Box::new(Cursor::new(bytes)),
-                            &registry,
-                            &mut sink,
-                        )
-                        .map(|(format, report)| Read1 {
-                            format,
-                            report,
-                            sink,
-                        });
-                        results.push((entry.clone(), result));
-                    }
-                    Ok(())
-                })
-                .unwrap();
-        } else {
-            results = read_dir_session(&dir.join(&stem));
-        }
-        assert!(!results.is_empty(), "{name}");
-        seen_sessions += 1;
-        for (entry, result) in results {
-            let read = result.unwrap_or_else(|e| panic!("{name}/{}: {e}", entry.path));
-            let label = format!("{name}/{}", entry.path);
-            assert_eq!(
-                count(&read.report, |w| matches!(
-                    w,
-                    FormatWarning::BadRecord { .. }
-                )),
-                0,
-                "{label}"
-            );
-            let summary_file = file(&entry.path);
-            let records = summary_file["records"].as_u64().unwrap();
-            let got = read.sink.records.len() as u64;
-            let cut = count(&read.report, |w| matches!(w, FormatWarning::CutTail { .. }));
-            if cut == 1 {
-                assert_eq!(got, records - 1, "{label}");
-            } else {
-                assert_eq!(got, records, "{label}");
-            }
-            if entry.path.ends_with(".zst") && !archive.is_file() {
-                let broken = summary_file["zstd_ok"] == false;
-                assert_eq!(
-                    stream_warnings(&read.report).len(),
-                    usize::from(broken),
-                    "{label}"
-                );
-            } else {
-                assert!(stream_warnings(&read.report).is_empty(), "{label}");
-            }
-        }
-    }
-    assert_eq!(seen_sessions, 2);
 }

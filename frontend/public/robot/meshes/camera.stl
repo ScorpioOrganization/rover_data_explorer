@@ -1,0 +1,30 @@
+solid camera
+  facet normal -0.000000 0.000000 -1.000000
+    outer loop
+      vertex 0.060 0.000 0.000
+      vertex -0.040 -0.060 0.000
+      vertex -0.040 0.060 0.000
+    endloop
+  endfacet
+  facet normal 0.491605 0.819342 0.294963
+    outer loop
+      vertex 0.060 0.000 0.000
+      vertex -0.040 0.060 0.000
+      vertex 0.000 0.000 0.100
+    endloop
+  endfacet
+  facet normal -0.928477 0.000000 0.371391
+    outer loop
+      vertex -0.040 0.060 0.000
+      vertex -0.040 -0.060 0.000
+      vertex 0.000 0.000 0.100
+    endloop
+  endfacet
+  facet normal 0.491605 -0.819342 0.294963
+    outer loop
+      vertex -0.040 -0.060 0.000
+      vertex 0.060 0.000 0.000
+      vertex 0.000 0.000 0.100
+    endloop
+  endfacet
+endsolid camera

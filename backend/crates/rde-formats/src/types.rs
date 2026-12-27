@@ -1,4 +1,4 @@
-//! Types and traits shared by sources, decoders and record formats (interfaces.md "rde-formats").
+//! Types and traits shared by sources, decoders and record formats.
 //! Implementations live in their own modules.
 
 use std::io::Read;

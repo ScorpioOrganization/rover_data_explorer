@@ -1,4 +1,4 @@
-// The series of a time series result (interfaces.md "Query result layouts"): rows `series`,
+// The series of a time series result: rows `series`,
 // `t_ns`, `v`, `v_min`, `v_max`, grouped by series. Series names are "<field>",
 // "<field>|<split value>" or "tooltip:<field>"; a row with a null `v` is a break of the line.
 import type { Table } from "apache-arrow";

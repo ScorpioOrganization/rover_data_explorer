@@ -252,6 +252,10 @@ fn heartbeat(name: &str, counter: i64) -> Value {
 }
 
 #[test]
+#[cfg_attr(
+    not(has_scorpio),
+    ignore = "needs the scorpio_interfaces definitions, see docs/schemas.md"
+)]
 fn child_table_for_message_array() {
     let first: Vec<Value> = (0..7).map(|i| heartbeat(&format!("dev{i}"), i)).collect();
     let second: Vec<Value> = (0..6)
@@ -311,6 +315,10 @@ fn child_table_for_message_array() {
 }
 
 #[test]
+#[cfg_attr(
+    not(has_scorpio),
+    ignore = "needs the scorpio_interfaces definitions, see docs/schemas.md"
+)]
 fn primitive_lists() {
     let joint = map(vec![
         ("header", header(1, 2)),
@@ -396,6 +404,10 @@ fn primitive_lists() {
 }
 
 #[test]
+#[cfg_attr(
+    not(has_scorpio),
+    ignore = "needs the scorpio_interfaces definitions, see docs/schemas.md"
+)]
 fn enum_column_with_labels() {
     let (registry, _) = vendored();
     let records = [
@@ -904,6 +916,10 @@ fn drain_then_finish_keeps_row_numbers() {
 }
 
 #[test]
+#[cfg_attr(
+    not(has_scorpio),
+    ignore = "needs the scorpio_interfaces definitions, see docs/schemas.md"
+)]
 fn finish_emits_empty_tables_when_nothing_was_pushed() {
     let out = flatten("odd", unresolved(), &[]);
     assert_eq!(table(&out, "odd").num_rows(), 0);
@@ -938,6 +954,10 @@ fn unresolved_drain_waits_for_the_schema() {
 }
 
 #[test]
+#[cfg_attr(
+    not(has_scorpio),
+    ignore = "needs the scorpio_interfaces definitions, see docs/schemas.md"
+)]
 fn child_columns_find_the_type_rules_of_their_element() {
     // CbHeartbeatStatus has `restart_counter` (role counter) and `time_from_last_heartbeat`
     // (unit s) as rules of its own type, found through the array of another type.
@@ -1309,6 +1329,10 @@ fn an_inferred_child_table_has_its_place_among_the_sorted_fields() {
 
 /// An `element_key` that names no field or type is ignored at run time, so it is caught here.
 #[test]
+#[cfg_attr(
+    not(has_scorpio),
+    ignore = "needs the scorpio_interfaces definitions, see docs/schemas.md"
+)]
 fn every_shipped_element_key_is_a_field_that_can_name_an_element() {
     let dir = repo_root().join("schemas/semantics");
     let (registry, semantics) = vendored();

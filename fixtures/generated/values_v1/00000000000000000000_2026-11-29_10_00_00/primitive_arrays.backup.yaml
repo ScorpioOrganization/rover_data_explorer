@@ -1,0 +1,85 @@
+data:
+  start_timestamp: 1795942800099661896
+  messages:
+  - timestamp: 1795942801099661896
+    message:
+      empty_bytes:
+      flags:
+        - true
+        - false
+        - true
+      octets:
+        - 0
+        - 0
+        - 0x80
+        - 0x3f
+      floats:
+        - 0.500000
+        - -0.250000
+        - 0.000000
+      chars:
+        - 0x41
+        - 0
+        - 0x7f
+      ints:
+        - -3
+        - 0
+        - 40000
+      bytes:
+        - 0
+        - 0
+        - 128
+        - 63
+  - timestamp: 1795942802099661896
+    message:
+      empty_bytes:
+      flags:
+        - true
+        - false
+        - true
+      octets:
+        - 0xff
+        - 0x1
+      floats:
+        - 0.500000
+        - -0.250000
+        - 0.000000
+      chars:
+        - 0
+        - 0x42
+      ints:
+        - -3
+        - 0
+        - 40000
+      bytes:
+        - 255
+        - 1
+  - timestamp: 1795942803099661896
+    message:
+      empty_bytes:
+      flags:
+        - true
+        - false
+        - true
+      octets:
+        - 0
+        - 0
+        - 0x80
+        - 0x3f
+      floats:
+        - 0.500000
+        - -0.250000
+        - 0.000000
+      chars:
+        - 0x41
+        - 0
+        - 0x7f
+      ints:
+        - -3
+        - 0
+        - 40000
+      bytes:
+        - 0
+        - 0
+        - 128
+        - 63

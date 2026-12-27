@@ -1,0 +1,16 @@
+data:
+  start_timestamp: 1795942800038914423
+  type: "PoseStamped"
+  format_version: 4
+  messages:
+  - timestamp: 1795942801038914423
+    message:
+      pose:
+        position:
+          x: -0.002762234094895094
+          y: 0.002824245068398726
+          z: 0.002841835175682732
+        orientation:
+          z: 0.7071067811865475
+          x: -0.0010165486040429306
+          y: 0.00101654860

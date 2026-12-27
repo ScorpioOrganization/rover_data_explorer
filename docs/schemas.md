@@ -18,9 +18,13 @@ with inferred columns.
 
 Whole packages are vendored, not only the types of the recorder config, so types the recorder will
 get later (`sensor_msgs/NavSatFix`, `nav_msgs/Odometry`, `scorpio_interfaces/RouterboardStatus`,
-`SubsystemsStatus`) need no new vendoring. `schemas/msgs/SOURCES.md` lists package, source,
-revision or image digest and date of the last sync. Files under `schemas/msgs` are generated: do
-not edit them.
+`SubsystemsStatus`) need no new vendoring. The `scorpio_interfaces` definitions are not in the repository: the sync script copies them in from
+your checkout, into folders git ignores. Without them RDE builds and runs, their topics are
+ingested with inferred columns (no units, no named states) and the tests that need them report as
+ignored. Their hand written rules, `schemas/semantics/scorpio_interfaces.yaml`, are local too.
+
+The script writes `schemas/msgs/SOURCES.local.md` (ignored), which lists package, source,
+revision or image digest and date of the last sync. Files under `schemas/msgs` are generated: do not edit them.
 
 Re-run (from the repository root, needs Docker, git and tar; the rover software checkout is only read):
 
@@ -28,7 +32,7 @@ Re-run (from the repository root, needs Docker, git and tar; the rover software 
 tools/sync_schemas.sh --core /path/to/core --core-rev HEAD
 ```
 
-`--core-rev` defaults to `HEAD`. The script replaces the seven packages, writes `SOURCES.md` and
+`--core-rev` defaults to `HEAD`. The script replaces the seven packages, writes `SOURCES.local.md` and
 `schemas/semantics/core_entries.generated.yaml`, and ends with `all referenced types present` after
 checking that every field type of every vendored message and every `type` of the config exists
 (exit code 2 otherwise). The images are pinned in `docker/VERSIONS.md`.

@@ -1,0 +1,56 @@
+data:
+  start_timestamp: 1795942800042015656
+  type: "Escapes"
+  format_version: 4
+  messages:
+  - timestamp: 1795942801042015656
+    message:
+      backslash: "C:\\path\\x"
+      newline: "a\nb"
+      nul: "a\0b"
+      tab_and_return: "a\tb\r\nc"
+      only_a_quote: "\""
+      line_separator: "a\Lb"
+      empty: ""
+      paragraph_separator: "a\Pb"
+      next_line: "a\Nb"
+      literal_n: "not a newline: \\n"
+      only_a_backslash: "\\"
+      quotes: "say \"hi\" now"
+      trailing_newline: "end\n"
+      controls: "\x01\x1F\x7F"
+      utf8: "zażółć gęślą 😀"
+  - timestamp: 1795942802042015656
+    message:
+      backslash: "C:\\path\\x"
+      newline: "x\n\ny"
+      nul: "a\0b"
+      tab_and_return: "a\tb\r\nc"
+      only_a_quote: "\""
+      line_separator: "a\Lb"
+      empty: ""
+      paragraph_separator: "a\Pb"
+      next_line: "a\Nb"
+      literal_n: "not a newline: \\n"
+      only_a_backslash: "\\"
+      quotes: "he said \"no\" and \"yes\""
+      trailing_newline: "end\n"
+      controls: "\x01\x1F\x7F"
+      utf8: "zażółć gęślą 😀"
+  - timestamp: 1795942803042015656
+    message:
+      backslash: "C:\\path\\x"
+      newline: "a\nb"
+      nul: "a\0b"
+      tab_and_return: "a\tb\r\nc"
+      only_a_quote: "\""
+      line_separator: "a\Lb"
+      empty: ""
+      paragraph_separator: "a\Pb"
+      next_line: "a\Nb"
+      literal_n: "not a newline: \\n"
+      only_a_backslash: "\\"
+      quotes: "say \"hi\" now"
+      trailing_newline: "end\n"
+      controls: "\x01\x1F\x7F"
+      utf8: "zażółć gęślą 😀"

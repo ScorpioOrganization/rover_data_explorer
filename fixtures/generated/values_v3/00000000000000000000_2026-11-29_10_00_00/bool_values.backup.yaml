@@ -1,0 +1,16 @@
+data:
+  start_timestamp: 1795942800078585727
+  type: "BoolValues"
+  messages:
+  - timestamp: 1795942801078585727
+    message:
+      on: true
+      off: false
+  - timestamp: 1795942802078585727
+    message:
+      on: false
+      off: true
+  - timestamp: 1795942803078585727
+    message:
+      on: true
+      off: true

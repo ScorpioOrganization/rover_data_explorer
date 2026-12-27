@@ -1,0 +1,344 @@
+data:
+  start_timestamp: 1795942800072074421
+  type: "RouterboardLink"
+  messages:
+  - timestamp: 1795942803072074421
+    message:
+      header:
+        stamp:
+          nanosec: 29074421
+          sec: 1795942803
+        frame_id: ""
+      tx_throughput_bps: 3983462.192211
+      rx_rate_mbps: 211.525742
+      signal_dbm: -53.097034
+      interface: "wlan1"
+      router_connected: true
+      link_up: true
+      mac_address: "D4:CA:6D:12:34:56"
+      ip_address: "192.0.2.2"
+      rx_throughput_bps: 2574342.049087
+      tx_rate_mbps: 280.022919
+  - timestamp: 1795942806072074421
+    message:
+      header:
+        stamp:
+          nanosec: 991074421
+          sec: 1795942805
+        frame_id: ""
+      tx_throughput_bps: 4965472.632406
+      rx_rate_mbps: 320.547119
+      signal_dbm: -49.525635
+      interface: "wlan1"
+      router_connected: true
+      link_up: true
+      mac_address: "D4:CA:6D:12:34:56"
+      ip_address: "192.0.2.2"
+      rx_throughput_bps: 10522.588535
+      tx_rate_mbps: 335.876312
+  - timestamp: 1795942809072074421
+    message:
+      header:
+        stamp:
+          nanosec: 994074421
+          sec: 1795942808
+        frame_id: ""
+      tx_throughput_bps: 1144451.820160
+      rx_rate_mbps: 287.562439
+      signal_dbm: -58.324223
+      interface: "wlan1"
+      router_connected: true
+      link_up: true
+      mac_address: "D4:CA:6D:12:34:56"
+      ip_address: "192.0.2.2"
+      rx_throughput_bps: 3196803.333994
+      tx_rate_mbps: 318.714172
+  - timestamp: 1795942812072074421
+    message:
+      header:
+        stamp:
+          nanosec: 52074421
+          sec: 1795942812
+        frame_id: ""
+      tx_throughput_bps: 3072445.845478
+      rx_rate_mbps: 317.137634
+      signal_dbm: -56.062500
+      interface: "wlan1"
+      router_connected: true
+      link_up: true
+      mac_address: "D4:CA:6D:12:34:56"
+      ip_address: "192.0.2.2"
+      rx_throughput_bps: 646453.496827
+      tx_rate_mbps: 362.272858
+  - timestamp: 1795942815072074421
+    message:
+      header:
+        stamp:
+          nanosec: 999074421
+          sec: 1795942814
+        frame_id: ""
+      tx_throughput_bps: 113801.302571
+      rx_rate_mbps: 365.134033
+      signal_dbm: -52.208691
+      interface: "wlan1"
+      router_connected: true
+      link_up: true
+      mac_address: "D4:CA:6D:12:34:56"
+      ip_address: "192.0.2.2"
+      rx_throughput_bps: 3769953.546875
+      tx_rate_mbps: 254.646790
+  - timestamp: 1795942818072074421
+    message:
+      header:
+        stamp:
+          nanosec: 45074421
+          sec: 1795942818
+        frame_id: ""
+      tx_throughput_bps: 3874035.639899
+      rx_rate_mbps: 215.945404
+      signal_dbm: -53.004894
+      interface: "wlan1"
+      router_connected: true
+      link_up: true
+      mac_address: "D4:CA:6D:12:34:56"
+      ip_address: "192.0.2.2"
+      rx_throughput_bps: 4908356.690872
+      tx_rate_mbps: 366.343750
+  - timestamp: 1795942821072074421
+    message:
+      header:
+        stamp:
+          nanosec: 35074421
+          sec: 1795942821
+        frame_id: ""
+      tx_throughput_bps: 833714.688431
+      rx_rate_mbps: 231.210495
+      signal_dbm: -55.261536
+      interface: "wlan1"
+      router_connected: true
+      link_up: true
+      mac_address: "D4:CA:6D:12:34:56"
+      ip_address: "192.0.2.2"
+      rx_throughput_bps: 265453.983443
+      tx_rate_mbps: 395.754913
+  - timestamp: 1795942824072074421
+    message:
+      header:
+        stamp:
+          nanosec: 44074421
+          sec: 1795942824
+        frame_id: ""
+      tx_throughput_bps: 3478448.251182
+      rx_rate_mbps: 238.447433
+      signal_dbm: -49.993690
+      interface: "wlan1"
+      router_connected: true
+      link_up: true
+      mac_address: "D4:CA:6D:12:34:56"
+      ip_address: "192.0.2.2"
+      rx_throughput_bps: 3787981.611595
+      tx_rate_mbps: 298.554413
+  - timestamp: 1795942827072074421
+    message:
+      header:
+        stamp:
+          nanosec: 61074421
+          sec: 1795942827
+        frame_id: ""
+      tx_throughput_bps: 4442369.216310
+      rx_rate_mbps: 430.765198
+      signal_dbm: -54.642319
+      interface: "wlan1"
+      router_connected: true
+      link_up: true
+      mac_address: "D4:CA:6D:12:34:56"
+      ip_address: "192.0.2.2"
+      rx_throughput_bps: 4358839.342357
+      tx_rate_mbps: 211.756531
+  - timestamp: 1795942830072074421
+    message:
+      header:
+        stamp:
+          nanosec: 68074421
+          sec: 1795942830
+        frame_id: ""
+      tx_throughput_bps: 823726.812233
+      rx_rate_mbps: 397.664185
+      signal_dbm: -48.426979
+      interface: "wlan1"
+      router_connected: true
+      link_up: true
+      mac_address: "D4:CA:6D:12:34:56"
+      ip_address: "192.0.2.2"
+      rx_throughput_bps: 3983025.681461
+      tx_rate_mbps: 324.522034
+  - timestamp: 1795942833072074421
+    message:
+      header:
+        stamp:
+          nanosec: 64074421
+          sec: 1795942833
+        frame_id: ""
+      tx_throughput_bps: 4654241.168218
+      rx_rate_mbps: 325.937195
+      signal_dbm: -56.989555
+      interface: "wlan1"
+      router_connected: true
+      link_up: true
+      mac_address: "D4:CA:6D:12:34:56"
+      ip_address: "192.0.2.2"
+      rx_throughput_bps: 258329.146273
+      tx_rate_mbps: 308.974701
+  - timestamp: 1795942836072074421
+    message:
+      header:
+        stamp:
+          nanosec: 72074421
+          sec: 1795942836
+        frame_id: ""
+      tx_throughput_bps: 3454381.496020
+      rx_rate_mbps: 215.231766
+      signal_dbm: -51.266842
+      interface: "wlan1"
+      router_connected: true
+      link_up: true
+      mac_address: "D4:CA:6D:12:34:56"
+      ip_address: "192.0.2.2"
+      rx_throughput_bps: 3550991.258086
+      tx_rate_mbps: 209.895569
+  - timestamp: 1795942839072074421
+    message:
+      header:
+        stamp:
+          nanosec: 4074421
+          sec: 1795942839
+        frame_id: ""
+      tx_throughput_bps: 4740172.660199
+      rx_rate_mbps: 403.369080
+      signal_dbm: -59.253647
+      interface: "wlan1"
+      router_connected: true
+      link_up: true
+      mac_address: "D4:CA:6D:12:34:56"
+      ip_address: "192.0.2.2"
+      rx_throughput_bps: 119619.826011
+      tx_rate_mbps: 408.520325
+  - timestamp: 1795942842072074421
+    message:
+      header:
+        stamp:
+          nanosec: 27074421
+          sec: 1795942842
+        frame_id: ""
+      tx_throughput_bps: 236037.611434
+      rx_rate_mbps: 295.770752
+      signal_dbm: -53.166904
+      interface: "wlan1"
+      router_connected: true
+      link_up: true
+      mac_address: "D4:CA:6D:12:34:56"
+      ip_address: "192.0.2.2"
+      rx_throughput_bps: 3447573.348520
+      tx_rate_mbps: 354.564484
+  - timestamp: 1795942845072074421
+    message:
+      header:
+        stamp:
+          nanosec: 45074421
+          sec: 1795942845
+        frame_id: ""
+      tx_throughput_bps: 395904.841103
+      rx_rate_mbps: 327.050934
+      signal_dbm: -53.777527
+      interface: "wlan1"
+      router_connected: true
+      link_up: true
+      mac_address: "D4:CA:6D:12:34:56"
+      ip_address: "192.0.2.2"
+      rx_throughput_bps: 3170942.750510
+      tx_rate_mbps: 419.698669
+  - timestamp: 1795942848072074421
+    message:
+      header:
+        stamp:
+          nanosec: 58074421
+          sec: 1795942848
+        frame_id: ""
+      tx_throughput_bps: 2966733.770883
+      rx_rate_mbps: 320.309479
+      signal_dbm: -54.185383
+      interface: "wlan1"
+      router_connected: true
+      link_up: true
+      mac_address: "D4:CA:6D:12:34:56"
+      ip_address: "192.0.2.2"
+      rx_throughput_bps: 1626110.629479
+      tx_rate_mbps: 246.638092
+  - timestamp: 1795942851072074421
+    message:
+      header:
+        stamp:
+          nanosec: 59074421
+          sec: 1795942851
+        frame_id: ""
+      tx_throughput_bps: 3251155.863277
+      rx_rate_mbps: 338.308685
+      signal_dbm: -60.805950
+      interface: "wlan1"
+      router_connected: true
+      link_up: true
+      mac_address: "D4:CA:6D:12:34:56"
+      ip_address: "192.0.2.2"
+      rx_throughput_bps: 3780401.443338
+      tx_rate_mbps: 236.642365
+  - timestamp: 1795942854072074421
+    message:
+      header:
+        stamp:
+          nanosec: 23074421
+          sec: 1795942854
+        frame_id: ""
+      tx_throughput_bps: 3082997.766826
+      rx_rate_mbps: 228.659851
+      signal_dbm: -60.065193
+      interface: "wlan1"
+      router_connected: true
+      link_up: true
+      mac_address: "D4:CA:6D:12:34:56"
+      ip_address: "192.0.2.2"
+      rx_throughput_bps: 3814704.800154
+      tx_rate_mbps: 270.608582
+  - timestamp: 1795942857072074421
+    message:
+      header:
+        stamp:
+          nanosec: 4074421
+          sec: 1795942857
+        frame_id: ""
+      tx_throughput_bps: 2843037.525568
+      rx_rate_mbps: 203.295074
+      signal_dbm: -50.737366
+      interface: "wlan1"
+      router_connected: true
+      link_up: true
+      mac_address: "D4:CA:6D:12:34:56"
+      ip_address: "192.0.2.2"
+      rx_throughput_bps: 1746013.635901
+      tx_rate_mbps: 248.162796
+  - timestamp: 1795942860072074421
+    message:
+      header:
+        stamp:
+          nanosec: 40074421
+          sec: 1795942860
+        frame_id: ""
+      tx_throughput_bps: 2078597.775171
+      rx_rate_mbps: 289.551971
+      signal_dbm: -57.968796
+      interface: "wlan1"
+      router_connected: true
+      link_up: true
+      mac_address: "D4:CA:6D:12:34:56"
+      ip_address: "192.0.2.2"
+      rx_throughput_bps: 362360.902726
+      tx_rate_mbps: 231.396637

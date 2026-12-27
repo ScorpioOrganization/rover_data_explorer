@@ -1,0 +1,303 @@
+{
+  "case": "rdm_v4_cut",
+  "generator_version": 1,
+  "sessions": {
+    "00000000000000000000_2026-11-29_10_00_00": {
+      "kind": "dir",
+      "listed": true,
+      "source_warnings": [],
+      "files": [
+        {
+          "path": "cut_after_complete_record.backup.yaml",
+          "size_bytes": 2307
+        },
+        {
+          "path": "cut_after_complete_record.yaml",
+          "size_bytes": 2307
+        },
+        {
+          "path": "cut_after_newline_fewer_fields.backup.yaml",
+          "size_bytes": 2020
+        },
+        {
+          "path": "cut_after_newline_fewer_fields.yaml",
+          "size_bytes": 2020
+        },
+        {
+          "path": "cut_after_timestamp_line.backup.yaml",
+          "size_bytes": 1914
+        },
+        {
+          "path": "cut_after_timestamp_line.yaml",
+          "size_bytes": 1914
+        },
+        {
+          "path": "cut_in_format_version.backup.yaml",
+          "size_bytes": 86
+        },
+        {
+          "path": "cut_in_format_version.yaml",
+          "size_bytes": 86
+        },
+        {
+          "path": "cut_in_header.backup.yaml",
+          "size_bytes": 58
+        },
+        {
+          "path": "cut_in_header.yaml",
+          "size_bytes": 58
+        },
+        {
+          "path": "cut_in_nested_message.backup.yaml",
+          "size_bytes": 2013
+        },
+        {
+          "path": "cut_in_nested_message.yaml",
+          "size_bytes": 2013
+        },
+        {
+          "path": "cut_in_timestamp_line.backup.yaml",
+          "size_bytes": 1896
+        },
+        {
+          "path": "cut_in_timestamp_line.yaml",
+          "size_bytes": 1896
+        },
+        {
+          "path": "single_record_complete.backup.yaml",
+          "size_bytes": 549
+        },
+        {
+          "path": "single_record_complete.yaml",
+          "size_bytes": 549
+        },
+        {
+          "path": "single_record_cut.backup.yaml",
+          "size_bytes": 395
+        },
+        {
+          "path": "single_record_cut.yaml",
+          "size_bytes": 395
+        }
+      ],
+      "entries": {
+        "cut_after_complete_record": {
+          "files": [
+            "cut_after_complete_record.backup.yaml",
+            "cut_after_complete_record.yaml"
+          ],
+          "picked": "cut_after_complete_record.yaml",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v4",
+          "type_name": "PoseStamped",
+          "full_type": "geometry_msgs/PoseStamped",
+          "start_ns": 1795942800038914423,
+          "records_written": 5,
+          "records_read": 5,
+          "records_kept": 5,
+          "cut_tail": false,
+          "truncated_stream": false,
+          "unreadable": null,
+          "decoded_bytes": null,
+          "first_recv_ns": 1795942801038914423,
+          "last_recv_ns": 1795942805038914423,
+          "payload_sha256": null,
+          "expected_timing": null
+        },
+        "cut_after_newline_fewer_fields": {
+          "files": [
+            "cut_after_newline_fewer_fields.backup.yaml",
+            "cut_after_newline_fewer_fields.yaml"
+          ],
+          "picked": "cut_after_newline_fewer_fields.yaml",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v4",
+          "type_name": "PoseStamped",
+          "full_type": "geometry_msgs/PoseStamped",
+          "start_ns": 1795942800038914423,
+          "records_written": 5,
+          "records_read": 4,
+          "records_kept": 4,
+          "cut_tail": true,
+          "truncated_stream": false,
+          "unreadable": null,
+          "decoded_bytes": null,
+          "first_recv_ns": 1795942801038914423,
+          "last_recv_ns": 1795942804038914423,
+          "payload_sha256": null,
+          "expected_timing": null
+        },
+        "cut_after_timestamp_line": {
+          "files": [
+            "cut_after_timestamp_line.backup.yaml",
+            "cut_after_timestamp_line.yaml"
+          ],
+          "picked": "cut_after_timestamp_line.yaml",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v4",
+          "type_name": "PoseStamped",
+          "full_type": "geometry_msgs/PoseStamped",
+          "start_ns": 1795942800038914423,
+          "records_written": 5,
+          "records_read": 4,
+          "records_kept": 4,
+          "cut_tail": true,
+          "truncated_stream": false,
+          "unreadable": null,
+          "decoded_bytes": null,
+          "first_recv_ns": 1795942801038914423,
+          "last_recv_ns": 1795942804038914423,
+          "payload_sha256": null,
+          "expected_timing": null
+        },
+        "cut_in_format_version": {
+          "files": [
+            "cut_in_format_version.backup.yaml",
+            "cut_in_format_version.yaml"
+          ],
+          "picked": "cut_in_format_version.yaml",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": null,
+          "type_name": null,
+          "full_type": "geometry_msgs/PoseStamped",
+          "start_ns": null,
+          "records_written": 0,
+          "records_read": 0,
+          "records_kept": 0,
+          "cut_tail": false,
+          "truncated_stream": false,
+          "unreadable": "header cut",
+          "decoded_bytes": null,
+          "first_recv_ns": null,
+          "last_recv_ns": null,
+          "payload_sha256": null,
+          "expected_timing": null
+        },
+        "cut_in_header": {
+          "files": [
+            "cut_in_header.backup.yaml",
+            "cut_in_header.yaml"
+          ],
+          "picked": "cut_in_header.yaml",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": null,
+          "type_name": null,
+          "full_type": "geometry_msgs/PoseStamped",
+          "start_ns": null,
+          "records_written": 0,
+          "records_read": 0,
+          "records_kept": 0,
+          "cut_tail": false,
+          "truncated_stream": false,
+          "unreadable": "header cut",
+          "decoded_bytes": null,
+          "first_recv_ns": null,
+          "last_recv_ns": null,
+          "payload_sha256": null,
+          "expected_timing": null
+        },
+        "cut_in_nested_message": {
+          "files": [
+            "cut_in_nested_message.backup.yaml",
+            "cut_in_nested_message.yaml"
+          ],
+          "picked": "cut_in_nested_message.yaml",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v4",
+          "type_name": "PoseStamped",
+          "full_type": "geometry_msgs/PoseStamped",
+          "start_ns": 1795942800038914423,
+          "records_written": 5,
+          "records_read": 4,
+          "records_kept": 4,
+          "cut_tail": true,
+          "truncated_stream": false,
+          "unreadable": null,
+          "decoded_bytes": null,
+          "first_recv_ns": 1795942801038914423,
+          "last_recv_ns": 1795942804038914423,
+          "payload_sha256": null,
+          "expected_timing": null
+        },
+        "cut_in_timestamp_line": {
+          "files": [
+            "cut_in_timestamp_line.backup.yaml",
+            "cut_in_timestamp_line.yaml"
+          ],
+          "picked": "cut_in_timestamp_line.yaml",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v4",
+          "type_name": "PoseStamped",
+          "full_type": "geometry_msgs/PoseStamped",
+          "start_ns": 1795942800038914423,
+          "records_written": 5,
+          "records_read": 4,
+          "records_kept": 4,
+          "cut_tail": true,
+          "truncated_stream": false,
+          "unreadable": null,
+          "decoded_bytes": null,
+          "first_recv_ns": 1795942801038914423,
+          "last_recv_ns": 1795942804038914423,
+          "payload_sha256": null,
+          "expected_timing": null
+        },
+        "single_record_complete": {
+          "files": [
+            "single_record_complete.backup.yaml",
+            "single_record_complete.yaml"
+          ],
+          "picked": "single_record_complete.yaml",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v4",
+          "type_name": "PoseStamped",
+          "full_type": "geometry_msgs/PoseStamped",
+          "start_ns": 1795942800038914423,
+          "records_written": 1,
+          "records_read": 1,
+          "records_kept": 1,
+          "cut_tail": false,
+          "truncated_stream": false,
+          "unreadable": null,
+          "decoded_bytes": null,
+          "first_recv_ns": 1795942801038914423,
+          "last_recv_ns": 1795942801038914423,
+          "payload_sha256": null,
+          "expected_timing": null
+        },
+        "single_record_cut": {
+          "files": [
+            "single_record_cut.backup.yaml",
+            "single_record_cut.yaml"
+          ],
+          "picked": "single_record_cut.yaml",
+          "picked_role": "main",
+          "pick_reason": "main",
+          "format": "rdm-yaml-v4",
+          "type_name": "PoseStamped",
+          "full_type": "geometry_msgs/PoseStamped",
+          "start_ns": 1795942800038914423,
+          "records_written": 1,
+          "records_read": 0,
+          "records_kept": 0,
+          "cut_tail": true,
+          "truncated_stream": false,
+          "unreadable": null,
+          "decoded_bytes": null,
+          "first_recv_ns": null,
+          "last_recv_ns": null,
+          "payload_sha256": null,
+          "expected_timing": null
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,35 @@
+data:
+  start_timestamp: 1795942800092053526
+  type: "Singles"
+  format_version: 4
+  messages:
+  - timestamp: 1795942801092053526
+    message:
+      tiny: 1e-07
+      negative: -61.5
+      smallest_normal: 1.1754944e-38
+      two_pow_24: 16777216.0
+      tenth: 0.1
+      whole: 1.0
+      huge: 3.4e+38
+      third: 0.33333334
+  - timestamp: 1795942802092053526
+    message:
+      tiny: 1e-07
+      negative: -61.5
+      smallest_normal: 1.1754944e-38
+      two_pow_24: 16777216.0
+      tenth: 0.3
+      whole: 100.0
+      huge: 3.4e+38
+      third: 0.33333334
+  - timestamp: 1795942803092053526
+    message:
+      tiny: 1e-07
+      negative: -61.5
+      smallest_normal: 1.1754944e-38
+      two_pow_24: 16777216.0
+      tenth: -0.1
+      whole: 12345.0
+      huge: 3.4e+38
+      third: 0.33333334

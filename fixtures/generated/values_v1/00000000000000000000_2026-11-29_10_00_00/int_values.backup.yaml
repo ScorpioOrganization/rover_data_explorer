@@ -1,0 +1,24 @@
+data:
+  start_timestamp: 1795942800099661896
+  messages:
+  - timestamp: 1795942801099661896
+    message:
+      signed_min: -9223372036854775808
+      unsigned_max: 18446744073709551615
+      minus_one: -1
+      signed_max: 9223372036854775807
+      zero: 0
+  - timestamp: 1795942802099661896
+    message:
+      signed_min: -7
+      unsigned_max: 7
+      minus_one: -1
+      signed_max: 9223372036854775807
+      zero: 0
+  - timestamp: 1795942803099661896
+    message:
+      signed_min: -9223372036854775808
+      unsigned_max: 18446744073709551615
+      minus_one: -1
+      signed_max: 9223372036854775807
+      zero: 0

@@ -2,7 +2,7 @@
 """Times the voxel answers of a running server, as the 3D scene asks for them.
 
 Usage: tools/bench_voxel_http.py <base url> <session key> <entry> [--n 20] [--buckets 32]
-For example (docs/measurements.md, "3D scene, 5 h synthetic"):
+For example:
   tools/bench_voxel_http.py http://127.0.0.1:8080 <key> r3v_voxels_recording
 
 Every line is one kind of request, from the start of the request to the last byte of the body:

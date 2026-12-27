@@ -2,6 +2,3 @@
 # One repository relative path per line; '#' starts a comment; a line ending in '/' allows every
 # file below that directory. Each entry needs a comment saying why the file is big.
 # Milestone tasks M6.1 and M6.10 add their lines here.
-# The visual meshes of the robot, copied from the rover software's description package (tools/sync_description.sh);
-# committed as web_app commits its description meshes.
-frontend/public/robot/meshes/
