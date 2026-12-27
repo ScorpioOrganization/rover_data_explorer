@@ -139,8 +139,8 @@ test("level 0 and the speed of the colours change the picture", async ({ page })
   // the rover, with its model hidden, stands at height 0.5
   await choose(page, "Level 0", "rover");
   const rover = await changed(page, first, "rover");
-  await choose(page, "Rover part", "gps_link");
-  await changed(page, rover, "rover-gps-link");
+  await choose(page, "Rover part", "camera");
+  await changed(page, rover, "rover-camera");
   await choose(page, "Rover part", "base_footprint");
   await changed(page, rover, "rover-back", true);
   // half a metre below the rover is height 0 of the map
